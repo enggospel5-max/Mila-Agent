@@ -108,3 +108,22 @@ The CMmBK sample also contains button-recognition records whose criteria can be 
 - Mila's separate, explicitly configured maximum runtime and action-attempt limits remain the executable stop controls. The sample `type=count / count=1 / countDown=300` values are not silently mapped to those controls because the reference's exact field semantics are not proven by the sample or compiled string resources.
 
 - A configured Mila maximum-runtime limit now appears as a live STOP mm:ss countdown in the expanded floating running panel. This is Mila’s own explicit runtime cap and is not an automatic interpretation of unknown imported stopInfo fields.
+
+
+## v2.8.7 selected-node detail and matching
+
+- The picker now opens a floating detail sheet for the selected node, displaying text (non-editable target only), resource ID, content description, class, package and bounds.
+- Use confirms and passes the node to the editor; Reselect returns to the 60-second screen picker; Cancel discards the pending node.
+- New/edit action forms expose target package and target widget class, and the runtime matcher enforces those constraints when populated.
+- Input-field picker results do not show or save the current typed value. Password content is always suppressed.
+- This implements the reference's node-detail review workflow without copying its proprietary layout assets.
+
+
+## v2.8.7 selected-node detail and package/class matching
+
+- The accessibility picker now defers editor updates until an explicit Use action.
+- The floating node-detail sheet shows visible text for non-editable controls, resource ID, content description, widget class, app package and screen bounds.
+- Reselect returns to the picker; Cancel discards the pending node.
+- New/edit action forms persist target_package and target_class separately from the broadcast/launch package field. findMatchingNode enforces these constraints when provided.
+- Input-field current values and password contents are suppressed from the detail sheet and saved picker result.
+- This is functional matching/review coverage, not a pixel-identical copy of the proprietary Flutter UI.

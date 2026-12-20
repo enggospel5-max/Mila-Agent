@@ -21,7 +21,7 @@ This inventory distinguishes a selectable action, an executable runner path, a s
 |---|---|---|
 | Coordinate gestures | Implemented | Tap, double tap, multi-touch tap, long press, swipe, multi-finger swipe, scroll |
 | Area click | Implemented | Screen selection overlay, rectangle validation, randomized in-area taps, interval and gesture callback failure handling |
-| Accessibility elements | Implemented with reference adapter | Text/resource ID/content description, match index, pick button/input, focus/select/copy, checked/enabled/selected, progress, scroll, expand/collapse; supported CMmBK criteria also constrain package, class and screen bounds |
+| Accessibility elements | Implemented with reference adapter; Android runtime pending | Text/resource ID/content description/match index, target package and widget class constraints; pick button/input, then review text, ID, description, class, package and bounds in a floating detail sheet. Use confirms, Reselect retries, Cancel discards. Focus/select/copy, checked/enabled/selected, progress, scroll, expand/collapse are supported. Input contents and password values are suppressed. |
 | Text and clipboard | Implemented | Focused text, indexed input fields, paste, clipboard set/copy, reusable text groups, input and choice prompts |
 | OCR | Implemented | ML Kit script choices; selected area is cropped and bounding boxes restored to frame coordinates; existing actions expose the same screen-area editor |
 | Color/image | Implemented | Local frame matching, thresholds/precision and selected recognition rectangle |

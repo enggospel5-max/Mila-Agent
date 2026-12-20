@@ -196,8 +196,8 @@ if not all(token in main_source for token in ["selectedStepIds", "Select all act
 if "java.util.Map;" not in store_source:
     fail("CMmBK persistence map dependency is missing")
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
-if "versionCode 37" not in gradle_source or "versionName '2.8.6'" not in gradle_source:
-    fail("Version metadata was not advanced to 2.8.6")
+if "versionCode 38" not in gradle_source or "versionName '2.8.7'" not in gradle_source:
+    fail("Version metadata was not advanced to 2.8.7")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -462,3 +462,23 @@ if not all(token in main_source for token in [
 ]):
     fail("Preserved AutoClicker task stop/schedule/source records are not visible for review")
 print("PASS: imported AutoClicker stopInfo, schedule, variables, folder data and raw task metadata are reviewable without guessed execution")
+
+
+# v2.8.7 reference button-detail sheet and package/class matching.
+detail_source = (ROOT / "app/src/main/java/com/mila/agent/PickedNodeDetailOverlay.java").read_text(encoding="utf-8")
+if not all(token in detail_source for token in [
+    "BUTTON / CONTROL DETAILS", "RESOURCE ID", "CONTENT DESCRIPTION", "CLASS", "PACKAGE",
+    "SCREEN BOUNDS", "Reselect", "Cancel", "Use", "onUse",
+]):
+    fail("Picked-node detail sheet is missing required attributes or confirmation controls")
+if not all(token in service_source for token in [
+    "showPickedNodeDetails", "selectionDetailsPending", "pendingNodePickResult",
+    "target_package", "target_class", "picked.isPassword()",
+]):
+    fail("Picker does not defer selection until confirmation or suppress sensitive input text")
+if not all(token in main_source for token in [
+    "pendingPickPackage", "pendingPickClass", "Target app package (optional)",
+    "Target widget class (optional)", "node_package", "node_class",
+]):
+    fail("Action editor does not expose and save selected package/class match criteria")
+print("PASS: reference button-detail confirmation, package/class matching and editable/password text protection")

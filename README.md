@@ -1,8 +1,8 @@
-# Mila Agent for Android — v2.8.6
+# Mila Agent for Android — v2.8.7
 
 Mila Agent is an independent, local-first Android automation implementation informed by an uploaded AutoClicker+ v1.5.0 split-APK. The reference bundle is compiled Flutter/native output; its original Dart project, complete widget tree and private service implementation are not present in the APK resources. Mila recreates documented and observed feature families with its own Java/Android implementation and original vector artwork. It is not a byte-for-byte clone.
 
-## What's in v2.8.6
+## What's in v2.8.7
 
 ### Continued reference integration in v2.8.1
 - Added an `Open contacts` action based on the reference's `LaunchContacts` symbol.
@@ -11,6 +11,12 @@ Mila Agent is an independent, local-first Android automation implementation info
 - Kept unresolved proprietary mini-program, stop/countdown, twin-app, full-recognition and wallpaper behavior explicitly marked rather than assigning guessed semantics.
 
 
+
+### v2.8.7 button-detail picker and app matching
+- Picking a button/control now opens a floating review sheet showing its text, resource ID, content description, widget class, app package and screen bounds.
+- Use confirms the selection; Reselect returns to the picker; Cancel discards it.
+- Create/edit action forms save optional target app package and widget-class constraints, and the accessibility matcher enforces them.
+- Input-field values and password contents are not shown or saved by the picker.
 
 ### v2.8.6 floating, recording and imported-source review
 - Expanded floating controls show the current action/target and executed/configured action progress.
@@ -63,7 +69,7 @@ Mila Agent is an independent, local-first Android automation implementation info
 
 ### Gestures and UI automation
 - Coordinate tap, double tap, multi-point tap, long press, swipe, multi-finger paths, random-area tap, repeated clicks, scroll, delay, random delay and recognition-relative offsets.
-- Accessibility matching by visible text, resource ID, content description and match index. The editor can pick the next clicked button/control or focused editable field from another app and populate its accessible label, resource ID and screen center; the picker automatically expires after 60 seconds. Supported node actions include focus, clear focus, select, copy text, long-click, set text, set checked state, scroll, expand/collapse, show on screen, slider progress and checked/enabled/selected conditions.
+- Accessibility matching by visible text, resource ID, content description and match index. The editor can pick the next clicked button/control or focused editable field from another app. A floating detail sheet reviews label, text, resource ID, content description, widget class, app package and bounds; Use confirms, Reselect retries, and Cancel discards. Package/class constraints can be saved into button matching. The picker automatically expires after 60 seconds. Supported node actions include focus, clear focus, select, copy text, long-click, set text, set checked state, scroll, expand/collapse, show on screen, slider progress and checked/enabled/selected conditions.
 - Indexed input-field read/write, focused text entry, clipboard operations, reusable text groups and input/choice prompts.
 - Optional raw-touch recording captures taps, holds, swipes/drags and up to ten simultaneous pointers (bounded sample paths). Each completed gesture is replayed into the target app through the enabled AccessibilityService; capture pauses for editable text and Mila-owned screens. Typed/password values are not stored. The alternative accessibility-event recorder remains available.
 
@@ -107,7 +113,7 @@ Mila Agent is an independent, local-first Android automation implementation info
 
 Mila does not silently grant Android permissions, click protected system consent prompts, defeat the keyguard, automatically unlock the device or place calls. A queued workflow can resume after the owner manually unlocks and enables the required Android service. The phone action opens the system dialer for the owner to confirm.
 
-This source does not reproduce the reference's compiled Flutter UI, private recognition algorithms, proprietary model binaries, remote online-recognition service or app-specific account/paywall/ad flows. The OCR and image matcher in Mila are separate implementations. Image matching is pixel-template based, not semantic object recognition. Accessibility recording is limited to events Android exposes. Screen layout changes, device density and OEM background restrictions can affect results.
+This source does not reproduce the reference's compiled Flutter UI, private recognition algorithms, proprietary model binaries, remote online-recognition service or app-specific account/paywall/ad flows. The OCR and image matcher in Mila are separate implementations. Image matching is pixel-template based, not semantic object recognition. Accessibility-event recording is limited to events Android exposes; the optional raw-touch recorder uses a cooperative capture/replay overlay and does not claim transparent OS-wide interception. Screen layout changes, device density and OEM background restrictions can affect results.
 
 ## Build
 
@@ -123,15 +129,15 @@ With Android SDK platform 35 and Gradle 8.9 installed:
 gradle assembleDebug --no-daemon
 ```
 
-Output: `app/build/outputs/apk/debug/app-debug.apk`.
+Outputs include ABI-specific debug APKs (x86, x86_64, arm64-v8a, armeabi-v7a), a universal debug APK, release APK splits and app-release.aab.
 
-`.github/workflows/android.yml` validates the source and builds a debug APK on pushes to `main` or a manual workflow dispatch, then uploads a 14-day Actions artifact.
+`.github/workflows/bootstrap.yml` validates the source and builds debug/release ABI splits plus the Play Store bundle on pushes to `mila-v2.8.0-integration` or a manual workflow dispatch, then uploads a 14-day Actions artifact.
 
 ## Reference backup audit and verification status
 
 `REFERENCE_AUDIT.json` records the evidence found in the supplied `.cmmbk` sample and extracted Flutter AOT strings. The sample has 1 task, 46 action records and 8 checked follow-up references; all 8 resolve when shared `taskInfoKey="other"` records are included. The importer now executes supported button-only recognition criteria and per-action repeat counts within safe limits. Unmapped source jumps, mixed or variable-backed recognition modes, stop/countdown semantics and unverified launch options remain disabled with their original data preserved.
 
-The v2.8.0–v2.8.1 revisions add evidence-backed AutoClicker+ button-recognition matching, bounded per-action repetition, the contact-backed 2×2 widget and the Open contacts action. The included `tools/validate_source.py` verifies unique action identifiers, editor/runner handler coverage, XML parsing, permission/trigger configuration, nested follow-up handling, counter actions, CMmBK source preservation, multi-select batch editing, and the serialized runner lifecycle guards added in v2.6.0 and deferred action-trace closure added in v2.6.1. The sequence and dispatch tests are host-side models and source checks, not Android instrumentation tests. v2.6.0 and v2.6.1 add regression checks for existing-action recognition-region editing, shared app-wide defaults, app-wide delay/batch-duration/random-wait settings and task safety-limit enforcement/cancellation. The GitHub Actions workflow compiles debug/release APKs and an Android App Bundle. Host-side validation and compile status are recorded in `BUILD_STATUS.md`; emulator execution and physical-device tests are tracked separately.
+The v2.8.0–v2.8.7 revisions add evidence-backed AutoClicker+ button-recognition matching, bounded per-action repetition, the contact-backed 2×2 widget, Open contacts, separate run/record/clock panels, imported-source review and a confirm-before-use node picker with package/class matching. The included `tools/validate_source.py` verifies unique action identifiers, editor/runner handler coverage, XML parsing, permission/trigger configuration, nested follow-up handling, counter actions, CMmBK source preservation, multi-select batch editing, and the serialized runner lifecycle guards added in v2.6.0 and deferred action-trace closure added in v2.6.1. The sequence and dispatch tests are host-side models and source checks, not Android instrumentation tests. v2.6.0 and v2.6.1 add regression checks for existing-action recognition-region editing, shared app-wide defaults, app-wide delay/batch-duration/random-wait settings and task safety-limit enforcement/cancellation. The GitHub Actions workflow compiles debug/release APKs and an Android App Bundle. Host-side validation and compile status are recorded in `BUILD_STATUS.md`; emulator execution and physical-device tests are tracked separately.
 
 
 ## Home-screen contact widget

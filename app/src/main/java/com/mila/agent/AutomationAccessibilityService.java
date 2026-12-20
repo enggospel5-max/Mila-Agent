@@ -142,6 +142,9 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private boolean selectingInputOnly;
     private Runnable nodePickTimeout;
     private AccessibilityPickOverlay nodePickOverlay;
+    private PickedNodeDetailOverlay nodeDetailOverlay;
+    private Intent pendingNodePickResult;
+    private boolean selectionDetailsPending;
     private long lastAppTriggerAt;
     private long waitTextStartedAt;
     private int waitTextStep = -1;
@@ -209,28 +212,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
                 else if (ACTION_RECORD_STOP.equals(action)) stopRecording();
                 else if (ACTION_TOGGLE_OVERLAY.equals(action)) toggleOverlay();
                 else if (ACTION_PICK_NODE.equals(action)) {
-                    clearNodePickMode();
-                    selectingNodeMode = true;
-                    selectingInputOnly = intent.getBooleanExtra(EXTRA_PICK_INPUT_ONLY, false);
-                    nodePickOverlay = new AccessibilityPickOverlay(AutomationAccessibilityService.this, windowManager,
-                            selectingInputOnly, 60_000L, new AccessibilityPickOverlay.Listener() {
-                        @Override public void onCancelled() {
-                            clearNodePickMode();
-                            toast("Screen picker cancelled");
-                        }
-                        @Override public void onExpired() {
-                            clearNodePickMode();
-                            toast("Screen picker expired · return to Mila and try again");
-                        }
-                    });
-                    nodePickOverlay.show();
-                    nodePickTimeout = () -> {
-                        if (selectingNodeMode) {
-                            clearNodePickMode();
-                            toast("Screen picker expired · return to Mila and try again");
-                        }
-                    };
-                    handler.postDelayed(nodePickTimeout, 60_000L);
+                    beginNodePickMode(intent.getBooleanExtra(EXTRA_PICK_INPUT_ONLY, false));
                 }
                 else if (ACTION_PICK_AREA.equals(action)) {
                     clearNodePickMode();
@@ -382,9 +364,33 @@ public class AutomationAccessibilityService extends AccessibilityService {
         } catch (Exception ignored) { }
     }
 
-    private void clearNodePickMode() {
-        selectingNodeMode = false;
-        selectingInputOnly = false;
+    private void beginNodePickMode(boolean inputOnly) {
+        clearNodePickMode();
+        selectingNodeMode = true;
+        selectingInputOnly = inputOnly;
+        selectionDetailsPending = false;
+        nodePickOverlay = new AccessibilityPickOverlay(this, windowManager, inputOnly, 60_000L,
+                new AccessibilityPickOverlay.Listener() {
+                    @Override public void onCancelled() {
+                        clearNodePickMode();
+                        toast("Screen picker cancelled");
+                    }
+                    @Override public void onExpired() {
+                        clearNodePickMode();
+                        toast("Screen picker expired · return to Mila and try again");
+                    }
+                });
+        nodePickOverlay.show();
+        nodePickTimeout = () -> {
+            if (selectingNodeMode && !selectionDetailsPending) {
+                clearNodePickMode();
+                toast("Screen picker expired · return to Mila and try again");
+            }
+        };
+        handler.postDelayed(nodePickTimeout, 60_000L);
+    }
+
+    private void dismissNodePickGuide() {
         if (nodePickTimeout != null) handler.removeCallbacks(nodePickTimeout);
         nodePickTimeout = null;
         if (nodePickOverlay != null) {
@@ -393,7 +399,57 @@ public class AutomationAccessibilityService extends AccessibilityService {
         }
     }
 
+    private void showPickedNodeDetails(Intent result, boolean inputOnly,
+                                       String label, String text, String resourceId,
+                                       String description, String className, String packageName,
+                                       Rect bounds) {
+        pendingNodePickResult = result;
+        selectionDetailsPending = true;
+        dismissNodePickGuide();
+        if (nodeDetailOverlay != null) nodeDetailOverlay.dismiss();
+        nodeDetailOverlay = new PickedNodeDetailOverlay(this, windowManager, inputOnly,
+                label, text, resourceId, description, className, packageName,
+                bounds.left, bounds.top, bounds.right, bounds.bottom,
+                new PickedNodeDetailOverlay.Listener() {
+                    @Override public void onUse() {
+                        Intent selected = pendingNodePickResult;
+                        pendingNodePickResult = null;
+                        selectionDetailsPending = false;
+                        clearNodePickMode();
+                        if (selected != null) sendBroadcast(selected);
+                        toast("Selected control details sent to Mila · review matching fields before saving");
+                    }
+                    @Override public void onReselect() {
+                        pendingNodePickResult = null;
+                        selectionDetailsPending = false;
+                        if (nodeDetailOverlay != null) {
+                            nodeDetailOverlay.dismiss();
+                            nodeDetailOverlay = null;
+                        }
+                        beginNodePickMode(inputOnly);
+                    }
+                    @Override public void onCancel() {
+                        clearNodePickMode();
+                        toast("Control selection cancelled");
+                    }
+                });
+        nodeDetailOverlay.show();
+    }
+
+    private void clearNodePickMode() {
+        selectingNodeMode = false;
+        selectingInputOnly = false;
+        selectionDetailsPending = false;
+        pendingNodePickResult = null;
+        dismissNodePickGuide();
+        if (nodeDetailOverlay != null) {
+            nodeDetailOverlay.dismiss();
+            nodeDetailOverlay = null;
+        }
+    }
+
     private boolean capturePickedNode(AccessibilityEvent event, AccessibilityNodeInfo source, int eventType) {
+        if (selectionDetailsPending) return true;
         if (source == null) return false;
         String eventPackage = event.getPackageName() == null ? "" : event.getPackageName().toString();
         if (eventPackage.isEmpty() || eventPackage.equals(getPackageName())) return false;
@@ -422,17 +478,24 @@ public class AutomationAccessibilityService extends AccessibilityService {
         } else label = nodeLabel(picked);
         String viewId = safeViewId(picked);
         String description = picked.getContentDescription() == null ? "" : picked.getContentDescription().toString();
+        // Input pickers select the control, never echo its current contents into the
+        // overlay or automation record. Password values are also always suppressed.
+        String nodeText = selectingInputOnly || picked.isPassword() || picked.getText() == null
+                ? "" : picked.getText().toString();
+        String nodeClass = picked.getClassName() == null ? "" : picked.getClassName().toString();
+        String nodePackage = picked.getPackageName() == null ? eventPackage : picked.getPackageName().toString();
         Intent result = new Intent(ACTION_NODE_PICKED).setPackage(getPackageName())
                 .putExtra("pick_input_only", selectingInputOnly)
                 .putExtra("node_label", label)
+                .putExtra("node_text", nodeText)
                 .putExtra("node_view_id", viewId)
                 .putExtra("node_description", description)
-                .putExtra("node_class", picked.getClassName() == null ? "" : picked.getClassName().toString())
+                .putExtra("node_class", nodeClass)
+                .putExtra("node_package", nodePackage)
                 .putExtra("node_left", bounds.left).putExtra("node_top", bounds.top)
                 .putExtra("node_right", bounds.right).putExtra("node_bottom", bounds.bottom);
-        clearNodePickMode();
-        sendBroadcast(result);
-        toast("Control selected · return to Mila to review the match settings");
+        showPickedNodeDetails(result, selectingInputOnly, label, nodeText, viewId,
+                description, nodeClass, nodePackage, bounds);
         return true;
     }
 
@@ -2466,6 +2529,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
         try {
             String viewId = step.optString("view_id", "");
             String description = step.optString("description", target);
+            String wantedPackage = TaskStore.expandVariables(this, step.optString("target_package", "")).trim();
+            String wantedClass = TaskStore.expandVariables(this, step.optString("target_class", "")).trim();
+            String activePackage = root.getPackageName() == null ? "" : root.getPackageName().toString();
+            if (!wantedPackage.isEmpty() && !wantedPackage.equals(activePackage)) return null;
             String exact = step.optString("match_mode", "contains");
             int wantedIndex = clamp(step.optInt("match_index", 0), 0, 500);
             int matchCount = 0;
@@ -2479,10 +2546,13 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     String text = nodeText == null ? "" : nodeText.toString();
                     String desc = nodeDesc == null ? "" : nodeDesc.toString();
                     String id = safeViewId(node);
+                    CharSequence classValue = node.getClassName();
+                    String className = classValue == null ? "" : classValue.toString();
+                    boolean classMatches = wantedClass.isEmpty() || wantedClass.equals(className);
                     boolean idMatches = !viewId.isEmpty() && id.equals(viewId);
                     boolean textMatches = !target.isEmpty() && matches(text, target, exact);
                     boolean descMatches = !description.isEmpty() && matches(desc, description, exact);
-                    if (visible && (idMatches || textMatches || descMatches)) {
+                    if (visible && classMatches && (idMatches || textMatches || descMatches)) {
                         if (matchCount++ == wantedIndex) {
                             selected = AccessibilityNodeInfo.obtain(node);
                             break;
@@ -3722,6 +3792,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
 
     @Override public void onDestroy() {
         if (rawTouchOverlay != null) { rawTouchOverlay.dismiss(); rawTouchOverlay = null; }
+        clearNodePickMode();
         if (floatingClockOverlay != null) { floatingClockOverlay.dismiss(); floatingClockOverlay = null; }
         recording = false; rawTouchRecording = false;
         if (runningSteps != null && !stopped) stopTask("Automation service stopped", "interrupted");

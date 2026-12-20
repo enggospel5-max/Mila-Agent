@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.8.7 — Button-detail picker and package/class matching
+- Added a floating selected-node detail sheet showing text, resource ID, description, class, package and screen bounds.
+- Added Use, Reselect and Cancel actions; a picked node is not sent to the editor until the user confirms it.
+- Added target package and widget-class fields to create/edit action forms and filled them from the picker.
+- Button and input matching can now constrain the target app package and exact widget class in addition to text, description, resource ID and coordinates.
+- Input-field selection does not display or store the field's current typed value; password contents remain suppressed.
+
 ## 2.8.6 — Floating run, recording and clock panels
 - Expanded the running panel with a live current-action line, executed/configured action progress and remaining maximum-runtime stop countdown.
 - Performance status shows executed action count separately from task step position.

@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
     private String editingId;
     private JSONObject pendingRunTask;
     private int pendingImageIndex = -1;
-    private EditText pendingPickTarget, pendingPickViewId, pendingPickDescription, pendingPickX, pendingPickY;
+    private EditText pendingPickTarget, pendingPickViewId, pendingPickDescription, pendingPickPackage, pendingPickClass, pendingPickX, pendingPickY;
     private EditText pendingAreaLeft, pendingAreaTop, pendingAreaRight, pendingAreaBottom;
     private EditText pendingRecognitionLeft, pendingRecognitionTop, pendingRecognitionRight, pendingRecognitionBottom;
     private EditText recognitionRegionLeft, recognitionRegionTop, recognitionRegionRight, recognitionRegionBottom;
@@ -102,15 +102,19 @@ public class MainActivity extends Activity {
             String label = intent.getStringExtra("node_label");
             String resourceId = intent.getStringExtra("node_view_id");
             String nodeDescription = intent.getStringExtra("node_description");
+            String nodePackage = intent.getStringExtra("node_package");
+            String nodeClass = intent.getStringExtra("node_class");
             int left = intent.getIntExtra("node_left", 0), top = intent.getIntExtra("node_top", 0);
             int right = intent.getIntExtra("node_right", left), bottom = intent.getIntExtra("node_bottom", top);
             if (pendingPickTarget != null) pendingPickTarget.setText(label == null ? "" : label);
             if (pendingPickViewId != null) pendingPickViewId.setText(resourceId == null ? "" : resourceId);
             if (pendingPickDescription != null) pendingPickDescription.setText(nodeDescription == null ? "" : nodeDescription);
+            if (pendingPickPackage != null) pendingPickPackage.setText(nodePackage == null ? "" : nodePackage);
+            if (pendingPickClass != null) pendingPickClass.setText(nodeClass == null ? "" : nodeClass);
             if (pendingPickX != null) pendingPickX.setText(String.valueOf((left + right) / 2));
             if (pendingPickY != null) pendingPickY.setText(String.valueOf((top + bottom) / 2));
-            pendingPickTarget = pendingPickViewId = pendingPickDescription = pendingPickX = pendingPickY = null;
-            toast("Screen control selected · review its label and resource ID before saving");
+            pendingPickTarget = pendingPickViewId = pendingPickDescription = pendingPickPackage = pendingPickClass = pendingPickX = pendingPickY = null;
+            toast("Control selected · package, class, label, ID and bounds filled for review");
         }
     };
     private boolean exporting;
@@ -744,11 +748,13 @@ public class MainActivity extends Activity {
         timeoutMs = field(recognitionSection, "Wait-for-text timeout milliseconds", "10000");
         viewId = field(elementSection, "Button resource ID (optional)", "");
         description = field(elementSection, "Content description (optional)", "");
+        EditText targetPackage = field(elementSection, "Target app package (optional)", "");
+        EditText targetClass = field(elementSection, "Target widget class (optional)", "");
         matchIndex = field(elementSection, "Matching item priority (0 = first matching item)", "0");
         Button pickButton = smallButton("Pick button/control from screen", false); elementSection.addView(pickButton);
-        pickButton.setOnClickListener(v -> beginAccessibilityPick(false, target, viewId, description, x1, y1));
+        pickButton.setOnClickListener(v -> beginAccessibilityPick(false, target, viewId, description, targetPackage, targetClass, x1, y1));
         Button pickInput = smallButton("Pick input field from screen", false); elementSection.addView(pickInput);
-        pickInput.setOnClickListener(v -> beginAccessibilityPick(true, target, viewId, description, x1, y1));
+        pickInput.setOnClickListener(v -> beginAccessibilityPick(true, target, viewId, description, targetPackage, targetClass, x1, y1));
         Button pickTapArea = smallButton("Select tap area on screen", false); coordinates.addView(pickTapArea);
         pickTapArea.setOnClickListener(v -> beginScreenAreaPick("Select tap area", x1, y1, x2, y2, null, null, null, null));
         pointsCsv = field(coordinates, "Multi-touch points x,y;x,y;... (optional)", "");
@@ -1152,6 +1158,8 @@ public class MainActivity extends Activity {
             step.put("variable_persistent", persistentVariableAction == null || persistentVariableAction.isChecked());
             step.put("view_id", viewId.getText().toString().trim());
             step.put("description", description.getText().toString().trim());
+            step.put("target_package", targetPackage.getText().toString().trim());
+            step.put("target_class", targetClass.getText().toString().trim());
             step.put("match_index", clamp(number(matchIndex, 0), 0, 500));
             step.put("match_mode", String.valueOf(matchModeSelect.getSelectedItem()));
             step.put("operator", String.valueOf(operatorSelect.getSelectedItem()));
@@ -1608,11 +1616,13 @@ public class MainActivity extends Activity {
 
         EditText viewIdValue = field(recognition, "Button resource ID", original.optString("view_id", ""));
         EditText descValue = field(recognition, "Content description", original.optString("description", ""));
+        EditText packageMatchValue = field(recognition, "Target app package (optional)", original.optString("target_package", ""));
+        EditText classMatchValue = field(recognition, "Target widget class (optional)", original.optString("target_class", ""));
         EditText matchIndexValue = field(recognition, "Match index", String.valueOf(original.optInt("match_index", 0)));
         Button pickButton = smallButton("Pick button/control from screen", false); recognition.addView(pickButton);
-        pickButton.setOnClickListener(v -> beginAccessibilityPick(false, targetValue, viewIdValue, descValue, xValue, yValue));
+        pickButton.setOnClickListener(v -> beginAccessibilityPick(false, targetValue, viewIdValue, descValue, packageMatchValue, classMatchValue, xValue, yValue));
         Button pickInput = smallButton("Pick input field from screen", false); recognition.addView(pickInput);
-        pickInput.setOnClickListener(v -> beginAccessibilityPick(true, targetValue, viewIdValue, descValue, xValue, yValue));
+        pickInput.setOnClickListener(v -> beginAccessibilityPick(true, targetValue, viewIdValue, descValue, packageMatchValue, classMatchValue, xValue, yValue));
         Spinner matchMode = new Spinner(this); String[] matchModes = {"contains", "equals", "starts_with", "ends_with"}; matchMode.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, matchModes)); setSpinnerValue(matchMode, matchModes, original.optString("match_mode", "contains")); recognition.addView(matchMode);
         EditText imageValue = field(recognition, "Image template URI", original.optString("image_uri", ""));
         EditText colorValue = field(recognition, "Color value", original.optString("color", "#FFFFFF"));
@@ -1688,6 +1698,7 @@ public class MainActivity extends Activity {
                     changed.put("repeat_count", clamp(number(actionRepeatCountValue, 1), 1, 100));
                     changed.put("max_ms", Math.max(number(minValue, 300), clamp(number(maxValue, 1200), 0, 600000))).put("count", clamp(number(countValue, 3), 1, 999));
                     changed.put("view_id", viewIdValue.getText().toString().trim()).put("description", descValue.getText().toString().trim());
+                    changed.put("target_package", packageMatchValue.getText().toString().trim()).put("target_class", classMatchValue.getText().toString().trim());
                     changed.put("match_index", clamp(number(matchIndexValue, 0), 0, 500)).put("match_mode", String.valueOf(matchMode.getSelectedItem()));
                     changed.put("image_uri", imageValue.getText().toString().trim()).put("color", colorValue.getText().toString().trim());
                     changed.put("tolerance", clamp(number(toleranceValue, 30), 0, 255)).put("threshold", Math.max(0.0, Math.min(1.0, parseDouble(thresholdValue.getText().toString(), 0.88))));
@@ -2373,10 +2384,18 @@ public class MainActivity extends Activity {
 
     private void beginAccessibilityPick(boolean inputOnly, EditText targetField, EditText viewIdField,
                                         EditText descriptionField, EditText xField, EditText yField) {
+        beginAccessibilityPick(inputOnly, targetField, viewIdField, descriptionField, null, null, xField, yField);
+    }
+
+    private void beginAccessibilityPick(boolean inputOnly, EditText targetField, EditText viewIdField,
+                                        EditText descriptionField, EditText packageField, EditText classField,
+                                        EditText xField, EditText yField) {
         if (!requireService()) return;
         pendingPickTarget = targetField;
         pendingPickViewId = viewIdField;
         pendingPickDescription = descriptionField;
+        pendingPickPackage = packageField;
+        pendingPickClass = classField;
         pendingPickX = xField;
         pendingPickY = yField;
         Intent pick = new Intent(AutomationAccessibilityService.ACTION_PICK_NODE)
