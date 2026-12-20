@@ -441,7 +441,8 @@ if not all(token in service_source for token in [
 ]):
     fail("Floating runtime progress or recording mini-controller restoration is not connected")
 if not all(token in recording_source for token in [
-    "ImageButton", "ic_mila_undo", "ic_mila_pause", "ic_mila_stop", "startClockTicker",
+    "import android.os.Handler;", "import android.os.Looper;", "ImageButton",
+    "ic_mila_undo", "ic_mila_pause", "ic_mila_stop", "startClockTicker",
     "MAX_POINTS_PER_POINTER = 180",
 ]):
     fail("Recording toolbar is missing icon controls, elapsed timer or bounded sample handling")
