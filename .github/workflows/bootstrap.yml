@@ -21,6 +21,14 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/mila-source
           tar -xJf upload/mila-v2.8.0.tar.xz -C /tmp/mila-source
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('/tmp/mila-source/.github/workflows/android.yml')
+          if p.exists():
+              t = p.read_text()
+              t = t.replace('      - name: Set up Android SDK\n        uses: android-actions/setup-android@v3\n', '      - name: Set up Android SDK\n        uses: android-actions/setup-android@v3\n        with:\n          packages: platform-tools\n')
+              p.write_text(t)
+          PY
       - name: Validate source
         working-directory: /tmp/mila-source
         run: |
@@ -36,6 +44,8 @@ jobs:
           java-version: '17'
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Install Android platform and build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Install Gradle
