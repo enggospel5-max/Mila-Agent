@@ -85,8 +85,7 @@ This inventory distinguishes a selectable action, an executable runner path, a s
 
 ## 7. Reference-confirmed roots not represented as complete Mila features
 
-- Wallpaper keep-alive and OEM background survival; Mila does not silently replace the user's wallpaper.
-- Wallpaper keep-alive service and the reference OEM-specific background behavior.
+- Reference wallpaper keep-alive and OEM background survival remain only partially recreated; the new optional static-image wallpaper uses Android system confirmation and does not establish equivalent process-persistence behavior.
 - WeChat mini-program action and WeChat-specific notification/task coupling.
 - Exact Flutter task/action history query model, filters, archive/deletion semantics and UI.
 - Exact source count-down stop mode, action result detail dialogs, source action-history type taxonomy, and some source-level batch editor flags.

@@ -127,4 +127,4 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - Floating actions now use compact 24dp icons and 7sp optional captions; captions are hidden by default and the compact panel is the default size. The collapsed control is an ImageView showing state-specific icons, not a letter glyph.
 - CMmBK `click.randomOffset` maps to Mila's bounded random tap offset. This mapping is retained as the nearest existing pixel-offset control; exact source unit semantics are not independently documented by the sample.
 - Each OR alternative in button recognition starts with a fresh accessibility tree copy, and every copied node plus the root is recycled after traversal. This avoids cross-criterion result duplication.
-- These are source changes until a successful v2.8.9 Android APK build and device/emulator runtime test are recorded.
+- The v2.8.9 Android APK-only CI build is successful. Android runtime testing remains blocked because MyAndroid allocated a VNC guest without an active connection; no successful device/emulator launch is claimed.

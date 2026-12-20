@@ -11,9 +11,9 @@
 - Local source validation: pass (108 action handlers, 33 XML resources); 13 core runner regression tests: pass.
 - Android XML resources: pass (33 parsed).
 - v2.8.7 CI compilation failed because targetPackage and targetClass were declared inside the editor method but referenced by the separate save method. v2.8.8 promotes them to activity fields and source validation rejects local shadowing.
-- v2.8.8 build passed. v2.8.9 adds a partial opt-in wallpaper recreation, compact icon-first floating controls, reference tap-offset mapping, and an OR-criterion traversal fix. Its first Android compile found and removed an invalid wallpaper-settings intent constant; the corrected build is pending.
+- v2.8.8 build passed. v2.8.9 also passes APK-only Android CI after correcting an unsupported wallpaper-settings intent constant. Code build commit: `de2295a1634fe1700b8912e4cdf581dceab4ed31`; run `50646441125`.
 - No AAB or signing key is built, uploaded or published by this workflow.
-- MyAndroid.org Android installation/runtime for current source: not yet verified; see the historical attempt details below.
+- MyAndroid.org current-source x86 upload: successful; Android runtime: blocked by MyAndroid remote VNC session error (HTTP 404: no readable active connection). No app install/launch was verified.
 
 ## v2.8.6 additions
 
@@ -25,20 +25,24 @@
 - Per-pointer sample compaction preserves the first and most recent endpoint when the 180-sample cap is reached.
 - Imported CMmBK tasks display original stopInfo values and expose a preserved-source-data viewer; ambiguous countdown semantics remain review-only, while Mila runtime/action caps stay explicitly configured.
 
-## Historical MyAndroid.org test attempts (v2.8.6)
+## MyAndroid.org test attempts
 
 - MyAndroid states Android AVD testing is free, no account is required, and the file manager supports APK upload; its FAQ says uploaded app builds must include x86.
 - The free Android AVD route is separate from the file-manager Run_APK action, which opens the Wine/Windows runner. The Android guest was reached and the file manager was opened inside its Chrome browser.
 - v2.8.6 x86 debug APK (19,648,584 bytes) was uploaded to the guest workspace, downloaded inside Android and passed to the package installer; Android reported that the app was not compatible with the device. This is a failed install, not a successful runtime test.
 - v2.8.6 x86_64 debug APK (19,713,667 bytes) is uploaded to the same guest workspace; downloading/installing that variant remains unverified.
 - Android API level and ABI of the guest still need confirmation. Mila's minSdk is 24 (Android 7.0), so an Android 5/6 AVD would reject it regardless of ABI.
-- The current MyAndroid manager path still requires a new install/run verification; the `Run_APK` launcher redirects to a Wine/Windows session and the `mobile=yes` route remains stuck on a black LOADING page. This is not counted as a successful v2.8.8/v2.8.9 Android runtime test.
+- v2.8.9 x86 debug APK (19,667,336 bytes) was uploaded to MyAndroid's free file manager as `milaagentv289x86.apk`.
+- The Run APK flow defaults to the Wine/Windows branch on a desktop viewport. Setting a 420×900 mobile viewport caused the service to allocate `mobile=yes` and a remote VNC client.
+- The VNC protocol endpoint responded HTTP 200, but the active-connection endpoint returned HTTP 404, `No readable active connection for tunnel`. The remote canvas remained black; Android home screen, installer and Mila launch were not reached. Runtime test is blocked by the MyAndroid guest service, not counted as passed.
+- Older v2.8.6 x86 guest attempts downloaded the APK and reached Android's package installer, which reported incompatibility; v2.8.6 x86_64 was not installed.
 
 ## v2.8.9 current validation status
 
 - Source validation: pass (108 unique action labels/types and handlers; 33 XML resources; wallpaper/icon-first/reference-matcher source guards).
-- Android APK-only CI: pending for v2.8.9.
-- MyAndroid Android installation/runtime: not verified; do not treat upload/file-manager visibility as a successful test.
+- Host regression tests: pass (13/13).
+- Android APK-only CI: pass, run `50646441125`, code commit `de2295a1634fe1700b8912e4cdf581dceab4ed31`.
+- MyAndroid x86 upload: pass. MyAndroid Android installation/runtime: blocked by remote guest's missing VNC active connection; no Android execution result is claimed.
 
 ## Verified v2.8.6 outputs
 
@@ -49,7 +53,7 @@ GitHub Actions run: 50639016459 (success), commit 499dbe5b4053672ec43a99e1fe6ab9
 - Release x86 APK: 18,695,464 bytes (unsigned).
 - Release x86_64 APK: 18,760,547 bytes (unsigned).
 - Release universal APK: 48,186,480 bytes (unsigned).
-- The workflow artifact also includes ARM debug/release APKs and app-release.aab.
+- The workflow artifact also includes ARM debug/release APKs.
 
 
 ## v2.8.7 node-detail picker
@@ -64,6 +68,6 @@ GitHub Actions run: 50639016459 (success), commit 499dbe5b4053672ec43a99e1fe6ab9
 
 - GitHub Actions builds APKs only. It does not run the Android App Bundle task and does not upload bundle output.
 - Workflow artifact paths are restricted to debug/release APKs. Older release-and-splits artifacts that included bundles were deleted from GitHub Actions.
-- No signing keystore or signing-key file is tracked in the repository. No repository Actions secrets are configured.
+- No signing keystore or signing-key file is tracked in the repository. No repository Actions secrets are configured. No AAB is built or exposed.
 - Release APK outputs remain unsigned because no user signing configuration is present. The temporary debug signing identity is generated by the disposable GitHub runner and is not included in artifact paths.
 - Common keystore/private-key file patterns are ignored by Git.

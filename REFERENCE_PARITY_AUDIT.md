@@ -135,4 +135,4 @@ The CMmBK sample also contains button-recognition records whose criteria can be 
 - Floating controls default to the compact size and icon-first layout; state is shown by vector image icons. Text captions remain an accessibility option.
 - Imported CMmBK click records now carry their bounded `randomOffset` into Mila's tap action. The source sample does not independently specify the unit, so Mila uses its existing pixel-offset field and retains the original source JSON.
 - Button-recognition OR criteria now use a fresh accessibility-node traversal for each alternative, preventing prior result lists from contaminating subsequent criteria.
-- v2.8.9 remains pending Android APK CI and a verified MyAndroid installation/runtime. Source and host regression checks do not prove Android runtime behavior.
+- v2.8.9 APK-only Android CI passed. MyAndroid accepted the x86 APK and allocated a mobile guest, but its VNC active-connection API returned HTTP 404 and the display stayed black; Android install/runtime is still unverified.
