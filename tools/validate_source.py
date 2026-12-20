@@ -582,4 +582,9 @@ if not all(token in service_source for token in [
     "choice_source_variable", "getChoiceOptions", "use_variable_options",
 ]):
     fail("Choice option lookup must use a separately configured source variable when supplied")
+if not all(token in service_source for token in [
+    'variable.optJSONArray("options")', 'TaskStore.expandVariables(this, variable.optString("value", "[]"))',
+    "choice_source_variable",
+]):
+    fail("Named choice options must accept a stored options array or a JSON array value")
 print("PASS: typed multi-variable assignment rows, visual choice-option rows and independent named-option source variable")
