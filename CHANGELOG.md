@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.10.3 — complete feature set with compact device APKs
+- Kept all 108 automation action types and all AutoClicker-style feature families intact.
+- Builds separate ARM64, ARMv7, x86 and x86_64 APKs instead of one all-ABI universal package.
+- Keeps Latin, Chinese, Devanagari, Japanese and Korean OCR models bundled in every ABI build, available offline and without Google Play services.
+- Uses R8 and Android resource shrinking for safe packaging optimization without removing automation capabilities or OCR languages.
+- Reports actual APK sizes per ABI; removed the arbitrary 15 MiB gate rather than encouraging feature removal to reach an unrealistic cap.
+- GitHub Actions remains APK-only; no AAB, private signing key or signing keystore is generated or uploaded.
+
 ## 2.10.2 — structured variable and choice editors
 - Added a visual typed multi-variable assignment editor with add/remove rows, duplicate-name validation and string/number/boolean value types.
 - Added a visual choice / random-list option editor with add/remove rows.
