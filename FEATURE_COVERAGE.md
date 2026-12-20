@@ -18,6 +18,7 @@ The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout
 | Button/text/resource-ID/content-description matching | Implemented in source | Accessibility-node matching with index and match modes |
 | Input-box read/write by index and screen picker | Implemented in source; Android runtime pending | Non-modal floating selector identifies button/input mode and waits for the next accessible event. A selected-node detail sheet reviews visible text (non-input only), resource ID, content description, widget class, app package and bounds; Use confirms, Reselect retries and Cancel discards. Create/edit action forms persist optional target-package and exact widget-class constraints. Editable field contents and password values are not shown or saved. Exact Flutter artwork remains different. |
 | Image/color/area recognition | Implemented locally | MediaProjection consent; pixel-template/color matching rather than semantic recognition. The editor now also samples an expected hex color directly from the captured screen using a local image picker with letterbox-aware pixel mapping and explicit confirmation. |
+| Adjustable recognition-area selection | Implemented in source; Android interaction pending | Draw a rectangle, drag inside to move it, resize through eight edge/corner handles, clear the selection and confirm a bounded screen rectangle. Geometry is covered by pure-Java host tests; the emulator smoke test verifies app launch, not every overlay gesture. |
 | OCR text check and full-screen extraction | Implemented locally | ML Kit languages are dependencies; no bundled reference OCR model copied |
 | Recognition repeat, threshold, precision and result offsets | Implemented in source | Requires screenshots/device tests for match quality |
 | Conditional checks and first-match branch groups | Implemented in source | Branch sequences and else path use the complete action editor |
@@ -143,3 +144,12 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - The original AOT string table states that manual variable prompts auto-continue when a 30-second countdown ends. Mila's input and choice prompt actions now show that countdown and resume automatically.
 - Timed-out input uses the action's configured default value; timed-out choice uses the first available option. Each action can disable the countdown with `prompt_timeout_seconds=0`, and the value is capped at 600 seconds.
 - This implements the documented prompt behavior only; it does not infer the unrelated task-level `stopInfo` countdown semantics.
+
+
+## v2.10.0 adjustable recognition-area selector
+
+- Replaced the one-shot area rectangle with an editable selection. The user can draw a fresh region, move an existing region by dragging inside it, or resize it using north/south/east/west and four corner handles.
+- Clear removes the current selection; Use area is enabled only when a valid rectangle is available.
+- All geometry is normalized and clamped to the overlay's current display bounds. A minimum 8-pixel width/height prevents zero-area regions.
+- ScreenAreaPolicy is pure Java and has host tests for reversed drags, screen-edge clipping, handle hit tests, bounded movement, eight-way resizing and invalid input.
+- GitHub Actions will compile the app and run the coordinate-policy tests, then install and launch the x86_64 APK on the Android 15 emulator. That CI smoke does not yet exercise real drag gestures or OEM accessibility behavior.

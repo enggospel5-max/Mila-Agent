@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.0 — adjustable recognition-area picker
+- Recognition-area selection now supports drawing a new rectangle, moving the existing selection and resizing from all eight edge/corner handles.
+- Added an explicit Clear action and disabled Use area until a valid rectangle exists.
+- Added a pure-Java geometry policy for normalization, screen-edge clamping, handle hit-testing, movement and resizing, with host regression tests.
+- Kept all image, color and OCR matching inside the existing locally approved capture flow; this update does not add screenshot upload or background capture.
+
 ## 2.9.1 — reference manual-prompt countdown
 - Manual input and choice prompts now display the reference app’s 30-second auto-continue countdown by default.
 - On timeout, input uses its configured default and choice selects the first available option; a per-action value of 0 disables the countdown and values are capped at 600 seconds.

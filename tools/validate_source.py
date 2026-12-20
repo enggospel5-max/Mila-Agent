@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "42" or version_name_match.group(1) != "2.9.1":
-    fail("Version metadata was not advanced to 2.9.1 / versionCode 42")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "43" or version_name_match.group(1) != "2.10.0":
+    fail("Version metadata was not advanced to 2.10.0 / versionCode 43")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -539,3 +539,18 @@ if "PromptCountdownPolicy.inputFallback(initial)" not in main_source or "PromptC
 if "prompt_timeout_seconds" not in service_source:
     fail("Automation actions must pass their configured prompt countdown to MainActivity")
 print("PASS: manual input/choice prompts show the reference 30-second countdown and auto-continue with deterministic fallback; zero disables timer")
+
+# v2.10.0 adjustable recognition-area selector.
+area_policy = (ROOT / "app/src/main/java/com/mila/agent/ScreenAreaPolicy.java").read_text()
+area_overlay = (ROOT / "app/src/main/java/com/mila/agent/AreaSelectionOverlay.java").read_text()
+if not all(token in area_policy for token in ["hitHandle", "translate", "resize", "normalize"]):
+    fail("Recognition area policy must support normalized draw, move and resize operations")
+if not all(token in area_overlay for token in [
+    "Drag to draw", "move inside", "resize with handles", "clearSelection",
+    "ScreenAreaPolicy.hitHandle", "ScreenAreaPolicy.translate", "ScreenAreaPolicy.resize",
+]):
+    fail("Screen-area picker is missing adjustable handles, move, clear or resize wiring")
+area_test = ROOT / "tools/java/com/mila/agent/ScreenAreaPolicyHostTest.java"
+if not area_test.exists():
+    fail("Screen-area coordinate policy host tests are missing")
+print("PASS: adjustable screen-area selection with draw, move, eight resize handles, clear and bounds clamping")

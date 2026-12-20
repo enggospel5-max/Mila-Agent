@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.9.1
+# AutoClicker+ parity checklist — Mila Agent v2.10.0
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 
@@ -17,6 +17,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [x] Optional static-image live-wallpaper path opens Android's preview; it never silently changes the wallpaper.
 - [x] Native color-picker counterpart: sample color from the local, user-approved screen frame, preview hex and explicitly confirm; temporary screenshot copies are recycled.
 - [x] Manual input/choice prompt countdown: visible 30-second timer, input default/first-choice fallback, and 0-second disable setting.
+- [x] Recognition-area picker supports draw, move, eight resize handles, clear and screen-bound clamping; pure-Java geometry tests added.
 - [x] v2.8.9 Android APK-only CI build passed. v2.9.0 and v2.9.1 APK builds, Java host checks and Android 15 x86_64 emulator install/launch smoke passed.
 
 ## Partially reproduced — further work required
@@ -46,6 +47,6 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [x] Upload v2.9.1 x86 debug APK to MyAndroid free file manager as `milaagentv291x86.apk` (19,667,336 bytes).
 - [x] GitHub Actions Android 15 emulator smoke test for v2.9.1: split APK installed, MainActivity resumed, process remained alive and no Mila fatal exception was recorded.
 - [ ] MyAndroid Android guest installed and launched the APK. Blocker: allocated `mobile=yes` VNC guest exposes its protocol but the active-connection endpoint returns HTTP 404; the Android canvas stays black.
-- [ ] Test on a real Android device or working emulator: accessibility, overlay, media projection, raw gesture path, wallpaper preview, screen color picker and app picker.
+- [ ] Test on a real Android device or working emulator: drag/move/resize recognition-area gestures, accessibility matching, MediaProjection, raw gesture path, wallpaper preview, screen color picker and app picker.
 
 Do not mark a partial or blocked row complete merely because the source compiles. Exact parity requires the missing backup fixtures or reproducible runtime observations listed above.
