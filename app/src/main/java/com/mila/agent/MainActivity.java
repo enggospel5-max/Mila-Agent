@@ -83,6 +83,8 @@ public class MainActivity extends Activity {
     private TextView triggerSummaryView;
     private Spinner matchModeSelect, operatorSelect, failureModeSelect, valueTypeSelect;
     private EditText viewId, description, matchIndex, successSkip, failSkip, jumpTarget, successTarget, failTarget, retryCount, retryDelay, randomOffset, tapInterval, threshold, timeoutMs, pointsCsv, fingersCsv, notificationTitle, timerSeconds;
+    private EditText choiceSourceVariable;
+    private CheckBox useVariableOptions;
     private String editingId;
     private JSONObject pendingRunTask;
     private int pendingImageIndex = -1;
@@ -760,6 +762,18 @@ public class MainActivity extends Activity {
                 "current_app", "current_app_name", "screen_package", "screen_class", "button_text", "clipboard", "date", "time", "weekday", "hour", "minute", "day", "month", "year", "now", "device_model", "android_version", "screen_width", "screen_height", "screen_density", "battery_percent", "timezone", "orientation", "is_charging", "battery_status", "battery_temperature", "battery_plugged", "wifi_enabled", "network_connected", "network_transport", "airplane_mode", "screen_interactive"
         }));
         variablesSection.addView(builtInVariableSelect);
+        Button editVariableBatch = smallButton("Edit multiple variable assignments", false);
+        variablesSection.addView(editVariableBatch);
+        editVariableBatch.setOnClickListener(v -> showVariableBatchEditor(variableValue, actionType, variableName));
+        Button editChoiceOptions = smallButton("Edit choice / random-list options", false);
+        variablesSection.addView(editChoiceOptions);
+        editChoiceOptions.setOnClickListener(v -> showChoiceOptionsEditor(variableValue, actionType));
+        useVariableOptions = new CheckBox(this);
+        useVariableOptions.setText("Read choice options from a named variable's options");
+        useVariableOptions.setTextColor(INK);
+        variablesSection.addView(useVariableOptions);
+        choiceSourceVariable = field(variablesSection, "Choice options source variable (optional)", "");
+        addText(variablesSection, "Use the batch editor for set_variables. Use the options editor for choice_dialog or random_from_list. The named options variable is separate from the output variable.", 11, MUTED, false, 0, 3, 0, 6);
 
         addText(countersSection, "Counter action tools", 14, INK, true, 0, 10, 0, 4);
         addText(countersSection, "Execution Counter counts each time its step is reached. Task Counter records automation starts (the default key is runs). Time Counter is a stopwatch. Each tool supports count/read/increment/decrement/add/subtract/set/reset/start/pause/resume/stop.", 12, MUTED, false, 0, 0, 0, 6);
@@ -1211,6 +1225,11 @@ public class MainActivity extends Activity {
 
     private void addDraftStep(boolean saveFailureScreenshot) {
         try {
+            if (useVariableOptions != null && useVariableOptions.isChecked()
+                    && (choiceSourceVariable == null || choiceSourceVariable.getText().toString().trim().isEmpty())) {
+                toast("Enter the variable that contains the choice options");
+                return;
+            }
             int selected = actionType.getSelectedItemPosition(); String type = ACTION_TYPES[selected];
             JSONObject step = new JSONObject().put("id", "step-" + System.currentTimeMillis()).put("type", type);
             step.put("x", number(x1, 540)).put("y", number(y1, 960)).put("x2", number(x2, 700)).put("y2", number(y2, 1200));
@@ -1225,6 +1244,8 @@ public class MainActivity extends Activity {
             step.put("duration_ms", clamp(number(duration, 500), 0, 600000)).put("min_ms", clamp(number(min, 300), 0, 600000));
             step.put("max_ms", Math.max(number(min, 300), clamp(number(max, 1200), 0, 600000))).put("count", clamp(number(count, 3), 1, 100));
             step.put("var_name", variableName.getText().toString().trim()).put("value", variableValue.getText().toString());
+            step.put("use_variable_options", useVariableOptions != null && useVariableOptions.isChecked());
+            step.put("choice_source_variable", choiceSourceVariable == null ? "" : choiceSourceVariable.getText().toString().trim());
             step.put("builtin_name", String.valueOf(builtInVariableSelect.getSelectedItem()));
             step.put("counter_key", counterKey.getText().toString().trim().isEmpty() ? "main" : counterKey.getText().toString().trim());
             step.put("counter_operation", String.valueOf(counterOperationSelect.getSelectedItem()));
@@ -1431,6 +1452,219 @@ public class MainActivity extends Activity {
         id = "draft-step-" + System.currentTimeMillis() + "-" + index;
         try { step.put("id", id); } catch (Exception ignored) { }
         return id;
+    }
+
+    private void showVariableBatchEditor(EditText targetValue, Spinner typeSpinner, EditText defaultName) {
+        if (targetValue == null) return;
+        JSONObject existing = null;
+        try { existing = new JSONObject(targetValue.getText().toString().trim()); }
+        catch (Exception ignored) { }
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(14), dp(8), dp(14), dp(8));
+        addText(content, "Create typed variables with one row per name. The saved rows feed the existing set_variables runner action.", 12, MUTED, false, 0, 0, 0, 8);
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        content.addView(rows);
+        java.util.ArrayList<EditText[]> rowValues = new java.util.ArrayList<>();
+        java.util.ArrayList<Spinner> rowTypes = new java.util.ArrayList<>();
+
+        if (existing != null && existing.length() > 0) {
+            java.util.Iterator<String> keys = existing.keys();
+            while (keys.hasNext()) {
+                String name = keys.next();
+                Object raw = existing.opt(name);
+                String kind = "string";
+                String value = "";
+                if (raw instanceof JSONObject) {
+                    JSONObject spec = (JSONObject) raw;
+                    kind = spec.optString("type", "string");
+                    Object rawValue = spec.opt("value");
+                    value = rawValue == null || rawValue == JSONObject.NULL ? "" : String.valueOf(rawValue);
+                } else if (raw instanceof Number) {
+                    kind = "number";
+                    value = String.valueOf(raw);
+                } else if (raw instanceof Boolean) {
+                    kind = "boolean";
+                    value = String.valueOf(raw);
+                } else {
+                    value = raw == null || raw == JSONObject.NULL ? "" : String.valueOf(raw);
+                }
+                addVariableBatchRow(rows, rowValues, rowTypes, name, value, kind);
+            }
+        }
+        if (rowValues.isEmpty()) {
+            addVariableBatchRow(rows, rowValues, rowTypes,
+                    defaultName == null ? "" : defaultName.getText().toString().trim(),
+                    targetValue.getText().toString(), "string");
+        }
+
+        Button add = smallButton("Add variable row", false);
+        content.addView(add);
+        add.setOnClickListener(v -> addVariableBatchRow(rows, rowValues, rowTypes, "", "", "string"));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.addView(content);
+        new AlertDialog.Builder(this).setTitle("Multiple variable assignments").setView(scroll)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save assignments", (dialog, which) -> {
+                    JSONObject output = new JSONObject();
+                    java.util.HashSet<String> names = new java.util.HashSet<>();
+                    try {
+                        for (int i = 0; i < rowValues.size(); i++) {
+                            EditText[] pair = rowValues.get(i);
+                            String name = pair[0].getText().toString().trim();
+                            String value = pair[1].getText().toString();
+                            if (name.isEmpty()) {
+                                if (value.trim().isEmpty()) continue;
+                                toast("Every non-empty row needs a variable name");
+                                return;
+                            }
+                            if (!names.add(name)) {
+                                toast("Variable names must be unique: " + name);
+                                return;
+                            }
+                            String kind = String.valueOf(rowTypes.get(i).getSelectedItem());
+                            output.put(name, new JSONObject().put("type", kind).put("value", value));
+                        }
+                        if (output.length() == 0) {
+                            toast("Add at least one variable assignment");
+                            return;
+                        }
+                        targetValue.setText(output.toString());
+                        selectActionTypeSpinner(typeSpinner, "set_variables");
+                        toast("Saved " + output.length() + " variable assignment(s)");
+                    } catch (Exception invalid) {
+                        toast("Could not create the variable assignment object");
+                    }
+                }).show();
+    }
+
+    private void addVariableBatchRow(LinearLayout rows, java.util.ArrayList<EditText[]> rowValues,
+                                     java.util.ArrayList<Spinner> rowTypes,
+                                     String name, String value, String type) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(8), dp(5), dp(8), dp(5));
+
+        LinearLayout fields = new LinearLayout(this);
+        fields.setOrientation(LinearLayout.HORIZONTAL);
+        EditText nameField = new EditText(this);
+        nameField.setSingleLine(true);
+        nameField.setTextSize(13);
+        nameField.setTextColor(INK);
+        nameField.setHint("Variable name");
+        nameField.setText(name);
+        EditText valueField = new EditText(this);
+        valueField.setSingleLine(true);
+        valueField.setTextSize(13);
+        valueField.setTextColor(INK);
+        valueField.setHint("Value");
+        valueField.setText(value);
+        fields.addView(nameField, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        fields.addView(valueField, new LinearLayout.LayoutParams(0, dp(48), 1.2f));
+        card.addView(fields);
+
+        LinearLayout controls = new LinearLayout(this);
+        controls.setOrientation(LinearLayout.HORIZONTAL);
+        Spinner typeSpinner = new Spinner(this);
+        String[] types = {"string", "number", "boolean"};
+        typeSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, types));
+        setSpinnerValue(typeSpinner, types, type);
+        controls.addView(typeSpinner, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        Button remove = smallButton("Remove row", false);
+        controls.addView(remove, new LinearLayout.LayoutParams(-2, dp(42)));
+        card.addView(controls);
+
+        EditText[] pair = new EditText[]{nameField, valueField};
+        rowValues.add(pair);
+        rowTypes.add(typeSpinner);
+        remove.setOnClickListener(v -> {
+            rows.removeView(card);
+            rowValues.remove(pair);
+            rowTypes.remove(typeSpinner);
+        });
+        rows.addView(card);
+    }
+
+    private void showChoiceOptionsEditor(EditText targetValue, Spinner typeSpinner) {
+        if (targetValue == null) return;
+        JSONArray existing = null;
+        try { existing = new JSONArray(targetValue.getText().toString().trim()); }
+        catch (Exception ignored) { }
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(14), dp(8), dp(14), dp(8));
+        addText(content, "Build the options list used by choice_dialog or random_from_list.", 12, MUTED, false, 0, 0, 0, 8);
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        content.addView(rows);
+        java.util.ArrayList<EditText> options = new java.util.ArrayList<>();
+        if (existing != null) {
+            for (int i = 0; i < existing.length(); i++) addChoiceOptionRow(rows, options, existing.optString(i, ""));
+        } else if (!targetValue.getText().toString().trim().isEmpty()) {
+            addChoiceOptionRow(rows, options, targetValue.getText().toString().trim());
+        }
+        if (options.isEmpty()) addChoiceOptionRow(rows, options, "");
+
+        Button add = smallButton("Add option", false);
+        content.addView(add);
+        add.setOnClickListener(v -> addChoiceOptionRow(rows, options, ""));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.addView(content);
+        new AlertDialog.Builder(this).setTitle("Choice and random-list options").setView(scroll)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save options", (dialog, which) -> {
+                    JSONArray output = new JSONArray();
+                    for (EditText option : options) {
+                        String value = option.getText().toString().trim();
+                        if (!value.isEmpty()) output.put(value);
+                    }
+                    if (output.length() == 0) {
+                        toast("Add at least one non-empty option");
+                        return;
+                    }
+                    targetValue.setText(output.toString());
+                    String selected = typeSpinner == null ? "" : String.valueOf(typeSpinner.getSelectedItem());
+                    if (!"choice_dialog".equals(selected) && !"random_from_list".equals(selected)) {
+                        selectActionTypeSpinner(typeSpinner, "choice_dialog");
+                    }
+                    toast("Saved " + output.length() + " choice option(s)");
+                }).show();
+    }
+
+    private void addChoiceOptionRow(LinearLayout rows, java.util.ArrayList<EditText> options, String value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        EditText option = new EditText(this);
+        option.setSingleLine(true);
+        option.setTextSize(13);
+        option.setTextColor(INK);
+        option.setHint("Choice option");
+        option.setText(value);
+        row.addView(option, new LinearLayout.LayoutParams(0, dp(46), 1f));
+        Button remove = smallButton("Remove", false);
+        row.addView(remove, new LinearLayout.LayoutParams(-2, dp(42)));
+        options.add(option);
+        remove.setOnClickListener(v -> {
+            rows.removeView(row);
+            options.remove(option);
+        });
+        rows.addView(row);
+    }
+
+    private void selectActionTypeSpinner(Spinner spinner, String type) {
+        if (spinner == null) return;
+        for (int i = 0; i < ACTION_TYPES.length; i++) {
+            if (ACTION_TYPES[i].equals(type)) {
+                spinner.setSelection(i);
+                return;
+            }
+        }
     }
 
     private void showBatchButtonRecognitionEditor() {
@@ -1897,6 +2131,16 @@ public class MainActivity extends Activity {
 
         EditText variableNameValue = field(variables, "Variable name / output", original.optString("var_name", "result"));
         EditText variableTextValue = field(variables, "Value / expression / text", original.optString("value", ""));
+        Button editBatchVariables = smallButton("Edit multiple variable assignments", false); variables.addView(editBatchVariables);
+        editBatchVariables.setOnClickListener(v -> showVariableBatchEditor(variableTextValue, typeSelect, variableNameValue));
+        Button editChoiceOptions = smallButton("Edit choice / random-list options", false); variables.addView(editChoiceOptions);
+        editChoiceOptions.setOnClickListener(v -> showChoiceOptionsEditor(variableTextValue, typeSelect));
+        CheckBox useVariableOptionsValue = new CheckBox(this);
+        useVariableOptionsValue.setText("Read choice options from a named variable's options");
+        useVariableOptionsValue.setTextColor(INK);
+        useVariableOptionsValue.setChecked(original.optBoolean("use_variable_options", false));
+        variables.addView(useVariableOptionsValue);
+        EditText choiceSourceVariableValue = field(variables, "Choice options source variable", original.optString("choice_source_variable", ""));
         EditText counterKeyValue = field(variables, "Counter key", original.optString("counter_key", "main"));
         EditText counterAmount = field(variables, "Counter amount", original.optString("counter_amount_expression", "1"));
         Spinner counterOperation = new Spinner(this); String[] counterOps = {"count", "read", "increment", "decrement", "add", "subtract", "set", "reset", "start", "pause", "resume", "stop"}; counterOperation.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, counterOps)); setSpinnerValue(counterOperation, counterOps, original.optString("counter_operation", "read")); variables.addView(counterOperation);
@@ -1964,7 +2208,14 @@ public class MainActivity extends Activity {
                     else changed.remove("recognition_region");
                     changed.put("recognition_repeat_count", clamp(number(repeatRecognition, 3), 1, 50));
                     changed.put("recognition_precision", String.valueOf(precision.getSelectedItem())).put("recognition_repeat_mode", String.valueOf(repeatMode.getSelectedItem()));
+                    if (useVariableOptionsValue.isChecked()
+                            && choiceSourceVariableValue.getText().toString().trim().isEmpty()) {
+                        toast("Enter the variable that contains the choice options");
+                        return;
+                    }
                     changed.put("var_name", variableNameValue.getText().toString().trim()).put("value", variableTextValue.getText().toString());
+                    changed.put("use_variable_options", useVariableOptionsValue.isChecked());
+                    changed.put("choice_source_variable", choiceSourceVariableValue.getText().toString().trim());
                     changed.put("counter_key", counterKeyValue.getText().toString().trim()).put("counter_amount_expression", counterAmount.getText().toString().trim());
                     changed.put("counter_operation", String.valueOf(counterOperation.getSelectedItem())).put("counter_scope", String.valueOf(counterScope.getSelectedItem())).put("counter_unit", String.valueOf(counterUnit.getSelectedItem()));
                     changed.put("value_type", String.valueOf(valueType.getSelectedItem())).put("on_fail", String.valueOf(failureMode.getSelectedItem()));
