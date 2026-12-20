@@ -41,6 +41,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 
 - [x] GitHub APK-only Android build completed successfully.
 - [x] MyAndroid free file-manager upload accepted the v2.8.9 x86 debug APK.
+- [ ] GitHub Actions Android 15 emulator smoke test (added to CI; next run will verify install, MainActivity launch and crash-free process).
 - [ ] MyAndroid Android guest installed and launched the APK. Blocker: allocated `mobile=yes` VNC guest has no active connection (HTTP 404), and its canvas remains black.
 - [ ] Test on a real Android device or working emulator: accessibility, overlay, media projection, raw gesture path, wallpaper preview and app picker.
 

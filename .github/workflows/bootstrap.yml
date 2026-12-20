@@ -78,6 +78,44 @@ jobs:
           done
           exit 1
 
+      - name: Enable KVM for Android Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install and launch the x86_64 APK on Android 15
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            APK="app/build/outputs/apk/debug/app-x86_64-debug.apk"
+            test -s "$APK"
+            adb wait-for-device
+            adb shell getprop sys.boot_completed | grep -q '^1$'
+            adb logcat -c
+            adb install -r "$APK"
+            adb shell am force-stop com.mila.agent
+            adb shell am start -W -n com.mila.agent/.MainActivity
+            sleep 8
+            PID="$(adb shell pidof com.mila.agent | tr -d '\r')"
+            test -n "$PID"
+            ACTIVITY="$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -n 1 || true)"
+            echo "Resumed activity: $ACTIVITY"
+            echo "$ACTIVITY" | grep -q 'com.mila.agent'
+            ANDROID_LOG="$(adb logcat -d -s AndroidRuntime:E)"
+            if printf '%s\n' "$ANDROID_LOG" | grep -A10 'FATAL EXCEPTION' | grep -q 'com.mila.agent'; then
+              printf '%s\n' "$ANDROID_LOG"
+              exit 1
+            fi
+            echo "Android emulator smoke test passed: package installed, MainActivity resumed, process $PID alive, no app fatal exception."
+
       - name: Verify APK-only outputs
         run: |
           set -euo pipefail

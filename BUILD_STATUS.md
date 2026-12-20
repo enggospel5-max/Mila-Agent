@@ -8,6 +8,7 @@
 - Java target: 17
 - Supported native ABIs: armeabi-v7a, arm64-v8a, x86, x86_64
 - GitHub Actions builds APKs only; AAB generation and upload are disabled.
+- Added a free public GitHub Actions Android 15 x86_64 emulator smoke test: install the generated split APK, launch MainActivity, verify the process/resumed activity and fail on an app fatal exception.
 - Local source validation: pass (108 action handlers, 33 XML resources); 13 core runner regression tests: pass.
 - Android XML resources: pass (33 parsed).
 - v2.8.7 CI compilation failed because targetPackage and targetClass were declared inside the editor method but referenced by the separate save method. v2.8.8 promotes them to activity fields and source validation rejects local shadowing.
@@ -42,6 +43,7 @@
 - Source validation: pass (108 unique action labels/types and handlers; 33 XML resources; wallpaper/icon-first/reference-matcher source guards).
 - Host regression tests: pass (13/13).
 - Android APK-only CI: pass, run `50646441125`, code commit `de2295a1634fe1700b8912e4cdf581dceab4ed31`.
+- New Android emulator smoke-test step: queued for the next workflow run; result not yet available.
 - MyAndroid x86 upload: pass. MyAndroid Android installation/runtime: blocked by remote guest's missing VNC active connection; no Android execution result is claimed.
 
 ## Verified v2.8.6 outputs
