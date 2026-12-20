@@ -1,3 +1,6 @@
+## v2.8.7
+- GitHub CI is restricted to APK-only outputs; signing files and App Bundle artifacts are excluded.
+
 # Changelog
 
 ## 2.8.7 — Button-detail picker and package/class matching

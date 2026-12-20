@@ -131,7 +131,7 @@ gradle assembleDebug --no-daemon
 
 Outputs include ABI-specific debug APKs (x86, x86_64, arm64-v8a, armeabi-v7a), a universal debug APK, release APK splits and app-release.aab.
 
-`.github/workflows/bootstrap.yml` validates the source and builds debug/release ABI splits plus the Play Store bundle on pushes to `mila-v2.8.0-integration` or a manual workflow dispatch, then uploads a 14-day Actions artifact.
+`.github/workflows/bootstrap.yml` validates the source and builds debug/release ABI splits plus the Play Store bundle on pushes to `mila-v2.8.0-integration` or a manual workflow dispatch, then uploads a 14-day Actions artifact containing APKs only. App Bundles and signing files are not generated or uploaded by this workflow.
 
 ## Reference backup audit and verification status
 

@@ -1,4 +1,4 @@
-name: Mila Agent Android release and split builds
+name: Mila Agent Android APK builds
 
 on:
   push:
@@ -18,7 +18,7 @@ jobs:
       - name: Read app version
         id: app_version
         run: |
-          version_name=$(sed -nE "s/^[[:space:]]*versionName[[:space:]]+'([^']+)'.*/\\1/p" app/build.gradle | head -n 1)
+          version_name=$(sed -nE "s/^[[:space:]]*versionName[[:space:]]+'([^']+)'.*/\1/p" app/build.gradle | head -n 1)
           if [ -z "$version_name" ]; then echo "Could not read app versionName" >&2; exit 1; fi
           echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
 
@@ -49,14 +49,14 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug/release APKs and Play Store bundle
+      - name: Build APKs only
         shell: bash
         run: |
           set -uo pipefail
           for attempt in 1 2 3 4; do
             log_file="$(mktemp)"
-            echo "Gradle build attempt ${attempt}/4"
-            if gradle --no-parallel --max-workers=2 assembleDebug assembleRelease bundleRelease --no-daemon >"$log_file" 2>&1; then
+            echo "Gradle APK-only build attempt ${attempt}/4"
+            if gradle --no-parallel --max-workers=2 assembleDebug assembleRelease --no-daemon >"$log_file" 2>&1; then
               status=0
             else
               status=$?
@@ -78,37 +78,26 @@ jobs:
           done
           exit 1
 
-      - name: Report actual APK and bundle contents/sizes
+      - name: Verify APK-only outputs
         run: |
           set -euo pipefail
           DEBUG_DIR=app/build/outputs/apk/debug
           RELEASE_DIR=app/build/outputs/apk/release
-          RELEASE_AAB=app/build/outputs/bundle/release/app-release.aab
-          test -s "$RELEASE_AAB"
           test -n "$(find "$DEBUG_DIR" -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$(find "$RELEASE_DIR" -maxdepth 1 -name '*.apk' -print -quit)"
-          echo "### Mila Agent v${{ steps.app_version.outputs.version_name }} release outputs" >> "$GITHUB_STEP_SUMMARY"
-          for apk in "$RELEASE_DIR"/*.apk; do
+          echo "### Mila Agent v${{ steps.app_version.outputs.version_name }} APK outputs only" >> "$GITHUB_STEP_SUMMARY"
+          for apk in "$RELEASE_DIR"/*.apk "$DEBUG_DIR"/*.apk; do
             [ -f "$apk" ] || continue
             abis=$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && NF > 2 {print $2}' | sort -u | paste -sd ',')
             echo "- $(basename "$apk"): $(stat -c '%s' "$apk") bytes; ABIs: ${abis:-no native libraries}" >> "$GITHUB_STEP_SUMMARY"
           done
-          echo "- app-release.aab: $(stat -c '%s' "$RELEASE_AAB") bytes" >> "$GITHUB_STEP_SUMMARY"
-          aab_abis=$(unzip -Z1 "$RELEASE_AAB" | awk -F/ '$1 == "base" && $2 == "lib" && NF > 3 {print $3}' | sort -u | paste -sd ',')
-          echo "- App Bundle ABIs: ${aab_abis:-not detected}" >> "$GITHUB_STEP_SUMMARY"
-          echo "### Debug outputs" >> "$GITHUB_STEP_SUMMARY"
-          for apk in "$DEBUG_DIR"/*.apk; do
-            [ -f "$apk" ] || continue
-            echo "- $(basename "$apk"): $(stat -c '%s' "$apk") bytes" >> "$GITHUB_STEP_SUMMARY"
-          done
 
-      - name: Upload universal/split APKs and Play Store bundle
+      - name: Upload APKs only
         uses: actions/upload-artifact@v4
         with:
-          name: mila-agent-v${{ steps.app_version.outputs.version_name }}-release-and-splits
+          name: mila-agent-v${{ steps.app_version.outputs.version_name }}-apks
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 14
