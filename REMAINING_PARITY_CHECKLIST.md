@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.10.1
+# AutoClicker+ parity checklist — Mila Agent v2.10.2
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 
@@ -19,6 +19,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [x] Manual input/choice prompt countdown: visible 30-second timer, input default/first-choice fallback, and 0-second disable setting.
 - [x] Recognition-area picker supports draw, move, eight resize handles, clear and screen-bound clamping; pure-Java geometry tests added.
 - [x] Separate button/text and image/color/OCR selected-action batch editors; imported OR-button criteria, result index and screen-region application are included.
+- [x] User-created typed multi-variable assignments and choice/random-list options have structured visual editors; named option source and output variable are distinct.
 - [x] v2.8.9 Android APK-only CI build passed. v2.9.0 and v2.9.1 APK builds, Java host checks and Android 15 x86_64 emulator install/launch smoke passed.
 
 ## Partially reproduced — further work required
@@ -33,6 +34,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 ## Blocked by missing reference schema or opaque behavior
 
 - [ ] `stopInfo` execution. The only supplied populated sample is `{"type":"count","count":1,"countDown":300}`. Its timing origin, count event, countdown units, reset behavior and action ordering are unknown. Required evidence: additional exported tasks with differing stopInfo values and/or observed source-app behavior.
+- [ ] Imported `setVariableBatchInfo` and `setVariableInfoChoiceDialogInfo` source payload mapping. The supplied CMmBK leaves both empty; Mila now has independent user-created visual editors using its existing schema, but source payload import awaits populated fixtures.
 - [ ] WeChat mini-program action. `miniProgramInfo` is empty in the supplied backup. Required evidence: a real populated export plus field-level meaning and expected navigation result.
 - [ ] WeChat notification/task coupling. AOT labels exist but the request schema, notification permission expectations, trigger lifecycle and account semantics are not established. Required evidence: populated export and observed workflow.
 - [ ] Twin/clone-app launch (`isLaunchTwinApp`, `appIndex`). The sample requests twin-app launch; standard package launch cannot safely select OEM clone profiles. Required evidence: supported OEM/API contract and test device behavior.
