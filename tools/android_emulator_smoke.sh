@@ -20,7 +20,7 @@ fi
 "$APKSIGNER" verify --verbose "$APK"
 
 adb wait-for-device
-BOOT_STATE="$(adb shell getprop sys.boot_completed | tr -d '\\r')"
+BOOT_STATE="$(adb shell getprop sys.boot_completed | tr -d '\r')"
 if [[ "$BOOT_STATE" != "1" ]]; then
   echo "Android emulator has not completed boot (sys.boot_completed=$BOOT_STATE)" >&2
   exit 1
