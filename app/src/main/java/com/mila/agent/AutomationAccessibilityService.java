@@ -183,7 +183,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private WindowManager.LayoutParams overlayParams;
     private FloatingClockOverlay floatingClockOverlay;
     private TextView overlayStatusText, overlayTimerText, overlayCountText, overlayPauseLabel, overlayRecordLabel, overlayMoveLabel;
-    private TextView overlayCurrentActionText, overlayProgressText;
+    private TextView overlayCurrentActionText, overlayProgressText, overlayStopCountdownText;
     private ImageView overlayPauseIcon, overlayRecordIcon, overlayMoveIcon, overlayCurrentActionIcon;
     private boolean overlayDragLocked;
     private GestureTrailView trailView;
@@ -3342,6 +3342,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         overlayCountText = shell.findViewById(R.id.floating_panel_count);
         overlayCurrentActionText = shell.findViewById(R.id.floating_panel_current_action);
         overlayProgressText = shell.findViewById(R.id.floating_panel_progress);
+        overlayStopCountdownText = shell.findViewById(R.id.floating_panel_stop_countdown);
         overlayCurrentActionIcon = shell.findViewById(R.id.floating_panel_current_icon);
         overlayStatusText.setTextColor(palette.panelInk);
         overlayTimerText.setTextColor(palette.panelInk);
@@ -3663,6 +3664,17 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     : (paused ? R.drawable.ic_mila_pause : R.drawable.ic_mila_play));
             overlayCurrentActionIcon.setContentDescription(recording ? "Recording" : (paused ? "Paused" : "Running"));
         }
+        if (overlayStopCountdownText != null) {
+            long remaining = maxRuntimeMs > 0L && taskStartedElapsedAtMs > 0L
+                    ? Math.max(0L, maxRuntimeMs - (SystemClock.elapsedRealtime() - taskStartedElapsedAtMs)) : 0L;
+            if (maxRuntimeMs > 0L && taskStartedElapsedAtMs > 0L && !stopped && !recording) {
+                long seconds = (remaining + 999L) / 1000L;
+                overlayStopCountdownText.setText(String.format(java.util.Locale.ROOT,
+                        "STOP %02d:%02d", seconds / 60L, seconds % 60L));
+                overlayStopCountdownText.setVisibility(TaskStore.showPerformance(this) ? View.VISIBLE : View.GONE);
+                overlayStopCountdownText.setContentDescription("Automatic task stop countdown, " + seconds + " seconds remaining");
+            } else overlayStopCountdownText.setVisibility(View.GONE);
+        }
     }
 
     private int overlayIconSize = 30, overlayItemSize = 42;
@@ -3672,7 +3684,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         if (overlay != null && windowManager != null) try { windowManager.removeView(overlay); } catch (Exception ignored) { }
         overlay = null; overlayExpanded = false;
         overlayStatusText = overlayTimerText = overlayCountText = overlayPauseLabel = overlayRecordLabel = overlayMoveLabel = null;
-        overlayCurrentActionText = overlayProgressText = null;
+        overlayCurrentActionText = overlayProgressText = overlayStopCountdownText = null;
         overlayPauseIcon = overlayRecordIcon = overlayMoveIcon = overlayCurrentActionIcon = null;
     }
 

@@ -545,7 +545,10 @@ public class MainActivity extends Activity {
             source.put("import_state", task.optString("reference_import_state", "review_required"));
         } catch (Exception ignored) { }
         TextView contents = new TextView(this);
-        contents.setText(source.toString(2));
+        String sourceText;
+        try { sourceText = source.toString(2); }
+        catch (org.json.JSONException ignored) { sourceText = source.toString(); }
+        contents.setText(sourceText);
         contents.setTextColor(INK);
         contents.setTextSize(11);
         contents.setTypeface(android.graphics.Typeface.MONOSPACE);

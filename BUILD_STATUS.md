@@ -15,7 +15,7 @@
 
 ## v2.8.6 additions
 
-- Expanded floating running state with active/next action, target label, executed/configured action progress, elapsed time and action count.
+- Expanded floating running state with active/next action, target label, executed/configured action progress, elapsed time, action count and a live STOP mm:ss display for Mila’s explicit maximum-runtime cap.
 - Raw-touch recording toolbar uses compact icon-only Undo, Pause/Resume and Stop controls with elapsed time and gesture count.
 - Main floating mini controller stays above the raw capture surface, so all floating controls remain reachable during recording.
 - Raw touch capture detaches while editable text input or Mila's own activities are in front, then restores when the external target app returns.

@@ -106,3 +106,5 @@ The CMmBK sample also contains button-recognition records whose criteria can be 
 - The imported CMmBK task card now displays the original `stopInfo` type, count and countdown fields with an explicit “preserved, not auto-executed” warning.
 - More → Review preserved AutoClicker source data shows the original source task, stopInfo, schedule, display settings, variables, folder task metadata and archive manifest.
 - Mila's separate, explicitly configured maximum runtime and action-attempt limits remain the executable stop controls. The sample `type=count / count=1 / countDown=300` values are not silently mapped to those controls because the reference's exact field semantics are not proven by the sample or compiled string resources.
+
+- A configured Mila maximum-runtime limit now appears as a live STOP mm:ss countdown in the expanded floating running panel. This is Mila’s own explicit runtime cap and is not an automatic interpretation of unknown imported stopInfo fields.

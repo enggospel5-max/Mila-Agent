@@ -96,6 +96,19 @@
             android:text="0/0"
             android:textSize="8sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/floating_panel_stop_countdown"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:layout_marginStart="6dp"
+            android:fontFamily="monospace"
+            android:text="STOP 00:00"
+            android:textColor="#FFFF9A8F"
+            android:textSize="8sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
     </LinearLayout>
 
     <HorizontalScrollView

@@ -1,7 +1,7 @@
 # Changelog
 
 ## 2.8.6 — Floating run, recording and clock panels
-- Expanded the running panel with a live current-action line and executed/configured action progress.
+- Expanded the running panel with a live current-action line, executed/configured action progress and remaining maximum-runtime stop countdown.
 - Performance status shows executed action count separately from task step position.
 - The raw-touch recording toolbar now uses compact icon-only Undo, Pause/Resume and Stop controls, with elapsed recording time and a captured-gesture counter.
 - Kept the main mini floating controller accessible above the raw-touch capture window; it can still expand to all floating controls while recording.
