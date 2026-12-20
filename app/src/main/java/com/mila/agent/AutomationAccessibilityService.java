@@ -2595,7 +2595,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return null;
         ArrayList<AccessibilityNodeInfo> nodes = new ArrayList<>();
-        nodes.add(root);
+        nodes.add(AccessibilityNodeInfo.obtain(root));
         AccessibilityNodeInfo selected = null;
         String activePackage = root.getPackageName() == null ? "" : root.getPackageName().toString();
         android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
@@ -2621,6 +2621,11 @@ public class AutomationAccessibilityService extends AccessibilityService {
 
         try {
             for (int criteriaIndex = 0; criteriaIndex < criteriaList.length() && selected == null; criteriaIndex++) {
+                if (criteriaIndex > 0) {
+                    for (AccessibilityNodeInfo previous : nodes) recycleNode(previous);
+                    nodes.clear();
+                    nodes.add(AccessibilityNodeInfo.obtain(root));
+                }
                 JSONObject criterion = criteriaList.optJSONObject(criteriaIndex);
                 if (criterion == null) continue;
                 String wantedPackage = TaskStore.expandVariables(this, criterion.optString("packageName", "")).trim();
@@ -2687,6 +2692,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
             selected = null;
         } finally {
             for (AccessibilityNodeInfo node : nodes) recycleNode(node);
+            recycleNode(root);
         }
         return selected;
     }
@@ -3344,10 +3350,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private void showOverlay() {
         if (windowManager == null || overlay != null) return;
         MilaTheme.Palette palette = MilaTheme.load(this);
-        TextView bubble = (TextView) android.view.LayoutInflater.from(this).inflate(R.layout.floating_panel_bubble, null);
-        bubble.setText(recording ? "●" : (paused ? "Ⅱ" : (!stopped ? "▶" : "M")));
-        bubble.setTextColor(0xffffffff); bubble.setTextSize(15); bubble.setGravity(Gravity.CENTER);
-        bubble.setContentDescription("Mila floating automation controls");
+        ImageView bubble = (ImageView) android.view.LayoutInflater.from(this).inflate(R.layout.floating_panel_bubble, null);
+        updateMiniBubble(bubble);
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         bg.setColor(palette.accent); bg.setCornerRadius(dp(14)); bubble.setBackground(bg); bubble.setElevation(10f);
         overlayParams = new WindowManager.LayoutParams(dp(40), dp(40), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -3377,10 +3381,12 @@ public class AutomationAccessibilityService extends AccessibilityService {
         handler.postDelayed(overlayStatusUpdater, 1000L);
     }
 
-    private void updateMiniBubble(TextView bubble) {
+    private void updateMiniBubble(ImageView bubble) {
         if (bubble == null) return;
-        String label = recording ? "●" : (paused ? "Ⅱ" : (!stopped ? "▶" : "M"));
-        bubble.setText(label);
+        int icon = recording ? R.drawable.ic_mila_record
+                : (paused ? R.drawable.ic_mila_pause : (!stopped ? R.drawable.ic_mila_play : R.drawable.ic_mila_home));
+        bubble.setImageResource(icon);
+        bubble.setColorFilter(0xffffffff);
         bubble.setContentDescription(recording ? "Mila recording · tap for controls" :
                 (paused ? "Mila paused · tap for controls" :
                         (!stopped ? "Mila automation running · tap for controls" : "Mila ready · tap for controls")));

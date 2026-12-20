@@ -122,7 +122,7 @@ public final class MilaTheme {
         TaskStore.performAutoBackup(context);
     }
     public static String panelSize(Context context) {
-        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PANEL_SIZE, "medium");
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PANEL_SIZE, "small");
     }
     public static void savePanelOrientation(Context context, String value) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(PANEL_ORIENTATION, value).apply();

@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "39" or version_name_match.group(1) != "2.8.8":
-    fail("Version metadata was not advanced to 2.8.8 / versionCode 39")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "40" or version_name_match.group(1) != "2.8.9":
+    fail("Version metadata was not advanced to 2.8.9 / versionCode 40")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -488,3 +488,31 @@ if not all(token in main_source for token in [
 ]):
     fail("Action editor does not expose and save selected package/class match criteria")
 print("PASS: reference button-detail confirmation, package/class matching and editable/password text protection")
+wallpaper_service = (ROOT / "app/src/main/java/com/mila/agent/MilaKeepAliveWallpaperService.java").read_text()
+wallpaper_manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
+wallpaper_ui = main_source
+wallpaper_xml = ROOT / "app/src/main/res/xml/mila_keepalive_wallpaper.xml"
+if "android.permission.BIND_WALLPAPER" not in wallpaper_manifest or "MilaKeepAliveWallpaperService" not in wallpaper_manifest:
+    fail("Keep-alive wallpaper service must be declared with Android's protected bind permission")
+if not wallpaper_xml.exists() or "WallpaperService" not in wallpaper_service or "ACTION_CHANGE_LIVE_WALLPAPER" not in wallpaper_ui:
+    fail("Keep-alive wallpaper must use Android's system preview flow")
+if "25L * 1024L * 1024L" not in wallpaper_ui or "BitmapFactory.decodeFile" not in wallpaper_service:
+    fail("Keep-alive wallpaper must bound imported image size and decode the stored image")
+if "Automation keep-alive wallpaper" not in wallpaper_ui:
+    fail("Keep-alive wallpaper must be exposed as an explicit optional setting")
+print("PASS: optional wallpaper keep-alive service, system preview confirmation, private image storage and bounded image import")
+panel_xml = (ROOT / "app/src/main/res/layout/floating_panel_action.xml").read_text()
+bubble_xml = (ROOT / "app/src/main/res/layout/floating_panel_bubble.xml").read_text()
+service_source = (ROOT / "app/src/main/java/com/mila/agent/AutomationAccessibilityService.java").read_text()
+if "CONFIG_PANEL_TEXT, false" not in (ROOT / "app/src/main/java/com/mila/agent/TaskStore.java").read_text() or 'getString(PANEL_SIZE, "small")' not in (ROOT / "app/src/main/java/com/mila/agent/MilaTheme.java").read_text():
+    fail("Floating controls should default to compact icon-first presentation")
+if "<ImageView" not in bubble_xml or "updateMiniBubble(ImageView bubble)" not in service_source or "layout_width=\"match_parent\"" not in panel_xml:
+    fail("Collapsed floating control and expanded actions should use icon-first layouts")
+print("PASS: compact icon-first floating panel and state-aware image bubble; optional action labels remain configurable")
+importer_source = (ROOT / "app/src/main/java/com/mila/agent/CmmbkImporter.java").read_text()
+matcher_service = service_source
+if 'step.put("random_offset", clampInt(source.optInt("randomOffset", 0), 0, 300))' not in importer_source:
+    fail("Reference tap randomOffset must map into Mila's bounded random tap offset")
+if "nodes.add(AccessibilityNodeInfo.obtain(root))" not in matcher_service or "for (AccessibilityNodeInfo previous : nodes) recycleNode(previous)" not in matcher_service:
+    fail("Each alternative reference button criterion must traverse a fresh accessibility-node list")
+print("PASS: reference tap random offsets and isolated multi-criterion button traversal")

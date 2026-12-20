@@ -1,4 +1,4 @@
-# Mila Agent 2.8.1 — reference parity audit
+# Mila Agent 2.8.9 — reference parity audit
 
 This audit compares Mila with the uploaded AutoClicker+ 1.5.0 split-APK reference. It separates source-evidenced behavior from features whose private schemas or runtime semantics are not recoverable from the supplied artifact.
 
@@ -16,7 +16,7 @@ This audit compares Mila with the uploaded AutoClicker+ 1.5.0 split-APK referenc
 ## Partial parity or not yet verified
 
 - Optional raw-touch recording adds a visible capture surface. It records taps, holds, swipes and multi-pointer paths (up to 10 pointers), removes the overlay, and replays the captured gesture through AccessibilityService before resuming capture. It pauses capture while an editable field is focused and stores a replacement-text prompt rather than typed/password contents. This is a cooperative capture-and-replay path, not a transparent OS-wide raw touch observer; precise per-sample velocity and reference Flutter UI parity remain partial.
-- The reference APK contains a wallpaper service and a wallpaper resource. The available evidence does not establish a user-facing wallpaper feature versus a keep-alive mechanism. Mila does not reproduce a wallpaper-based background-persistence workaround.
+- The reference APK contains a wallpaper service with keep-alive wording that warns the desktop wallpaper may be affected. Mila now has an optional static-image live wallpaper service; selection opens Android's system preview and does not replace the wallpaper unless the user confirms. This reproduces the explicit opt-in path, not the original service's hidden background-persistence semantics or OEM survival behavior.
 - The reference contains WeChat/mini-program labels and related dialogs, but the supplied sample backup does not contain a populated mini-program payload. No WeChat-specific action is guessed or fabricated.
 - The sample backup contains a `stopInfo` object with `type=count`, `count=1`, and `countDown=300`; the exact meaning and execution order are not established. Mila preserves this data instead of guessing.
 - The sample `buttonRecognize` records include package, class, prioritized text/description/ID matching, rectangle, match flags and click index. Mila now executes supported button-only criteria through its accessibility matcher, including display scaling and result-index selection. The `clickIndex=1` to first-result mapping is inferred from the supplied sample; `isFullRecognize`, variable-backed criteria, non-default search modes and mixed image/color alternatives remain preserved but are not claimed as equivalent.
@@ -53,7 +53,7 @@ The CMmBK sample also contains button-recognition records whose criteria can be 
 ### Still not fully reproduced
 
 - `MiniProgramInfo` and WeChat notification features are visible in the Flutter AOT strings, but the supplied sample has no populated mini-program payload or WeChat-notification request schema. The original APK text mentions an account/user name and a remote notification service, but this does not establish enough parameters or consent semantics for a faithful implementation.
-- The reference's wallpaper service includes a keep-alive description that says it may affect the desktop wallpaper. Mila does not silently replace a user's wallpaper as a background-persistence workaround.
+- The reference's wallpaper service includes a keep-alive description that says it may affect the desktop wallpaper. Mila now offers an explicit Android live-wallpaper preview; it never silently applies or replaces the user's wallpaper.
 - Source `StopInfo` contains `type=count`, `count=1`, and `countDown=300`, but its complete timing/counting semantics and event ordering remain unresolved. The record is preserved; Mila's independently defined runtime/action limits are not presented as equivalent.
 - The sample WeChat launch action requests retry and a twin-app option. Mila preserves these options and does not pretend a normal package launch selects a cloned-app profile.
 - `isFullRecognize`, variable-backed button criteria and non-default recognition search modes remain unresolved. The sample's five actual button-recognition records use default search mode and no variable-backed criteria.
@@ -127,3 +127,12 @@ The CMmBK sample also contains button-recognition records whose criteria can be 
 - New/edit action forms persist target_package and target_class separately from the broadcast/launch package field. findMatchingNode enforces these constraints when provided.
 - Input-field current values and password contents are suppressed from the detail sheet and saved picker result.
 - This is functional matching/review coverage, not a pixel-identical copy of the proprietary Flutter UI.
+
+
+## v2.8.9 additional parity work
+
+- The reference wallpaper resource is represented by an optional Android `WallpaperService`; image selection is private and Android's system preview owns final confirmation. No wallpaper is silently applied.
+- Floating controls default to the compact size and icon-first layout; state is shown by vector image icons. Text captions remain an accessibility option.
+- Imported CMmBK click records now carry their bounded `randomOffset` into Mila's tap action. The source sample does not independently specify the unit, so Mila uses its existing pixel-offset field and retains the original source JSON.
+- Button-recognition OR criteria now use a fresh accessibility-node traversal for each alternative, preventing prior result lists from contaminating subsequent criteria.
+- v2.8.9 remains pending Android APK CI and a verified MyAndroid installation/runtime. Source and host regression checks do not prove Android runtime behavior.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.8.9 — opt-in keep-alive wallpaper
+- Added the reference app's live-wallpaper keep-alive path as an optional Android wallpaper service.
+- Image selection is private to Mila and opens Android's system preview; the Home wallpaper changes only after explicit system confirmation.
+- Added an image size/type guard, atomic image replacement that preserves the previous valid selection on import failure, and a wallpaper-settings shortcut.
+- Reworked the floating controls to compact icon-first buttons, an image-based state bubble and hidden-by-default labels; labels remain optional in Settings.
+- Imported click actions now retain their bounded random tap offset. Multi-alternative button matching uses a fresh accessibility-node traversal for every criterion, preventing duplicated matches from prior criteria.
+
+
 ## 2.8.8 — node-detail save-scope correction
 - Fixed the target package and widget-class fields being declared as locals while the action-save method reads them from the activity scope.
 - Added source validation to prevent the same field-shadowing regression.

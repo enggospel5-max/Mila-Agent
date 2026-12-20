@@ -5,9 +5,11 @@ import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
+import android.content.ComponentName;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
 import android.graphics.Color;
+import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.projection.MediaProjectionManager;
@@ -16,6 +18,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.provider.Settings;
+import android.app.WallpaperManager;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ArrayAdapter;
@@ -33,6 +36,8 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -48,7 +53,7 @@ public class MainActivity extends Activity {
     private int PURPLE = Color.rgb(104, 96, 210);
     private int CARD = Color.WHITE;
     private MilaTheme.Palette palette;
-    private static final int REQ_CAPTURE = 7101, REQ_EXPORT = 7102, REQ_IMPORT = 7103, REQ_IMAGE = 7104, REQ_CMMBK_IMPORT = 7105;
+    private static final int REQ_CAPTURE = 7101, REQ_EXPORT = 7102, REQ_IMPORT = 7103, REQ_IMAGE = 7104, REQ_CMMBK_IMPORT = 7105, REQ_WALLPAPER_IMAGE = 7106;
     static final String ACTION_SHORTCUT = "com.mila.agent.RUN_SHORTCUT";
     static final String ACTION_OPEN_PANEL = "com.mila.agent.OPEN_PANEL";
     static final String ACTION_OPEN_SETTINGS = "com.mila.agent.OPEN_SETTINGS_FROM_FLOATING";
@@ -2517,6 +2522,20 @@ public class MainActivity extends Activity {
         android.widget.SeekBar pointSize = new android.widget.SeekBar(this); pointSize.setMax(19); pointSize.setProgress(TaskStore.pointSizeDp(this) - 1); displaySettings.addView(pointSize);
         Button saveDisplay = smallButton("Save gesture display settings", false); displaySettings.addView(saveDisplay);
         saveDisplay.setOnClickListener(v -> { TaskStore.setGestureTrailOpacity(this, trailOpacity.getProgress() + 10); TaskStore.setPointSizeDp(this, pointSize.getProgress() + 1); TaskStore.performAutoBackup(this); sendService(AutomationAccessibilityService.ACTION_REFRESH_OVERLAY, null); toast("Display settings saved"); });
+        LinearLayout wallpaper = card(c); addText(wallpaper, "Automation keep-alive wallpaper", 17, INK, true, 0, 0, 0, 6);
+        addText(wallpaper, "The reference app uses a live wallpaper to help keep its automation process available. This is optional and may replace your Home-screen wallpaper. Choose an image to open Android's own preview; your current wallpaper stays unchanged unless you confirm Set wallpaper there.", 12, MUTED, false, 0, 0, 0, 8);
+        File savedWallpaper = MilaKeepAliveWallpaperService.imageFile(this);
+        addText(wallpaper, "Selected image: " + (savedWallpaper != null && savedWallpaper.isFile() ? savedWallpaper.getName() : "none"), 11, MUTED, false, 0, 0, 0, 6);
+        Button chooseKeepAliveWallpaper = button("Choose image and preview wallpaper", false); wallpaper.addView(chooseKeepAliveWallpaper);
+        chooseKeepAliveWallpaper.setOnClickListener(v -> {
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+            startActivityForResult(pick, REQ_WALLPAPER_IMAGE);
+        });
+        Button openWallpaperSettings = smallButton("Open Android wallpaper settings", false); wallpaper.addView(openWallpaperSettings);
+        openWallpaperSettings.setOnClickListener(v -> {
+            try { startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)); }
+            catch (Exception unavailable) { try { startActivity(new Intent(Settings.ACTION_WALLPAPER_SETTINGS)); } catch (Exception ignored) { toast("Android wallpaper settings are unavailable on this device"); } }
+        });
         LinearLayout privacy = card(c); addText(privacy, "Private by default", 17, INK, true, 0, 0, 0, 8);
         addText(privacy, "Tasks, variables, templates and run history remain on this device. Mila does not request broad contacts, SMS, call-log, microphone or account access. The contact widget uses Android's system contact picker and stores only the contact you select. Internet access is used only by explicitly enabled online-recognition or HTTPS automation actions.", 13, MUTED, false, 0, 0, 0, 8);
         addText(privacy, "Screen recognition uses Android MediaProjection after your explicit approval. OCR, image and color matching are processed locally. Capturing stops when you end the session or Android revokes access.", 13, MUTED, false, 0, 0, 0, 0);
@@ -2640,6 +2659,46 @@ public class MainActivity extends Activity {
         } else if (requestCode == REQ_IMAGE && resultCode == RESULT_OK && data != null && data.getData() != null) {
             Uri uri = data.getData(); try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
             if (imageUri != null) imageUri.setText(uri.toString());
+        } else if (requestCode == REQ_WALLPAPER_IMAGE && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            prepareKeepAliveWallpaper(data.getData());
+        }
+    }
+
+    private void prepareKeepAliveWallpaper(Uri uri) {
+        if (uri == null) return;
+        Intent preview = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                        new ComponentName(this, MilaKeepAliveWallpaperService.class));
+        if (preview.resolveActivity(getPackageManager()) == null) {
+            toast("Android wallpaper preview is unavailable on this device");
+            return;
+        }
+        File directory = new File(getFilesDir(), "keepalive-wallpaper");
+        File image = new File(directory, "selected-image.bin");
+        File pendingImage = new File(directory, "selected-image.pending");
+        try {
+            if (!directory.exists() && !directory.mkdirs()) throw new java.io.IOException("Could not create private wallpaper storage");
+            long total = 0;
+            try (InputStream input = getContentResolver().openInputStream(uri); FileOutputStream output = new FileOutputStream(pendingImage)) {
+                if (input == null) throw new java.io.IOException("The selected image could not be opened");
+                byte[] buffer = new byte[16384]; int read;
+                while ((read = input.read(buffer)) != -1) {
+                    total += read;
+                    if (total > 25L * 1024L * 1024L) throw new java.io.IOException("Image exceeds the 25 MiB safety limit");
+                    output.write(buffer, 0, read);
+                }
+                output.flush();
+            }
+            BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(pendingImage.getAbsolutePath(), bounds);
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new java.io.IOException("Selected file is not a supported image");
+            android.system.Os.rename(pendingImage.getAbsolutePath(), image.getAbsolutePath());
+            getSharedPreferences(MilaKeepAliveWallpaperService.PREFS, MODE_PRIVATE).edit()
+                    .putString(MilaKeepAliveWallpaperService.IMAGE_PATH, image.getAbsolutePath()).apply();
+            startActivity(preview);
+        } catch (Exception failure) {
+            if (pendingImage.exists()) pendingImage.delete();
+            toast("Could not prepare the optional wallpaper: " + (failure.getMessage() == null ? "unsupported image" : failure.getMessage()));
         }
     }
 

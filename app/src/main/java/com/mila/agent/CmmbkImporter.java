@@ -422,6 +422,8 @@ final class CmmbkImporter {
                             || (source.has("clickOffsetInfo") && !source.isNull("clickOffsetInfo")))
                         return unsupported(source, "Click uses long/double/random/offset behavior not covered by Mila's verified tap mapping");
                     step.put("type", "tap");
+                    if (source.has("randomOffset") && !source.isNull("randomOffset"))
+                        step.put("random_offset", clampInt(source.optInt("randomOffset", 0), 0, 300));
                     if (source.has("xp")) step.put("x_ratio", clampRatio(source.optDouble("xp", 0.5)));
                     if (source.has("yp")) step.put("y_ratio", clampRatio(source.optDouble("yp", 0.5)));
                     step.put("reference_coordinate_space", "normalized_to_source_screen");

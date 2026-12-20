@@ -90,7 +90,7 @@ final class TaskStore {
     static void setPointSizeDp(Context c, int value) { prefs(c).edit().putInt(CONFIG_POINT_SIZE, clampConfig(value, 1, 20)).apply(); }
     static int gestureTrailOpacity(Context c) { return clampConfig(prefs(c).getInt(CONFIG_TRAIL_OPACITY, 90), 10, 100); }
     static void setGestureTrailOpacity(Context c, int value) { prefs(c).edit().putInt(CONFIG_TRAIL_OPACITY, clampConfig(value, 10, 100)).apply(); }
-    static boolean showPanelText(Context c) { return prefs(c).getBoolean(CONFIG_PANEL_TEXT, true); }
+    static boolean showPanelText(Context c) { return prefs(c).getBoolean(CONFIG_PANEL_TEXT, false); }
     static void setShowPanelText(Context c, boolean v) { prefs(c).edit().putBoolean(CONFIG_PANEL_TEXT, v).apply(); performAutoBackup(c); }
     static boolean showDuration(Context c) { return prefs(c).getBoolean(CONFIG_SHOW_DURATION, true); }
     static void setShowDuration(Context c, boolean v) { prefs(c).edit().putBoolean(CONFIG_SHOW_DURATION, v).apply(); performAutoBackup(c); }
@@ -1252,7 +1252,7 @@ final class TaskStore {
             e.putInt(CONFIG_RANDOM_OFFSET, clampConfig(appSettings.optInt("default_random_offset_px", 0), 0, 300));
             e.putInt(CONFIG_POINT_SIZE, clampConfig(appSettings.optInt("point_size_dp", 4), 1, 20));
             e.putInt(CONFIG_TRAIL_OPACITY, clampConfig(appSettings.optInt("gesture_trail_opacity", 90), 10, 100));
-            e.putBoolean(CONFIG_PANEL_TEXT, appSettings.optBoolean("show_panel_text", true));
+            e.putBoolean(CONFIG_PANEL_TEXT, appSettings.optBoolean("show_panel_text", false));
             e.putBoolean(CONFIG_SHOW_DURATION, appSettings.optBoolean("show_duration", true));
             e.putBoolean(CONFIG_SHOW_REPEAT, appSettings.optBoolean("show_repeat", true));
             e.putBoolean(CONFIG_SHOW_PREVIEW, appSettings.optBoolean("show_preview", true));

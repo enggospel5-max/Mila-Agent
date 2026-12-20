@@ -74,6 +74,17 @@
             android:foregroundServiceType="mediaProjection" />
 
         <service
+            android:name=".MilaKeepAliveWallpaperService"
+            android:label="Mila automation keep-alive wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/mila_keepalive_wallpaper" />
+        </service>
+
+        <service
             android:name=".NotificationTriggerService"
             android:label="Mila notification triggers"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"

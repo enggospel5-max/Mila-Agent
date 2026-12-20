@@ -1,18 +1,19 @@
-# Mila Agent 2.8.8 build status — APK-only CI
+# Mila Agent 2.8.9 build status — APK-only CI
 
-- Current source version: v2.8.8 (versionCode 39)
-- Parent source version: v2.8.7 (versionCode 38)
+- Current source version: v2.8.9 (versionCode 40)
+- Parent source version: v2.8.8 (versionCode 39)
 - Android package: com.mila.agent
 - Minimum Android: API 24
 - Compile SDK: 35
 - Java target: 17
 - Supported native ABIs: armeabi-v7a, arm64-v8a, x86, x86_64
-- v2.8.7 GitHub Actions build: APK-only; AAB generation and upload are disabled.
-- Local source validation: pass (108 action handlers, 32 XML resources); 13 core runner regression tests: pass.
-- Android XML resources: pass (32 parsed).
+- GitHub Actions builds APKs only; AAB generation and upload are disabled.
+- Local source validation: pass (108 action handlers, 33 XML resources); 13 core runner regression tests: pass.
+- Android XML resources: pass (33 parsed).
 - v2.8.7 CI compilation failed because targetPackage and targetClass were declared inside the editor method but referenced by the separate save method. v2.8.8 promotes them to activity fields and source validation rejects local shadowing.
-- v2.8.8 Android Gradle compilation and APK sizes: pending GitHub Actions.
-- MyAndroid.org Android AVD installation/runtime: partial; v2.8.6 x86 package was downloaded in the Android guest and the installer rejected it as incompatible. The x86_64 split is uploaded to the same guest workspace but not yet installed.
+- v2.8.8 build passed. v2.8.9 adds an opt-in live wallpaper service, compact icon-first floating controls, reference tap-offset mapping, and an OR-criterion traversal fix; APK-only CI validation is pending.
+- No AAB or signing key is built, uploaded or published by this workflow.
+- MyAndroid.org Android installation/runtime for current source: not yet verified; see the historical attempt details below.
 
 ## v2.8.6 additions
 
@@ -24,13 +25,20 @@
 - Per-pointer sample compaction preserves the first and most recent endpoint when the 180-sample cap is reached.
 - Imported CMmBK tasks display original stopInfo values and expose a preserved-source-data viewer; ambiguous countdown semantics remain review-only, while Mila runtime/action caps stay explicitly configured.
 
-## MyAndroid.org testing plan
+## Historical MyAndroid.org test attempts (v2.8.6)
 
 - MyAndroid states Android AVD testing is free, no account is required, and the file manager supports APK upload; its FAQ says uploaded app builds must include x86.
 - The free Android AVD route is separate from the file-manager Run_APK action, which opens the Wine/Windows runner. The Android guest was reached and the file manager was opened inside its Chrome browser.
 - v2.8.6 x86 debug APK (19,648,584 bytes) was uploaded to the guest workspace, downloaded inside Android and passed to the package installer; Android reported that the app was not compatible with the device. This is a failed install, not a successful runtime test.
 - v2.8.6 x86_64 debug APK (19,713,667 bytes) is uploaded to the same guest workspace; downloading/installing that variant remains unverified.
 - Android API level and ABI of the guest still need confirmation. Mila's minSdk is 24 (Android 7.0), so an Android 5/6 AVD would reject it regardless of ABI.
+- The current MyAndroid manager path still requires a new install/run verification; the `Run_APK` launcher redirects to a Wine/Windows session and the `mobile=yes` route remains stuck on a black LOADING page. This is not counted as a successful v2.8.8/v2.8.9 Android runtime test.
+
+## v2.8.9 current validation status
+
+- Source validation: pass (108 unique action labels/types and handlers; 33 XML resources; wallpaper/icon-first/reference-matcher source guards).
+- Android APK-only CI: pending for v2.8.9.
+- MyAndroid Android installation/runtime: not verified; do not treat upload/file-manager visibility as a successful test.
 
 ## Verified v2.8.6 outputs
 
