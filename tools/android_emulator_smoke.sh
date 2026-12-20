@@ -12,11 +12,19 @@ if [[ ! -s "$APK" ]]; then
   echo "Missing preview APK for ABI $ABI: $APK" >&2
   exit 1
 fi
-"$AAPT" dump badging "$APK" | grep -q "sdkVersion:'24'"
+BADGING="$("$AAPT" dump badging "$APK")"
+if ! grep -Fq "sdkVersion:'24'" <<<"$BADGING"; then
+  echo "Preview APK does not declare minSdk 24" >&2
+  exit 1
+fi
 "$APKSIGNER" verify --verbose "$APK"
 
 adb wait-for-device
-adb shell getprop sys.boot_completed | grep -q 1
+BOOT_STATE="$(adb shell getprop sys.boot_completed | tr -d '\\r')"
+if [[ "$BOOT_STATE" != "1" ]]; then
+  echo "Android emulator has not completed boot (sys.boot_completed=$BOOT_STATE)" >&2
+  exit 1
+fi
 adb logcat -c
 echo "Installing $APK"
 adb install -r "$APK"
