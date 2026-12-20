@@ -110,3 +110,10 @@ GitHub Actions run: 50639016459 (success), commit 499dbe5b4053672ec43a99e1fe6ab9
 - Named choice option arrays now use a separate choice_source_variable field; var_name remains the output destination.
 - Source validator checks both editors and the service lookup path. The Actions run must pass source validation, Java host tests, APK build and Android 15 emulator smoke.
 - APK-only workflow remains unchanged. No AAB or signing key is produced or exposed.
+
+
+## v2.10.2 choice-option source correction
+
+- Named choice options now read a dedicated variable options array when available, or parse a JSON string array from that variable's value.
+- This lets user-created set_variable / set_variables actions define an option-list variable without depending on a source-only CMmBK schema.
+- The final source correction is included in the latest branch head; the most recent Actions run is still building the preceding v2.10.2 commit. A follow-up Actions run validates the corrected head.
