@@ -196,8 +196,8 @@ if not all(token in main_source for token in ["selectedStepIds", "Select all act
 if "java.util.Map;" not in store_source:
     fail("CMmBK persistence map dependency is missing")
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
-if "versionCode 34" not in gradle_source or "versionName '2.8.3'" not in gradle_source:
-    fail("Version metadata was not advanced to 2.8.3")
+if "versionCode 35" not in gradle_source or "versionName '2.8.4'" not in gradle_source:
+    fail("Version metadata was not advanced to 2.8.4")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -234,8 +234,8 @@ for failure_text in ["Android cancelled the tap gesture", "Android rejected the 
         fail("Gesture dispatch result is not treated as failure: " + failure_text)
 if not all(token in service_source for token in ["Recognition worker is unavailable", "Remote recognition worker is unavailable", "HTTPS request worker is unavailable"]):
     fail("Asynchronous runner worker rejection is not converted into an action failure")
-if not all(token in service_source for token in ["Multi-tap has no valid touch points", "Multi-finger swipe has no valid finger paths", "clampScreenCoordinate(finger.optInt"]):
-    fail("Multi-touch actions do not validate and clamp their touch paths")
+if not all(token in service_source for token in ["Multi-tap has no valid touch points", "Multi-finger swipe has no valid touch paths", "buildMultiSwipeGesture", "screen_width_px", "StrokeDescription(path, down, duration)"]):
+    fail("Multi-touch actions do not validate, scale and dispatch their recorded touch paths")
 print("PASS: isolated execution queue, per-action retries, accessibility node cleanup, and truthful gesture/worker failures")
 
 # v2.4.1 runner lifecycle regression guards: single advance queue, in-flight action
@@ -386,3 +386,29 @@ if not all(token in theme_source for token in ["panel_x_dp", "panel_y_dp", "pane
 if not all(token in main_source for token in ["openFloatingButtonPicker", "openFloatingImageRecognition"]):
     fail("Floating recognition shortcuts do not connect to the existing editor and capture flows")
 print("PASS: reference-backed floating toolbar shortcuts, app picker, movable/lockable panel and backupable position")
+
+
+# v2.8.4 raw-touch recorder: bounded multi-pointer capture, transparent pause/focus
+# pass-through, accessibility replay, and retained gesture-path editor data.
+raw_touch_tokens = [
+    "class RawTouchCaptureOverlay",
+    "MotionEvent.ACTION_POINTER_DOWN",
+    "MotionEvent.ACTION_POINTER_UP",
+    "MAX_POINTERS = 10",
+    "MAX_POINTS_PER_POINTER = 180",
+    "setCaptureEnabled(boolean enabled)",
+    "onGestureCaptured(JSONObject gesture)",
+]
+raw_touch_source = (ROOT / "app/src/main/java/com/mila/agent/RawTouchCaptureOverlay.java").read_text(encoding="utf-8")
+if not all(token in raw_touch_source for token in raw_touch_tokens):
+    fail("Raw-touch recorder is missing multi-pointer capture or safe input pass-through")
+if not all(token in service_source for token in [
+    "replayCapturedTouchGesture", "buildMultiSwipeGesture", "rawRecordingHasEditableFocus",
+    "refreshRawTouchCaptureAvailability", "raw_touch_recording",
+]):
+    fail("Raw-touch recording is not connected to safe accessibility replay and recording lifecycle")
+if not all(token in store_source for token in ["rawTouchRecordingEnabled", "raw_touch_recording_enabled"]):
+    fail("Raw-touch recording preference is not persisted in application settings backup")
+if "originalFingersCsv" not in main_source or "linePoints(canvas" not in main_source:
+    fail("Recorded gesture paths are not retained and previewed without flattening")
+print("PASS: raw multi-pointer touch recorder, replay, pause/text-focus pass-through, undo, and path-preserving editor preview")

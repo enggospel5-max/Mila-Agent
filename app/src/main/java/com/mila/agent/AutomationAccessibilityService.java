@@ -134,6 +134,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private boolean stopped = true;
     private boolean paused;
     private boolean recording;
+    private boolean rawTouchRecording;
+    private boolean rawRecordingPaused;
+    private boolean rawRecordingHasEditableFocus;
+    private RawTouchCaptureOverlay rawTouchOverlay;
     private boolean selectingNodeMode;
     private boolean selectingInputOnly;
     private Runnable nodePickTimeout;
@@ -273,6 +277,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
             try { launchableApp = !pkg.isEmpty() && getPackageManager().getLaunchIntentForPackage(pkg) != null; }
             catch (Exception ignored) { }
             if (launchableApp || pkg.equals(getPackageName())) {
+                if (rawTouchRecording && launchableApp && !pkg.equals(getPackageName())) {
+                    rawRecordingHasEditableFocus = false;
+                    refreshRawTouchCaptureAvailability();
+                }
                 CharSequence cls = event.getClassName();
                 lastForegroundPackage = pkg;
                 lastForegroundClass = cls == null ? "" : cls.toString();
@@ -299,6 +307,24 @@ public class AutomationAccessibilityService extends AccessibilityService {
         try {
             if (type == AccessibilityEvent.TYPE_VIEW_FOCUSED && source.isEditable()) {
                 if (!nodeKey.equals(lastRecordedInputKey)) { lastRecordedInputKey = nodeKey; inputRecordedForFocus = false; }
+                if (rawTouchRecording) { rawRecordingHasEditableFocus = true; refreshRawTouchCaptureAvailability(); }
+                return;
+            }
+            if (rawTouchRecording && (type == AccessibilityEvent.TYPE_VIEW_CLICKED
+                    || type == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
+                    || type == AccessibilityEvent.TYPE_VIEW_SCROLLED)) {
+                if (type == AccessibilityEvent.TYPE_VIEW_CLICKED && !source.isEditable()) {
+                    boolean wasTyping = rawRecordingHasEditableFocus;
+                    rawRecordingHasEditableFocus = false;
+                    refreshRawTouchCaptureAvailability();
+                    if (wasTyping && hasBounds && !source.isPassword()) {
+                        String label = nodeLabel(source);
+                        recordedSteps.put(new JSONObject().put("type", label.isEmpty() ? "tap" : "tap_button")
+                                .put("x", bounds.centerX()).put("y", bounds.centerY())
+                                .put("target", label).put("view_id", safeViewId(source)).put("delay_ms", 180)
+                                .put("record_fallback", true).put("source_package", lastForegroundPackage));
+                    }
+                }
                 return;
             }
             if (type == AccessibilityEvent.TYPE_VIEW_CLICKED && hasBounds && !source.isPassword()) {
@@ -327,6 +353,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
                 recordedSteps.put(swipe);
             } else if (type == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED && source.isEditable()) {
                 // Never save typed text or password contents into a recording. Prompt for replacement text on replay.
+                if (rawTouchRecording) { rawRecordingHasEditableFocus = true; refreshRawTouchCaptureAvailability(); }
                 if (source.isPassword()) return;
                 if (!nodeKey.equals(lastRecordedInputKey)) { lastRecordedInputKey = nodeKey; inputRecordedForFocus = false; }
                 if (!inputRecordedForFocus) {
@@ -428,13 +455,18 @@ public class AutomationAccessibilityService extends AccessibilityService {
         }
     }
 
-    @Override public void onInterrupt() { stopTask("Interrupted by Android", "interrupted"); }
+    @Override public void onInterrupt() {
+        if (recording) stopRecording();
+        if (rawTouchOverlay != null) { rawTouchOverlay.dismiss(); rawTouchOverlay = null; }
+        stopTask("Interrupted by Android", "interrupted");
+    }
 
     private boolean isCurrentRun(long generation) {
         return !stopped && generation == runGeneration;
     }
 
     private void startTask(JSONObject task) {
+        if (recording) stopRecording();
         android.app.KeyguardManager keyguard = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
         if (keyguard != null && keyguard.isKeyguardLocked()) { TaskStore.addHistory(this, "Automation skipped because the device is locked", task == null ? "" : task.optString("id"), "skipped"); return; }
         if (task != null && !task.optBoolean("enabled", true)) { toast("This automation is disabled"); return; }
@@ -2328,25 +2360,11 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     clamp(step.optInt("duration_ms", 400), 100, 60000), afterDelay, step);
             return;
         }
-        GestureDescription.Builder builder = new GestureDescription.Builder();
-        int strokeCount = 0;
-        for (int i = 0; i < Math.min(10, fingers.length()); i++) {
-            JSONObject finger = fingers.optJSONObject(i);
-            if (finger == null) continue;
-            int sx = clampScreenCoordinate(finger.optInt("x", 0), true);
-            int sy = clampScreenCoordinate(finger.optInt("y", 0), false);
-            int ex = clampScreenCoordinate(finger.optInt("x2", 0), true);
-            int ey = clampScreenCoordinate(finger.optInt("y2", 0), false);
-            showGestureTrail(sx, sy, ex, ey, strokeCount == 0);
-            Path path = new Path(); path.moveTo(sx, sy); path.lineTo(ex, ey);
-            builder.addStroke(new GestureDescription.StrokeDescription(path, 0,
-                    clamp(finger.optInt("duration_ms", step.optInt("duration_ms", 400)), 100, 60000)));
-            strokeCount++;
-        }
-        if (strokeCount == 0) { afterCondition(step, false, afterDelay, "Multi-finger swipe has no valid finger paths"); return; }
+        GestureDescription gesture = buildMultiSwipeGesture(step);
+        if (gesture == null) { afterCondition(step, false, afterDelay, "Multi-finger swipe has no valid touch paths"); return; }
         final long generation = runGeneration;
         try {
-            boolean accepted = dispatchGesture(builder.build(), new GestureResultCallback() {
+            boolean accepted = dispatchGesture(gesture, new GestureResultCallback() {
                 @Override public void onCompleted(GestureDescription g) { if (isCurrentRun(generation)) completeStep(step, afterDelay); }
                 @Override public void onCancelled(GestureDescription g) { if (isCurrentRun(generation)) afterCondition(step, false, afterDelay, "Android cancelled the multi-finger swipe"); }
             }, executionHandler);
@@ -2834,6 +2852,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private void startRecording() {
         if (!TaskStore.recordActionsEnabled(this)) { toast("Action recording is disabled in Settings"); return; }
         recording = true; recordingStartedElapsedAtMs = SystemClock.elapsedRealtime(); recordedSteps = new JSONArray();
+        rawTouchRecording = TaskStore.rawTouchRecordingEnabled(this);
+        rawRecordingPaused = false; rawRecordingHasEditableFocus = false;
         recordedInputCounter = 0; lastRecordedInputKey = ""; lastRecordedPackage = ""; inputRecordedForFocus = false;
         String currentPackage = lastForegroundPackage;
         try {
@@ -2843,23 +2863,159 @@ public class AutomationAccessibilityService extends AccessibilityService {
             }
         } catch (Exception ignored) { }
         TaskStore.addHistory(this, "Recording started", runningId, "recording");
-        if (overlay == null) showOverlay();
-        toast("Recording accessible clicks, long presses, scrolls and safe text prompts · no password values");
+        if (rawTouchRecording) {
+            removeOverlay();
+            showRawTouchCaptureOverlay();
+            toast("Touch recording is active · gestures are replayed into the app · typed and password values are not stored");
+        } else {
+            if (overlay == null) showOverlay();
+            toast("Recording accessible clicks, long presses, scrolls and safe text prompts · no password values");
+        }
     }
 
     private void stopRecording() {
         if (!recording) return;
+        boolean usedRawTouchRecording = rawTouchRecording;
         recording = false; recordingStartedElapsedAtMs = 0L;
+        rawTouchRecording = false; rawRecordingPaused = false; rawRecordingHasEditableFocus = false;
+        if (rawTouchOverlay != null) { rawTouchOverlay.dismiss(); rawTouchOverlay = null; }
         try {
             if (recordedSteps.length() > 0) {
                 JSONObject task = new JSONObject(); task.put("id", "recorded-" + System.currentTimeMillis());
                 task.put("name", "Recorded automation"); task.put("repeat", 1); task.put("steps", recordedSteps);
-                task.put("recording_mode", "accessibility_events");
+                task.put("recording_mode", usedRawTouchRecording ? "raw_touch_and_accessibility_events" : "accessibility_events");
                 task.put("created_at", System.currentTimeMillis()); task.put("updated_at", System.currentTimeMillis());
                 TaskStore.saveTask(this, task); TaskStore.addHistory(this, "Recording saved · " + recordedSteps.length() + " actions", task.optString("id"), "success");
                 toast("Saved " + recordedSteps.length() + " recorded actions");
             } else toast("No accessible actions were captured");
         } catch (Exception ignored) { toast("Could not save recording"); }
+        if (overlay == null && windowManager != null) showOverlay();
+    }
+
+    private void showRawTouchCaptureOverlay() {
+        if (!recording || !rawTouchRecording || windowManager == null) return;
+        if (rawTouchOverlay != null) rawTouchOverlay.dismiss();
+        rawTouchOverlay = new RawTouchCaptureOverlay(this, windowManager, new RawTouchCaptureOverlay.Listener() {
+            @Override public void onGestureCaptured(JSONObject gesture) { replayCapturedTouchGesture(gesture); }
+            @Override public void onUndo() { undoLastRecordedTouchGesture(); }
+            @Override public void onPauseChanged(boolean pause) {
+                rawRecordingPaused = pause;
+                refreshRawTouchCaptureAvailability();
+            }
+            @Override public void onStop() { stopRecording(); }
+        });
+        rawTouchOverlay.show();
+        rawTouchOverlay.setGestureCount(countRecordedTouchGestures());
+        refreshRawTouchCaptureAvailability();
+    }
+
+    private int countRecordedTouchGestures() {
+        int count = 0;
+        for (int i = 0; i < recordedSteps.length(); i++) {
+            JSONObject step = recordedSteps.optJSONObject(i);
+            if (step != null && step.optBoolean("raw_touch_recording", false)) count++;
+        }
+        return count;
+    }
+
+    private void refreshRawTouchCaptureAvailability() {
+        if (rawTouchOverlay != null) rawTouchOverlay.setCaptureEnabled(!rawRecordingPaused && !rawRecordingHasEditableFocus);
+    }
+
+    private void undoLastRecordedTouchGesture() {
+        for (int i = recordedSteps.length() - 1; i >= 0; i--) {
+            JSONObject step = recordedSteps.optJSONObject(i);
+            if (step != null && step.optBoolean("raw_touch_recording", false)) {
+                recordedSteps.remove(i);
+                if (rawTouchOverlay != null) rawTouchOverlay.setGestureCount(countRecordedTouchGestures());
+                toast("Removed the last recorded touch gesture");
+                return;
+            }
+        }
+        toast("There is no recorded touch gesture to undo");
+    }
+
+    private void replayCapturedTouchGesture(JSONObject step) {
+        if (!recording || step == null) return;
+        try { step.put("source_package", lastForegroundPackage == null ? "" : lastForegroundPackage); }
+        catch (Exception ignored) { }
+        GestureDescription gesture = buildMultiSwipeGesture(step);
+        if (gesture == null) { toast("Could not replay that touch gesture · repeat it"); showRawTouchCaptureOverlay(); return; }
+        if (rawTouchOverlay != null) { rawTouchOverlay.dismiss(); rawTouchOverlay = null; }
+        final boolean[] finished = {false};
+        GestureResultCallback callback = new GestureResultCallback() {
+            private void finish(boolean success) {
+                if (finished[0]) return;
+                finished[0] = true;
+                if (!recording) return;
+                if (success) {
+                    recordedSteps.put(step);
+                    lastRecordedPackage = step.optString("source_package", lastRecordedPackage);
+                } else toast("Android did not accept the recorded gesture · repeat it");
+                showRawTouchCaptureOverlay();
+            }
+            @Override public void onCompleted(GestureDescription description) { finish(true); }
+            @Override public void onCancelled(GestureDescription description) { finish(false); }
+        };
+        try {
+            if (!dispatchGesture(gesture, callback, handler)) {
+                if (recording) { toast("Android rejected the recorded gesture · repeat it"); showRawTouchCaptureOverlay(); }
+            }
+        } catch (Exception rejected) {
+            if (recording) { toast("Could not replay the recorded gesture · repeat it"); showRawTouchCaptureOverlay(); }
+        }
+    }
+
+    private GestureDescription buildMultiSwipeGesture(JSONObject step) {
+        JSONArray fingers = step == null ? null : step.optJSONArray("fingers");
+        if (fingers == null || fingers.length() == 0) return null;
+        android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
+        try { windowManager.getDefaultDisplay().getRealMetrics(metrics); } catch (Exception ignored) { }
+        int targetWidth = Math.max(1, metrics.widthPixels);
+        int targetHeight = Math.max(1, metrics.heightPixels);
+        // Older editor-created multi-swipe actions store absolute current-screen coordinates.
+        // Raw recordings carry their original dimensions so they can be scaled to another device.
+        int sourceWidth = Math.max(1, step.optInt("screen_width_px", targetWidth));
+        int sourceHeight = Math.max(1, step.optInt("screen_height_px", targetHeight));
+        GestureDescription.Builder builder = new GestureDescription.Builder();
+        int strokes = 0;
+        for (int i = 0; i < Math.min(10, fingers.length()); i++) {
+            JSONObject finger = fingers.optJSONObject(i);
+            if (finger == null) continue;
+            JSONArray points = finger.optJSONArray("points");
+            Path path = new Path();
+            boolean started = false;
+            if (points != null && points.length() > 0) {
+                for (int p = 0; p < Math.min(180, points.length()); p++) {
+                    JSONObject point = points.optJSONObject(p);
+                    if (point == null) continue;
+                    float x = Math.max(0, Math.min(targetWidth - 1, Math.round(point.optInt("x", 0) * (targetWidth / (float)sourceWidth))));
+                    float y = Math.max(0, Math.min(targetHeight - 1, Math.round(point.optInt("y", 0) * (targetHeight / (float)sourceHeight))));
+                    if (!started) { path.moveTo(x, y); started = true; } else path.lineTo(x, y);
+                }
+                if (started && points.length() == 1) {
+                    JSONObject point = points.optJSONObject(0);
+                    if (point != null) {
+                        float x = Math.max(0, Math.min(targetWidth - 1, Math.round(point.optInt("x", 0) * (targetWidth / (float)sourceWidth))));
+                        float y = Math.max(0, Math.min(targetHeight - 1, Math.round(point.optInt("y", 0) * (targetHeight / (float)sourceHeight))));
+                        path.lineTo(x, y);
+                    }
+                }
+            } else {
+                int sx = Math.max(0, Math.min(targetWidth - 1, Math.round(finger.optInt("x", 0) * (targetWidth / (float)sourceWidth))));
+                int sy = Math.max(0, Math.min(targetHeight - 1, Math.round(finger.optInt("y", 0) * (targetHeight / (float)sourceHeight))));
+                int ex = Math.max(0, Math.min(targetWidth - 1, Math.round(finger.optInt("x2", sx) * (targetWidth / (float)sourceWidth))));
+                int ey = Math.max(0, Math.min(targetHeight - 1, Math.round(finger.optInt("y2", sy) * (targetHeight / (float)sourceHeight))));
+                path.moveTo(sx, sy); path.lineTo(ex, ey); started = true;
+            }
+            if (!started) continue;
+            int down = clamp(finger.optInt("down_ms", 0), 0, 59950);
+            int duration = clamp(finger.optInt("duration_ms", step.optInt("duration_ms", 400)), 45, 60000 - down);
+            try { builder.addStroke(new GestureDescription.StrokeDescription(path, down, duration)); strokes++; }
+            catch (Exception invalidStroke) { }
+        }
+        if (strokes == 0) return null;
+        try { return builder.build(); } catch (Exception invalid) { return null; }
     }
 
     private boolean evaluateTaskSuccessCondition() {
@@ -3455,6 +3611,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private void toast(String message) { handler.post(() -> Toast.makeText(this, message, Toast.LENGTH_SHORT).show()); }
 
     @Override public void onDestroy() {
+        if (rawTouchOverlay != null) { rawTouchOverlay.dismiss(); rawTouchOverlay = null; }
+        recording = false; rawTouchRecording = false;
         if (runningSteps != null && !stopped) stopTask("Automation service stopped", "interrupted");
         else stopTask(null, "info");
         removeOverlay();

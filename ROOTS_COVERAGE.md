@@ -25,7 +25,7 @@ This inventory distinguishes a selectable action, an executable runner path, a s
 | Text and clipboard | Implemented | Focused text, indexed input fields, paste, clipboard set/copy, reusable text groups, input and choice prompts |
 | OCR | Implemented | ML Kit script choices; selected area is cropped and bounding boxes restored to frame coordinates; existing actions expose the same screen-area editor |
 | Color/image | Implemented | Local frame matching, thresholds/precision and selected recognition rectangle |
-| Recording | Partial | Accessibility-visible clicks, long clicks, scrolls and safe text prompts; raw touch streams outside Accessibility events are not captured |
+| Recording | Implemented in source; Android runtime pending | Optional full-screen touch-capture overlay records taps, holds, swipes and up to 10 simultaneous pointers. Each gesture is replayed through the enabled AccessibilityService after removing the capture window. The capture window is detached during editable text focus or recording pause; only a safe replacement-text prompt is retained, never typed/password values. Accessibility-event-only recording remains available as a setting. This is a cooperative capture/replay implementation, not a transparent OS-level raw-input tap. |
 | Screenshot | Implemented with permission | User-approved MediaProjection, task/action failure screenshots where capture is active |
 
 ## 3. Variables and counters

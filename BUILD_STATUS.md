@@ -1,53 +1,51 @@
-# Mila Agent 2.8.3 build status
+# Mila Agent 2.8.4 build status
 
-- Source version: v2.8.3 (versionCode 34)
-- Source commit: adf3cf91c2f5bfdbcd623956af9f76b206cd41eb
+- Source version: v2.8.4 (versionCode 35)
+- Parent source revision: v2.8.3 integration branch
 - Android package: com.mila.agent
 - Minimum Android: API 24
 - Compile SDK: 35
 - Java target: 17
 - Supported native ABIs: armeabi-v7a, arm64-v8a, x86, x86_64
-- GitHub Actions run 50626328976: SUCCESS.
-- Source validation, 13 runner regression tests, Java host tests, debug/release APK builds and Play Store AAB build: passed.
-- Artifact ID: 17365804701; artifact name: mila-agent-v2.8.3-release-and-splits.
-- Physical-device / Android-emulator installation test: not yet verified.
+- v2.8.4 GitHub Actions build: pending.
+- Source validation and 13 core runner regression tests: passed in the development environment.
+- Android XML resources: 28 parsed successfully.
+- Android Gradle compilation and artifact sizes: pending GitHub Actions.
+- Physical-device / Android-emulator installation test: pending.
 
-## Measured v2.8.3 outputs
+## v2.8.4 raw-touch recording
 
-Sizes are measured from the actual v2.8.3 build artifact (1 MiB = 1,048,576 bytes).
+- Adds an optional raw-touch recording mode, enabled separately from accessibility-event recording.
+- Records taps, holds, swipes/drags and simultaneous multi-pointer paths (up to 10 pointers and 180 samples per pointer).
+- After capture, the full-screen touch window is removed and the gesture is replayed into the foreground app using AccessibilityService.
+- A separate recording toolbar provides Undo, Pause/Resume and Stop.
+- Capture window is removed while text fields are focused or recording is paused, allowing ordinary text entry. Typed/password contents are not saved; accessibility events may insert a replacement-text prompt.
+- Recorded finger paths remain in the multi_swipe action format; editing unrelated action fields preserves the original points and the preview displays the captured path.
+- Android gesture playback interpolates between points, so exact per-sample finger velocity is not guaranteed.
+- Physical-device and MyAndroid Android runtime tests are still pending.
 
-| Output | Exact bytes | Size |
-|---|---:|---:|
-| Universal debug APK | 49,121,329 | 46.85 MiB |
-| ARM64 debug APK | 19,133,815 | 18.25 MiB |
-| ARMv7 debug APK | 14,851,213 | 14.16 MiB |
-| x86 debug APK | 19,630,313 | 18.72 MiB |
-| x86_64 debug APK | 19,695,396 | 18.78 MiB |
-| Universal release APK (unsigned) | 48,168,328 | 45.94 MiB |
-| ARM64 release APK (unsigned) | 18,180,814 | 17.34 MiB |
-| ARMv7 release APK (unsigned) | 13,898,212 | 13.25 MiB |
-| x86 release APK (unsigned) | 18,677,312 | 17.81 MiB |
-| x86_64 release APK (unsigned) | 18,742,395 | 17.87 MiB |
-| Play Store AAB (unsigned) | 23,698,137 | 22.60 MiB |
+## MyAndroid.org status
 
-- Debug APKs use Gradle's debug signing configuration and are installable for testing.
-- Release APKs and the AAB are unsigned; release distribution requires the owner's signing key.
-- The universal APK includes all four ABIs. ABI-specific APKs are smaller for architecture-targeted installs.
+- Official MyAndroid homepage says Android app/APK testing is free and does not require account creation.
+- Official FAQ says uploaded APKs should include an x86 build and no sign-up is needed.
+- The v2.8.3 x86 APK upload to the file manager succeeded (18.72 MB).
+- The live Run_APK route reached /playonline/androidemulator.php, then /playonline/inprogress.php?mobile=no; the visible page identified the session as Wine/Windows and its embedded frame remained on LOADING. No Android device UI appeared.
+- Thus MyAndroid's published service is advertised as free, but the tested uploaded-APK route did not provide a usable Android runtime. Mila's installation, AccessibilityService, and floating/recording overlays have not been tested there.
 
-## MyAndroid testing attempt
+## Previous verified v2.8.3 sizes (not v2.8.4)
 
-- MyAndroid's published FAQ says the service is free, requires no account, and supports uploaded x86 APKs.
-- The v2.8.3 x86 debug APK uploaded successfully to the MyAndroid file manager as milaagentv283x86.apk (18.72 MB).
-- Its Run_APK action opened /playonline/androidemulator.php. Clicking Enter opened /playonline/inprogress.php?mobile=no, whose page identifies the session as a Wine/Windows instance; the embedded frame remained on LOADING.
-- No Android device screen appeared, so Mila installation, launch, accessibility-service permission, and floating-overlay behaviour are NOT verified on MyAndroid.
-- The Android APK upload is confirmed; the Android runtime test is not.
+| Output | Size |
+|---|---:|
+| Universal debug APK | 46.85 MiB |
+| ARM64 debug APK | 18.25 MiB |
+| ARMv7 debug APK | 14.16 MiB |
+| x86 debug APK | 18.72 MiB |
+| x86_64 debug APK | 18.78 MiB |
+| Universal release APK (unsigned) | 45.94 MiB |
+| ARM64 release APK (unsigned) | 17.34 MiB |
+| ARMv7 release APK (unsigned) | 13.25 MiB |
+| x86 release APK (unsigned) | 17.81 MiB |
+| x86_64 release APK (unsigned) | 17.87 MiB |
+| Play Store AAB (unsigned) | 22.60 MiB |
 
-## v2.8.3 floating-toolbar changes
-
-- Adds Back and Recents global-navigation actions.
-- Adds a launchable-app chooser using Android launcher activities.
-- Adds direct shortcuts into Mila Settings, the live button/control picker, and image-recognition setup.
-- Adds a Move/Unlock control, saves the floating panel's screen position, and allows its position to be reset.
-- Saves panel position and movement-lock state in appearance settings and local backups.
-- Keeps Run, Pause/Resume, Stop, Record/Save, Mila, Mini, and Close controls.
-- The expanded panel remains visible after Pause, Resume, Stop, Record, and Save; status/labels refresh as those states change.
+v2.8.4 artifact sizes will be recorded only after its own workflow completes successfully.

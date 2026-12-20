@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.8.4 — Raw-touch gesture recording
+- Added an optional full-screen raw-touch capture surface, separate from accessibility-event recording.
+- Captures taps, holds, swipes/drags and multi-pointer paths (up to 10 pointers, bounded to 180 points per pointer).
+- Removes the capture surface and replays each completed gesture into the app underneath using AccessibilityService.
+- Added a separate recording toolbar with Undo, Pause/Resume and Stop.
+- Detaches the full-screen capture surface while editable text input is focused or recording is paused; typed/password contents are never stored.
+- Stores captured paths as standard multi-swipe action finger arrays, with original display dimensions, pointer start offsets and durations.
+- Preserves point arrays when editing unrelated action fields and renders the complete captured path in gesture preview.
+- Added a backed-up setting to enable/disable raw-touch capture independently from accessibility-event recording.
+- Playback approximates per-sample velocity through Android gesture interpolation; Android device runtime testing is pending.
+
 ## 2.8.3 — Reference-backed floating toolbar
 - Added floating Back and Recents global-navigation actions.
 - Added a launchable-app chooser using Android launcher activities.

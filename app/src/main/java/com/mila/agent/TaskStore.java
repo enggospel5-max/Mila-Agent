@@ -55,6 +55,7 @@ final class TaskStore {
     private static final String CONFIG_TASK_MAX_ACTIONS = "config_task_max_action_executions";
     private static final String CONFIG_REPEAT_CLICK_COUNT = "config_repeat_click_count";
     private static final String CONFIG_RECORD_ACTIONS_ENABLED = "config_record_actions_enabled";
+    private static final String CONFIG_RAW_TOUCH_RECORDING_ENABLED = "config_raw_touch_recording_enabled";
     private static final String CONFIG_PAUSE_MESSAGE = "config_pause_message";
     private static final String CONFIG_ACTION_DELAY_ENABLED = "config_action_delay_enabled";
     private static final String CONFIG_BATCH_DURATION_EDIT_ENABLED = "config_batch_duration_edit_enabled";
@@ -109,6 +110,8 @@ final class TaskStore {
     static void setDefaultRepeatClickCount(Context c, int value) { prefs(c).edit().putInt(CONFIG_REPEAT_CLICK_COUNT, clampConfig(value, 1, 999)).apply(); performAutoBackup(c); }
     static boolean recordActionsEnabled(Context c) { return prefs(c).getBoolean(CONFIG_RECORD_ACTIONS_ENABLED, true); }
     static void setRecordActionsEnabled(Context c, boolean enabled) { prefs(c).edit().putBoolean(CONFIG_RECORD_ACTIONS_ENABLED, enabled).apply(); performAutoBackup(c); }
+    static boolean rawTouchRecordingEnabled(Context c) { return prefs(c).getBoolean(CONFIG_RAW_TOUCH_RECORDING_ENABLED, true); }
+    static void setRawTouchRecordingEnabled(Context c, boolean enabled) { prefs(c).edit().putBoolean(CONFIG_RAW_TOUCH_RECORDING_ENABLED, enabled).apply(); performAutoBackup(c); }
     static boolean actionDelayEnabled(Context c) { return prefs(c).getBoolean(CONFIG_ACTION_DELAY_ENABLED, true); }
     static void setActionDelayEnabled(Context c, boolean enabled) { prefs(c).edit().putBoolean(CONFIG_ACTION_DELAY_ENABLED, enabled).apply(); performAutoBackup(c); }
     static boolean batchDurationEditingEnabled(Context c) { return prefs(c).getBoolean(CONFIG_BATCH_DURATION_EDIT_ENABLED, true); }
@@ -947,6 +950,7 @@ final class TaskStore {
                 .put("default_task_max_action_executions", defaultTaskMaxActionExecutions(c))
                 .put("default_repeat_click_count", defaultRepeatClickCount(c))
                 .put("record_actions_enabled", recordActionsEnabled(c))
+                .put("raw_touch_recording_enabled", rawTouchRecordingEnabled(c))
                 .put("pause_message", pauseMessage(c))
                 .put("action_delay_enabled", actionDelayEnabled(c))
                 .put("batch_duration_edit_enabled", batchDurationEditingEnabled(c))
@@ -1258,6 +1262,7 @@ final class TaskStore {
             e.putInt(CONFIG_TASK_MAX_ACTIONS, clampConfig(appSettings.optInt("default_task_max_action_executions", 0), 0, 50000));
             e.putInt(CONFIG_REPEAT_CLICK_COUNT, clampConfig(appSettings.optInt("default_repeat_click_count", 3), 1, 999));
             e.putBoolean(CONFIG_RECORD_ACTIONS_ENABLED, appSettings.optBoolean("record_actions_enabled", true));
+            e.putBoolean(CONFIG_RAW_TOUCH_RECORDING_ENABLED, appSettings.optBoolean("raw_touch_recording_enabled", true));
             String pauseMessage = appSettings.optString("pause_message", "Automation paused · tap Resume in Mila controls");
             if (pauseMessage.length() > 240) pauseMessage = pauseMessage.substring(0, 240);
             e.putString(CONFIG_PAUSE_MESSAGE, pauseMessage);

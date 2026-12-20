@@ -1451,10 +1451,15 @@ public class MainActivity extends Activity {
     private final class GesturePreviewView extends View {
         private final JSONObject step;
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final int screenWidth = Math.max(1, getResources().getDisplayMetrics().widthPixels);
-        private final int screenHeight = Math.max(1, getResources().getDisplayMetrics().heightPixels);
+        private final int screenWidth;
+        private final int screenHeight;
         private final int[] palette = {0xff655bd2, 0xffe18b43, 0xff299b83, 0xffd45c83, 0xff467fc3};
-        GesturePreviewView(android.content.Context context, JSONObject value) { super(context); step = value; setMinimumWidth(dp(280)); setMinimumHeight(dp(390)); }
+        GesturePreviewView(android.content.Context context, JSONObject value) {
+            super(context); step = value;
+            screenWidth = Math.max(1, value.optInt("screen_width_px", getResources().getDisplayMetrics().widthPixels));
+            screenHeight = Math.max(1, value.optInt("screen_height_px", getResources().getDisplayMetrics().heightPixels));
+            setMinimumWidth(dp(280)); setMinimumHeight(dp(390));
+        }
         @Override protected void onDraw(android.graphics.Canvas canvas) {
             super.onDraw(canvas); float pad = dp(22), w = getWidth() - pad * 2, h = getHeight() - pad * 2;
             float scale = Math.min(w / screenWidth, h / screenHeight); float dw = screenWidth * scale, dh = screenHeight * scale;
@@ -1467,7 +1472,14 @@ public class MainActivity extends Activity {
                 if (points != null) for (int i = 0; i < points.length(); i++) { JSONObject pt = points.optJSONObject(i); if (pt != null) dot(canvas, left, top, scale, pt.optInt("x"), pt.optInt("y"), palette[i % palette.length]); }
             } else if ("multi_swipe".equals(type)) {
                 JSONArray paths = step.optJSONArray("fingers");
-                if (paths != null) for (int i = 0; i < paths.length(); i++) { JSONObject path = paths.optJSONObject(i); if (path != null) line(canvas, left, top, scale, path.optInt("x"), path.optInt("y"), path.optInt("x2"), path.optInt("y2"), palette[i % palette.length]); }
+                if (paths != null) for (int i = 0; i < paths.length(); i++) {
+                    JSONObject path = paths.optJSONObject(i);
+                    if (path == null) continue;
+                    JSONArray recordedPoints = path.optJSONArray("points");
+                    if (recordedPoints != null && recordedPoints.length() > 0)
+                        linePoints(canvas, left, top, scale, recordedPoints, palette[i % palette.length]);
+                    else line(canvas, left, top, scale, path.optInt("x"), path.optInt("y"), path.optInt("x2"), path.optInt("y2"), palette[i % palette.length]);
+                }
             } else if ("swipe".equals(type) || "scroll".equals(type)) {
                 line(canvas, left, top, scale, step.optInt("x"), step.optInt("y"), step.optInt("x2"), step.optInt("y2"), palette[0]);
             } else {
@@ -1477,6 +1489,21 @@ public class MainActivity extends Activity {
         }
         private void dot(android.graphics.Canvas c, float l, float t, float s, int x, int y, int color) { float px=l+x*s, py=t+y*s; paint.setColor(color); c.drawCircle(px, py, dp(7), paint); paint.setColor(0xffffffff); c.drawCircle(px, py, dp(2), paint); }
         private void line(android.graphics.Canvas c, float l, float t, float s, int x1, int y1, int x2, int y2, int color) { float ax=l+x1*s, ay=t+y1*s, bx=l+x2*s, by=t+y2*s; paint.setColor(color); paint.setStyle(android.graphics.Paint.Style.STROKE); paint.setStrokeWidth(dp(3)); c.drawLine(ax, ay, bx, by, paint); paint.setStyle(android.graphics.Paint.Style.FILL); c.drawCircle(ax, ay, dp(6), paint); c.drawCircle(bx, by, dp(7), paint); }
+        private void linePoints(android.graphics.Canvas c, float l, float t, float s, JSONArray points, int color) {
+            android.graphics.Path path = new android.graphics.Path();
+            float firstX = 0f, firstY = 0f, lastX = 0f, lastY = 0f;
+            boolean started = false;
+            for (int i = 0; i < points.length(); i++) {
+                JSONObject point = points.optJSONObject(i); if (point == null) continue;
+                float x = l + point.optInt("x", 0) * s, y = t + point.optInt("y", 0) * s;
+                if (!started) { firstX = x; firstY = y; path.moveTo(x, y); started = true; }
+                else path.lineTo(x, y);
+                lastX = x; lastY = y;
+            }
+            if (!started) return;
+            paint.setColor(color); paint.setStyle(android.graphics.Paint.Style.STROKE); paint.setStrokeWidth(dp(3)); c.drawPath(path, paint);
+            paint.setStyle(android.graphics.Paint.Style.FILL); c.drawCircle(firstX, firstY, dp(6), paint); c.drawCircle(lastX, lastY, dp(7), paint);
+        }
     }
 
     private String friendlyAction(String type) {
@@ -1648,7 +1675,12 @@ public class MainActivity extends Activity {
                     changed.put("allow_network", networkConsent.isChecked()).put("allow_broadcast", broadcastConsent.isChecked()).put("allow_intent_uri", intentUriConsent.isChecked());
                     changed.put("preview_only", previewOnly.isChecked()).put("enabled", enabled.isChecked());
                     String pointsRaw = points.getText().toString().trim(); if (!pointsRaw.isEmpty()) changed.put("points", parseTapPoints(pointsRaw));
-                    String fingersRaw = fingers.getText().toString().trim(); if (!fingersRaw.isEmpty()) changed.put("fingers", parseFingerPaths(fingersRaw));
+                    String fingersRaw = fingers.getText().toString().trim();
+                    String originalFingersCsv = fingersToCsv(original.optJSONArray("fingers"));
+                    if (!fingersRaw.equals(originalFingersCsv)) {
+                        if (fingersRaw.isEmpty()) changed.remove("fingers");
+                        else changed.put("fingers", parseFingerPaths(fingersRaw));
+                    }
                     if ("run_subtask".equals(type)) changed.put("task_id", targetValue.getText().toString().trim());
                     if ("jump".equals(type)) changed.put("to_step", clamp(number(jumpValue, 0), 0, 10000));
                     if (followupSave != null) {
@@ -1683,7 +1715,20 @@ public class MainActivity extends Activity {
     private String fingersToCsv(JSONArray paths) {
         if (paths == null || paths.length() == 0) return "";
         StringBuilder out = new StringBuilder();
-        for (int i = 0; i < paths.length(); i++) { JSONObject p = paths.optJSONObject(i); if (p == null) continue; if (out.length() > 0) out.append('|'); out.append(p.optInt("x")).append(',').append(p.optInt("y")).append('>').append(p.optInt("x2")).append(',').append(p.optInt("y2")); }
+        for (int i = 0; i < paths.length(); i++) {
+            JSONObject p = paths.optJSONObject(i); if (p == null) continue;
+            if (out.length() > 0) out.append('|');
+            JSONArray points = p.optJSONArray("points");
+            if (points != null && points.length() > 0) {
+                JSONObject first = points.optJSONObject(0), last = points.optJSONObject(points.length() - 1);
+                if (first == null || last == null) continue;
+                out.append(first.optInt("x")).append(',').append(first.optInt("y"))
+                        .append('>').append(last.optInt("x")).append(',').append(last.optInt("y"));
+            } else {
+                out.append(p.optInt("x")).append(',').append(p.optInt("y"))
+                        .append('>').append(p.optInt("x2")).append(',').append(p.optInt("y2"));
+            }
+        }
         return out.toString();
     }
 
@@ -2392,6 +2437,7 @@ public class MainActivity extends Activity {
         settingCheck(displaySettings, "Apply post-action delays", TaskStore.actionDelayEnabled(this), TaskStore::setActionDelayEnabled);
         settingCheck(displaySettings, "Enable batch duration editing for selected actions", TaskStore.batchDurationEditingEnabled(this), TaskStore::setBatchDurationEditingEnabled);
         settingCheck(displaySettings, "Enable accessibility-event action recording", TaskStore.recordActionsEnabled(this), TaskStore::setRecordActionsEnabled);
+        settingCheck(displaySettings, "Capture and replay raw touch paths while recording (including multi-touch)", TaskStore.rawTouchRecordingEnabled(this), TaskStore::setRawTouchRecordingEnabled);
         settingCheck(displaySettings, "Show labels beside floating-panel controls", TaskStore.showPanelText(this), TaskStore::setShowPanelText);
         settingCheck(displaySettings, "Show action durations in the sequence editor", TaskStore.showDuration(this), TaskStore::setShowDuration);
         settingCheck(displaySettings, "Show repeat counts in the sequence editor", TaskStore.showRepeat(this), TaskStore::setShowRepeat);

@@ -15,7 +15,7 @@ This audit compares Mila with the uploaded AutoClicker+ 1.5.0 split-APK referenc
 
 ## Partial parity or not yet verified
 
-- Recording is based on Android accessibility events. It captures accessible clicks, long-clicks, scrolls, app switches and prompts for replacement text; it does not capture arbitrary raw touch input outside accessible events. Android's accessibility API does not expose a universal raw touch stream to this service.
+- Optional raw-touch recording adds a visible capture surface. It records taps, holds, swipes and multi-pointer paths (up to 10 pointers), removes the overlay, and replays the captured gesture through AccessibilityService before resuming capture. It pauses capture while an editable field is focused and stores a replacement-text prompt rather than typed/password contents. This is a cooperative capture-and-replay path, not a transparent OS-wide raw touch observer; precise per-sample velocity and reference Flutter UI parity remain partial.
 - The reference APK contains a wallpaper service and a wallpaper resource. The available evidence does not establish a user-facing wallpaper feature versus a keep-alive mechanism. Mila does not reproduce a wallpaper-based background-persistence workaround.
 - The reference contains WeChat/mini-program labels and related dialogs, but the supplied sample backup does not contain a populated mini-program payload. No WeChat-specific action is guessed or fabricated.
 - The sample backup contains a `stopInfo` object with `type=count`, `count=1`, and `countDown=300`; the exact meaning and execution order are not established. Mila preserves this data instead of guessing.
@@ -72,3 +72,12 @@ The CMmBK sample also contains button-recognition records whose criteria can be 
 - Task-result screenshots can now be opted into per automation. They are stored in Mila's app-private files and linked to the matching run-history entry.
 - The setting defaults off and uses a frame only when the user has already approved and started screen capture. It does not trigger a new permission prompt or upload screenshots.
 - Mila retains up to 40 result screenshots to limit storage use.
+
+
+## v2.8.4 raw recording and floating recording-state update
+
+- Separate recording toolbar: Undo, Pause/Resume, Stop, gesture count and capture/text-input state.
+- Touch capture: taps, holds, swipes/drags and simultaneous multi-touch paths. A capture is replayed into the foreground app after the full-screen touch window is removed.
+- Text safety: capture window is removed while editable input has focus; typed text and password values are not serialized. Accessibility events can add a replacement-text prompt.
+- Path persistence: captured paths are stored as multi-swipe finger point arrays with source display dimensions, pointer down offsets and durations. The action editor preserves them when unrelated fields are edited and preview-renders the captured path.
+- Boundaries: this is a cooperative capture/replay implementation, not a transparent raw input observer. Velocity between individual touch samples is approximated by Android gesture interpolation. Android emulator/physical-device verification is pending.
