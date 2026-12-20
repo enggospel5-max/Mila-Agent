@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.10.2
+# AutoClicker+ parity checklist — Mila Agent v2.10.3
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 
@@ -53,3 +53,10 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [ ] Test on a real Android device or working emulator: button/image recognition batch dialogs, drag/move/resize recognition-area gestures, accessibility matching, MediaProjection, raw gesture path, wallpaper preview, screen color picker and app picker.
 
 Do not mark a partial or blocked row complete merely because the source compiles. Exact parity requires the missing backup fixtures or reproducible runtime observations listed above.
+
+
+## v2.10.3 cross-device verification
+- [x] ARMv7, ARM64, x86 and x86_64 ABI APKs are configured; universal APK output is disabled.
+- [x] All five OCR model packages remain bundled and offline-capable.
+- [x] Preview and release builds enable R8 and resource shrinking.
+- [ ] Confirm exact per-ABI sizes and API 35 x86_64 / API 24 x86 emulator smoke results in the v2.10.3 Actions run.
