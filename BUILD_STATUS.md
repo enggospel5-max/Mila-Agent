@@ -9,12 +9,14 @@
 - Supported native ABIs: armeabi-v7a, arm64-v8a, x86, x86_64
 - GitHub Actions builds APKs only; AAB generation and upload are disabled.
 - Added a free public GitHub Actions Android 15 x86_64 emulator smoke test: install the generated split APK, launch MainActivity, verify the process/resumed activity and fail on an app fatal exception.
-- Local source validation: pass (108 action handlers, 33 XML resources); 13 core runner regression tests: pass.
+- Source validation: pass (108 unique action labels/types and service handlers; 33 XML resources).
+- Core runner regression tests: pass (13/13).
+- Java host tests: pass (18 reference-matcher, 5 repeat-policy, 9 screenshot color-sampler, 9 prompt-countdown checks).
 - Android XML resources: pass (33 parsed).
 - v2.8.7 CI compilation failed because targetPackage and targetClass were declared inside the editor method but referenced by the separate save method. v2.8.8 promotes them to activity fields and source validation rejects local shadowing.
-- v2.8.9 APK-only Android build passed in run `50646441125`. v2.9.0 Android APK build and Android 15 emulator smoke both passed in run `50656486154`: x86_64 split installed, MainActivity resumed, process stayed alive and no Mila fatal exception was recorded. v2.9.1 adds the reference 30-second manual prompt countdown and host policy tests; build/emulator validation pending.
+- v2.8.9 APK-only Android build passed in run `50646441125`. v2.9.0 Android APK build and Android 15 emulator smoke both passed in run `50656486154`: x86_64 split installed, MainActivity resumed, process stayed alive and no Mila fatal exception was recorded. v2.9.1 APK-only CI and Android 15 emulator smoke passed in run `50657214527` on commit `72dc6a56066137fe74d9c2176519747981fd852a`.
 - No AAB or signing key is built, uploaded or published by this workflow.
-- MyAndroid.org current-source x86 upload: successful; Android runtime: blocked by MyAndroid remote VNC session error (HTTP 404: no readable active connection). No app install/launch was verified.
+- MyAndroid.org v2.9.1 x86 APK upload: successful as `milaagentv291x86.apk` (19,667,336 bytes). The mobile Android guest allocated a VNC tunnel, but its active-connection endpoint returned HTTP 404 (`No readable active connection for tunnel`) and the canvas remained blank; no install or app launch is claimed.
 
 ## v2.8.6 additions
 
@@ -42,9 +44,20 @@
 
 - Source validation: pass (108 action types/handlers; 33 XML resources; screen-color picker guards).
 - Host regression tests: 13 core runner tests pass locally. Java matcher/repeat-policy and screen-color coordinate tests are wired into the Java 17 CI stage; Box shell does not include `javac`.
-- Android APK-only CI: v2.8.9 passed in run `50646441125`; v2.9.0 APK build and Android 15 emulator smoke passed in run `50656486154`; v2.9.1 run pending.
+- Android APK-only CI: v2.8.9 passed in run `50646441125`; v2.9.0 passed in run `50656486154`; v2.9.1 passed in run `50657214527`.
 - v2.9.0 emulator details: APK installed successfully, `am start -W` returned `Status: ok`, top resumed activity was `com.mila.agent/.MainActivity`, PID remained alive and no Mila `FATAL EXCEPTION` was logged.
-- MyAndroid x86 v2.8.9 upload: pass. MyAndroid Android installation/runtime: blocked by remote guest's missing VNC active connection; no MyAndroid runtime success is claimed. v2.9.0/v2.9.1 MyAndroid attempts remain pending.
+- v2.9.1 Android 15 emulator details: x86_64 APK installed successfully, `MainActivity` resumed, process PID 2580 remained alive and no Mila fatal exception was logged.
+- MyAndroid x86 v2.8.9 and v2.9.1 uploads: accepted. Both Android guest attempts returned HTTP 404 from the VNC active-connection endpoint; neither is counted as a successful MyAndroid install/runtime test.
+
+## Verified v2.9.1 APK outputs
+
+GitHub Actions run: `50657214527` (success), source commit `72dc6a56066137fe74d9c2176519747981fd852a`.
+- ARM64 debug APK: 19,170,838 bytes (18.28 MiB). Recommended for arm64 Android phones.
+- ARMv7 debug APK: 14,888,236 bytes (14.20 MiB).
+- x86 debug APK: 19,667,336 bytes (18.76 MiB). Uploaded to MyAndroid as `milaagentv291x86.apk`; guest display remains blocked.
+- x86_64 debug APK: 19,732,419 bytes (18.82 MiB). Installed and launched successfully in Android 15 CI emulator.
+- Universal debug APK: 49,158,352 bytes (46.88 MiB).
+- Unsigned release APKs are also present for the same five ABIs. No AAB or signing key is included.
 
 ## Verified v2.8.6 outputs
 

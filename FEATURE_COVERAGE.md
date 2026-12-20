@@ -135,7 +135,7 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - The visual-recognition editor offers “Pick color from current screen”. If a MediaProjection frame already exists, it is reused; otherwise Android's standard screen-capture consent is requested.
 - The picker displays a temporary local screenshot, maps taps through ImageView FIT_CENTER scaling (rejecting letterbox space), previews the sampled RGB hex value and requires the user to confirm “Use color”.
 - The temporary bitmap copy is recycled on dialog dismissal. Nothing is uploaded or saved as a screenshot. The color field then feeds the existing `if_color` / `tap_color` action.
-- Android runtime behavior remains pending the v2.9.0 emulator smoke test.
+- v2.9.0 and v2.9.1 Android 15 emulator smoke tests passed for install and MainActivity launch. Actual color-picker interaction still needs on-device UI verification.
 
 
 ## v2.9.1 reference manual prompt countdown
