@@ -56,8 +56,11 @@ jobs:
           for attempt in 1 2 3 4; do
             log_file="$(mktemp)"
             echo "Gradle build attempt ${attempt}/4"
-            gradle --no-parallel --max-workers=2 assembleDebug assembleRelease bundleRelease --no-daemon >"$log_file" 2>&1
-            status=$?
+            if gradle --no-parallel --max-workers=2 assembleDebug assembleRelease bundleRelease --no-daemon >"$log_file" 2>&1; then
+              status=0
+            else
+              status=$?
+            fi
             cat "$log_file"
             if [ "$status" -eq 0 ]; then
               rm -f "$log_file"
