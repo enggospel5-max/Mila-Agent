@@ -583,14 +583,14 @@ if "RecordedGesturePolicy.classify(fingers.length(), maxDisplacement, touchSlop"
 if not all(token in recorded_policy for token in [
     'static final String TAP = "tap";',
     'static final String LONG_PRESS = "long_press";',
+    'static final String MULTI_TAP = "multi_tap";',
     'static final String MULTI_SWIPE = "multi_swipe";',
     "pointerCount <= 0",
     "pointerCount == 1",
-    "pointerCount > 1",
-    "MULTI_TAP",
+    "maxPointerDurationMs < holdThreshold ? MULTI_TAP : MULTI_SWIPE",
     "longPressTimeoutMs",
 ]):
-    fail("Recorded gesture classifier must respect pointer count, touch slop and the runner long-press minimum")
+    fail("Recorded gesture classifier must cover single taps/holds, stationary multi-taps and moving/long multi-finger paths")
 if "maxDisplacementFromStart()" not in recorded_overlay or "ViewConfiguration.get(context).getScaledTouchSlop()" not in recorded_overlay or "maxPointerDuration" not in recorded_overlay:
     fail("Raw recorder classification must use measured movement, pointer hold duration and Android touch slop")
 multi_tap_start = service_source.index("private void dispatchMultiTap(")
@@ -606,7 +606,7 @@ if "ViewConfiguration.get(this).getLongPressTimeout()" not in long_press_runner:
     fail("Long-press replay must use the platform long-press timeout rather than a fixed timing guess")
 if not recorded_policy_test.exists():
     fail("Recorded tap/long-press classifier host tests are missing")
-print("PASS: raw recorder saves stationary touches as tap/long-press while preserving moving and multi-finger paths")
+print("PASS: raw recorder classifies native taps, long presses, stationary multi-taps and preserves moving/long multi-finger paths")
 color_sampler = (ROOT / "app/src/main/java/com/mila/agent/ScreenColorSampler.java").read_text()
 color_dialog = (ROOT / "app/src/main/java/com/mila/agent/ColorSampleDialog.java").read_text()
 if 'Button pickScreenColor = smallButton("Pick color from current screen"' not in main_source:
