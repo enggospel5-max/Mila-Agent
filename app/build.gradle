@@ -42,13 +42,10 @@ android {
 }
 
 dependencies {
-    // Keep Latin OCR bundled as the offline/no-GMS baseline.
+    // Keep the same complete offline OCR language support on every ABI/device.
     implementation 'com.google.mlkit:text-recognition:16.0.1'
-
-    // The extra scripts are downloaded on demand through Google Play services.
-    // This avoids bundling roughly 4 MB per script per ABI in every APK.
-    implementation 'com.google.android.gms:play-services-mlkit-text-recognition-chinese:16.0.2'
-    implementation 'com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.2'
-    implementation 'com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.2'
-    implementation 'com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2'
+    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
+    implementation 'com.google.mlkit:text-recognition-devanagari:16.0.1'
+    implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
+    implementation 'com.google.mlkit:text-recognition-korean:16.0.1'
 }
