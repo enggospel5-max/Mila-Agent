@@ -1,7 +1,11 @@
-## v2.8.7
-- GitHub CI is restricted to APK-only outputs; signing files and App Bundle artifacts are excluded.
-
 # Changelog
+
+## 2.8.8 — node-detail save-scope correction
+- Fixed the target package and widget-class fields being declared as locals while the action-save method reads them from the activity scope.
+- Added source validation to prevent the same field-shadowing regression.
+- Kept v2.8.7 node-detail confirmation and package/class matcher behavior intact.
+- GitHub CI remains APK-only; App Bundle outputs and signing material are excluded.
+
 
 ## 2.8.7 — Button-detail picker and package/class matching
 - Added a floating selected-node detail sheet showing text, resource ID, description, class, package and screen bounds.

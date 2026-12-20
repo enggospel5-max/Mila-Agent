@@ -35,6 +35,10 @@ scheduler_source = TASK_SCHEDULER.read_text(encoding="utf-8")
 
 labels = read_array(main_source, "ACTION_LABELS")
 types = read_array(main_source, "ACTION_TYPES")
+if not re.search(r"private\s+EditText\s+[^;]*\btargetPackage\b[^;]*\btargetClass\b[^;]*;", main_source):
+    fail("Target package/class editor fields must be class-scoped so the action save handler can read them")
+if re.search(r"EditText\s+(?:targetPackage|targetClass)\s*=", main_source):
+    fail("Target package/class fields must not be shadowed as local variables")
 if len(labels) != len(types):
     fail(f"Action label/type count mismatch: {len(labels)} labels vs {len(types)} types")
 if len(set(labels)) != len(labels):
@@ -196,8 +200,10 @@ if not all(token in main_source for token in ["selectedStepIds", "Select all act
 if "java.util.Map;" not in store_source:
     fail("CMmBK persistence map dependency is missing")
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
-if "versionCode 38" not in gradle_source or "versionName '2.8.7'" not in gradle_source:
-    fail("Version metadata was not advanced to 2.8.7")
+version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
+version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
+if not version_code_match or not version_name_match or version_code_match.group(1) != "39" or version_name_match.group(1) != "2.8.8":
+    fail("Version metadata was not advanced to 2.8.8 / versionCode 39")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):

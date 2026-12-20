@@ -1,7 +1,7 @@
-# Mila Agent 2.8.7 build status — APK-only CI
+# Mila Agent 2.8.8 build status — APK-only CI
 
-- Current source version: v2.8.7 (versionCode 38)
-- Parent source version: v2.8.6 (versionCode 37)
+- Current source version: v2.8.8 (versionCode 39)
+- Parent source version: v2.8.7 (versionCode 38)
 - Android package: com.mila.agent
 - Minimum Android: API 24
 - Compile SDK: 35
@@ -10,7 +10,8 @@
 - v2.8.7 GitHub Actions build: APK-only; AAB generation and upload are disabled.
 - Local source validation: pass (108 action handlers, 32 XML resources); 13 core runner regression tests: pass.
 - Android XML resources: pass (32 parsed).
-- v2.8.7 Android Gradle compilation and APK sizes: pending GitHub Actions.
+- v2.8.7 CI compilation failed because targetPackage and targetClass were declared inside the editor method but referenced by the separate save method. v2.8.8 promotes them to activity fields and source validation rejects local shadowing.
+- v2.8.8 Android Gradle compilation and APK sizes: pending GitHub Actions.
 - MyAndroid.org Android AVD installation/runtime: partial; v2.8.6 x86 package was downloaded in the Android guest and the installer rejected it as incompatible. The x86_64 split is uploaded to the same guest workspace but not yet installed.
 
 ## v2.8.6 additions

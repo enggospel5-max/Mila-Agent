@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
     private final Set<String> selectedStepIds = new LinkedHashSet<>();
     private EditText taskName, repeat, folder, x1, y1, x2, y2, target, delay, duration, min, max, count,
             variableName, variableValue, color, tolerance, imageUri, width, height, x3, y3, x4, y4,
-            actionGroup, successCheckVariable, successCheckValue, broadcastPackage;
+            actionGroup, successCheckVariable, successCheckValue, broadcastPackage, targetPackage, targetClass;
     private Spinner actionType;
     private LinearLayout stepsSummary;
     private TextView triggerSummaryView;
@@ -748,8 +748,8 @@ public class MainActivity extends Activity {
         timeoutMs = field(recognitionSection, "Wait-for-text timeout milliseconds", "10000");
         viewId = field(elementSection, "Button resource ID (optional)", "");
         description = field(elementSection, "Content description (optional)", "");
-        EditText targetPackage = field(elementSection, "Target app package (optional)", "");
-        EditText targetClass = field(elementSection, "Target widget class (optional)", "");
+        targetPackage = field(elementSection, "Target app package (optional)", "");
+        targetClass = field(elementSection, "Target widget class (optional)", "");
         matchIndex = field(elementSection, "Matching item priority (0 = first matching item)", "0");
         Button pickButton = smallButton("Pick button/control from screen", false); elementSection.addView(pickButton);
         pickButton.setOnClickListener(v -> beginAccessibilityPick(false, target, viewId, description, targetPackage, targetClass, x1, y1));
