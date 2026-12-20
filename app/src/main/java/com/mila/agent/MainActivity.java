@@ -2016,7 +2016,17 @@ public class MainActivity extends Activity {
                 if (!drewRecordedPath) dot(canvas, left, top, scale, step.optInt("x"), step.optInt("y"), palette[0]);
             } else if ("multi_tap".equals(type)) {
                 JSONArray points = step.optJSONArray("points");
-                if (points != null) for (int i = 0; i < points.length(); i++) { JSONObject pt = points.optJSONObject(i); if (pt != null) dot(canvas, left, top, scale, pt.optInt("x"), pt.optInt("y"), palette[i % palette.length]); }
+                if (points != null && points.length() > 0) {
+                    for (int i = 0; i < points.length(); i++) { JSONObject pt = points.optJSONObject(i); if (pt != null) dot(canvas, left, top, scale, pt.optInt("x"), pt.optInt("y"), palette[i % palette.length]); }
+                } else {
+                    JSONArray recordedFingers = step.optJSONArray("fingers");
+                    if (recordedFingers != null) for (int i = 0; i < recordedFingers.length(); i++) {
+                        JSONObject finger = recordedFingers.optJSONObject(i);
+                        JSONArray fingerPoints = finger == null ? null : finger.optJSONArray("points");
+                        JSONObject point = fingerPoints == null ? null : fingerPoints.optJSONObject(0);
+                        if (point != null) dot(canvas, left, top, scale, point.optInt("x"), point.optInt("y"), palette[i % palette.length]);
+                    }
+                }
             } else if ("multi_swipe".equals(type)) {
                 JSONArray paths = step.optJSONArray("fingers");
                 if (paths != null) for (int i = 0; i < paths.length(); i++) {

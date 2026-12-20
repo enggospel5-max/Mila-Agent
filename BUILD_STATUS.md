@@ -1,6 +1,6 @@
-# Mila Agent 2.10.8 build status — full-feature, compact ABI APKs
+# Mila Agent 2.10.9 build status — full-feature, compact ABI APKs
 
-- Current source version: v2.10.8 (versionCode 51)
+- Current source version: v2.10.9 (versionCode 52)
 - Android package: com.mila.agent
 - Minimum Android: API 24 (Android 7.0)
 - Compile SDK / target SDK: 35 / 35
@@ -13,14 +13,14 @@
 - Preview uses the ephemeral CI debug identity; release APKs remain unsigned for owner signing. No AAB or private signing key is generated or uploaded.
 - The workflow checks every ABI output, tests the minified preview on Android 15/API 35 x86_64 and Android 7/API 24 x86, and reports the measured size of each APK without an arbitrary size cap.
 
-## v2.10.8 validation status
+## v2.10.9 validation status
 
 - Added CMmBK `inputViewIndex` import/runner handling and regression checks.
 - Added support for multiple imported paste items only when the source explicitly sets `isRandom=true`, with a pure-Java policy and nine host regression checks.
 - Added scoped CMmBK jump resolution for UUID destinations when a unique target exists in the same contiguous task/folder sequence; ten host regression checks cover safe rejection. Numeric `toIndex` fields remain preserved but uninterpreted.
-- Raw recorder now classifies stationary single-pointer input as native tap/long-press and preserves all moving/multi-pointer traces as multi-swipe, with ten new host checks.
-- Added host-side click-type, text-group, scoped jump and raw recorder gesture policy checks to the required GitHub Actions source-validation job. The v2.10.8 build/emulator result is pending.
-- The v2.10.6 build passed, and both Android 15/API 35 x86_64 and Android 7/API 24 x86 install/launch smoke tests succeeded. The v2.10.7 workflow will re-run them after the new jump-import policy.
+- Raw recorder classifies stationary one-pointer input as native tap/long-press and stationary multi-pointer input as native multi-tap with per-finger timing; moving input and longer multi-finger holds remain multi-swipe paths. Thirteen host checks cover the policy.
+- Added host-side click-type, text-group, scoped jump and raw recorder gesture policy checks to the required GitHub Actions source-validation job. v2.10.8 previously passed both emulator smoke tests, all four ABI package checks and APK release; v2.10.9 is pending.
+- The v2.10.8 build passed, including Android 15/API 35 x86_64 and Android 7/API 24 x86 install/launch smoke tests, four ABI package checks and all APK uploads.
 - All five bundled ML Kit dependencies have been restored, so optional-language OCR is not dependent on Google Play services.
 - The first 15 MiB preview cap has been removed; exact measured APK sizes are reported instead. This avoids shrinking by deleting required functionality.
 - This version is not validated until a fresh GitHub Actions run passes source checks, Gradle compilation, four-ABI package checks, both emulator smoke tests and APK-only artifact upload.
@@ -47,3 +47,8 @@
 ## v2.10.8 feature boundary
 
 - Gesture classification changes only the saved action type for stationary one-pointer input. Moving and multi-pointer path points are still retained. The recorder still uses cooperative capture/replay and does not claim transparent system-wide raw input capture.
+
+
+## v2.10.9 recorder boundary
+
+- Raw stationary multi-finger taps now use the `multi_tap` runner with per-finger timings. Long multi-finger holds and moving gestures remain `multi_swipe`; capture continues to be cooperative overlay capture/replay rather than a transparent system-wide input observer.

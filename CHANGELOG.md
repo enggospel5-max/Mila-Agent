@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.9 — native multi-touch tap recording
+- Stationary multi-pointer gestures are now saved as `multi_tap` actions and the runner replays each finger with its original down offset and hold duration, scaled to the current device.
+- The recorder uses Android's exact long-press timeout for one-finger holds and preserves the actual sub-threshold tap duration.
+- Moving gestures and long stationary multi-finger holds remain complete `multi_swipe` paths; 13 host policy tests cover the classification boundaries.
+
 ## 2.10.8 — native tap and hold recording
 - Raw touch recording classifies stationary one-finger gestures as `tap` or `long_press` using Android touch slop and the platform long-press timeout (respecting Mila's 650ms minimum).
 - Moving one-finger paths and all multi-pointer gestures remain lossless `multi_swipe` traces; source screen dimensions and original point samples remain attached for cross-device replay and preview.

@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "51" or version_name_match.group(1) != "2.10.8":
-    fail("Version metadata was not advanced to 2.10.8 / versionCode 51")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "52" or version_name_match.group(1) != "2.10.9":
+    fail("Version metadata was not advanced to 2.10.9 / versionCode 52")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -584,12 +584,26 @@ if not all(token in recorded_policy for token in [
     'static final String TAP = "tap";',
     'static final String LONG_PRESS = "long_press";',
     'static final String MULTI_SWIPE = "multi_swipe";',
-    "pointerCount != 1",
-    "Math.max(650L",
+    "pointerCount <= 0",
+    "pointerCount == 1",
+    "pointerCount > 1",
+    "MULTI_TAP",
+    "longPressTimeoutMs",
 ]):
     fail("Recorded gesture classifier must respect pointer count, touch slop and the runner long-press minimum")
-if "maxDisplacementFromStart()" not in recorded_overlay or "ViewConfiguration.get(context).getScaledTouchSlop()" not in recorded_overlay:
-    fail("Raw recorder classification must use measured movement and Android touch slop")
+if "maxDisplacementFromStart()" not in recorded_overlay or "ViewConfiguration.get(context).getScaledTouchSlop()" not in recorded_overlay or "maxPointerDuration" not in recorded_overlay:
+    fail("Raw recorder classification must use measured movement, pointer hold duration and Android touch slop")
+multi_tap_start = service_source.index("private void dispatchMultiTap(")
+multi_tap_end = service_source.find("\n    private ", multi_tap_start + 20)
+multi_tap_runner = service_source[multi_tap_start:multi_tap_end if multi_tap_end >= 0 else len(service_source)]
+if not all(token in multi_tap_runner for token in [
+    'step.optJSONArray("fingers")', 'finger.optInt("down_ms", 0)',
+    'finger.optInt("duration_ms", 55)', "sourceWidth", "targetWidth",
+]):
+    fail("Recorded multi-tap runner must preserve per-finger timing and cross-device coordinate scaling")
+long_press_runner = service_source[service_source.index('case "long_press":'):service_source.index('case "swipe":')]
+if "ViewConfiguration.get(this).getLongPressTimeout()" not in long_press_runner:
+    fail("Long-press replay must use the platform long-press timeout rather than a fixed timing guess")
 if not recorded_policy_test.exists():
     fail("Recorded tap/long-press classifier host tests are missing")
 print("PASS: raw recorder saves stationary touches as tap/long-press while preserving moving and multi-finger paths")

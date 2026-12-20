@@ -339,6 +339,7 @@ final class RawTouchCaptureOverlay {
         long endOffset = Math.max(0L, event.getEventTime() - gestureStartEventTime);
         JSONArray fingers = new JSONArray();
         long maxEnd = endOffset;
+        long maxPointerDuration = 0L;
         float maxDisplacement = 0f;
         for (PointerTrace trace : traces.values()) {
             if (trace.points.isEmpty()) continue;
@@ -356,6 +357,7 @@ final class RawTouchCaptureOverlay {
                 finger.put("points", points);
                 fingers.put(finger);
                 maxEnd = Math.max(maxEnd, trace.upOffset);
+                maxPointerDuration = Math.max(maxPointerDuration, Math.max(0L, trace.upOffset - trace.downOffset));
                 maxDisplacement = Math.max(maxDisplacement, trace.maxDisplacementFromStart());
             } catch (Exception ignored) { }
         }
@@ -367,7 +369,7 @@ final class RawTouchCaptureOverlay {
             int screenHeight = Math.max(1, metrics.heightPixels);
             float touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
             String actionType = RecordedGesturePolicy.classify(fingers.length(), maxDisplacement, touchSlop,
-                    maxEnd, ViewConfiguration.getLongPressTimeout());
+                    maxPointerDuration, ViewConfiguration.getLongPressTimeout());
             action.put("type", actionType);
             action.put("fingers", fingers);
             action.put("gesture_duration_ms", Math.max(45L, Math.min(60000L, maxEnd)));
@@ -381,8 +383,10 @@ final class RawTouchCaptureOverlay {
                 action.put("x", firstX).put("y", firstY);
                 action.put("x_ratio", firstX / (double) screenWidth);
                 action.put("y_ratio", firstY / (double) screenHeight);
+                long platformLongPressMs = Math.max(1L, ViewConfiguration.getLongPressTimeout());
                 action.put("duration_ms", RecordedGesturePolicy.LONG_PRESS.equals(actionType)
-                        ? Math.max(650L, Math.min(60000L, maxEnd)) : 65L);
+                        ? Math.max(platformLongPressMs, Math.min(60000L, maxPointerDuration))
+                        : Math.max(40L, Math.min(60000L, maxPointerDuration)));
             }
             action.put("raw_touch_recording", true);
             action.put("delay_ms", 180);

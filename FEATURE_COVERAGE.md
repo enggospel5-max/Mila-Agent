@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.10.8
+# Reference coverage — Mila Agent v2.10.9
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -213,3 +213,9 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 
 - Single-pointer stationary raw-touch gestures are classified into native tap/long-press action types rather than being stored as generic multi-swipe actions. Classification uses actual point displacement, Android touch slop and Android's long-press timeout with the runner's 650ms minimum.
 - One-finger drags/curves and all multi-finger gestures retain complete sampled paths and are stored as multi-swipe, so the classification change does not flatten movement or multi-touch. Original source-screen dimensions remain attached for replay scaling.
+
+
+## v2.10.9 raw multi-touch tap recording
+
+- Stationary multi-pointer inputs below the platform long-press timeout become `multi_tap` actions. Original per-finger touch-down offsets, hold durations, touch points and source display dimensions are retained and replayed by the existing multi-tap runner.
+- Single-pointer taps preserve their sub-threshold hold duration. Single-pointer long presses use Android's long-press timeout. Moving gestures and multi-finger holds remain multi-swipe paths.

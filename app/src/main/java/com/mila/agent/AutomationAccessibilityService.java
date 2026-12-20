@@ -1402,8 +1402,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
             case "long_press": {
                 int pressX = actionCoordinate(step, "x_ratio", "x", true, 0);
                 int pressY = actionCoordinate(step, "y_ratio", "y", false, 0);
-                dispatchLine(pressX, pressY, pressX, pressY,
-                        clamp(Math.max(650, step.optInt("duration_ms", 700)), 650, 60000), delay, step);
+                int platformLongPressMs = Math.max(1, android.view.ViewConfiguration.get(this).getLongPressTimeout());
+                int pressDuration = clamp(Math.max(platformLongPressMs, step.optInt("duration_ms", platformLongPressMs)),
+                        platformLongPressMs, 60000);
+                dispatchLine(pressX, pressY, pressX, pressY, pressDuration, delay, step);
                 return;
             }
             case "swipe":
@@ -2412,10 +2414,36 @@ public class AutomationAccessibilityService extends AccessibilityService {
 
     private void dispatchMultiTap(JSONObject step, int afterDelay) {
         asyncOperationPending = true;
+        JSONArray recordedFingers = step.optJSONArray("fingers");
         JSONArray points = step.optJSONArray("points");
         GestureDescription.Builder builder = new GestureDescription.Builder();
         int strokeCount = 0;
-        if (points != null && points.length() > 0) {
+        if (recordedFingers != null && recordedFingers.length() > 0) {
+            android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
+            try { windowManager.getDefaultDisplay().getRealMetrics(metrics); } catch (Exception ignored) { }
+            int targetWidth = Math.max(1, metrics.widthPixels);
+            int targetHeight = Math.max(1, metrics.heightPixels);
+            int sourceWidth = Math.max(1, step.optInt("screen_width_px", targetWidth));
+            int sourceHeight = Math.max(1, step.optInt("screen_height_px", targetHeight));
+            for (int i = 0; i < Math.min(10, recordedFingers.length()); i++) {
+                JSONObject finger = recordedFingers.optJSONObject(i);
+                JSONArray fingerPoints = finger == null ? null : finger.optJSONArray("points");
+                JSONObject point = fingerPoints == null ? null : fingerPoints.optJSONObject(0);
+                if (point == null) continue;
+                int px = Math.max(0, Math.min(targetWidth - 1,
+                        Math.round(point.optInt("x", 0) * (targetWidth / (float) sourceWidth))));
+                int py = Math.max(0, Math.min(targetHeight - 1,
+                        Math.round(point.optInt("y", 0) * (targetHeight / (float) sourceHeight))));
+                int down = clamp(finger.optInt("down_ms", 0), 0, 59950);
+                int duration = clamp(finger.optInt("duration_ms", 55), 45, 60000 - down);
+                showGestureTrail(px, py, px, py, strokeCount == 0);
+                Path path = new Path(); path.moveTo(px, py); path.lineTo(px, py);
+                try {
+                    builder.addStroke(new GestureDescription.StrokeDescription(path, down, duration));
+                    strokeCount++;
+                } catch (Exception invalidStroke) { }
+            }
+        } else if (points != null && points.length() > 0) {
             for (int i = 0; i < Math.min(points.length(), 10); i++) {
                 JSONObject point = points.optJSONObject(i);
                 if (point == null) continue;

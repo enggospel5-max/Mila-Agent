@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.10.8
+# AutoClicker+ parity checklist — Mila Agent v2.10.9
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 
@@ -16,7 +16,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [x] Stop-task actions that explicitly target the task are mapped to Mila stop; unsupported stop targets remain preserved.
 - [x] Contact image widget uses Android contact picker, private storage and dialer confirmation.
 - [x] Floating controller has run/pause/resume/stop/record/back/recents/settings/launch-app/button-recognition/image-recognition/home/move/mini/close, compact icon-first defaults and state-aware bubble icons.
-- [x] Recorder includes tap/hold/swipe/multi-pointer capture and replay, undo/pause/stop controls, elapsed-time and gesture-count display. It does not claim to capture every system-global raw touch event. Stationary single-pointer recordings are now represented as tap/long-press actions; moving and multi-pointer traces remain full multi-swipe paths.
+- [x] Recorder includes tap/hold/swipe/multi-pointer capture and replay, undo/pause/stop controls, elapsed-time and gesture-count display. It does not claim to capture every system-global raw touch event. Stationary single-pointer recordings become native tap/long-press actions; stationary multi-pointer taps become native multi-tap actions with per-finger timing; moving paths and longer multi-finger holds remain multi-swipe.
 - [x] Optional static-image live-wallpaper path opens Android's preview; it never silently changes the wallpaper.
 - [x] Native color-picker counterpart: sample color from the local, user-approved screen frame, preview hex and explicitly confirm; temporary screenshot copies are recycled.
 - [x] Manual input/choice prompt countdown: visible 30-second timer, input default/first-choice fallback, and 0-second disable setting.
@@ -64,11 +64,11 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 Do not mark a partial or blocked row complete merely because the source compiles. Exact parity requires the missing backup fixtures or reproducible runtime observations listed above.
 
 
-## v2.10.8 cross-device verification
+## v2.10.9 cross-device verification
 - [x] ARMv7, ARM64, x86 and x86_64 ABI APKs are configured; universal APK output is disabled.
 - [x] All five OCR model packages remain bundled and offline-capable.
 - [x] Preview and release builds enable R8 and resource shrinking.
-- [ ] Confirm exact per-ABI sizes and API 35 x86_64 / API 24 x86 emulator smoke results in the v2.10.8 Actions run.
+- [ ] Confirm exact per-ABI sizes and API 35 x86_64 / API 24 x86 emulator smoke results in the v2.10.9 Actions run.
 
 
 ## v2.10.6 imported text-group selection
@@ -90,3 +90,10 @@ Do not mark a partial or blocked row complete merely because the source compiles
 - The recorder measures the greatest displacement from the initial touch point. One-pointer gestures that stay within Android's configured touch slop become `tap` or `long_press`; the long-press threshold is the greater of the platform timeout and Mila's 650ms execution minimum.
 - A moving one-pointer gesture or any two-to-ten pointer gesture remains a multi-swipe with its original sampled point paths, pointer offsets, durations and source display dimensions. The path data is retained in the action JSON and remains available to gesture preview and the capture replay callback.
 - Ten pure-Java policy tests cover touch-slop boundaries, tap/hold threshold, invalid values and multi-pointer preservation. Full recorder input/IME/system-navigation testing still requires interactive Android device validation.
+
+
+## v2.10.9 recorded multi-touch tap classification
+
+- The recorder uses each pointer's own hold duration and Android's platform long-press timeout. A stationary one-pointer touch becomes a tap or long press; a stationary multi-pointer gesture becomes `multi_tap` only when all pointers remain below the long-press threshold.
+- `multi_tap` retains the original per-finger `down_ms`, `duration_ms`, first point and source screen dimensions. The runner scales coordinates and replays each stroke with its own start offset and duration. The action preview renders every captured tap point.
+- Moving gestures and longer multi-finger holds remain full `multi_swipe` paths; no captured point arrays are flattened. Thirteen host checks cover the policy. Interactive Android gesture validation remains separate from CI's install/launch smoke.

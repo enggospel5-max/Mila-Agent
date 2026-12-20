@@ -1,8 +1,10 @@
-# Mila Agent for Android — v2.10.8
+# Mila Agent for Android — v2.10.9
 
 Mila Agent is an independent, local-first Android automation implementation informed by an uploaded AutoClicker+ v1.5.0 split-APK. The reference bundle is compiled Flutter/native output; its original Dart project, complete widget tree and private service implementation are not present in the APK resources. Mila recreates documented and observed feature families with its own Java/Android implementation and original vector artwork. It is not a byte-for-byte clone.
 
-## What's in v2.10.8
+## What's in v2.10.9
+
+- Stationary multi-finger recordings are now saved as native `multi_tap` actions and replay each finger with its recorded start offset and hold duration. Single-pointer long presses use the platform timeout; moving gestures and longer multi-finger holds retain full path data.
 
 - Raw touch recording now saves stationary one-finger gestures as native tap or long-press actions, using Android's touch slop and long-press timeout. Moving gestures and all multi-finger paths remain full `multi_swipe` traces.
 
