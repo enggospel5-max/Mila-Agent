@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.10.9
+# Reference coverage — Mila Agent v2.10.10
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -219,3 +219,10 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 
 - Stationary multi-pointer inputs below the platform long-press timeout become `multi_tap` actions. Original per-finger touch-down offsets, hold durations, touch points and source display dimensions are retained and replayed by the existing multi-tap runner.
 - Single-pointer taps preserve their sub-threshold hold duration. Single-pointer long presses use Android's long-press timeout. Moving gestures and multi-finger holds remain multi-swipe paths.
+
+
+## v2.10.10 shared recognition-resource group import
+
+- `assetGroups()` normalizes stored group labels whenever the library is read, persisting a deduplicated, trimmed list with one `Default` entry first.
+- Shared-task resource merging maps imported group names to the existing display spelling and trims new names before storing them. Case/space variants do not create parallel library groups.
+- Recognition assets retain their existing de-duplication by kind/value identity; this change only canonicalizes their group references and labels.

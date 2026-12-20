@@ -70,11 +70,14 @@ final class TaskStore {
     static JSONArray actionGroupTemplates(Context c) { return array(c, ACTION_GROUP_TEMPLATES); }
     static JSONArray recognitionAssets(Context c) { return array(c, RECOGNITION_ASSETS); }
     static JSONArray assetGroups(Context c) {
-        JSONArray groups = array(c, ASSET_GROUPS);
-        if (containsIgnoreCase(groups, "Default")) return groups;
-        JSONArray ordered = new JSONArray().put("Default");
-        for (int i = 0; i < groups.length(); i++) ordered.put(groups.opt(i));
-        return ordered;
+        JSONArray stored = array(c, ASSET_GROUPS);
+        java.util.ArrayList<String> candidates = new java.util.ArrayList<>();
+        for (int i = 0; i < stored.length(); i++) candidates.add(stored.optString(i, ""));
+        JSONArray normalized = new JSONArray();
+        for (String group : AssetGroupPolicy.normalize(candidates)) normalized.put(group);
+        if (!stored.toString().equals(normalized.toString()))
+            prefs(c).edit().putString(ASSET_GROUPS, normalized.toString()).apply();
+        return normalized;
     }
     static JSONArray textGroups(Context c) { return array(c, TEXT_GROUPS); }
 
@@ -366,14 +369,16 @@ final class TaskStore {
     }
 
     static JSONArray assetGroupsForAssets(Context c, JSONArray assets) {
-        JSONArray groups = new JSONArray();
-        if (assets == null) return groups;
-        for (int i = 0; i < assets.length(); i++) {
+        java.util.ArrayList<String> names = new java.util.ArrayList<>();
+        if (assets != null) for (int i = 0; i < assets.length(); i++) {
             JSONObject asset = assets.optJSONObject(i); if (asset == null) continue;
-            String group = asset.optString("asset_group", "Default");
-            if (!containsIgnoreCase(groups, group)) groups.put(group);
+            String group = asset.optString("asset_group", "Default").trim();
+            names.add(group.isEmpty() ? "Default" : group);
         }
-        if (groups.length() == 0) groups.put("Default");
+        JSONArray groups = new JSONArray();
+        java.util.List<String> unique = names.isEmpty()
+                ? java.util.Collections.singletonList("Default") : AssetGroupPolicy.distinct(names);
+        for (String group : unique) groups.put(group);
         return groups;
     }
 
@@ -398,9 +403,11 @@ final class TaskStore {
             JSONObject copy = new JSONObject(item.toString());
             String id = copy.optString("id", "");
             if (id.isEmpty() || ids.contains(id)) id = "shared-asset-" + Long.toString(System.currentTimeMillis(), 36) + "-" + i;
-            String group = copy.optString("asset_group", "Default");
+            String group = copy.optString("asset_group", "Default").trim();
+            if (group.isEmpty()) group = "Default";
             if (sharedGroups != null && sharedGroups.length() > 0 && !containsIgnoreCase(sharedGroups, group)) group = "Default";
             if (!containsIgnoreCase(groups, group)) groups.put(group);
+            group = canonicalAssetGroup(groups, group);
             copy.put("id", id).put("asset_group", group).put("updated_at", System.currentTimeMillis());
             next.put(copy); ids.add(id); keys.add(identity); added++;
         }
@@ -439,13 +446,20 @@ final class TaskStore {
     private static String normalizeAssetGroup(Context c, String group) throws JSONException {
         String wanted = group == null || group.trim().isEmpty() ? "Default" : group.trim();
         JSONArray groups = assetGroups(c);
-        for (int i = 0; i < groups.length(); i++) if (groups.optString(i).equalsIgnoreCase(wanted)) return groups.optString(i);
+        if (containsIgnoreCase(groups, wanted)) return canonicalAssetGroup(groups, wanted);
         throw new JSONException("Recognition group does not exist");
     }
 
     private static boolean containsIgnoreCase(JSONArray values, String text) {
-        for (int i = 0; i < values.length(); i++) if (values.optString(i).equalsIgnoreCase(text)) return true;
+        for (int i = 0; i < values.length(); i++)
+            if (AssetGroupPolicy.sameName(values.optString(i, ""), text)) return true;
         return false;
+    }
+
+    private static String canonicalAssetGroup(JSONArray groups, String candidate) {
+        java.util.ArrayList<String> names = new java.util.ArrayList<>();
+        for (int i = 0; i < groups.length(); i++) names.add(groups.optString(i, ""));
+        return AssetGroupPolicy.canonicalName(names, candidate);
     }
 
     private static boolean containsOtherIgnoreCase(JSONArray values, String text, String except) {

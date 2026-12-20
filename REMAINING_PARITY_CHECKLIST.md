@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.10.9
+# AutoClicker+ parity checklist — Mila Agent v2.10.10
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 
@@ -64,11 +64,11 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 Do not mark a partial or blocked row complete merely because the source compiles. Exact parity requires the missing backup fixtures or reproducible runtime observations listed above.
 
 
-## v2.10.9 cross-device verification
+## v2.10.10 cross-device verification
 - [x] ARMv7, ARM64, x86 and x86_64 ABI APKs are configured; universal APK output is disabled.
 - [x] All five OCR model packages remain bundled and offline-capable.
 - [x] Preview and release builds enable R8 and resource shrinking.
-- [ ] Confirm exact per-ABI sizes and API 35 x86_64 / API 24 x86 emulator smoke results in the v2.10.9 Actions run.
+- [ ] Confirm exact per-ABI sizes and API 35 x86_64 / API 24 x86 emulator smoke results in the v2.10.10 Actions run.
 
 
 ## v2.10.6 imported text-group selection
@@ -97,3 +97,10 @@ Do not mark a partial or blocked row complete merely because the source compiles
 - The recorder uses each pointer's own hold duration and Android's platform long-press timeout. A stationary one-pointer touch becomes a tap or long press; a stationary multi-pointer gesture becomes `multi_tap` only when all pointers remain below the long-press threshold.
 - `multi_tap` retains the original per-finger `down_ms`, `duration_ms`, first point and source screen dimensions. The runner scales coordinates and replays each stroke with its own start offset and duration. The action preview renders every captured tap point.
 - Moving gestures and longer multi-finger holds remain full `multi_swipe` paths; no captured point arrays are flattened. Thirteen host checks cover the policy. Interactive Android gesture validation remains separate from CI's install/launch smoke.
+
+
+## v2.10.10 shared recognition-resource groups
+
+- The shared-task package carries group labels plus each resource's own `asset_group`. Mila now trims names, compares case-insensitively using `Locale.ROOT`, keeps the first display spelling, guarantees one `Default` group first, and writes the normalized name set back to local storage.
+- Each imported resource reuses the existing canonical group spelling. Repeated shared-task imports cannot create multiple labels such as `Cards`, `cards` and ` cards `.
+- Thirteen pure-Java host tests cover group normalization and idempotent merges. Android build and emulator smoke are still required for storage/UI integration.

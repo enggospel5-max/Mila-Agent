@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "52" or version_name_match.group(1) != "2.10.9":
-    fail("Version metadata was not advanced to 2.10.9 / versionCode 52")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "53" or version_name_match.group(1) != "2.10.10":
+    fail("Version metadata was not advanced to 2.10.10 / versionCode 53")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -706,4 +706,26 @@ for module in [
         fail(f"Complete bundled OCR language support is missing: {module}")
 if "play-services-mlkit-text-recognition-" in build_source:
     fail("OCR must not depend on optional Google Play services model downloads")
+
+# Shared recognition-resource groups: de-duplicate names on reads and before shared-task merges.
+asset_policy = (ROOT / "app/src/main/java/com/mila/agent/AssetGroupPolicy.java").read_text()
+asset_policy_test = ROOT / "tools/java/com/mila/agent/AssetGroupPolicyHostTest.java"
+if not all(token in store_source for token in [
+    "AssetGroupPolicy.normalize(candidates)",
+    'AssetGroupPolicy.sameName(values.optString(i, "")',
+    "canonicalAssetGroup(groups, group)",
+]):
+    fail("Recognition asset-group import must normalize stored names, trim/case-fold duplicates and reuse canonical spelling")
+if not all(token in asset_policy for token in [
+    'unique.put("default", "Default")',
+    "candidate.trim()",
+    "toLowerCase(Locale.ROOT)",
+    "static List<String> merge(",
+    "static List<String> distinct(",
+    "static String canonicalName(",
+]):
+    fail("Shared resource group policy is missing stable canonical merge behavior")
+if not asset_policy_test.exists():
+    fail("Shared resource group deduplication host tests are missing")
+print("PASS: shared recognition resource groups are trimmed, case-insensitively deduplicated and canonicalized")
 print("PASS: Android 7+ packaging, four ABI-specific APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")

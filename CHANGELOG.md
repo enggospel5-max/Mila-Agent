@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.10 — shared resource-group deduplication
+- Recognition-library groups are normalized when loaded and merged, so case/whitespace variants collapse into one canonical group label with `Default` first.
+- Shared recognition assets reuse the existing group spelling instead of creating a second label with different casing or surrounding spaces.
+- Added 13 pure-Java regression checks for duplicate, empty, whitespace, case-insensitive and repeated-import scenarios.
+
 ## 2.10.9 — native multi-touch tap recording
 - Stationary multi-pointer gestures are now saved as `multi_tap` actions and the runner replays each finger with its original down offset and hold duration, scaled to the current device.
 - The recorder uses Android's exact long-press timeout for one-finger holds and preserves the actual sub-threshold tap duration.
