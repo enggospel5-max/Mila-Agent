@@ -4,7 +4,7 @@ Mila Agent is an independent, local-first Android automation implementation info
 
 ## What's in v2.10.7
 
-- Imported jump actions now resolve unique target UUIDs or explicit indexes only within the same contiguous task/folder sibling sequence. Empty, ambiguous, cross-scope or index-gap destinations stay disabled and retain their source data.
+- Imported jump actions now resolve unique target UUIDs only within the same contiguous task/folder sibling sequence. Empty, ambiguous, cross-scope or index-gap UUID destinations stay disabled; numeric `toIndex` values are preserved but not interpreted.
 
 - Imported AutoClicker+ text groups explicitly marked `isRandom=true` can now choose among multiple paste items. Non-random multi-item ordering, variable-backed items and random clipboard behavior remain preserved for review instead of being guessed.
 

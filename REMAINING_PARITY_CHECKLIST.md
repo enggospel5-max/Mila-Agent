@@ -6,7 +6,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 
 - [x] 108 unique Mila action types have service handlers; 33 Android XML resources/manifests parse.
 - [x] CMmBK archive import preserves the original archive and opaque/unmapped records; imported actions are reviewed before execution.
-- [x] Sample folder nesting, success/failure/retry references and source action order are parsed; jumps with a unique target inside the same contiguous task/folder sequence can execute. Empty/ambiguous targets remain disabled.
+- [x] Sample folder nesting, success/failure/retry references and source action order are parsed; jumps with a unique UUID target inside the same contiguous task/folder sequence can execute. Empty/ambiguous UUID targets remain disabled; numeric `toIndex` values remain preserved until their semantics are verified.
 - [x] Per-action `loopCount` is mapped to bounded repeats for 1–100; repeats advance after success and stop on failure.
 - [x] Supported button recognition maps text/description/resource-ID priority, package/class filters, bounds, exact/partial matching and result index. OR criteria now traverse fresh accessibility-node copies.
 - [x] Observed imported `clickType` values `click`, `double` and `longPress` map to tap, double-tap and long-press runners; long-press uses source-normalized coordinates.
@@ -80,6 +80,6 @@ Do not mark a partial or blocked row complete merely because the source compiles
 
 ## v2.10.7 scoped jump import
 
-- A source jump is mapped to Mila's existing `jump` runner only when a non-empty UUID or explicit index resolves uniquely inside the exact same task/folder sibling sequence used to build the local steps.
-- Before enabling a jump, the sibling indices must be contiguous from zero, UUIDs must be unique, and any supplied UUID/index pair must agree. Cross-task, cross-folder, empty, duplicate, gapped or out-of-range destinations remain preserved and disabled.
+- A source jump is mapped to Mila's existing `jump` runner only when a non-empty UUID resolves uniquely inside the exact same task/folder sibling sequence used to build the local steps.
+- Before enabling a jump, the sibling indices must be contiguous from zero and UUIDs must be unique. Numeric `toIndex` is retained verbatim but not interpreted because the supplied backup does not establish whether it is local or global. Cross-task, cross-folder, empty, duplicate or gapped UUID destinations remain preserved and disabled.
 - The supplied AutoClicker+ sample's 12 jump records have empty `toUUID` and null `toIndex`, so all 12 remain review-only. Ten host-policy checks cover future populated exports.

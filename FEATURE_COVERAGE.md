@@ -204,6 +204,6 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 
 ## v2.10.7 verified jump destinations
 
-- Imported jump actions are mapped to the existing step-jump runner only when UUID/index resolution succeeds inside the same ordered sibling list (the top-level task action sequence or the exact containing folder sequence).
-- The resolver requires contiguous zero-based indexes and unique UUIDs; an explicit UUID/index pair must point to the same sibling. Unknown or ambiguous targets remain disabled and the original record is retained.
+- Imported jump actions are mapped to the existing step-jump runner only when UUID resolution succeeds inside the same ordered sibling list (the top-level task action sequence or the exact containing folder sequence).
+- The resolver requires contiguous zero-based sibling indexes and unique UUIDs. Numeric `toIndex` is preserved but not interpreted until its local/global indexing semantics are established. Unknown or ambiguous UUID targets remain disabled and the original record is retained.
 - The supplied `wechat_video_call.cmmbk` contains 12 empty jump records, so this update does not enable any of those placeholders or claim that its WeChat flow now runs end-to-end.

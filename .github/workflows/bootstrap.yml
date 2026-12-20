@@ -183,7 +183,7 @@ jobs:
               '### Included changes',
               '- 108 registered automation action types with matching service handlers.',
               '- Explicitly random CMmBK multi-item paste groups use the existing random-item runner path; unsupported group variants remain preserved.',
-              '- CMmBK jumps resolve only when a unique UUID or index maps inside the same contiguous task/folder sibling sequence.',
+              '- CMmBK jumps resolve only when a unique UUID maps inside the same contiguous task/folder sibling sequence; numeric toIndex remains preserved.',
               '- Adjustable recognition regions: draw, move and resize with eight handles.',
               '- Selected-action batch editors for button/text and image/color/OCR recognition.',
               '- Typed multi-variable assignment and choice/random-list option editors.',

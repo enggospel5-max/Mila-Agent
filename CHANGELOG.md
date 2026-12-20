@@ -1,8 +1,8 @@
 # Changelog
 
 ## 2.10.7 — verified imported jump targets
-- CMmBK jump actions can now execute when their target UUID or explicit index resolves uniquely inside the same ordered task/folder sibling sequence.
-- Empty, ambiguous, cross-sequence, duplicate-UUID and non-contiguous index destinations remain disabled with their original source records preserved.
+- CMmBK jump actions can now execute when their target UUID resolves uniquely inside the same ordered task/folder sibling sequence.
+- Empty, ambiguous, cross-sequence, duplicate-UUID and non-contiguous UUID destinations remain disabled. Numeric `toIndex` values are preserved but are not interpreted until their indexing semantics are verified.
 - Added a pure-Java jump policy with ten host regression checks; no existing action handler, ABI or OCR language was removed.
 
 ## 2.10.6 — randomized imported text groups

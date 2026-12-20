@@ -323,7 +323,7 @@ final class CmmbkImporter {
          * Resolves a source jump only against the exact sibling sequence used by this importer:
          * top-level task actions use index/order ordering; folder children use their folder list.
          */
-        private int resolveJumpTargetIndex(JSONObject source, String targetUuid, int explicitIndex) {
+        private int resolveJumpTargetIndex(JSONObject source, String targetUuid) {
             String scopeTaskInfo = source.optString("taskInfoKey", taskKey);
             String scopeFolderKey = source.optString("folderKey", "");
             List<JSONObject> scopedActions = new ArrayList<>();
@@ -355,7 +355,7 @@ final class CmmbkImporter {
                 refs.add(new ReferenceJumpPolicy.ActionRef(
                         candidate.optString("uuid", ""), candidate.optInt("index", -1)));
             }
-            return ReferenceJumpPolicy.resolveTargetIndex(refs, targetUuid, explicitIndex);
+            return ReferenceJumpPolicy.resolveTargetIndex(refs, targetUuid);
         }
 
         JSONObject convertAction(JSONObject source, int depth, Set<String> path) throws JSONException {
@@ -545,7 +545,7 @@ final class CmmbkImporter {
                     String uuid = jump == null ? "" : jump.optString("toUUID", "");
                     int explicitIndex = jump != null && jump.has("toIndex") && !jump.isNull("toIndex")
                             ? jump.optInt("toIndex", -1) : -1;
-                    int resolvedIndex = resolveJumpTargetIndex(source, uuid, explicitIndex);
+                    int resolvedIndex = resolveJumpTargetIndex(source, uuid);
                     if (resolvedIndex >= 0) {
                         step.put("type", "jump").put("to_step", resolvedIndex)
                                 .put("reference_jump_target_uuid", uuid)
@@ -557,8 +557,8 @@ final class CmmbkImporter {
                     if (!uuid.isEmpty()) step.put("target_uuid", uuid);
                     if (explicitIndex >= 0) step.put("reference_jump_target_index", explicitIndex);
                     step.put("type", "reference_unsupported").put("enabled", false)
-                            .put("reference_warning", "Reference jump destination is preserved because a unique target inside the same ordered task/folder sequence could not be proven");
-                    warnings.put("jump: destination is empty, ambiguous, cross-sequence, or has non-contiguous sibling indices; preserved but disabled");
+                            .put("reference_warning", "Reference jump UUID is preserved because a unique target inside the same ordered task/folder sequence could not be proven; numeric toIndex semantics are not assumed");
+                    warnings.put("jump: UUID is empty/ambiguous or sibling indexes are non-contiguous; numeric toIndex is preserved but not interpreted");
                     return step;
                 }
                 default:

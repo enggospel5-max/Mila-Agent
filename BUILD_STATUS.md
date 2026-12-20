@@ -17,7 +17,7 @@
 
 - Added CMmBK `inputViewIndex` import/runner handling and regression checks.
 - Added support for multiple imported paste items only when the source explicitly sets `isRandom=true`, with a pure-Java policy and nine host regression checks.
-- Added scoped CMmBK jump resolution for UUID/index destinations when a unique target exists in the same contiguous task/folder sequence; ten host regression checks cover safe rejection.
+- Added scoped CMmBK jump resolution for UUID destinations when a unique target exists in the same contiguous task/folder sequence; ten host regression checks cover safe rejection. Numeric `toIndex` fields remain preserved but uninterpreted.
 - Added host-side click-type, text-group and scoped jump policy checks to the required GitHub Actions source-validation job. The v2.10.7 build/emulator result is pending.
 - The v2.10.6 build passed, and both Android 15/API 35 x86_64 and Android 7/API 24 x86 install/launch smoke tests succeeded. The v2.10.7 workflow will re-run them after the new jump-import policy.
 - All five bundled ML Kit dependencies have been restored, so optional-language OCR is not dependent on Google Play services.

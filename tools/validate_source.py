@@ -533,17 +533,17 @@ if 'groupInfo.optInt("inputViewIndex", -1)' not in importer_source or 'step.put(
     fail("Imported text groups must retain the reference inputViewIndex target")
 
 jump_policy = (ROOT / "app/src/main/java/com/mila/agent/ReferenceJumpPolicy.java").read_text()
-if "resolveJumpTargetIndex(source, uuid, explicitIndex)" not in importer_source:
-    fail("CMmBK jump import is not connected to the scoped target resolver")
+if "resolveJumpTargetIndex(source, uuid)" not in importer_source:
+    fail("CMmBK jump import is not connected to the scoped UUID target resolver")
 if not all(token in importer_source for token in [
     "candidate.optString(\"taskInfoKey\", \"\")",
     "scopeFolderKey.equals(candidate.optString(\"folderKey\", \"\"))",
-    "ReferenceJumpPolicy.resolveTargetIndex(refs, targetUuid, explicitIndex)",
+    "ReferenceJumpPolicy.resolveTargetIndex(refs, targetUuid)",
     'step.put("type", "jump").put("to_step", resolvedIndex)',
 ]):
     fail("CMmBK jump mapping must verify the same task/folder sibling scope and map the local sequence index")
-if "ref.index != i" not in jump_policy or "uuidMatches != 1" not in jump_policy:
-    fail("Ambiguous or non-contiguous jump target sequences must remain unsupported")
+if "ref.index != i" not in jump_policy or "uuidMatches == 1" not in jump_policy or "targetUuid.trim().isEmpty()" not in jump_policy:
+    fail("Empty, ambiguous or non-contiguous UUID jump target sequences must remain unsupported")
 jump_test = ROOT / "tools/java/com/mila/agent/ReferenceJumpPolicyHostTest.java"
 if not jump_test.exists():
     fail("Verified CMmBK jump target policy host tests are missing")
