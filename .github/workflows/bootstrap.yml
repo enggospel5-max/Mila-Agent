@@ -196,9 +196,10 @@ jobs:
               '- Android 15 x86_64 emulator install/launch smoke test.',
               '',
               '### APK signing',
-              '- Debug APKs are signed by the temporary GitHub Actions debug identity and are intended for preview/testing.',
-              '- Release APKs are unsigned and must be signed with your own key before installation or distribution.',
-              '- No Android App Bundle, signing keystore or private signing key is included.',
+              '- Preview APKs are minified, installable and signed only with the temporary CI debug identity.',
+              '- Release APKs are minified but unsigned; sign them with your own key before distribution.',
+              '- Each APK contains one CPU ABI. There is no universal APK or Android App Bundle.',
+              '- No private signing key or signing keystore is uploaded.',
               '',
               '### Reference parity boundary',
               'This is not a one-to-one reconstruction of the compiled Flutter reference. Unpopulated CMmBK schemas and opaque source behavior remain documented in REMAINING_PARITY_CHECKLIST.md.'
