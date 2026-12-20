@@ -3138,7 +3138,15 @@ public class AutomationAccessibilityService extends AccessibilityService {
             String sourceName = step.optString("choice_source_variable", "").trim();
             if (sourceName.isEmpty()) sourceName = step.optString("var_name", "");
             JSONObject variable = TaskStore.variableObject(this, sourceName);
-            return variable == null ? null : variable.optJSONArray("options");
+            if (variable == null) return null;
+            JSONArray declaredOptions = variable.optJSONArray("options");
+            if (declaredOptions != null) return declaredOptions;
+            try {
+                String encodedOptions = TaskStore.expandVariables(this, variable.optString("value", "[]"));
+                return new JSONArray(encodedOptions);
+            } catch (Exception invalidOptions) {
+                return null;
+            }
         }
         return new JSONArray(TaskStore.expandVariables(this, step == null ? "[]" : step.optString("value", "[]")));
     }
