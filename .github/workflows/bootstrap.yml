@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android-build:
@@ -125,3 +125,99 @@ jobs:
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish GitHub integration preview release
+        if: github.ref == 'refs/heads/mila-v2.8.0-integration'
+        uses: actions/github-script@v9.0.0
+        with:
+          script: |
+            const fs = await import('node:fs/promises');
+            const path = await import('node:path');
+            const crypto = await import('node:crypto');
+            const { owner, repo } = context.repo;
+            const version = '${{ steps.app_version.outputs.version_name }}';
+            const tag = 'v' + version;
+            const body = [
+              '## Mila Agent ' + version + ' — integration preview',
+              '',
+              'This is an APK-only preview built from the mila-v2.8.0-integration branch.',
+              '',
+              '### Included changes',
+              '- 108 registered automation action types with matching service handlers.',
+              '- Adjustable recognition regions: draw, move and resize with eight handles.',
+              '- Selected-action batch editors for button/text and image/color/OCR recognition.',
+              '- Typed multi-variable assignment and choice/random-list option editors.',
+              '- Separate source and output variables for named choice option lists.',
+              '',
+              '### Validation',
+              '- GitHub Actions source validation and host regression tests.',
+              '- Android 15 x86_64 emulator install/launch smoke test.',
+              '',
+              '### APK signing',
+              '- Debug APKs are signed by the temporary GitHub Actions debug identity and are intended for preview/testing.',
+              '- Release APKs are unsigned and must be signed with your own key before installation or distribution.',
+              '- No Android App Bundle, signing keystore or private signing key is included.',
+              '',
+              '### Reference parity boundary',
+              'This is not a one-to-one reconstruction of the compiled Flutter reference. Unpopulated CMmBK schemas and opaque source behavior remain documented in REMAINING_PARITY_CHECKLIST.md.'
+            ].join('\n');
+
+            let release;
+            try {
+              const result = await github.rest.repos.getReleaseByTag({ owner, repo, tag });
+              release = result.data;
+              await github.rest.repos.updateRelease({
+                owner, repo, release_id: release.id,
+                name: 'Mila Agent ' + version + ' — integration preview',
+                body, draft: false, prerelease: true
+              });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              const result = await github.rest.repos.createRelease({
+                owner, repo, tag_name: tag, target_commitish: context.sha,
+                name: 'Mila Agent ' + version + ' — integration preview',
+                body, draft: false, prerelease: true
+              });
+              release = result.data;
+            }
+
+            const directories = [
+              'app/build/outputs/apk/debug',
+              'app/build/outputs/apk/release'
+            ];
+            const files = [];
+            for (const directory of directories) {
+              for (const name of await fs.readdir(directory)) {
+                if (name.endsWith('.apk')) files.push(path.join(directory, name));
+              }
+            }
+            if (files.length === 0) throw new Error('No APK files were found for the GitHub release');
+
+            const listed = await github.rest.repos.listReleaseAssets({
+              owner, repo, release_id: release.id, per_page: 100
+            });
+            const existing = new Map(listed.data.map(asset => [asset.name, asset.id]));
+            const uploaded = [];
+            for (const file of files.sort()) {
+              const name = path.basename(file);
+              if (existing.has(name)) {
+                await github.rest.repos.deleteReleaseAsset({
+                  owner, repo, asset_id: existing.get(name)
+                });
+              }
+              const data = await fs.readFile(file);
+              await github.rest.repos.uploadReleaseAsset({
+                owner, repo, release_id: release.id, name, data,
+                headers: {
+                  'content-type': 'application/vnd.android.package-archive',
+                  'content-length': String(data.length)
+                }
+              });
+              const sha256 = crypto.createHash('sha256').update(data).digest('hex');
+              uploaded.push({ name, bytes: data.length, sha256 });
+            }
+            core.summary.addHeading('GitHub integration preview release')
+              .addLink('Mila Agent ' + version, release.html_url)
+              .addList(uploaded.map(item => item.name + ' — ' + item.bytes + ' bytes — SHA-256 ' + item.sha256))
+              .addRaw('Debug APKs are preview-signed; release APKs are unsigned. No AAB or signing key is included.')
+              .write();
