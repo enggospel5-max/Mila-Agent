@@ -1490,6 +1490,7 @@ public class MainActivity extends Activity {
                                     if (applyPackage.isChecked()) criterion.put("packageName", packageValue.getText().toString().trim());
                                     if (applyClass.isChecked()) criterion.put("className", classValue.getText().toString().trim());
                                     if (applyMode.isChecked()) criterion.put("isFullMatch", "equals".equals(String.valueOf(modeValue.getSelectedItem())));
+                                    if (applyIndex.isChecked()) criterion.put("clickIndex", clamp(number(indexValue, 0) + 1, 1, 501));
                                 }
                             } else {
                                 if (applyText.isChecked()) step.put("target", textValue.getText().toString());
@@ -1540,6 +1541,12 @@ public class MainActivity extends Activity {
         EditText topValue = field(form, "Region top", "0");
         EditText rightValue = field(form, "Region right", "0");
         EditText bottomValue = field(form, "Region bottom", "0");
+        Button pickRegion = smallButton("Select recognition area on screen", false); form.addView(pickRegion);
+        pickRegion.setOnClickListener(v -> {
+            applyRegion.setChecked(true);
+            beginScreenAreaPick("Select batch recognition area", null, null, null, null,
+                    leftValue, topValue, rightValue, bottomValue);
+        });
         addText(form, "Only compatible selected image/color/OCR actions are changed. The region applies to local recognition; no screenshot is uploaded.", 11, MUTED, false, 0, 8, 0, 4);
 
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(false); scroll.addView(form);
