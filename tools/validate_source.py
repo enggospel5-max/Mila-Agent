@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "48" or version_name_match.group(1) != "2.10.5":
-    fail("Version metadata was not advanced to 2.10.5 / versionCode 48")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "49" or version_name_match.group(1) != "2.10.6":
+    fail("Version metadata was not advanced to 2.10.6 / versionCode 49")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -537,6 +537,22 @@ if "pasteTextAtEditableIndex" not in paste_action or 'step.optInt("input_view_in
 paste_helper = service_source[service_source.index("private boolean pasteTextAtEditableIndex("):service_source.index("private void attachSubtaskSuccessActions(")]
 if "findEditableNode" not in paste_helper or "ACTION_PASTE" not in paste_helper:
     fail("Indexed text paste must focus the matching editable field and paste its text")
+
+text_group_policy = (ROOT / "app/src/main/java/com/mila/agent/ReferenceTextGroupPolicy.java").read_text()
+text_group_test = ROOT / "tools/java/com/mila/agent/ReferenceTextGroupPolicyHostTest.java"
+if not all(token in importer_source for token in [
+    "ReferenceTextGroupPolicy.isSupported(items.length(), variableItems, sourceTextAction, randomSelection)",
+    "ReferenceTextGroupPolicy.selectionIndex(randomSelection)",
+]):
+    fail("Imported random text groups are not connected to the evidence-bounded policy")
+if not all(token in text_group_policy for token in [
+    "itemCount == 1 || (randomSelection && paste)",
+    "randomSelection ? -1 : 0",
+]):
+    fail("Random text groups must only enable explicitly random multi-item paste groups")
+if not text_group_test.exists():
+    fail("Imported text-group selection policy host tests are missing")
+print("PASS: explicit random multi-item paste imports; non-random, variable-backed and random clipboard groups remain review-only")
 if "nodes.add(AccessibilityNodeInfo.obtain(root))" not in matcher_service or "for (AccessibilityNodeInfo previous : nodes) recycleNode(previous)" not in matcher_service:
     fail("Each alternative reference button criterion must traverse a fresh accessibility-node list")
 print("PASS: reference click, double-click and long-press imports; unresolved random/offset modes remain review-only")

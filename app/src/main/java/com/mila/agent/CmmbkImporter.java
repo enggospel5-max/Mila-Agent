@@ -462,9 +462,9 @@ final class CmmbkImporter {
                             ? groupInfo.optInt("inputViewIndex", -1) : -1;
                     if (inputViewIndex < -1 || inputViewIndex > 500)
                         return unsupported(source, "Text group inputViewIndex is outside Mila's supported editable-field range");
-                    if (variableItems || items.length() > 1 || !("paste".equalsIgnoreCase(sourceTextAction)
-                            || "copy".equalsIgnoreCase(sourceTextAction) || "clipboard".equalsIgnoreCase(sourceTextAction))) {
-                        JSONObject preserved = unsupported(source, "Text group contains variable-backed, multi-option or unknown paste/copy behavior not reproduced losslessly");
+                    boolean randomSelection = groupInfo.optBoolean("isRandom", false);
+                    if (!ReferenceTextGroupPolicy.isSupported(items.length(), variableItems, sourceTextAction, randomSelection)) {
+                        JSONObject preserved = unsupported(source, "Text group contains variable-backed, non-random multi-option, random clipboard, or unknown paste/copy behavior not reproduced losslessly");
                         preserved.put("reference_text_group", new JSONObject(groupInfo.toString()));
                         return preserved;
                     }
@@ -476,8 +476,7 @@ final class CmmbkImporter {
                         step.put("type", "set_clipboard").put("target", items.optString(0, ""));
                     } else {
                         step.put("type", "paste_text_group").put("target", groupId);
-                        if (groupInfo.optBoolean("isRandom", false)) step.put("match_index", -1);
-                        else step.put("match_index", 0);
+                        step.put("match_index", ReferenceTextGroupPolicy.selectionIndex(randomSelection));
                         if (inputViewIndex >= 0) step.put("input_view_index", inputViewIndex);
                     }
                     step.put("reference_text_group", new JSONObject(groupInfo.toString()));

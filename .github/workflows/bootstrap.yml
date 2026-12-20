@@ -31,9 +31,10 @@ jobs:
           python3 tools/validate_source.py
           python3 tools/test_core_runner_semantics.py
           mkdir -p /tmp/mila-reference-tests
-          javac -d /tmp/mila-reference-tests app/src/main/java/com/mila/agent/ReferenceButtonMatcher.java app/src/main/java/com/mila/agent/ReferenceClickTypeMapper.java app/src/main/java/com/mila/agent/ActionRepeatPolicy.java app/src/main/java/com/mila/agent/ScreenColorSampler.java app/src/main/java/com/mila/agent/PromptCountdownPolicy.java app/src/main/java/com/mila/agent/ScreenAreaPolicy.java tools/java/com/mila/agent/ReferenceButtonMatcherHostTest.java tools/java/com/mila/agent/ReferenceClickTypeMapperHostTest.java tools/java/com/mila/agent/ScreenColorSamplerHostTest.java tools/java/com/mila/agent/PromptCountdownPolicyHostTest.java tools/java/com/mila/agent/ScreenAreaPolicyHostTest.java
+          javac -d /tmp/mila-reference-tests app/src/main/java/com/mila/agent/ReferenceButtonMatcher.java app/src/main/java/com/mila/agent/ReferenceClickTypeMapper.java app/src/main/java/com/mila/agent/ReferenceTextGroupPolicy.java app/src/main/java/com/mila/agent/ActionRepeatPolicy.java app/src/main/java/com/mila/agent/ScreenColorSampler.java app/src/main/java/com/mila/agent/PromptCountdownPolicy.java app/src/main/java/com/mila/agent/ScreenAreaPolicy.java tools/java/com/mila/agent/ReferenceButtonMatcherHostTest.java tools/java/com/mila/agent/ReferenceClickTypeMapperHostTest.java tools/java/com/mila/agent/ReferenceTextGroupPolicyHostTest.java tools/java/com/mila/agent/ScreenColorSamplerHostTest.java tools/java/com/mila/agent/PromptCountdownPolicyHostTest.java tools/java/com/mila/agent/ScreenAreaPolicyHostTest.java
           java -cp /tmp/mila-reference-tests com.mila.agent.ReferenceButtonMatcherHostTest
           java -cp /tmp/mila-reference-tests com.mila.agent.ReferenceClickTypeMapperHostTest
+          java -cp /tmp/mila-reference-tests com.mila.agent.ReferenceTextGroupPolicyHostTest
           java -cp /tmp/mila-reference-tests com.mila.agent.ScreenColorSamplerHostTest
           java -cp /tmp/mila-reference-tests com.mila.agent.PromptCountdownPolicyHostTest
           java -cp /tmp/mila-reference-tests com.mila.agent.ScreenAreaPolicyHostTest
@@ -180,6 +181,7 @@ jobs:
               '',
               '### Included changes',
               '- 108 registered automation action types with matching service handlers.',
+              '- Explicitly random CMmBK multi-item paste groups use the existing random-item runner path; unsupported group variants remain preserved.',
               '- Adjustable recognition regions: draw, move and resize with eight handles.',
               '- Selected-action batch editors for button/text and image/color/OCR recognition.',
               '- Typed multi-variable assignment and choice/random-list option editors.',

@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.10.5
+# Reference coverage — Mila Agent v2.10.6
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -29,7 +29,7 @@ The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout
 | Subtasks, stop/interrupt subtask | Implemented in source | Dependency warnings and nested branch reference scanning |
 | String/number/boolean variables, scopes, defaults, reset, options, operators | Implemented in source | Built-in value set is independently implemented |
 | Execution Counter / Task Counter / Time Counter | Implemented as action tools | These are selectable action types, not dashboard statistics |
-| App launch, page/time checks, notifications, clipboard, text groups, timers | Implemented in source | Some Android actions open the corresponding system UI rather than bypass its confirmation |
+| App launch, page/time checks, notifications, clipboard, text groups, timers | Implemented in source | Explicitly random multi-item imported paste groups now use the existing random-item runner path; unverified text-group modes remain preserved. Some Android actions open the corresponding system UI rather than bypass its confirmation |
 | One-time/daily/weekly/interval scheduling and clock refresh | Implemented in source | Android may delay alarms due to power management |
 | Notification/app triggers | Implemented in source | Permission-gated; imported triggers disabled until reviewed |
 | Folder execution, favorites, task priority, daily-required tasks | Implemented in source | Independently recreated task-management screens |
@@ -194,3 +194,9 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - Four ABI-specific APKs replace the all-architecture universal APK, so each device receives only its own CPU architecture.
 - R8 code shrinking and Android resource shrinking are enabled in preview and release builds. Both minified variants require emulator validation.
 - CI reports the measured preview and unsigned release APK sizes for each architecture. It does not enforce an arbitrary size limit that might encourage dropping required features.
+
+
+## v2.10.6 randomized imported text groups
+
+- Multiple text items are accepted for imported paste groups only when `textGroupInfo.isRandom` is explicitly true. The importer writes the existing random-selection sentinel and the runner selects one item.
+- Non-random multiple-item order, variable-backed entries, and randomized clipboard behavior remain review-only. The sample includes a single paste item; the multi-item branch is bounded by the source's explicit random flag and host-tested, but still needs an original-app export/runtime comparison.

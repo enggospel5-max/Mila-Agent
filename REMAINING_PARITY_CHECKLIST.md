@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.10.5
+# AutoClicker+ parity checklist — Mila Agent v2.10.6
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 
@@ -11,6 +11,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [x] Supported button recognition maps text/description/resource-ID priority, package/class filters, bounds, exact/partial matching and result index. OR criteria now traverse fresh accessibility-node copies.
 - [x] Observed imported `clickType` values `click`, `double` and `longPress` map to tap, double-tap and long-press runners; long-press uses source-normalized coordinates.
 - [x] Imported `copyText` actions preserve `inputViewIndex`; the runner focuses the corresponding editable-node index before pasting.
+- [x] Imported `copyText` paste groups marked `isRandom=true` can select among multiple text items; non-random multi-item, variable-backed and random clipboard variants remain review-only.
 - [x] Imported click `randomOffset` maps to Mila's bounded random pixel offset; source JSON and raw value remain preserved because units are not proven.
 - [x] Stop-task actions that explicitly target the task are mapped to Mila stop; unsupported stop targets remain preserved.
 - [x] Contact image widget uses Android contact picker, private storage and dialer confirmation.
@@ -63,8 +64,15 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 Do not mark a partial or blocked row complete merely because the source compiles. Exact parity requires the missing backup fixtures or reproducible runtime observations listed above.
 
 
-## v2.10.5 cross-device verification
+## v2.10.6 cross-device verification
 - [x] ARMv7, ARM64, x86 and x86_64 ABI APKs are configured; universal APK output is disabled.
 - [x] All five OCR model packages remain bundled and offline-capable.
 - [x] Preview and release builds enable R8 and resource shrinking.
-- [ ] Confirm exact per-ABI sizes and API 35 x86_64 / API 24 x86 emulator smoke results in the v2.10.5 Actions run.
+- [ ] Confirm exact per-ABI sizes and API 35 x86_64 / API 24 x86 emulator smoke results in the v2.10.6 Actions run.
+
+
+## v2.10.6 imported text-group selection
+
+- The reference `textGroupInfo` exposes an explicit `isRandom` field, and Mila's existing paste-group runner supports the `match_index = -1` random-item sentinel. Those two verified code paths are now connected for multi-item paste groups only when `isRandom=true`.
+- Non-random multi-item order, variable-backed entries and random clipboard selection remain preserved but unexecuted because the supplied fixture does not establish their selection semantics.
+- Nine pure-Java host checks cover supported and rejected combinations. This does not replace WeChat/OEM editable-field runtime testing.

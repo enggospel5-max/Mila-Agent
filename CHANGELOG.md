@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.6 — randomized imported text groups
+- CMmBK paste text groups explicitly marked `isRandom=true` now support multiple text items using Mila's existing random-item runner path.
+- Non-random multi-item ordering, variable-backed items and random multi-item clipboard semantics remain disabled and preserved until their behavior is verified.
+- Added a pure-Java selection policy and nine host regression checks; no automation action or OCR language was removed.
+
 ## 2.10.5 — indexed text-group paste
 - Imported CMmBK `copyText` actions now retain `textGroupInfo.inputViewIndex` and target that editable-field index for paste operations.
 - The indexed path focuses the selected editable node, uses Android's paste action and recycles its accessibility node; actions without a source index keep the focused-field fallback.
