@@ -3668,11 +3668,11 @@ public class AutomationAccessibilityService extends AccessibilityService {
             long remaining = maxRuntimeMs > 0L && taskStartedElapsedAtMs > 0L
                     ? Math.max(0L, maxRuntimeMs - (SystemClock.elapsedRealtime() - taskStartedElapsedAtMs)) : 0L;
             if (maxRuntimeMs > 0L && taskStartedElapsedAtMs > 0L && !stopped && !recording) {
-                long seconds = (remaining + 999L) / 1000L;
+                long stopSeconds = (remaining + 999L) / 1000L;
                 overlayStopCountdownText.setText(String.format(java.util.Locale.ROOT,
-                        "STOP %02d:%02d", seconds / 60L, seconds % 60L));
+                        "STOP %02d:%02d", stopSeconds / 60L, stopSeconds % 60L));
                 overlayStopCountdownText.setVisibility(TaskStore.showPerformance(this) ? View.VISIBLE : View.GONE);
-                overlayStopCountdownText.setContentDescription("Automatic task stop countdown, " + seconds + " seconds remaining");
+                overlayStopCountdownText.setContentDescription("Automatic task stop countdown, " + stopSeconds + " seconds remaining");
             } else overlayStopCountdownText.setVisibility(View.GONE);
         }
     }
