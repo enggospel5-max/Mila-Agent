@@ -18,6 +18,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.app.WallpaperManager;
 import android.view.Gravity;
@@ -27,6 +28,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -67,6 +69,7 @@ public class MainActivity extends Activity {
     static final String EXTRA_PROMPT_TEXT = "prompt_text";
     static final String EXTRA_PROMPT_VARIABLE = "prompt_variable";
     static final String EXTRA_PROMPT_DEFAULT = "prompt_default";
+    static final String EXTRA_PROMPT_TIMEOUT_SECONDS = "prompt_timeout_seconds";
 
     private LinearLayout root;
     private JSONArray draftSteps = new JSONArray();
@@ -140,6 +143,7 @@ public class MainActivity extends Activity {
     private EditText counterKey, counterAmountValue;
     private EditText branchGroupsJson, branchElseActionsJson;
     private EditText actionRepeatCount;
+    private EditText promptTimeoutSeconds;
 
     private static final String[] ACTION_LABELS = {
             "Tap coordinates", "Double tap", "Multi-touch tap", "Long press", "Swipe", "Two-finger / multi-finger swipe",
@@ -225,9 +229,11 @@ public class MainActivity extends Activity {
         } else if (ACTION_OPEN_IMAGE_RECOGNITION.equals(intent.getAction())) {
             openFloatingImageRecognition();
         } else if (ACTION_PROMPT_INPUT.equals(intent.getAction())) {
-            showInputPrompt(intent.getStringExtra(EXTRA_PROMPT_TEXT), intent.getStringExtra(EXTRA_PROMPT_VARIABLE), intent.getStringExtra(EXTRA_PROMPT_DEFAULT));
+            showInputPrompt(intent.getStringExtra(EXTRA_PROMPT_TEXT), intent.getStringExtra(EXTRA_PROMPT_VARIABLE),
+                    intent.getStringExtra(EXTRA_PROMPT_DEFAULT), intent.getIntExtra(EXTRA_PROMPT_TIMEOUT_SECONDS, 30));
         } else if (ACTION_PROMPT_CHOICE.equals(intent.getAction())) {
-            showChoicePrompt(intent.getStringExtra(EXTRA_PROMPT_TEXT), intent.getStringExtra(EXTRA_PROMPT_VARIABLE), intent.getStringExtra(EXTRA_CHOICE_ITEMS));
+            showChoicePrompt(intent.getStringExtra(EXTRA_PROMPT_TEXT), intent.getStringExtra(EXTRA_PROMPT_VARIABLE),
+                    intent.getStringExtra(EXTRA_CHOICE_ITEMS), intent.getIntExtra(EXTRA_PROMPT_TIMEOUT_SECONDS, 30));
         } else if (ACTION_EXTERNAL_RUN_TASK.equals(intent.getAction())) {
             JSONObject task = TaskStore.task(this, intent.getStringExtra("task_id"));
             if (task != null && task.optBoolean("external_run_enabled", false)) requestTaskRun(task);
@@ -339,23 +345,91 @@ public class MainActivity extends Activity {
         return total;
     }
 
-    private void showInputPrompt(String prompt, String variable, String initial) {
-        EditText input = new EditText(this); input.setSingleLine(true); input.setText(initial == null ? "" : initial); input.setSelection(input.getText().length());
-        new AlertDialog.Builder(this).setTitle(prompt == null || prompt.isEmpty() ? "Mila needs input" : prompt).setView(input)
-                .setCancelable(false).setPositiveButton("Continue", (d, w) -> sendInputResult(variable, input.getText().toString()))
-                .setNegativeButton("Use default", (d, w) -> sendInputResult(variable, initial == null ? "" : initial)).show();
+    private void showInputPrompt(String prompt, String variable, String initial, int timeoutSeconds) {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText(PromptCountdownPolicy.inputFallback(initial));
+        input.setSelection(input.getText().length());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(8), dp(4), dp(8), dp(4));
+        panel.addView(input, new LinearLayout.LayoutParams(-1, -2));
+        TextView countdown = text("Auto continue in 30s", 12, MUTED, false);
+        countdown.setPadding(0, dp(10), 0, 0);
+        panel.addView(countdown, new LinearLayout.LayoutParams(-1, -2));
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(prompt == null || prompt.isEmpty() ? "Mila needs input" : prompt)
+                .setView(panel)
+                .setCancelable(false)
+                .setPositiveButton("Continue", (d, w) -> sendInputResult(variable, input.getText().toString()))
+                .setNegativeButton("Use default", (d, w) -> sendInputResult(variable, PromptCountdownPolicy.inputFallback(initial)))
+                .create();
+        dialog.show();
+        startPromptCountdown(dialog, countdown, timeoutSeconds,
+                () -> sendInputResult(variable, PromptCountdownPolicy.inputFallback(initial)));
     }
 
-    private void showChoicePrompt(String prompt, String variable, String rawChoices) {
+    private void showChoicePrompt(String prompt, String variable, String rawChoices, int timeoutSeconds) {
         try {
             JSONArray choices = new JSONArray(rawChoices == null ? "[]" : rawChoices);
             String[] labels = new String[choices.length()];
             for (int i = 0; i < choices.length(); i++) labels[i] = choices.optString(i, "");
             if (labels.length == 0) { sendInputResult(variable, ""); return; }
-            new AlertDialog.Builder(this).setTitle(prompt == null || prompt.isEmpty() ? "Choose an option" : prompt)
-                    .setItems(labels, (dialog, which) -> sendInputResult(variable, labels[which]))
-                    .setCancelable(false).show();
+
+            LinearLayout panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setPadding(dp(8), dp(4), dp(8), dp(4));
+            TextView countdown = text("Auto choose first option in 30s", 12, MUTED, false);
+            countdown.setPadding(0, dp(4), 0, dp(10));
+            panel.addView(countdown, new LinearLayout.LayoutParams(-1, -2));
+
+            ListView list = new ListView(this);
+            list.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, labels));
+            int listHeight = Math.min(dp(320), Math.max(dp(140), getResources().getDisplayMetrics().heightPixels / 2));
+            panel.addView(list, new LinearLayout.LayoutParams(-1, listHeight));
+
+            AlertDialog dialog = new AlertDialog.Builder(this)
+                    .setTitle(prompt == null || prompt.isEmpty() ? "Choose an option" : prompt)
+                    .setView(panel)
+                    .setCancelable(false)
+                    .create();
+            list.setOnItemClickListener((parent, view, position, id) -> {
+                if (position < 0 || position >= labels.length) return;
+                sendInputResult(variable, labels[position]);
+                dialog.dismiss();
+            });
+            dialog.show();
+            startPromptCountdown(dialog, countdown, timeoutSeconds,
+                    () -> sendInputResult(variable, PromptCountdownPolicy.choiceFallback(labels)));
         } catch (Exception e) { sendInputResult(variable, ""); }
+    }
+
+    private void startPromptCountdown(AlertDialog dialog, TextView countdown, int requestedSeconds, Runnable onTimeout) {
+        int seconds = PromptCountdownPolicy.normalizeSeconds(requestedSeconds);
+        if (seconds <= 0) {
+            if (countdown != null) countdown.setText("No automatic timeout · waiting for your input");
+            return;
+        }
+        final Handler timer = new Handler(getMainLooper());
+        final long deadline = SystemClock.elapsedRealtime() + seconds * 1000L;
+        final Runnable[] tick = new Runnable[1];
+        tick[0] = () -> {
+            if (!dialog.isShowing()) return;
+            long remainingMs = Math.max(0L, deadline - SystemClock.elapsedRealtime());
+            int remaining = (int) Math.ceil(remainingMs / 1000.0d);
+            if (countdown != null) countdown.setText("Auto continue in " + remaining + "s");
+            if (remainingMs <= 0L) {
+                timer.removeCallbacks(tick[0]);
+                dialog.dismiss();
+                onTimeout.run();
+            } else {
+                timer.postDelayed(tick[0], 250L);
+            }
+        };
+        dialog.setOnDismissListener(d -> timer.removeCallbacks(tick[0]));
+        tick[0].run();
     }
 
     private void sendInputResult(String variable, String value) {
@@ -771,6 +845,7 @@ public class MainActivity extends Activity {
         randomOffset = field(coordinates, "Random tap offset in pixels", String.valueOf(TaskStore.defaultRandomOffsetPx(this)));
         tapInterval = field(basics, "Repeated tap interval milliseconds", "90");
         actionRepeatCount = field(basics, "Action repeat count (1–100)", "1");
+        promptTimeoutSeconds = field(basics, "Manual input / choice auto-continue seconds (0 disables, max 600)", "30");
         notificationTitle = field(integrationSection, "Notification title (for notification action)", "Mila automation");
         timerSeconds = field(integrationSection, "System timer seconds", "60");
         jumpTarget = field(logicSection, "Jump destination step number (0-based)", "");
@@ -1137,6 +1212,7 @@ public class MainActivity extends Activity {
             step.put("x", number(x1, 540)).put("y", number(y1, 960)).put("x2", number(x2, 700)).put("y2", number(y2, 1200));
             step.put("target", target.getText().toString().trim()).put("delay_ms", clamp(number(delay, 250), 0, 60000));
             step.put("repeat_count", clamp(number(actionRepeatCount, 1), 1, 100));
+            step.put("prompt_timeout_seconds", PromptCountdownPolicy.normalizeSeconds(number(promptTimeoutSeconds, 30)));
             step.put("allow_network", allowNetworkRequest != null && allowNetworkRequest.isChecked());
             step.put("allow_broadcast", allowBroadcastAction != null && allowBroadcastAction.isChecked());
             step.put("allow_intent_uri", allowIntentUriAction != null && allowIntentUriAction.isChecked());
@@ -1617,6 +1693,7 @@ public class MainActivity extends Activity {
         EditText delayValue = field(basic, "Delay after action (ms)", String.valueOf(original.optInt("delay_ms", TaskStore.defaultActionDelayMs(this))));
         EditText durationValue = field(basic, "Duration / timeout (ms)", String.valueOf(original.optInt("duration_ms", TaskStore.defaultSwipeDurationMs(this))));
         EditText actionRepeatCountValue = field(basic, "Action repeat count (1–100)", String.valueOf(original.optInt("repeat_count", 1)));
+        EditText promptTimeoutValue = field(basic, "Manual input / choice auto-continue seconds (0 disables, max 600)", String.valueOf(original.optInt("prompt_timeout_seconds", 30)));
         EditText minValue = field(basic, "Minimum interval (ms)", String.valueOf(original.optInt("min_ms", TaskStore.defaultRandomWaitMinMs(this))));
         EditText maxValue = field(basic, "Maximum interval (ms)", String.valueOf(original.optInt("max_ms", TaskStore.defaultRandomWaitMaxMs(this))));
         EditText countValue = field(basic, "Repeat / loop count", String.valueOf(original.optInt("count", TaskStore.defaultRepeatClickCount(this))));
@@ -1705,6 +1782,7 @@ public class MainActivity extends Activity {
                     changed.put("before_delay_ms", clamp(number(beforeValue, 0), 0, 60000)).put("delay_ms", clamp(number(delayValue, 250), 0, 60000));
                     changed.put("duration_ms", clamp(number(durationValue, 500), 0, 600000)).put("min_ms", clamp(number(minValue, 300), 0, 600000));
                     changed.put("repeat_count", clamp(number(actionRepeatCountValue, 1), 1, 100));
+                    changed.put("prompt_timeout_seconds", PromptCountdownPolicy.normalizeSeconds(number(promptTimeoutValue, 30)));
                     changed.put("max_ms", Math.max(number(minValue, 300), clamp(number(maxValue, 1200), 0, 600000))).put("count", clamp(number(countValue, 3), 1, 999));
                     changed.put("view_id", viewIdValue.getText().toString().trim()).put("description", descValue.getText().toString().trim());
                     changed.put("target_package", packageMatchValue.getText().toString().trim()).put("target_class", classMatchValue.getText().toString().trim());

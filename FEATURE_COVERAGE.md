@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.9.0
+# Reference coverage — Mila Agent v2.9.1
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -136,3 +136,10 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - The picker displays a temporary local screenshot, maps taps through ImageView FIT_CENTER scaling (rejecting letterbox space), previews the sampled RGB hex value and requires the user to confirm “Use color”.
 - The temporary bitmap copy is recycled on dialog dismissal. Nothing is uploaded or saved as a screenshot. The color field then feeds the existing `if_color` / `tap_color` action.
 - Android runtime behavior remains pending the v2.9.0 emulator smoke test.
+
+
+## v2.9.1 reference manual prompt countdown
+
+- The original AOT string table states that manual variable prompts auto-continue when a 30-second countdown ends. Mila's input and choice prompt actions now show that countdown and resume automatically.
+- Timed-out input uses the action's configured default value; timed-out choice uses the first available option. Each action can disable the countdown with `prompt_timeout_seconds=0`, and the value is capped at 600 seconds.
+- This implements the documented prompt behavior only; it does not infer the unrelated task-level `stopInfo` countdown semantics.

@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "41" or version_name_match.group(1) != "2.9.0":
-    fail("Version metadata was not advanced to 2.9.0 / versionCode 41")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "42" or version_name_match.group(1) != "2.9.1":
+    fail("Version metadata was not advanced to 2.9.1 / versionCode 42")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -529,3 +529,13 @@ if "mapFitCenterPoint" not in color_dialog or "frame.getPixel(point[0], point[1]
 if "return null" not in color_sampler or "toHex" not in color_sampler:
     fail("Screen color sampler must reject letterbox taps and format RGB hex colors")
 print("PASS: local screenshot color picker reuses consented MediaProjection, maps FIT_CENTER pixel coordinates and requires Use color confirmation")
+prompt_source = (ROOT / "app/src/main/java/com/mila/agent/PromptCountdownPolicy.java").read_text()
+if "EXTRA_PROMPT_TIMEOUT_SECONDS" not in main_source or "startPromptCountdown" not in main_source:
+    fail("Manual input and choice prompts must receive and display an auto-continue countdown")
+if "normalizeSeconds" not in prompt_source or "inputFallback" not in prompt_source or "choiceFallback" not in prompt_source:
+    fail("Prompt countdown needs bounded timeout and deterministic fallback policy")
+if "PromptCountdownPolicy.inputFallback(initial)" not in main_source or "PromptCountdownPolicy.choiceFallback(labels)" not in main_source:
+    fail("Prompt timeout must resume with the input default or first choice")
+if "prompt_timeout_seconds" not in service_source:
+    fail("Automation actions must pass their configured prompt countdown to MainActivity")
+print("PASS: manual input/choice prompts show the reference 30-second countdown and auto-continue with deterministic fallback; zero disables timer")

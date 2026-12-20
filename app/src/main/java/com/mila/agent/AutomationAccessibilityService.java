@@ -860,7 +860,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
                             .putExtra(MainActivity.EXTRA_PROMPT_TEXT, target.isEmpty() ? "Enter a value to continue" : target)
                             .putExtra(MainActivity.EXTRA_PROMPT_VARIABLE, step.optString("var_name", "user_input"))
-                            .putExtra(MainActivity.EXTRA_PROMPT_DEFAULT, TaskStore.expandVariables(this, step.optString("value", "")));
+                            .putExtra(MainActivity.EXTRA_PROMPT_DEFAULT, TaskStore.expandVariables(this, step.optString("value", "")))
+                            .putExtra(MainActivity.EXTRA_PROMPT_TIMEOUT_SECONDS, PromptCountdownPolicy.normalizeSeconds(step.optInt("prompt_timeout_seconds", 30)));
                     startActivity(prompt);
                 } catch (Exception ex) {
                     paused = false; pendingUserStep = null; pendingUserDelay = 0; promptReturnPackage = "";
@@ -1052,7 +1053,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
                             .putExtra(MainActivity.EXTRA_PROMPT_TEXT, target.isEmpty() ? "Choose an option" : target)
                             .putExtra(MainActivity.EXTRA_PROMPT_VARIABLE, step.optString("var_name", "choice"))
-                            .putExtra(MainActivity.EXTRA_CHOICE_ITEMS, options.toString());
+                            .putExtra(MainActivity.EXTRA_CHOICE_ITEMS, options.toString())
+                            .putExtra(MainActivity.EXTRA_PROMPT_TIMEOUT_SECONDS, PromptCountdownPolicy.normalizeSeconds(step.optInt("prompt_timeout_seconds", 30)));
                     startActivity(prompt);
                 } catch (Exception invalid) {
                     paused = false; pendingUserStep = null; pendingUserDelay = 0; promptReturnPackage = "";

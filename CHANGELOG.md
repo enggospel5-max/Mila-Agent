@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.1 — reference manual-prompt countdown
+- Manual input and choice prompts now display the reference app’s 30-second auto-continue countdown by default.
+- On timeout, input uses its configured default and choice selects the first available option; a per-action value of 0 disables the countdown and values are capped at 600 seconds.
+- Added host tests for timeout bounds and deterministic fallback selection.
+
+
 ## 2.9.0 — on-device screen color picker
 - Added a screen-color picker in the visual-recognition editor. It samples the user-approved MediaProjection frame locally, maps taps through FIT_CENTER letterboxing, previews the hex value and requires explicit Use color confirmation.
 - Added host tests for portrait/landscape letterboxing, image-edge mapping, invalid dimensions and RGB hex formatting.
