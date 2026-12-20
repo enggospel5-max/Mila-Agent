@@ -11,6 +11,9 @@ public final class MilaTheme {
     private static final String KEY = "palette";
     private static final String PANEL_SIZE = "panel_size";
     private static final String PANEL_ORIENTATION = "panel_orientation";
+    private static final String PANEL_X_DP = "panel_x_dp";
+    private static final String PANEL_Y_DP = "panel_y_dp";
+    private static final String PANEL_DRAG_LOCKED = "panel_drag_locked";
     private static final String CUSTOM_ACCENT = "custom_accent";
     private static final String CUSTOM_BACKGROUND = "custom_background";
 
@@ -126,6 +129,27 @@ public final class MilaTheme {
     public static String panelOrientation(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PANEL_ORIENTATION, "horizontal");
     }
+    /** Floating panel offset from the right and top edges, stored in density-independent pixels. */
+    public static int panelX(Context context) {
+        return Math.max(0, Math.min(1200, context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(PANEL_X_DP, 14)));
+    }
+    public static int panelY(Context context) {
+        return Math.max(0, Math.min(3000, context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(PANEL_Y_DP, 180)));
+    }
+    public static void savePanelPosition(Context context, int xDp, int yDp) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putInt(PANEL_X_DP, Math.max(0, Math.min(1200, xDp)))
+                .putInt(PANEL_Y_DP, Math.max(0, Math.min(3000, yDp))).apply();
+        TaskStore.performAutoBackup(context);
+    }
+    public static void resetPanelPosition(Context context) { savePanelPosition(context, 14, 180); }
+    public static boolean panelDragLocked(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PANEL_DRAG_LOCKED, false);
+    }
+    public static void savePanelDragLocked(Context context, boolean locked) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PANEL_DRAG_LOCKED, locked).apply();
+        TaskStore.performAutoBackup(context);
+    }
 
     /** Serialize appearance and floating-panel preferences into the local Mila backup. */
     public static JSONObject exportSettings(Context context) {
@@ -134,6 +158,9 @@ public final class MilaTheme {
             return new JSONObject().put("palette", p.getString(KEY, "mila_violet"))
                     .put("panel_size", p.getString(PANEL_SIZE, "medium"))
                     .put("panel_orientation", p.getString(PANEL_ORIENTATION, "horizontal"))
+                    .put("panel_x_dp", p.getInt(PANEL_X_DP, 14))
+                    .put("panel_y_dp", p.getInt(PANEL_Y_DP, 180))
+                    .put("panel_drag_locked", p.getBoolean(PANEL_DRAG_LOCKED, false))
                     .put("custom_background", p.getString(CUSTOM_BACKGROUND, "#F7F7FC"))
                     .put("custom_accent", p.getString(CUSTOM_ACCENT, "#6860D2"));
         } catch (Exception ignored) { return new JSONObject(); }
@@ -145,6 +172,9 @@ public final class MilaTheme {
         String palette = values.optString("palette", "mila_violet");
         String size = values.optString("panel_size", "medium");
         String orientation = values.optString("panel_orientation", "horizontal");
+        int panelX = Math.max(0, Math.min(1200, values.optInt("panel_x_dp", 14)));
+        int panelY = Math.max(0, Math.min(3000, values.optInt("panel_y_dp", 180)));
+        boolean dragLocked = values.optBoolean("panel_drag_locked", false);
         String background = values.optString("custom_background", "#F7F7FC");
         String accent = values.optString("custom_accent", "#6860D2");
         if (!"small".equals(size) && !"medium".equals(size) && !"large".equals(size)) size = "medium";
@@ -155,6 +185,7 @@ public final class MilaTheme {
         } else palette = byId(palette).id;
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString(KEY, palette).putString(PANEL_SIZE, size).putString(PANEL_ORIENTATION, orientation)
+                .putInt(PANEL_X_DP, panelX).putInt(PANEL_Y_DP, panelY).putBoolean(PANEL_DRAG_LOCKED, dragLocked)
                 .putString(CUSTOM_BACKGROUND, background).putString(CUSTOM_ACCENT, accent).apply();
     }
 }

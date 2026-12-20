@@ -196,8 +196,8 @@ if not all(token in main_source for token in ["selectedStepIds", "Select all act
 if "java.util.Map;" not in store_source:
     fail("CMmBK persistence map dependency is missing")
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
-if "versionCode 33" not in gradle_source or "versionName '2.8.2'" not in gradle_source:
-    fail("Version metadata was not advanced to 2.8.2")
+if "versionCode 34" not in gradle_source or "versionName '2.8.3'" not in gradle_source:
+    fail("Version metadata was not advanced to 2.8.3")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -367,3 +367,22 @@ if 'finishDeferredParentTrace(marker, traceStopResult' not in stop_source:
 if 'finishDeferredParentTrace(removed, "interrupted"' not in service_source or 'finishDeferredParentTrace(marker, "interrupted"' not in service_source:
     fail("Jump/temporary-sequence cleanup can remove a deferred action end marker without closing its parent trace")
 print("PASS: deferred web-search, subtask, microtask and conditional-branch traces close on completion, stop and skipped-sequence cleanup")
+
+
+# Reference-backed floating toolbar coverage and persistent placement.
+floating_tokens = [
+    "showLaunchAppPicker", "GLOBAL_ACTION_BACK", "GLOBAL_ACTION_RECENTS",
+    "ACTION_OPEN_SETTINGS", "ACTION_OPEN_BUTTON_PICKER", "ACTION_OPEN_IMAGE_RECOGNITION",
+    "ic_mila_back", "ic_mila_recent", "ic_mila_settings", "ic_mila_launch",
+    "ic_mila_image_recognition", "ic_mila_button_recognition", "ic_mila_move",
+    "restoreOverlayPosition", "saveOverlayPosition", "updateExpandedOverlayControls",
+]
+if not all(token in service_source or token in main_source for token in floating_tokens):
+    missing = [token for token in floating_tokens if token not in service_source and token not in main_source]
+    fail("Floating toolbar parity additions are incomplete: " + ", ".join(missing))
+theme_source = (ROOT / "app/src/main/java/com/mila/agent/MilaTheme.java").read_text(encoding="utf-8")
+if not all(token in theme_source for token in ["panel_x_dp", "panel_y_dp", "panel_drag_locked", "savePanelPosition", "savePanelDragLocked"]):
+    fail("Floating placement and move-lock preferences are not persisted/backed up")
+if not all(token in main_source for token in ["openFloatingButtonPicker", "openFloatingImageRecognition"]):
+    fail("Floating recognition shortcuts do not connect to the existing editor and capture flows")
+print("PASS: reference-backed floating toolbar shortcuts, app picker, movable/lockable panel and backupable position")

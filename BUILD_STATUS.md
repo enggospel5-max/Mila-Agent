@@ -1,19 +1,31 @@
-# Mila Agent 2.8.2 build status
+# Mila Agent 2.8.3 build status
 
-- Source revision: v2.8.2 (versionCode 33)
-- Verified source commit: `5c717bf5de09414a612525e6393a9f1c2b6c9320`
-- Android package: `com.mila.agent`
+- Source version: v2.8.3 (versionCode 34)
+- Source parent: v2.8.2 integration revision
+- Android package: com.mila.agent
 - Minimum Android: API 24
 - Compile SDK: 35
 - Java target: 17
-- Supported native ABIs: `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`
-- GitHub Actions build run `50621210043`: **success** — source validation, host tests, debug/release APK compilation, and Play Store AAB compilation passed.
-- Artifact ID: `17363947921`; build artifact uploaded successfully.
-- Physical-device / emulator testing: pending.
+- Supported native ABIs: armeabi-v7a, arm64-v8a, x86, x86_64
+- v2.8.3 GitHub Actions build: pending.
+- Source validation and 13 runner regression tests: passed in the development environment.
+- XML resource parse: passed (28 resources/manifests).
+- Java host tests and Android Gradle compilation: awaiting GitHub Actions.
+- Physical-device / emulator test: pending.
 
-## Measured v2.8.2 outputs
+## v2.8.3 floating-toolbar changes
 
-Sizes are exact file sizes converted to MiB (1 MiB = 1,048,576 bytes).
+- Adds Back and Recents global-navigation actions.
+- Adds a launchable-app chooser using Android launcher activities.
+- Adds direct shortcuts into Mila Settings, the live button/control picker, and image-recognition setup.
+- Adds a Move/Unlock control, saves the floating panel's screen position, and allows its position to be reset.
+- Saves panel position and movement-lock state in appearance settings and local backups.
+- Keeps Run, Pause/Resume, Stop, Record/Save, Mila, Mini, and Close controls.
+- The expanded panel remains visible after Pause, Resume, Stop, Record, and Save; status/labels refresh as those states change.
+
+## Previous verified v2.8.2 output sizes
+
+These are v2.8.2 measurements only; they are not measurements of v2.8.3.
 
 | Output | Size |
 |---|---:|
@@ -33,10 +45,9 @@ Sizes are exact file sizes converted to MiB (1 MiB = 1,048,576 bytes).
 - Release APKs and the AAB are unsigned; release distribution requires the owner's signing key.
 - The universal APK includes all four ABIs. ABI-specific debug APKs are smaller for architecture-targeted downloads.
 
-## v2.8.2 changes
+## MyAndroid testing attempt
 
-- Adds an opt-in, local run-result screenshot to each selected automation's history entry.
-- Screenshots are saved only when screen capture has already been granted and started by the user.
-- Keeps at most 40 run-result screenshot files.
-- Retains the v2.8.1 contact photo widget, Android contact picker, dialer confirmation path, Open Contacts action, and four-ABI output.
-- The workflow artifact for this run retained its old display label `mila-agent-v2.8.1-release-and-splits`; the APK/AAB contents were built from v2.8.2 (versionCode 33). The workflow now reads the version from Gradle for future artifact names.
+- The v2.8.2 x86 debug APK uploaded successfully to the MyAndroid file manager as milaagentx86.apk (18.72 MB).
+- Its Run_APK action opened the MyAndroid emulator launcher. The resulting page stayed on a "We are now starting" screen and showed generic Wine-session instructions; no Android device screen or Mila installation became visible.
+- Therefore the upload is confirmed, but MyAndroid installation, launch, accessibility-service permission, and floating-overlay behaviour are not verified.
+- v2.8.3 must be uploaded and tested separately after its x86 build is available.

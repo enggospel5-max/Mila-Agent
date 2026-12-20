@@ -5,7 +5,7 @@ This audit compares Mila with the uploaded AutoClicker+ 1.5.0 split-APK referenc
 ## Implemented in Mila source
 
 - Task creation, editing, folders, favorites, priorities, schedules, task launch, import/export, backup and restore.
-- Floating control panel, record/run/pause/resume/stop, mini state, status, action count and elapsed time.
+- Floating control panel includes Run, Pause/Resume, Stop, Record/Save, Back, Recents, Settings, Launch App, Button Recognition, Image Recognition, Mila/Home, Move/Unlock, Mini and Close, with live status/action/time updates and a persistent movable position.
 - Coordinate tap, double tap, multi-touch tap, long press, swipe, multi-finger swipe, scroll, random area tap, repeat click and area-click selection.
 - Accessibility text/button/node recognition, node picker, OCR, image-template and colour recognition, selected recognition regions, screen capture, page/app checks and notification triggers.
 - Variables, batch variable setting, counters as selectable actions, loops, branches, jumps, subtasks, microtasks, retries, follow-ups, action delays and random waits.

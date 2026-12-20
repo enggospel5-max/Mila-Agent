@@ -51,6 +51,9 @@ public class MainActivity extends Activity {
     private static final int REQ_CAPTURE = 7101, REQ_EXPORT = 7102, REQ_IMPORT = 7103, REQ_IMAGE = 7104, REQ_CMMBK_IMPORT = 7105;
     static final String ACTION_SHORTCUT = "com.mila.agent.RUN_SHORTCUT";
     static final String ACTION_OPEN_PANEL = "com.mila.agent.OPEN_PANEL";
+    static final String ACTION_OPEN_SETTINGS = "com.mila.agent.OPEN_SETTINGS_FROM_FLOATING";
+    static final String ACTION_OPEN_BUTTON_PICKER = "com.mila.agent.OPEN_BUTTON_PICKER_FROM_FLOATING";
+    static final String ACTION_OPEN_IMAGE_RECOGNITION = "com.mila.agent.OPEN_IMAGE_RECOGNITION_FROM_FLOATING";
     static final String ACTION_EXTERNAL_RUN_TASK = "com.mila.agent.EXTERNAL_RUN_TASK";
     static final String ACTION_PROMPT_INPUT = "com.mila.agent.PROMPT_INPUT";
     static final String ACTION_PROMPT_CHOICE = "com.mila.agent.PROMPT_CHOICE";
@@ -204,6 +207,12 @@ public class MainActivity extends Activity {
             if (raw != null) try { requestTaskRun(new JSONObject(raw)); } catch (Exception ignored) { }
         } else if (ACTION_OPEN_PANEL.equals(intent.getAction())) {
             showHome();
+        } else if (ACTION_OPEN_SETTINGS.equals(intent.getAction())) {
+            showSettings();
+        } else if (ACTION_OPEN_BUTTON_PICKER.equals(intent.getAction())) {
+            openFloatingButtonPicker();
+        } else if (ACTION_OPEN_IMAGE_RECOGNITION.equals(intent.getAction())) {
+            openFloatingImageRecognition();
         } else if (ACTION_PROMPT_INPUT.equals(intent.getAction())) {
             showInputPrompt(intent.getStringExtra(EXTRA_PROMPT_TEXT), intent.getStringExtra(EXTRA_PROMPT_VARIABLE), intent.getStringExtra(EXTRA_PROMPT_DEFAULT));
         } else if (ACTION_PROMPT_CHOICE.equals(intent.getAction())) {
@@ -2315,7 +2324,33 @@ public class MainActivity extends Activity {
                 }).show();
     }
 
+    private int actionPosition(String wantedType) {
+        for (int i = 0; i < ACTION_TYPES.length; i++) if (ACTION_TYPES[i].equals(wantedType)) return i;
+        return 0;
+    }
+
+    /** Open the editor and use the existing live accessibility-node picker. */
+    private void openFloatingButtonPicker() {
+        showBuilder(null);
+        if (actionType == null) return;
+        actionType.setSelection(actionPosition("tap_button"));
+        actionType.post(() -> beginAccessibilityPick(false, target, viewId, description, x1, y1));
+    }
+
+    /** Open the image-recognition editor and its normal Android image-document picker. */
+    private void openFloatingImageRecognition() {
+        showBuilder(null);
+        if (actionType == null) return;
+        actionType.setSelection(actionPosition("if_image"));
+        actionType.post(() -> {
+            pendingImageIndex = -2;
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+            startActivityForResult(pick, REQ_IMAGE);
+        });
+    }
+
     private void showSettings() {
+        homeVisible = false;
         base("privacy and system access"); LinearLayout c = content(page());
         LinearLayout appearance = card(c); addText(appearance, "Appearance and panel style", 17, INK, true, 0, 0, 0, 6);
         addText(appearance, "Choose a complete color palette. The same accent and contrast colors are used by Mila's floating control panel.", 12, MUTED, false, 0, 0, 0, 8);
@@ -2337,6 +2372,10 @@ public class MainActivity extends Activity {
         panelOrientationPicker.setSelection("vertical".equals(MilaTheme.panelOrientation(this)) ? 1 : 0); appearance.addView(panelOrientationPicker);
         Button applyPanel = smallButton("Apply floating panel layout", false); appearance.addView(applyPanel);
         applyPanel.setOnClickListener(v -> { MilaTheme.savePanelSize(this, new String[]{"small", "medium", "large"}[panelSizePicker.getSelectedItemPosition()]); MilaTheme.savePanelOrientation(this, panelOrientationPicker.getSelectedItemPosition() == 1 ? "vertical" : "horizontal"); sendService(AutomationAccessibilityService.ACTION_REFRESH_OVERLAY, null); toast("Floating panel layout updated"); showSettings(); });
+        CheckBox lockFloatingPanel = settingCheck(appearance, "Lock floating controls in place", MilaTheme.panelDragLocked(this), MilaTheme::savePanelDragLocked);
+        lockFloatingPanel.setOnCheckedChangeListener((buttonView, checked) -> { MilaTheme.savePanelDragLocked(this, checked); sendService(AutomationAccessibilityService.ACTION_REFRESH_OVERLAY, null); });
+        Button resetPanelPosition = smallButton("Reset floating panel position", false); appearance.addView(resetPanelPosition);
+        resetPanelPosition.setOnClickListener(v -> { MilaTheme.resetPanelPosition(this); sendService(AutomationAccessibilityService.ACTION_REFRESH_OVERLAY, null); toast("Floating panel position reset"); });
         LinearLayout defaults = card(c); addText(defaults, "Automation defaults", 17, INK, true, 0, 0, 0, 6);
         EditText defaultDelay = field(defaults, "Default delay after each action · milliseconds", String.valueOf(TaskStore.defaultActionDelayMs(this)));
         EditText defaultSwipe = field(defaults, "Default swipe / gesture duration · milliseconds", String.valueOf(TaskStore.defaultSwipeDurationMs(this)));

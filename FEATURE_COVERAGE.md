@@ -35,7 +35,7 @@ The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout
 | Wallpaper service | Not implemented | Reference manifest/AOT strings confirm a wallpaper service and a possible keep-alive side effect; exact user-facing behavior is not established and is not recreated. |
 | WeChat mini-program and WeChat notification actions | Not implemented | AOT symbols and labels confirm these flows, but the supplied `.cmmbk` does not contain populated `miniProgramInfo` payloads or a safe test example. |
 | Task/action history screens | Partial recreation | Mila logs task and action outcomes, searches across task/action details, filters by outcome, and displays per-action details; source Isar query/paging/deletion semantics are not reconstructed one-for-one. |
-| Recorder, floating mini panel, expanded panel | Partial recreation | Floating panel has run/pause/stop/record/home/mini/close, original vector icons, orientation/size settings and live state/time/action count; reference panel states and selection overlays are not pixel-identical |
+| Recorder, floating mini panel, expanded panel | Functional shortcut coverage; visual/recording parity remains partial | Floating panel now has Run, Pause/Resume, Stop, Record/Save, Back, Recents, Settings, Launch App, Button Recognition, Image Recognition, Mila/Home, Move/Unlock, Mini and Close. Position and move-lock persist in backups; state, time and action count refresh live. Gesture-recorder fidelity and the reference selector-window layouts are not pixel-identical. |
 | Main application Flutter layouts/theme | Partial recreation | Reference app's primary Flutter widget tree is not available as decoded Android XML; this project has its own Android-native interface |
 | Screen-area recognition picker and exact drag-mask gestures | Partial | Native layout structures were inspected; recognition-region handles and mask gestures are not yet one-for-one implementations |
 | Reference-only remote service, proprietary model binaries and private algorithms | Not reproduced | Independent local OCR/image/color implementations are used instead |
@@ -76,7 +76,7 @@ These tests validate the runner model and source invariants. They do not replace
 | Image/color region | Implemented | Uses the same scaled recognition-region calculation as OCR. |
 | Automation defaults | Implemented | Default action delay, swipe duration, random tap offset and task safety caps; saved in local settings and backup. |
 | Editor/floating-panel display | Implemented | Panel labels, duration/repeat/preview/performance labels, failure screenshot default, gesture trail visibility/opacity and point size. |
-| Theme/panel layout backup | Implemented | Palette/custom colors, panel size and horizontal/vertical orientation are included in the schema-10 backup and restored. |
+| Theme/panel layout backup | Implemented | Palette/custom colors, panel size/orientation, floating position and move-lock state are included in appearance backup and restored. |
 | Android recording | Partial | Records accessibility events Android exposes (click, long-click, scroll and safe text prompts); it does not claim complete raw multi-touch capture across every app/surface. |
 | Advanced source stop/countdown mode | Preserved / not equivalent | Reference stop metadata is retained, while Mila's new explicit max-runtime/action caps are separately defined and tested. Exact source countdown semantics remain unknown. |
 
