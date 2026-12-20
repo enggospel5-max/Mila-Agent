@@ -50,7 +50,30 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build debug/release APKs and Play Store bundle
-        run: gradle assembleDebug assembleRelease bundleRelease --no-daemon
+        shell: bash
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3 4; do
+            log_file="$(mktemp)"
+            echo "Gradle build attempt ${attempt}/4"
+            gradle --no-parallel --max-workers=2 assembleDebug assembleRelease bundleRelease --no-daemon >"$log_file" 2>&1
+            status=$?
+            cat "$log_file"
+            if [ "$status" -eq 0 ]; then
+              rm -f "$log_file"
+              exit 0
+            fi
+            if grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "$log_file" && [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 25))
+              echo "Maven Central rate limit detected; retrying Gradle in ${delay}s"
+              rm -f "$log_file"
+              sleep "$delay"
+              continue
+            fi
+            rm -f "$log_file"
+            exit "$status"
+          done
+          exit 1
 
       - name: Report actual APK and bundle contents/sizes
         run: |
