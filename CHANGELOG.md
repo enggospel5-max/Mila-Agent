@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.5 — indexed text-group paste
+- Imported CMmBK `copyText` actions now retain `textGroupInfo.inputViewIndex` and target that editable-field index for paste operations.
+- The indexed path focuses the selected editable node, uses Android's paste action and recycles its accessibility node; actions without a source index keep the focused-field fallback.
+- Added source and runner regression checks for the imported target field. Real WeChat/OEM editable-node ordering still requires on-device verification.
+
 ## 2.10.4 — reference click-type import parity
 - Mapped the observed AutoClicker+ clickType values `click`, `double` and `longPress` to Mila's existing single-tap, double-tap and long-press execution paths.
 - Imported long-press gestures now honor source-normalized coordinates just like imported taps.

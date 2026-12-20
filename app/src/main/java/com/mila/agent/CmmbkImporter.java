@@ -458,6 +458,10 @@ final class CmmbkImporter {
                         if (item != null && !item.optString("variableKey", "").isEmpty()) variableItems = true;
                     }
                     String sourceTextAction = groupInfo.optString("textAction", "");
+                    int inputViewIndex = groupInfo.has("inputViewIndex") && !groupInfo.isNull("inputViewIndex")
+                            ? groupInfo.optInt("inputViewIndex", -1) : -1;
+                    if (inputViewIndex < -1 || inputViewIndex > 500)
+                        return unsupported(source, "Text group inputViewIndex is outside Mila's supported editable-field range");
                     if (variableItems || items.length() > 1 || !("paste".equalsIgnoreCase(sourceTextAction)
                             || "copy".equalsIgnoreCase(sourceTextAction) || "clipboard".equalsIgnoreCase(sourceTextAction))) {
                         JSONObject preserved = unsupported(source, "Text group contains variable-backed, multi-option or unknown paste/copy behavior not reproduced losslessly");
@@ -474,6 +478,7 @@ final class CmmbkImporter {
                         step.put("type", "paste_text_group").put("target", groupId);
                         if (groupInfo.optBoolean("isRandom", false)) step.put("match_index", -1);
                         else step.put("match_index", 0);
+                        if (inputViewIndex >= 0) step.put("input_view_index", inputViewIndex);
                     }
                     step.put("reference_text_group", new JSONObject(groupInfo.toString()));
                     return step;

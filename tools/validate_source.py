@@ -529,6 +529,14 @@ if 'source.optBoolean("isRandomData", false)' not in importer_source or 'source.
 long_press_source = service_source[service_source.index('case "long_press":'):service_source.index('case "swipe":')]
 if 'actionCoordinate(step, "x_ratio", "x", true, 0)' not in long_press_source:
     fail("Long-press runner must honor normalized imported source coordinates")
+if 'groupInfo.optInt("inputViewIndex", -1)' not in importer_source or 'step.put("input_view_index", inputViewIndex)' not in importer_source:
+    fail("Imported text groups must retain the reference inputViewIndex target")
+paste_action = service_source[service_source.index('case "paste_text_group"'):service_source.index('case "random_number"')]
+if "pasteTextAtEditableIndex" not in paste_action or 'step.optInt("input_view_index", -1)' not in paste_action:
+    fail("Imported indexed text paste must target the selected editable-field index")
+paste_helper = service_source[service_source.index("private boolean pasteTextAtEditableIndex("):service_source.index("private void attachSubtaskSuccessActions(")]
+if "findEditableNode" not in paste_helper or "ACTION_PASTE" not in paste_helper:
+    fail("Indexed text paste must focus the matching editable field and paste its text")
 if "nodes.add(AccessibilityNodeInfo.obtain(root))" not in matcher_service or "for (AccessibilityNodeInfo previous : nodes) recycleNode(previous)" not in matcher_service:
     fail("Each alternative reference button criterion must traverse a fresh accessibility-node list")
 print("PASS: reference click, double-click and long-press imports; unresolved random/offset modes remain review-only")

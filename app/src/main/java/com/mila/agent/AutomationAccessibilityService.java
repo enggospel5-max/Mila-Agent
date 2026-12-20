@@ -1117,8 +1117,14 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     if (index < 0) index = random.nextInt(items.length());
                     index = clamp(index, 0, items.length() - 1); value = items.optString(index, "");
                 }
-                boolean pasted = setFocusedText(TaskStore.expandVariables(this, value), true);
-                afterCondition(step, pasted, delay, "Could not paste the text group into a focused editable field"); return;
+                String expandedValue = TaskStore.expandVariables(this, value);
+                int inputViewIndex = step.optInt("input_view_index", -1);
+                boolean pasted = inputViewIndex >= 0
+                        ? pasteTextAtEditableIndex(expandedValue, inputViewIndex)
+                        : setFocusedText(expandedValue, true);
+                afterCondition(step, pasted, delay, inputViewIndex >= 0
+                        ? "Could not paste the text group into the requested editable field"
+                        : "Could not paste the text group into a focused editable field"); return;
             }
             case "random_number": {
                 int min = step.optInt("min_ms", step.optInt("min", 0));
@@ -2839,6 +2845,23 @@ public class AutomationAccessibilityService extends AccessibilityService {
         } finally {
             recycleNode(field);
             recycleNode(root);
+        }
+    }
+
+    /** Focuses and pastes into the zero-based editable-field index supplied by a CMmBK text group. */
+    private boolean pasteTextAtEditableIndex(String value, int wantedIndex) {
+        AccessibilityNodeInfo field = findEditableNode(clamp(wantedIndex, 0, 500));
+        if (field == null) return false;
+        try {
+            field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm == null) return false;
+            cm.setPrimaryClip(ClipData.newPlainText("Mila", value));
+            return field.performAction(AccessibilityNodeInfo.ACTION_PASTE);
+        } catch (Exception failure) {
+            return false;
+        } finally {
+            recycleNode(field);
         }
     }
 

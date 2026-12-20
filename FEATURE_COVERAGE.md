@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.10.4
+# Reference coverage — Mila Agent v2.10.5
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -15,7 +15,7 @@ The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout
 | Recognition-specific batch editing | Implemented in source; emulator UI interaction pending | Separate selected-action editors update button/text criteria and image/color/OCR settings. Imported OR-button criteria are updated individually; image/color/OCR edits can apply a shared adjustable recognition rectangle. Non-compatible action types are reported as skipped. |
 | Variable batch and choice dialogs | Implemented as visual Mila editors | `set_variables` has typed add/remove rows; `choice_dialog` and `random_from_list` have add/remove option rows and a separate source-variable field for named option arrays. Imported source-only schemas remain preserved until populated examples verify their fields. |
 | Exact source archive and unrecognized binary entries | Preserved | Original compressed `.cmmbk` bytes are saved in private storage; parsed JSON and opaque base metadata are also written to private storage with hashes. |
-| Coordinate tap, double tap, long press, swipe, scroll, repeated/random click, random wait | Implemented in source | Screen coordinates and user-configurable durations/intervals; device validation still needed |
+| Coordinate tap, double tap, long press, swipe, scroll, repeated/random click, random wait | Implemented in source | Screen coordinates and user-configurable durations/intervals; device validation still needed. Imported `clickType` values `click`, `double` and `longPress` now map to their matching gestures; random-data and anchored offsets remain unresolved. |
 | Multi-finger swipe and gesture preview | Implemented in source | User-authored simultaneous finger paths plus recorder-captured multi-pointer paths (up to 10 pointers and 180 samples per pointer); captured paths are scaled to the playback display and previewed without flattening. Velocity timing between samples is approximated over each pointer duration. |
 | Button/text/resource-ID/content-description matching | Implemented in source | Accessibility-node matching with index and match modes |
 | Input-box read/write by index and screen picker | Implemented in source; Android runtime pending | Non-modal floating selector identifies button/input mode and waits for the next accessible event. A selected-node detail sheet reviews visible text (non-input only), resource ID, content description, widget class, app package and bounds; Use confirms, Reselect retries and Cancel discards. Create/edit action forms persist optional target-package and exact widget-class constraints. Editable field contents and password values are not shown or saved. Exact Flutter artwork remains different. |
@@ -175,13 +175,19 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - These editors use Mila's existing action schema. The supplied CMmBK has no populated setVariableBatchInfo or setVariableInfoChoiceDialogInfo example, so no imported source-only payload is assumed.
 
 
-## v2.10.4 reference click-type import
+## v2.10.5 reference click-type import
 
 - The AutoClicker+ AOT string table contains the ClickType values `click`, `double` and `longPress`; those exact values are now mapped to the matching Mila gesture actions.
 - The long-press runner now uses the same screen-relative coordinate conversion as imported tap actions.
 - Random-data mode, anchored click offsets and unknown enum values remain review-only; no assumptions are made about their sampling or anchor rules.
 
-## v2.10.4 full-feature packaging
+## v2.10.5 indexed text-group paste
+
+- The bundled AutoClicker+ WeChat task contains a populated `copyText` record with `textAction: "paste"`, one text item, and `inputViewIndex: 0`.
+- Mila preserves that source index and focuses the corresponding zero-based editable-node index before invoking Android paste. Imported records without the field continue using the current focused field.
+- Exact accessibility traversal order versus AutoClicker+'s input-view ordering remains a device-validation item.
+
+## v2.10.5 full-feature packaging
 
 - No automation action or recognition feature is removed for the size optimization.
 - All five OCR language packages remain bundled in every ABI APK; OCR works offline and does not require Google Play services.

@@ -319,6 +319,20 @@ class CoreRunnerRegressionTests(unittest.TestCase):
         trace_finish = source[source.index('private void finishActionTraceById('):source.index('private void finishDeferredParentTrace(')]
         self.assertIn('"running".equals(detail.optString("result", "running"))', trace_finish)
 
+    def test_imported_copy_text_targets_the_reference_editable_field_index(self):
+        importer = (ROOT / "app/src/main/java/com/mila/agent/CmmbkImporter.java").read_text(encoding="utf-8")
+        service = SERVICE_PATH.read_text(encoding="utf-8")
+        copy_case = importer[importer.index('case "copyText":'):importer.index('case "stopTask":')]
+        paste_case = service[service.index('case "paste_text_group"'):service.index('case "random_number"')]
+        helper = service[service.index("private boolean pasteTextAtEditableIndex("):service.index("private void attachSubtaskSuccessActions(")]
+        self.assertIn('groupInfo.optInt("inputViewIndex", -1)', copy_case)
+        self.assertIn('step.put("input_view_index", inputViewIndex)', copy_case)
+        self.assertIn('step.optInt("input_view_index", -1)', paste_case)
+        self.assertIn("pasteTextAtEditableIndex(expandedValue, inputViewIndex)", paste_case)
+        self.assertIn("findEditableNode(clamp(wantedIndex, 0, 500))", helper)
+        self.assertIn("ACTION_FOCUS", helper)
+        self.assertIn("ACTION_PASTE", helper)
+
     def test_runtime_source_contains_the_core_execution_guards(self):
         source = SERVICE_PATH.read_text(encoding="utf-8")
         self.assertIn("private final Handler executionHandler", source)

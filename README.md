@@ -1,8 +1,10 @@
-# Mila Agent for Android — v2.10.4
+# Mila Agent for Android — v2.10.5
 
 Mila Agent is an independent, local-first Android automation implementation informed by an uploaded AutoClicker+ v1.5.0 split-APK. The reference bundle is compiled Flutter/native output; its original Dart project, complete widget tree and private service implementation are not present in the APK resources. Mila recreates documented and observed feature families with its own Java/Android implementation and original vector artwork. It is not a byte-for-byte clone.
 
-## What's in v2.10.4
+## What's in v2.10.5
+
+- Imported AutoClicker+ text groups now retain `inputViewIndex`; paste actions focus the requested editable-field index instead of relying only on whichever field already has focus.
 
 - Imported AutoClicker+ `clickType` values `click`, `double` and `longPress` now use the corresponding Mila gesture handlers; unknown/random/anchored-offset variants remain disabled until verified.
 
