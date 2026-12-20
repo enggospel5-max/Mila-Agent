@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.8 — native tap and hold recording
+- Raw touch recording classifies stationary one-finger gestures as `tap` or `long_press` using Android touch slop and the platform long-press timeout (respecting Mila's 650ms minimum).
+- Moving one-finger paths and all multi-pointer gestures remain lossless `multi_swipe` traces; source screen dimensions and original point samples remain attached for cross-device replay and preview.
+- Added ten pure-Java recorder classifier checks to GitHub Actions.
+
 ## 2.10.7 — verified imported jump targets
 - CMmBK jump actions can now execute when their target UUID resolves uniquely inside the same ordered task/folder sibling sequence.
 - Empty, ambiguous, cross-sequence, duplicate-UUID and non-contiguous UUID destinations remain disabled. Numeric `toIndex` values are preserved but are not interpreted until their indexing semantics are verified.

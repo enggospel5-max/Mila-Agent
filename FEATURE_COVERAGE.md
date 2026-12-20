@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.10.7
+# Reference coverage — Mila Agent v2.10.8
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -207,3 +207,9 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - Imported jump actions are mapped to the existing step-jump runner only when UUID resolution succeeds inside the same ordered sibling list (the top-level task action sequence or the exact containing folder sequence).
 - The resolver requires contiguous zero-based sibling indexes and unique UUIDs. Numeric `toIndex` is preserved but not interpreted until its local/global indexing semantics are established. Unknown or ambiguous UUID targets remain disabled and the original record is retained.
 - The supplied `wechat_video_call.cmmbk` contains 12 empty jump records, so this update does not enable any of those placeholders or claim that its WeChat flow now runs end-to-end.
+
+
+## v2.10.8 recording action types
+
+- Single-pointer stationary raw-touch gestures are classified into native tap/long-press action types rather than being stored as generic multi-swipe actions. Classification uses actual point displacement, Android touch slop and Android's long-press timeout with the runner's 650ms minimum.
+- One-finger drags/curves and all multi-finger gestures retain complete sampled paths and are stored as multi-swipe, so the classification change does not flatten movement or multi-touch. Original source-screen dimensions remain attached for replay scaling.

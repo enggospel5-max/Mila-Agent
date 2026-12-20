@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "50" or version_name_match.group(1) != "2.10.7":
-    fail("Version metadata was not advanced to 2.10.7 / versionCode 50")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "51" or version_name_match.group(1) != "2.10.8":
+    fail("Version metadata was not advanced to 2.10.8 / versionCode 51")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -574,6 +574,25 @@ if "nodes.add(AccessibilityNodeInfo.obtain(root))" not in matcher_service or "fo
     fail("Each alternative reference button criterion must traverse a fresh accessibility-node list")
 print("PASS: reference click, double-click and long-press imports; unresolved random/offset modes remain review-only")
 print("PASS: reference tap random offsets and isolated multi-criterion button traversal")
+
+recorded_policy = (ROOT / "app/src/main/java/com/mila/agent/RecordedGesturePolicy.java").read_text()
+recorded_overlay = (ROOT / "app/src/main/java/com/mila/agent/RawTouchCaptureOverlay.java").read_text()
+recorded_policy_test = ROOT / "tools/java/com/mila/agent/RecordedGesturePolicyHostTest.java"
+if "RecordedGesturePolicy.classify(fingers.length(), maxDisplacement, touchSlop" not in recorded_overlay:
+    fail("Raw-touch recording must classify stationary taps/holds separately from moving and multi-finger paths")
+if not all(token in recorded_policy for token in [
+    'static final String TAP = "tap";',
+    'static final String LONG_PRESS = "long_press";',
+    'static final String MULTI_SWIPE = "multi_swipe";',
+    "pointerCount != 1",
+    "Math.max(650L",
+]):
+    fail("Recorded gesture classifier must respect pointer count, touch slop and the runner long-press minimum")
+if "maxDisplacementFromStart()" not in recorded_overlay or "ViewConfiguration.get(context).getScaledTouchSlop()" not in recorded_overlay:
+    fail("Raw recorder classification must use measured movement and Android touch slop")
+if not recorded_policy_test.exists():
+    fail("Recorded tap/long-press classifier host tests are missing")
+print("PASS: raw recorder saves stationary touches as tap/long-press while preserving moving and multi-finger paths")
 color_sampler = (ROOT / "app/src/main/java/com/mila/agent/ScreenColorSampler.java").read_text()
 color_dialog = (ROOT / "app/src/main/java/com/mila/agent/ColorSampleDialog.java").read_text()
 if 'Button pickScreenColor = smallButton("Pick color from current screen"' not in main_source:

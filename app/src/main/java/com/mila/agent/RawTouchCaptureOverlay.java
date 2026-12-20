@@ -13,6 +13,7 @@ import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
@@ -338,6 +339,7 @@ final class RawTouchCaptureOverlay {
         long endOffset = Math.max(0L, event.getEventTime() - gestureStartEventTime);
         JSONArray fingers = new JSONArray();
         long maxEnd = endOffset;
+        float maxDisplacement = 0f;
         for (PointerTrace trace : traces.values()) {
             if (trace.points.isEmpty()) continue;
             if (trace.upOffset < 0L) trace.upOffset = Math.max(trace.downOffset, endOffset);
@@ -354,17 +356,34 @@ final class RawTouchCaptureOverlay {
                 finger.put("points", points);
                 fingers.put(finger);
                 maxEnd = Math.max(maxEnd, trace.upOffset);
+                maxDisplacement = Math.max(maxDisplacement, trace.maxDisplacementFromStart());
             } catch (Exception ignored) { }
         }
         JSONObject action = new JSONObject();
         try {
             DisplayMetrics metrics = new DisplayMetrics();
             if (windowManager != null) windowManager.getDefaultDisplay().getRealMetrics(metrics);
-            action.put("type", "multi_swipe");
+            int screenWidth = Math.max(1, metrics.widthPixels);
+            int screenHeight = Math.max(1, metrics.heightPixels);
+            float touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+            String actionType = RecordedGesturePolicy.classify(fingers.length(), maxDisplacement, touchSlop,
+                    maxEnd, ViewConfiguration.getLongPressTimeout());
+            action.put("type", actionType);
             action.put("fingers", fingers);
             action.put("gesture_duration_ms", Math.max(45L, Math.min(60000L, maxEnd)));
-            action.put("screen_width_px", Math.max(1, metrics.widthPixels));
-            action.put("screen_height_px", Math.max(1, metrics.heightPixels));
+            action.put("screen_width_px", screenWidth);
+            action.put("screen_height_px", screenHeight);
+            if (RecordedGesturePolicy.TAP.equals(actionType) || RecordedGesturePolicy.LONG_PRESS.equals(actionType)) {
+                PointerTrace firstTrace = traces.values().iterator().next();
+                TouchPoint firstPoint = firstTrace.points.get(0);
+                int firstX = Math.max(0, Math.min(screenWidth - 1, Math.round(firstPoint.x)));
+                int firstY = Math.max(0, Math.min(screenHeight - 1, Math.round(firstPoint.y)));
+                action.put("x", firstX).put("y", firstY);
+                action.put("x_ratio", firstX / (double) screenWidth);
+                action.put("y_ratio", firstY / (double) screenHeight);
+                action.put("duration_ms", RecordedGesturePolicy.LONG_PRESS.equals(actionType)
+                        ? Math.max(650L, Math.min(60000L, maxEnd)) : 65L);
+            }
             action.put("raw_touch_recording", true);
             action.put("delay_ms", 180);
         } catch (Exception ignored) { }
@@ -455,6 +474,18 @@ final class RawTouchCaptureOverlay {
         long upOffset = -1L;
         final ArrayList<TouchPoint> points = new ArrayList<>();
         PointerTrace(int pointerId, long downOffset) { this.pointerId = pointerId; this.downOffset = downOffset; }
+
+        float maxDisplacementFromStart() {
+            if (points.isEmpty()) return 0f;
+            TouchPoint first = points.get(0);
+            float max = 0f;
+            for (TouchPoint point : points) {
+                float dx = point.x - first.x;
+                float dy = point.y - first.y;
+                max = Math.max(max, (float) Math.sqrt(dx * dx + dy * dy));
+            }
+            return max;
+        }
     }
     private static final class TouchPoint {
         final float x, y;

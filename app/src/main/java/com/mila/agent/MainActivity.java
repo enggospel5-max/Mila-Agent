@@ -2002,7 +2002,19 @@ public class MainActivity extends Activity {
             paint.setColor(0xfff2f2f8); paint.setStyle(android.graphics.Paint.Style.FILL); canvas.drawRoundRect(left, top, left + dw, top + dh, dp(16), dp(16), paint);
             paint.setColor(0xffc8c8d7); paint.setStyle(android.graphics.Paint.Style.STROKE); paint.setStrokeWidth(dp(1)); canvas.drawRoundRect(left, top, left + dw, top + dh, dp(16), dp(16), paint); paint.setStyle(android.graphics.Paint.Style.FILL);
             String type = step.optString("type");
-            if ("multi_tap".equals(type)) {
+            if ("tap".equals(type) || "long_press".equals(type)) {
+                JSONArray recordedPaths = step.optJSONArray("fingers");
+                boolean drewRecordedPath = false;
+                if (recordedPaths != null) for (int i = 0; i < recordedPaths.length(); i++) {
+                    JSONObject recordedFinger = recordedPaths.optJSONObject(i);
+                    JSONArray recordedPoints = recordedFinger == null ? null : recordedFinger.optJSONArray("points");
+                    if (recordedPoints != null && recordedPoints.length() > 0) {
+                        linePoints(canvas, left, top, scale, recordedPoints, palette[i % palette.length]);
+                        drewRecordedPath = true;
+                    }
+                }
+                if (!drewRecordedPath) dot(canvas, left, top, scale, step.optInt("x"), step.optInt("y"), palette[0]);
+            } else if ("multi_tap".equals(type)) {
                 JSONArray points = step.optJSONArray("points");
                 if (points != null) for (int i = 0; i < points.length(); i++) { JSONObject pt = points.optJSONObject(i); if (pt != null) dot(canvas, left, top, scale, pt.optInt("x"), pt.optInt("y"), palette[i % palette.length]); }
             } else if ("multi_swipe".equals(type)) {
