@@ -1,8 +1,8 @@
-# Mila Agent for Android — v2.10.2
+# Mila Agent for Android — v2.10.3
 
 Mila Agent is an independent, local-first Android automation implementation informed by an uploaded AutoClicker+ v1.5.0 split-APK. The reference bundle is compiled Flutter/native output; its original Dart project, complete widget tree and private service implementation are not present in the APK resources. Mila recreates documented and observed feature families with its own Java/Android implementation and original vector artwork. It is not a byte-for-byte clone.
 
-## What's in v2.10.2
+## What's in v2.10.3
 
 ### Continued reference integration in v2.8.1
 - Added an `Open contacts` action based on the reference's `LaunchContacts` symbol.
@@ -76,7 +76,7 @@ Mila Agent is an independent, local-first Android automation implementation info
 - Optional raw-touch recording captures taps, holds, swipes/drags and up to ten simultaneous pointers (bounded sample paths). Each completed gesture is replayed into the target app through the enabled AccessibilityService; capture pauses for editable text and Mila-owned screens. Typed/password values are not stored. The alternative accessibility-event recorder remains available.
 
 ### Recognition
-- Local OCR through ML Kit scripts for Latin, Chinese, Devanagari, Japanese and Korean.
+- Full local OCR through all five bundled ML Kit scripts: Latin, Chinese, Devanagari, Japanese and Korean. OCR works offline and without Google Play services.
 - User-approved MediaProjection for OCR, screenshot capture, image-template matching and color sampling.
 - Image threshold, precision, matching region and repeat modes; accessibility text/button checks and wait-for-match operations.
 - Reusable recognition resources organised into named groups. Sharing includes the task's referenced resources; import deduplicates them by type/value.
@@ -128,18 +128,27 @@ This source does not reproduce the reference's compiled Flutter UI, private reco
 With Android SDK platform 35 and Gradle 8.9 installed:
 
 ```bash
-gradle assembleDebug --no-daemon
+gradle assemblePreview assembleRelease --no-daemon
 ```
 
-Outputs include ABI-specific debug APKs (x86, x86_64, arm64-v8a, armeabi-v7a), a universal debug APK, release APK splits and app-release.aab.
+Outputs are four ABI-specific installable preview APKs and four unsigned release APKs: `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64`. No universal APK is created, so each device receives only its matching CPU architecture. Every ABI retains all automation actions and all five bundled OCR languages. Preview APKs use the CI debug signing identity; release APKs remain unsigned for owner signing.
 
-`.github/workflows/bootstrap.yml` validates the source and builds debug/release ABI splits plus the Play Store bundle on pushes to `mila-v2.8.0-integration` or a manual workflow dispatch, then uploads a 14-day Actions artifact containing APKs only. App Bundles and signing files are not generated or uploaded by this workflow.
+`.github/workflows/bootstrap.yml` validates, builds and emulator-tests these APKs on pushes to `mila-v2.8.0-integration` or manual dispatch. It reports actual per-ABI sizes, uploads APKs only, and does not generate an Android App Bundle or expose a private signing key.
+
+### Device compatibility and size
+
+- Minimum Android version: Android 7.0 (API 24).
+- CPU architectures: ARM64, 32-bit ARM, x86 and x86_64.
+- No all-ABI universal APK; download only the matching per-device APK.
+- Preview and release builds use R8 code shrinking and Android resource shrinking.
+- All five OCR languages remain bundled for offline use, including on devices without Google Play services.
+- Size optimization is achieved through ABI splitting and safe shrinking, not by removing action families, OCR languages or device support. CI reports the measured file size of each variant.
 
 ## Reference backup audit and verification status
 
 `REFERENCE_AUDIT.json` records the evidence found in the supplied `.cmmbk` sample and extracted Flutter AOT strings. The sample has 1 task, 46 action records and 8 checked follow-up references; all 8 resolve when shared `taskInfoKey="other"` records are included. The importer now executes supported button-only recognition criteria and per-action repeat counts within safe limits. Unmapped source jumps, mixed or variable-backed recognition modes, stop/countdown semantics and unverified launch options remain disabled with their original data preserved.
 
-The v2.8.0–v2.8.7 revisions add evidence-backed AutoClicker+ button-recognition matching, bounded per-action repetition, the contact-backed 2×2 widget, Open contacts, separate run/record/clock panels, imported-source review and a confirm-before-use node picker with package/class matching. The included `tools/validate_source.py` verifies unique action identifiers, editor/runner handler coverage, XML parsing, permission/trigger configuration, nested follow-up handling, counter actions, CMmBK source preservation, multi-select batch editing, and the serialized runner lifecycle guards added in v2.6.0 and deferred action-trace closure added in v2.6.1. The sequence and dispatch tests are host-side models and source checks, not Android instrumentation tests. v2.6.0 and v2.6.1 add regression checks for existing-action recognition-region editing, shared app-wide defaults, app-wide delay/batch-duration/random-wait settings and task safety-limit enforcement/cancellation. The GitHub Actions workflow compiles debug/release APKs and an Android App Bundle. Host-side validation and compile status are recorded in `BUILD_STATUS.md`; emulator execution and physical-device tests are tracked separately.
+The v2.8.0–v2.8.7 revisions add evidence-backed AutoClicker+ button-recognition matching, bounded per-action repetition, the contact-backed 2×2 widget, Open contacts, separate run/record/clock panels, imported-source review and a confirm-before-use node picker with package/class matching. The included `tools/validate_source.py` verifies unique action identifiers, editor/runner handler coverage, XML parsing, permission/trigger configuration, nested follow-up handling, counter actions, CMmBK source preservation, multi-select batch editing, and the serialized runner lifecycle guards added in v2.6.0 and deferred action-trace closure added in v2.6.1. The sequence and dispatch tests are host-side models and source checks, not Android instrumentation tests. v2.6.0 and v2.6.1 add regression checks for existing-action recognition-region editing, shared app-wide defaults, app-wide delay/batch-duration/random-wait settings and task safety-limit enforcement/cancellation. The GitHub Actions workflow compiles preview and unsigned release APKs for each supported ABI without a universal APK or Android App Bundle. Host-side validation and compile status are recorded in `BUILD_STATUS.md`; emulator execution and physical-device tests are tracked separately.
 
 
 ## Home-screen contact widget
