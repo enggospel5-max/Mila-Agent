@@ -117,3 +117,10 @@ GitHub Actions run: 50639016459 (success), commit 499dbe5b4053672ec43a99e1fe6ab9
 - Named choice options now read a dedicated variable options array when available, or parse a JSON string array from that variable's value.
 - This lets user-created set_variable / set_variables actions define an option-list variable without depending on a source-only CMmBK schema.
 - The final source correction is included in the latest branch head; the most recent Actions run is still building the preceding v2.10.2 commit. A follow-up Actions run validates the corrected head.
+
+
+## v2.10.2 compile correction
+
+- Removed a duplicate MainActivity choice-options checkbox declaration discovered by the first Java compile.
+- Reused the existing checkbox and restricted the required source-variable validation to choice_dialog and random_from_list actions.
+- The corrected branch head is queued for a fresh GitHub Actions source/build/emulator run. The earlier failed run is retained as a failed validation attempt, not counted as a release.
