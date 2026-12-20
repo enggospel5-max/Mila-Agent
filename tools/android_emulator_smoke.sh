@@ -45,7 +45,7 @@ if ! grep -q 'com.mila.agent/.MainActivity' <<<"$ACTIVITY"; then
   exit 1
 fi
 ANDROID_LOG="$(adb logcat -d -s AndroidRuntime:E)"
-if grep -A10 'FATAL EXCEPTION' <<<"$ANDROID_LOG" | grep -q 'com.mila.agent'; then
+FATAL_CONTEXT="$(grep -A10 'FATAL EXCEPTION' <<<"$ANDROID_LOG" || true)"\nif grep -Fq 'com.mila.agent' <<<"$FATAL_CONTEXT"; then
   printf '%s\n' "$ANDROID_LOG"
   exit 1
 fi
