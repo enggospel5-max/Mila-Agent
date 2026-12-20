@@ -1,0 +1,74 @@
+name: Bootstrap Mila v2.8.0 build
+
+on:
+  push:
+    branches: [mila-v2.8.0-integration]
+
+permissions:
+  contents: write
+
+jobs:
+  bootstrap-build:
+    if: github.event.head_commit.message == 'Upload Mila v2.8.0 build source archive'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out integration branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Extract source archive
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/mila-source
+          tar -xJf upload/mila-v2.8.0.tar.xz -C /tmp/mila-source
+      - name: Validate source
+        working-directory: /tmp/mila-source
+        run: |
+          python3 tools/validate_source.py
+          python3 tools/test_core_runner_semantics.py
+          mkdir -p /tmp/mila-reference-tests
+          javac -d /tmp/mila-reference-tests app/src/main/java/com/mila/agent/ReferenceButtonMatcher.java app/src/main/java/com/mila/agent/ActionRepeatPolicy.java tools/java/com/mila/agent/ReferenceButtonMatcherHostTest.java
+          java -cp /tmp/mila-reference-tests com.mila.agent.ReferenceButtonMatcherHostTest
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Assemble debug APK
+        run: gradle -p /tmp/mila-source assembleDebug --no-daemon
+      - name: Upload bootstrap debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mila-agent-v2.8.0-debug-bootstrap
+          path: /tmp/mila-source/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Install project source into repository
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/mila-keep/.github/workflows
+          cp .github/workflows/bootstrap.yml /tmp/mila-keep/.github/workflows/bootstrap.yml
+          rsync -a --delete --exclude='.git/' --exclude='.github/workflows/bootstrap.yml' /tmp/mila-source/ ./
+          mkdir -p .github/workflows
+          cp /tmp/mila-keep/.github/workflows/bootstrap.yml .github/workflows/bootstrap.yml
+          rm -rf upload
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path(".github/workflows/android.yml")
+          s = p.read_text()
+          s = s.replace("branches: [main]", "branches: [main, mila-v2.8.0-integration]")
+          p.write_text(s)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Install Mila Agent v2.8.0 source tree"
+          git push origin "HEAD:$GITHUB_REF_NAME"
