@@ -1,7 +1,7 @@
-# Mila Agent 2.10.1 build status — APK-only CI
+# Mila Agent 2.10.2 build status — APK-only CI
 
-- Current source version: v2.10.1 (versionCode 44)
-- Parent source version: v2.10.0 (versionCode 43)
+- Current source version: v2.10.2 (versionCode 45)
+- Parent source version: v2.10.1 (versionCode 44)
 - Android package: com.mila.agent
 - Minimum Android: API 24
 - Compile SDK: 35
@@ -102,3 +102,11 @@ GitHub Actions run: 50639016459 (success), commit 499dbe5b4053672ec43a99e1fe6ab9
 - Source validation now asserts that both editors are present and connected to the importer schema and adjustable area picker.
 - The next Actions run must pass source validation, Java host tests, APK compilation and Android 15 x86_64 install/launch smoke before v2.10.1 artifacts are considered validated.
 - The workflow still builds APKs only. No AAB, private keystore or signing key is uploaded.
+
+
+## v2.10.2 changes queued for CI validation
+
+- Added a structured typed multi-variable assignment editor and a visual choice/random-list option editor.
+- Named choice option arrays now use a separate choice_source_variable field; var_name remains the output destination.
+- Source validator checks both editors and the service lookup path. The Actions run must pass source validation, Java host tests, APK build and Android 15 emulator smoke.
+- APK-only workflow remains unchanged. No AAB or signing key is produced or exposed.
