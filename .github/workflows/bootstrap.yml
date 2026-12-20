@@ -93,10 +93,18 @@ jobs:
           profile: pixel_5
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
+          working-directory: ${{ github.workspace }}
           script: |
             set -euo pipefail
-            APK="app/build/outputs/apk/debug/app-x86_64-debug.apk"
-            test -s "$APK"
+            echo "Workspace: $GITHUB_WORKSPACE"
+            echo "Debug APK outputs:"
+            find "$GITHUB_WORKSPACE/app/build/outputs/apk/debug" -maxdepth 1 -type f -name '*.apk' -printf '%f (%s bytes)\n'
+            APK="$(find "$GITHUB_WORKSPACE/app/build/outputs/apk/debug" -maxdepth 1 -type f -name '*x86_64*debug*.apk' -print -quit)"
+            if [ -z "$APK" ] || [ ! -s "$APK" ]; then
+              echo "Missing x86_64 debug split APK in $GITHUB_WORKSPACE/app/build/outputs/apk/debug" >&2
+              exit 1
+            fi
+            echo "Installing $APK"
             adb wait-for-device
             adb shell getprop sys.boot_completed | grep -q '^1$'
             adb logcat -c
