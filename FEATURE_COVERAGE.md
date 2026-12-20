@@ -13,6 +13,7 @@ The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout
 | Reference button-recognition package/class/region/index settings | Partially executable | Imported button-only criteria map package/class constraints, text > description > resource ID priority, rectangles, exact/partial matching and result index. User-created actions also expose app package/widget class fields; the screen picker reviews text, ID, description, class, package and bounds before Use. Full-recognition mode, variable criteria and mixed color/image criteria remain disabled pending verified examples. |
 | Multi-action batch editing | Implemented in editor | Select actions, apply delay/duration/failure policy, enable/disable or delete selected actions. |
 | Recognition-specific batch editing | Implemented in source; emulator UI interaction pending | Separate selected-action editors update button/text criteria and image/color/OCR settings. Imported OR-button criteria are updated individually; image/color/OCR edits can apply a shared adjustable recognition rectangle. Non-compatible action types are reported as skipped. |
+| Variable batch and choice dialogs | Implemented as visual Mila editors | `set_variables` has typed add/remove rows; `choice_dialog` and `random_from_list` have add/remove option rows and a separate source-variable field for named option arrays. Imported source-only schemas remain preserved until populated examples verify their fields. |
 | Exact source archive and unrecognized binary entries | Preserved | Original compressed `.cmmbk` bytes are saved in private storage; parsed JSON and opaque base metadata are also written to private storage with hashes. |
 | Coordinate tap, double tap, long press, swipe, scroll, repeated/random click, random wait | Implemented in source | Screen coordinates and user-configurable durations/intervals; device validation still needed |
 | Multi-finger swipe and gesture preview | Implemented in source | User-authored simultaneous finger paths plus recorder-captured multi-pointer paths (up to 10 pointers and 180 samples per pointer); captured paths are scaled to the playback display and previewed without flattening. Velocity timing between samples is approximated over each pointer duration. |
@@ -164,3 +165,11 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - The region picker reuses the eight-handle selector. A selected region can be drawn, moved, resized and applied to all selected compatible visual-recognition actions.
 - Both editors change only selected compatible actions. Skipped selected items are counted; unsupported source records remain disabled and their original backup data is preserved.
 - Source validation guards the new editor entry points. The Android emulator smoke test still checks installation and app launch; manual dialog interaction and actual recognition results require a full interactive device test.
+
+
+## v2.10.2 structured variables and choices
+
+- The multiple-variable assignment editor creates typed entries in the existing runner-supported object format: each variable has a value and a string/number/boolean type. Add/remove rows, duplicate-name checking and empty-name validation are provided.
+- The choice-options editor creates the JSON string array used by choice_dialog and random_from_list, with add/remove row controls.
+- Named variable options can be enabled separately. The source variable for the options array is stored as choice_source_variable; the action's var_name remains the output variable receiving the selected choice. This avoids replacing the source options object when the prompt completes.
+- These editors use Mila's existing action schema. The supplied CMmBK has no populated setVariableBatchInfo or setVariableInfoChoiceDialogInfo example, so no imported source-only payload is assumed.
