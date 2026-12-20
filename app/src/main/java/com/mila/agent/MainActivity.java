@@ -84,7 +84,6 @@ public class MainActivity extends Activity {
     private Spinner matchModeSelect, operatorSelect, failureModeSelect, valueTypeSelect;
     private EditText viewId, description, matchIndex, successSkip, failSkip, jumpTarget, successTarget, failTarget, retryCount, retryDelay, randomOffset, tapInterval, threshold, timeoutMs, pointsCsv, fingersCsv, notificationTitle, timerSeconds;
     private EditText choiceSourceVariable;
-    private CheckBox useVariableOptions;
     private String editingId;
     private JSONObject pendingRunTask;
     private int pendingImageIndex = -1;
@@ -768,10 +767,6 @@ public class MainActivity extends Activity {
         Button editChoiceOptions = smallButton("Edit choice / random-list options", false);
         variablesSection.addView(editChoiceOptions);
         editChoiceOptions.setOnClickListener(v -> showChoiceOptionsEditor(variableValue, actionType));
-        useVariableOptions = new CheckBox(this);
-        useVariableOptions.setText("Read choice options from a named variable's options");
-        useVariableOptions.setTextColor(INK);
-        variablesSection.addView(useVariableOptions);
         choiceSourceVariable = field(variablesSection, "Choice options source variable (optional)", "");
         addText(variablesSection, "Use the batch editor for set_variables. Use the options editor for choice_dialog or random_from_list. The named options variable is separate from the output variable.", 11, MUTED, false, 0, 3, 0, 6);
 
@@ -1225,12 +1220,13 @@ public class MainActivity extends Activity {
 
     private void addDraftStep(boolean saveFailureScreenshot) {
         try {
-            if (useVariableOptions != null && useVariableOptions.isChecked()
+            int selected = actionType.getSelectedItemPosition(); String type = ACTION_TYPES[selected];
+            if (("choice_dialog".equals(type) || "random_from_list".equals(type))
+                    && useVariableOptions != null && useVariableOptions.isChecked()
                     && (choiceSourceVariable == null || choiceSourceVariable.getText().toString().trim().isEmpty())) {
                 toast("Enter the variable that contains the choice options");
                 return;
             }
-            int selected = actionType.getSelectedItemPosition(); String type = ACTION_TYPES[selected];
             JSONObject step = new JSONObject().put("id", "step-" + System.currentTimeMillis()).put("type", type);
             step.put("x", number(x1, 540)).put("y", number(y1, 960)).put("x2", number(x2, 700)).put("y2", number(y2, 1200));
             step.put("target", target.getText().toString().trim()).put("delay_ms", clamp(number(delay, 250), 0, 60000));
@@ -1244,7 +1240,6 @@ public class MainActivity extends Activity {
             step.put("duration_ms", clamp(number(duration, 500), 0, 600000)).put("min_ms", clamp(number(min, 300), 0, 600000));
             step.put("max_ms", Math.max(number(min, 300), clamp(number(max, 1200), 0, 600000))).put("count", clamp(number(count, 3), 1, 100));
             step.put("var_name", variableName.getText().toString().trim()).put("value", variableValue.getText().toString());
-            step.put("use_variable_options", useVariableOptions != null && useVariableOptions.isChecked());
             step.put("choice_source_variable", choiceSourceVariable == null ? "" : choiceSourceVariable.getText().toString().trim());
             step.put("builtin_name", String.valueOf(builtInVariableSelect.getSelectedItem()));
             step.put("counter_key", counterKey.getText().toString().trim().isEmpty() ? "main" : counterKey.getText().toString().trim());
