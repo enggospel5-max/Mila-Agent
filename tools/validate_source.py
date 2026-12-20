@@ -606,13 +606,15 @@ if not all(token in build_source for token in [
     "signingConfig signingConfigs.debug",
 ]):
     fail("Minified and installable preview build types are missing")
-if "com.google.mlkit:text-recognition:16.0.1" not in build_source:
-    fail("Latin offline OCR must remain bundled")
-for script in ["chinese", "devanagari", "japanese", "korean"]:
-    if f"play-services-mlkit-text-recognition-{script}:16.0.2" not in build_source:
-        fail(f"Optional {script} OCR must use the small on-demand Google Play services artifact")
-    if f"com.google.mlkit:text-recognition-{script}:" in build_source:
-        fail(f"Optional {script} OCR must not be bundled in every ABI APK")
-if "Optional " not in screen_source or "Google Play services" not in screen_source:
-    fail("The optional OCR model download/GMS limitation must be explained on failure")
-print("PASS: Android 7+ packaging, four ABI-specific APKs, no universal build, R8/resource shrinking and small optional OCR models")
+for module in [
+    "text-recognition:16.0.1",
+    "text-recognition-chinese:16.0.1",
+    "text-recognition-devanagari:16.0.1",
+    "text-recognition-japanese:16.0.1",
+    "text-recognition-korean:16.0.1",
+]:
+    if f"com.google.mlkit:{module}" not in build_source:
+        fail(f"Complete bundled OCR language support is missing: {module}")
+if "play-services-mlkit-text-recognition-" in build_source:
+    fail("OCR must not depend on optional Google Play services model downloads")
+print("PASS: Android 7+ packaging, four ABI-specific APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")
