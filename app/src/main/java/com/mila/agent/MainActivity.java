@@ -915,6 +915,10 @@ public class MainActivity extends Activity {
             if (!TaskStore.batchDurationEditingEnabled(this)) { toast("Batch duration editing is disabled in Settings"); return; }
             applyBatchStepValue("duration_ms", clamp(number(batchDuration, TaskStore.defaultSwipeDurationMs(this)), 0, 600000));
         });
+        Button batchButtonRecognition = smallButton("Batch edit button recognition", false); stepsCard.addView(batchButtonRecognition);
+        batchButtonRecognition.setOnClickListener(v -> showBatchButtonRecognitionEditor());
+        Button batchImageRecognition = smallButton("Batch edit image / color recognition", false); stepsCard.addView(batchImageRecognition);
+        batchImageRecognition.setOnClickListener(v -> showBatchImageRecognitionEditor());
         Button deleteSelected = smallButton("Delete selected actions", false); stepsCard.addView(deleteSelected);
         deleteSelected.setOnClickListener(v -> {
             if (selectedStepIds.isEmpty()) { toast("Select at least one action"); return; }
@@ -1427,6 +1431,161 @@ public class MainActivity extends Activity {
         id = "draft-step-" + System.currentTimeMillis() + "-" + index;
         try { step.put("id", id); } catch (Exception ignored) { }
         return id;
+    }
+
+    private void showBatchButtonRecognitionEditor() {
+        if (selectedStepIds.isEmpty()) { toast("Select button/text recognition actions first"); return; }
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(16), dp(8), dp(16), dp(8));
+        addText(form, "Selected action count: " + selectedStepIds.size(), 12, MUTED, true, 0, 0, 0, 8);
+
+        CheckBox applyText = new CheckBox(this); applyText.setText("Update text criterion"); applyText.setTextColor(INK); form.addView(applyText);
+        EditText textValue = field(form, "Text to match (blank clears it)", "");
+        CheckBox applyId = new CheckBox(this); applyId.setText("Update resource ID"); applyId.setTextColor(INK); form.addView(applyId);
+        EditText idValue = field(form, "Resource ID (blank clears it)", "");
+        CheckBox applyDescription = new CheckBox(this); applyDescription.setText("Update content description"); applyDescription.setTextColor(INK); form.addView(applyDescription);
+        EditText descriptionValue = field(form, "Content description (blank clears it)", "");
+        CheckBox applyPackage = new CheckBox(this); applyPackage.setText("Update target app package"); applyPackage.setTextColor(INK); form.addView(applyPackage);
+        EditText packageValue = field(form, "Package name (blank clears it)", "");
+        CheckBox applyClass = new CheckBox(this); applyClass.setText("Update widget class"); applyClass.setTextColor(INK); form.addView(applyClass);
+        EditText classValue = field(form, "Widget class (blank clears it)", "");
+        CheckBox applyMode = new CheckBox(this); applyMode.setText("Update exact / partial matching"); applyMode.setTextColor(INK); form.addView(applyMode);
+        Spinner modeValue = new Spinner(this);
+        String[] modes = {"contains", "equals"};
+        modeValue.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, modes));
+        form.addView(modeValue);
+        CheckBox applyIndex = new CheckBox(this); applyIndex.setText("Update matching result index"); applyIndex.setTextColor(INK); form.addView(applyIndex);
+        EditText indexValue = field(form, "Result index (0 = first)", "0");
+        addText(form, "Only selected tap/button/text recognition actions are changed. Imported OR-button criteria are updated item-by-item; the original source archive remains untouched.", 11, MUTED, false, 0, 8, 0, 4);
+
+        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(false); scroll.addView(form);
+        new AlertDialog.Builder(this).setTitle("Batch edit button recognition").setView(scroll)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Apply", (dialog, which) -> {
+                    if (!(applyText.isChecked() || applyId.isChecked() || applyDescription.isChecked()
+                            || applyPackage.isChecked() || applyClass.isChecked() || applyMode.isChecked()
+                            || applyIndex.isChecked())) {
+                        toast("Choose at least one recognition field to update");
+                        return;
+                    }
+                    int changed = 0, skipped = 0;
+                    for (int i = 0; i < draftSteps.length(); i++) {
+                        JSONObject step = draftSteps.optJSONObject(i);
+                        if (step == null || !selectedStepIds.contains(ensureStepId(step, i))) continue;
+                        String type = step.optString("type", "");
+                        boolean supported = "if_button".equals(type) || "tap_button".equals(type)
+                                || "wait_button".equals(type) || "if_text".equals(type)
+                                || "tap_text".equals(type) || "wait_text".equals(type);
+                        if (!supported) { skipped++; continue; }
+                        try {
+                            JSONArray criteria = step.optJSONArray("reference_or_button_criteria");
+                            if (criteria != null && criteria.length() > 0) {
+                                for (int j = 0; j < criteria.length(); j++) {
+                                    JSONObject criterion = criteria.optJSONObject(j);
+                                    if (criterion == null) continue;
+                                    if (applyText.isChecked()) criterion.put("text", textValue.getText().toString());
+                                    if (applyId.isChecked()) criterion.put("id", idValue.getText().toString());
+                                    if (applyDescription.isChecked()) criterion.put("desc", descriptionValue.getText().toString());
+                                    if (applyPackage.isChecked()) criterion.put("packageName", packageValue.getText().toString().trim());
+                                    if (applyClass.isChecked()) criterion.put("className", classValue.getText().toString().trim());
+                                    if (applyMode.isChecked()) criterion.put("isFullMatch", "equals".equals(String.valueOf(modeValue.getSelectedItem())));
+                                }
+                            } else {
+                                if (applyText.isChecked()) step.put("target", textValue.getText().toString());
+                                if (applyId.isChecked()) step.put("view_id", idValue.getText().toString().trim());
+                                if (applyDescription.isChecked()) step.put("description", descriptionValue.getText().toString());
+                                if (applyPackage.isChecked()) step.put("target_package", packageValue.getText().toString().trim());
+                                if (applyClass.isChecked()) step.put("target_class", classValue.getText().toString().trim());
+                                if (applyMode.isChecked()) step.put("match_mode", String.valueOf(modeValue.getSelectedItem()));
+                                if (applyIndex.isChecked()) step.put("match_index", clamp(number(indexValue, 0), 0, 500));
+                            }
+                            changed++;
+                        } catch (Exception ignored) { skipped++; }
+                    }
+                    updateStepSummary();
+                    toast("Updated button matching on " + changed + " action(s); skipped " + skipped);
+                }).show();
+    }
+
+    private void showBatchImageRecognitionEditor() {
+        if (selectedStepIds.isEmpty()) { toast("Select image/color/OCR recognition actions first"); return; }
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(16), dp(8), dp(16), dp(8));
+        addText(form, "Selected action count: " + selectedStepIds.size(), 12, MUTED, true, 0, 0, 0, 8);
+
+        CheckBox applyImage = new CheckBox(this); applyImage.setText("Update image template URI"); applyImage.setTextColor(INK); form.addView(applyImage);
+        EditText imageValue = field(form, "Image template URI", "");
+        CheckBox applyThreshold = new CheckBox(this); applyThreshold.setText("Update image threshold"); applyThreshold.setTextColor(INK); form.addView(applyThreshold);
+        EditText thresholdValue = field(form, "Threshold (0.0–1.0)", "0.88");
+        CheckBox applyColor = new CheckBox(this); applyColor.setText("Update color value"); applyColor.setTextColor(INK); form.addView(applyColor);
+        EditText colorValue = field(form, "Color value (hex)", "#FFFFFF");
+        CheckBox applyTolerance = new CheckBox(this); applyTolerance.setText("Update color tolerance"); applyTolerance.setTextColor(INK); form.addView(applyTolerance);
+        EditText toleranceValue = field(form, "Color tolerance (0–255)", "30");
+        CheckBox applyPrecision = new CheckBox(this); applyPrecision.setText("Update recognition precision"); applyPrecision.setTextColor(INK); form.addView(applyPrecision);
+        Spinner precisionValue = new Spinner(this);
+        String[] precisionModes = {"balanced", "fast", "accurate"};
+        precisionValue.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, precisionModes));
+        form.addView(precisionValue);
+        CheckBox applyRepeatMode = new CheckBox(this); applyRepeatMode.setText("Update recognition repeat mode"); applyRepeatMode.setTextColor(INK); form.addView(applyRepeatMode);
+        Spinner repeatModeValue = new Spinner(this);
+        String[] repeatModes = {"once", "until_success", "repeat_all_any", "repeat_all_every"};
+        repeatModeValue.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, repeatModes));
+        form.addView(repeatModeValue);
+        CheckBox applyRepeatCount = new CheckBox(this); applyRepeatCount.setText("Update recognition repeat count"); applyRepeatCount.setTextColor(INK); form.addView(applyRepeatCount);
+        EditText repeatCountValue = field(form, "Recognition repeat count (1–50)", "3");
+        CheckBox applyRegion = new CheckBox(this); applyRegion.setText("Update / clear recognition rectangle"); applyRegion.setTextColor(INK); form.addView(applyRegion);
+        EditText leftValue = field(form, "Region left (0 clears the full-screen region)", "0");
+        EditText topValue = field(form, "Region top", "0");
+        EditText rightValue = field(form, "Region right", "0");
+        EditText bottomValue = field(form, "Region bottom", "0");
+        addText(form, "Only compatible selected image/color/OCR actions are changed. The region applies to local recognition; no screenshot is uploaded.", 11, MUTED, false, 0, 8, 0, 4);
+
+        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(false); scroll.addView(form);
+        new AlertDialog.Builder(this).setTitle("Batch edit image / color recognition").setView(scroll)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Apply", (dialog, which) -> {
+                    if (!(applyImage.isChecked() || applyThreshold.isChecked() || applyColor.isChecked()
+                            || applyTolerance.isChecked() || applyPrecision.isChecked()
+                            || applyRepeatMode.isChecked() || applyRepeatCount.isChecked() || applyRegion.isChecked())) {
+                        toast("Choose at least one recognition field to update");
+                        return;
+                    }
+                    int changed = 0, skipped = 0;
+                    for (int i = 0; i < draftSteps.length(); i++) {
+                        JSONObject step = draftSteps.optJSONObject(i);
+                        if (step == null || !selectedStepIds.contains(ensureStepId(step, i))) continue;
+                        String type = step.optString("type", "");
+                        boolean image = "if_image".equals(type) || "tap_image".equals(type);
+                        boolean color = "if_color".equals(type) || "tap_color".equals(type);
+                        boolean ocr = "if_ocr_text".equals(type) || "tap_ocr_text".equals(type);
+                        if (!(image || color || ocr)) { skipped++; continue; }
+                        try {
+                            if (applyImage.isChecked() && image) step.put("image_uri", imageValue.getText().toString().trim());
+                            if (applyThreshold.isChecked() && image) step.put("threshold", Math.max(0.0, Math.min(1.0, parseDouble(thresholdValue.getText().toString(), 0.88))));
+                            if (applyColor.isChecked() && color) step.put("color", colorValue.getText().toString().trim());
+                            if (applyTolerance.isChecked() && color) step.put("tolerance", clamp(number(toleranceValue, 30), 0, 255));
+                            if (applyPrecision.isChecked()) step.put("recognition_precision", String.valueOf(precisionValue.getSelectedItem()));
+                            if (applyRepeatMode.isChecked()) step.put("recognition_repeat_mode", String.valueOf(repeatModeValue.getSelectedItem()));
+                            if (applyRepeatCount.isChecked()) step.put("recognition_repeat_count", clamp(number(repeatCountValue, 3), 1, 50));
+                            if (applyRegion.isChecked()) {
+                                int left = clamp(number(leftValue, 0), 0, 20000);
+                                int top = clamp(number(topValue, 0), 0, 20000);
+                                int right = clamp(number(rightValue, 0), 0, 20000);
+                                int bottom = clamp(number(bottomValue, 0), 0, 20000);
+                                if (right > left && bottom > top) {
+                                    step.put("recognition_region", new JSONObject().put("left", left).put("top", top).put("right", right).put("bottom", bottom));
+                                } else {
+                                    step.remove("recognition_region");
+                                }
+                            }
+                            changed++;
+                        } catch (Exception ignored) { skipped++; }
+                    }
+                    updateStepSummary();
+                    toast("Updated visual recognition on " + changed + " action(s); skipped " + skipped);
+                }).show();
     }
 
     private void applyBatchStepValue(String key, int value) {
