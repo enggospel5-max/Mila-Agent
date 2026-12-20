@@ -14,6 +14,8 @@ public final class MilaTheme {
     private static final String PANEL_X_DP = "panel_x_dp";
     private static final String PANEL_Y_DP = "panel_y_dp";
     private static final String PANEL_DRAG_LOCKED = "panel_drag_locked";
+    private static final String CLOCK_X_DP = "clock_panel_x_dp";
+    private static final String CLOCK_Y_DP = "clock_panel_y_dp";
     private static final String CUSTOM_ACCENT = "custom_accent";
     private static final String CUSTOM_BACKGROUND = "custom_background";
 
@@ -150,6 +152,18 @@ public final class MilaTheme {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PANEL_DRAG_LOCKED, locked).apply();
         TaskStore.performAutoBackup(context);
     }
+    public static int clockPanelX(Context context) {
+        return Math.max(0, Math.min(1200, context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(CLOCK_X_DP, 14)));
+    }
+    public static int clockPanelY(Context context) {
+        return Math.max(0, Math.min(3000, context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(CLOCK_Y_DP, 80)));
+    }
+    public static void saveClockPanelPosition(Context context, int xDp, int yDp) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putInt(CLOCK_X_DP, Math.max(0, Math.min(1200, xDp)))
+                .putInt(CLOCK_Y_DP, Math.max(0, Math.min(3000, yDp))).apply();
+        TaskStore.performAutoBackup(context);
+    }
 
     /** Serialize appearance and floating-panel preferences into the local Mila backup. */
     public static JSONObject exportSettings(Context context) {
@@ -175,6 +189,8 @@ public final class MilaTheme {
         int panelX = Math.max(0, Math.min(1200, values.optInt("panel_x_dp", 14)));
         int panelY = Math.max(0, Math.min(3000, values.optInt("panel_y_dp", 180)));
         boolean dragLocked = values.optBoolean("panel_drag_locked", false);
+        int clockX = Math.max(0, Math.min(1200, values.optInt("clock_panel_x_dp", 14)));
+        int clockY = Math.max(0, Math.min(3000, values.optInt("clock_panel_y_dp", 80)));
         String background = values.optString("custom_background", "#F7F7FC");
         String accent = values.optString("custom_accent", "#6860D2");
         if (!"small".equals(size) && !"medium".equals(size) && !"large".equals(size)) size = "medium";
@@ -186,6 +202,7 @@ public final class MilaTheme {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString(KEY, palette).putString(PANEL_SIZE, size).putString(PANEL_ORIENTATION, orientation)
                 .putInt(PANEL_X_DP, panelX).putInt(PANEL_Y_DP, panelY).putBoolean(PANEL_DRAG_LOCKED, dragLocked)
+                .putInt(CLOCK_X_DP, clockX).putInt(CLOCK_Y_DP, clockY)
                 .putString(CUSTOM_BACKGROUND, background).putString(CUSTOM_ACCENT, accent).apply();
     }
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.8.6 — Floating run, recording and clock panels
+- Expanded the running panel with a live current-action line and executed/configured action progress.
+- Performance status shows executed action count separately from task step position.
+- The raw-touch recording toolbar now uses compact icon-only Undo, Pause/Resume and Stop controls, with elapsed recording time and a captured-gesture counter.
+- Kept the main mini floating controller accessible above the raw-touch capture window; it can still expand to all floating controls while recording.
+- Detaches raw touch interception when Mila's own screens are opened, then restores the mini controller and capture when an external target app returns.
+- Added the separate movable HH:mm:ss floating clock panel with a close control.
+- Persists the clock panel position in Mila appearance backups.
+- Long pointer traces are decimated at the sample limit while retaining their initial point and latest endpoint.
+- CMmBK task cards now expose the original stopInfo summary; a source-data viewer reveals the preserved task, schedule, display, variables, folder references and archive manifest without executing uncertain stop/countdown semantics.
+
 ## 2.8.5 — Floating screen selector
 - Added a non-modal floating guidance bar for button and input-field screen selection.
 - Shows whether Mila is picking a button/control or input field, with a live 60-second countdown.

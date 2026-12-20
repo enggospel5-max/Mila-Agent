@@ -181,8 +181,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private AreaSelectionOverlay areaSelectionOverlay;
     private boolean overlayExpanded;
     private WindowManager.LayoutParams overlayParams;
+    private FloatingClockOverlay floatingClockOverlay;
     private TextView overlayStatusText, overlayTimerText, overlayCountText, overlayPauseLabel, overlayRecordLabel, overlayMoveLabel;
-    private ImageView overlayPauseIcon, overlayRecordIcon, overlayMoveIcon;
+    private TextView overlayCurrentActionText, overlayProgressText;
+    private ImageView overlayPauseIcon, overlayRecordIcon, overlayMoveIcon, overlayCurrentActionIcon;
     private boolean overlayDragLocked;
     private GestureTrailView trailView;
     private WindowManager.LayoutParams trailParams;
@@ -288,9 +290,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
             try { launchableApp = !pkg.isEmpty() && getPackageManager().getLaunchIntentForPackage(pkg) != null; }
             catch (Exception ignored) { }
             if (launchableApp || pkg.equals(getPackageName())) {
-                if (rawTouchRecording && launchableApp && !pkg.equals(getPackageName())) {
-                    rawRecordingHasEditableFocus = false;
+                if (rawTouchRecording) {
+                    rawRecordingHasEditableFocus = pkg.equals(getPackageName());
                     refreshRawTouchCaptureAvailability();
+                    if (launchableApp && !pkg.equals(getPackageName()) && overlay == null) showOverlay();
                 }
                 CharSequence cls = event.getClassName();
                 lastForegroundPackage = pkg;
@@ -1870,6 +1873,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
 
     private void finishActionTraceById(long traceId, String result, String message) {
         if (traceId <= 0L) return;
+        if (activeActionTraceStep != null && activeActionTraceStep.optLong("__mila_trace_id", -1L) == traceId)
+            activeActionTraceStep = null;
         long elapsed = SystemClock.elapsedRealtime();
         for (int i = executedActionDetails.length() - 1; i >= 0; i--) {
             JSONObject detail = executedActionDetails.optJSONObject(i);
@@ -2880,9 +2885,12 @@ public class AutomationAccessibilityService extends AccessibilityService {
         } catch (Exception ignored) { }
         TaskStore.addHistory(this, "Recording started", runningId, "recording");
         if (rawTouchRecording) {
+            // Keep the mini controller above the capture surface so the user can still
+            // expand Mila, pause/stop, open pickers or access settings while recording.
             removeOverlay();
             showRawTouchCaptureOverlay();
-            toast("Touch recording is active · gestures are replayed into the app · typed and password values are not stored");
+            showOverlay();
+            toast("Touch recording is active · gestures replay into the app · text and password contents are not stored");
         } else {
             if (overlay == null) showOverlay();
             toast("Recording accessible clicks, long presses, scrolls and safe text prompts · no password values");
@@ -3247,6 +3255,22 @@ public class AutomationAccessibilityService extends AccessibilityService {
 
     private void toggleOverlay() { if (overlay == null) showOverlay(); else if (overlayExpanded) removeOverlay(); else expandOverlay(); }
 
+    private void toggleFloatingClock() {
+        if (floatingClockOverlay != null) {
+            floatingClockOverlay.dismiss();
+            floatingClockOverlay = null;
+            toast("Clock panel hidden");
+            return;
+        }
+        floatingClockOverlay = new FloatingClockOverlay(this, windowManager,
+                MilaTheme.clockPanelX(this), MilaTheme.clockPanelY(this), () -> floatingClockOverlay = null);
+        floatingClockOverlay.show();
+        if (!floatingClockOverlay.isShown()) {
+            floatingClockOverlay = null;
+            toast("Could not open the clock panel");
+        }
+    }
+
     private void showOverlay() {
         if (windowManager == null || overlay != null) return;
         MilaTheme.Palette palette = MilaTheme.load(this);
@@ -3316,9 +3340,14 @@ public class AutomationAccessibilityService extends AccessibilityService {
         overlayStatusText = shell.findViewById(R.id.floating_panel_state);
         overlayTimerText = shell.findViewById(R.id.floating_panel_timer);
         overlayCountText = shell.findViewById(R.id.floating_panel_count);
+        overlayCurrentActionText = shell.findViewById(R.id.floating_panel_current_action);
+        overlayProgressText = shell.findViewById(R.id.floating_panel_progress);
+        overlayCurrentActionIcon = shell.findViewById(R.id.floating_panel_current_icon);
         overlayStatusText.setTextColor(palette.panelInk);
         overlayTimerText.setTextColor(palette.panelInk);
         overlayCountText.setTextColor(palette.panelInk);
+        overlayCurrentActionText.setTextColor(palette.panelInk);
+        overlayProgressText.setTextColor(palette.panelInk);
         updateExpandedOverlayControls();
         if (overlayStatusUpdater != null) handler.removeCallbacks(overlayStatusUpdater);
         overlayStatusUpdater = new Runnable() {
@@ -3391,6 +3420,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         addOverlayIcon(controls, "button", "Button", () -> openFloatingActivity(MainActivity.ACTION_OPEN_BUTTON_PICKER), false, palette);
         addOverlayIcon(controls, "image", "Image", () -> openFloatingActivity(MainActivity.ACTION_OPEN_IMAGE_RECOGNITION), false, palette);
         addOverlayIcon(controls, "home", "Mila", () -> openFloatingActivity(MainActivity.ACTION_OPEN_PANEL), false, palette);
+        addOverlayIcon(controls, "clock", "Clock", this::toggleFloatingClock, false, palette);
 
         LinearLayout moveItem = addOverlayIcon(controls, "move", overlayDragLocked ? "Unlock" : "Move", () -> {
             overlayDragLocked = !overlayDragLocked;
@@ -3450,6 +3480,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
 
     private void openFloatingActivity(String action) {
         removeOverlay();
+        if (rawTouchRecording) {
+            rawRecordingHasEditableFocus = true;
+            refreshRawTouchCaptureAvailability();
+        }
         try {
             Intent open = new Intent(this, MainActivity.class).setAction(action);
             open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -3521,6 +3555,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
             case "stop": return R.drawable.ic_mila_stop;
             case "record": return R.drawable.ic_mila_record;
             case "home": return R.drawable.ic_mila_home;
+            case "clock": return R.drawable.ic_mila_clock;
             case "mini": return R.drawable.ic_mila_minimize;
             case "back": return R.drawable.ic_mila_back;
             case "recent": return R.drawable.ic_mila_recent;
@@ -3568,6 +3603,34 @@ public class AutomationAccessibilityService extends AccessibilityService {
         });
     }
 
+    private int countConfiguredActions(JSONArray steps) {
+        if (steps == null) return 0;
+        int total = 0;
+        for (int i = 0; i < steps.length(); i++) {
+            JSONObject item = steps.optJSONObject(i);
+            if (item == null || !item.optBoolean("enabled", true)) continue;
+            String type = item.optString("type", "");
+            if (type.isEmpty() || type.startsWith("__mila_")) continue;
+            total++;
+        }
+        return total;
+    }
+
+    private String currentFloatingActionText() {
+        if (recording) return rawTouchRecording
+                ? (rawRecordingPaused ? "Touch recording paused" : (rawRecordingHasEditableFocus ? "Text input · capture paused" : "Capturing touch paths"))
+                : "Recording accessibility actions";
+        JSONObject current = activeActionTraceStep;
+        if (current == null && !stopped && runningSteps != null && stepIndex < runningSteps.length())
+            current = runningSteps.optJSONObject(Math.max(0, stepIndex));
+        if (current == null) return paused ? "Paused · waiting to resume" : (stopped ? "Mila is ready" : "Preparing next action");
+        String type = current.optString("type", "action");
+        String label = current.optString("label", MainActivity.actionLabelForType(type));
+        String target = current.optString("target", current.optString("desc", ""));
+        if (target.trim().isEmpty()) return label;
+        return label + " · " + target.trim();
+    }
+
     private void updateOverlayStatus(TextView status, TextView timer, TextView count) {
         String state = recording ? "RECORDING" : (paused ? "PAUSED" : (stopped ? "READY" : runningName.toUpperCase(java.util.Locale.ROOT)));
         status.setText(state);
@@ -3579,9 +3642,27 @@ public class AutomationAccessibilityService extends AccessibilityService {
         long minutes = (totalSeconds / 60L) % 60L;
         long seconds = totalSeconds % 60L;
         timer.setText(String.format(java.util.Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds));
-        count.setText(String.valueOf(recording ? recordedSteps.length() : executionSteps));
+        count.setText(String.valueOf(recording ? recordedSteps.length() : actionExecutions));
         timer.setVisibility(TaskStore.showPerformance(this) ? View.VISIBLE : View.GONE);
         count.setVisibility(TaskStore.showPerformance(this) ? View.VISIBLE : View.GONE);
+        if (overlayCurrentActionText != null) {
+            overlayCurrentActionText.setText(currentFloatingActionText());
+            overlayCurrentActionText.setContentDescription("Current status: " + currentFloatingActionText());
+            overlayCurrentActionText.setVisibility(recording || !stopped || paused ? View.VISIBLE : View.GONE);
+        }
+        if (overlayProgressText != null) {
+            int total = countConfiguredActions(runningSteps);
+            overlayProgressText.setText(recording ? "REC" : (total > 0 ? actionExecutions + "/" + total : ""));
+            overlayProgressText.setContentDescription(recording
+                    ? "Recorded actions " + recordedSteps.length()
+                    : "Executed actions " + actionExecutions + " of " + total);
+            overlayProgressText.setVisibility(TaskStore.showPerformance(this) && (recording || runningSteps != null) ? View.VISIBLE : View.GONE);
+        }
+        if (overlayCurrentActionIcon != null) {
+            overlayCurrentActionIcon.setImageResource(recording ? R.drawable.ic_mila_record
+                    : (paused ? R.drawable.ic_mila_pause : R.drawable.ic_mila_play));
+            overlayCurrentActionIcon.setContentDescription(recording ? "Recording" : (paused ? "Paused" : "Running"));
+        }
     }
 
     private int overlayIconSize = 30, overlayItemSize = 42;
@@ -3591,7 +3672,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
         if (overlay != null && windowManager != null) try { windowManager.removeView(overlay); } catch (Exception ignored) { }
         overlay = null; overlayExpanded = false;
         overlayStatusText = overlayTimerText = overlayCountText = overlayPauseLabel = overlayRecordLabel = overlayMoveLabel = null;
-        overlayPauseIcon = overlayRecordIcon = overlayMoveIcon = null;
+        overlayCurrentActionText = overlayProgressText = null;
+        overlayPauseIcon = overlayRecordIcon = overlayMoveIcon = overlayCurrentActionIcon = null;
     }
 
     private boolean matches(String value, String target, String mode) {
@@ -3628,6 +3710,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
 
     @Override public void onDestroy() {
         if (rawTouchOverlay != null) { rawTouchOverlay.dismiss(); rawTouchOverlay = null; }
+        if (floatingClockOverlay != null) { floatingClockOverlay.dismiss(); floatingClockOverlay = null; }
         recording = false; rawTouchRecording = false;
         if (runningSteps != null && !stopped) stopTask("Automation service stopped", "interrupted");
         else stopTask(null, "info");

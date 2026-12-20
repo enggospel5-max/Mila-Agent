@@ -70,3 +70,18 @@ The original Flutter asset bundle exposes panel icon roles for Back, Close, Home
 ## Raw gesture recorder implementation update (v2.8.4)
 
 The source layout inventory includes custom record-step, single-click, duplicate-click, swipe/drag and multi-swipe/drag recording views. Mila now offers a separate recording toolbar with Undo, Pause/Resume and Stop, plus an optional full-screen capture surface. The surface records pointer down/move/up paths, up to 10 simultaneous pointers and 180 samples per pointer. For each completed gesture, Mila removes the capture surface and replays the stored path to the foreground app through the enabled AccessibilityService; it then reattaches the recorder. The overlay is detached while a text field is focused or the user pauses recording, so keyboard input passes through. Actual typed and password values are never stored. Recorded paths remain standard multi_swipe actions and the action editor preserves/preview-renders their point arrays. Playback preserves path geometry, pointer start offsets and per-pointer duration; Android's GestureDescription interpolates between path samples, so original per-sample velocity is not exact. Physical Android runtime testing is still required.
+
+
+## Floating-panel layout parity update (v2.8.6)
+
+The decoded native Android resources in the supplied split APK expose the following separate panel structures:
+
+- `panel_window.xml`: horizontal compact panel with seven image-control slots; the Flutter asset bundle separately supplies the 13 icon roles Back, Close, Home, Launch App, Mini, Move, Pause, Play, Recents, Record, Settings, Button Recognition and Image Recognition.
+- `panel_status_normal.xml`: vertical icon/label status groups with approximately 28dp icon artwork and 8dp captions.
+- `panel_status_running.xml`: separate running view with 48dp leading controls, elapsed time, a run/action badge, current action/title, status/description and secondary status lines.
+- `panel_status_recording.xml`: recording-specific view with a clock and count plus compact action controls.
+- `panel_status_mini.xml`: 24×48dp narrow handle with alpha around 0.6.
+- `timer_panel.xml`: a compact time display and close affordance.
+- `custom_record_view.xml` and the single/double-click, swipe/drag and multi-swipe/drag recording views expose distinct touch-path previews.
+
+Mila v2.8.6 now separates normal mini/expanded controls, the running current-action/progress row, the recording-only toolbar and the draggable HH:mm:ss clock chip. The recording surface captures pointer paths and replays them; the expanded panel remains available through its mini bubble. Mila uses original vector artwork rather than copying the reference app's PNG assets. This is functional panel-family coverage, not an exact Flutter widget-tree or pixel-level recreation.

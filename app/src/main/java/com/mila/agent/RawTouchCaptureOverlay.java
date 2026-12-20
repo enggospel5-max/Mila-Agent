@@ -12,7 +12,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -39,8 +39,14 @@ final class RawTouchCaptureOverlay {
     private CaptureSurface captureSurface;
     private LinearLayout toolbar;
     private TextView status;
-    private Button undoButton;
-    private Button pauseButton;
+    private TextView elapsedText;
+    private TextView countText;
+    private ImageButton undoButton;
+    private ImageButton pauseButton;
+    private ImageButton stopButton;
+    private final Handler clockHandler = new Handler(Looper.getMainLooper());
+    private Runnable clockTicker;
+    private long recordingStartedAt;
     private WindowManager.LayoutParams captureParams;
     private WindowManager.LayoutParams toolbarParams;
     private boolean toolbarAttached;
@@ -60,6 +66,7 @@ final class RawTouchCaptureOverlay {
     void show() {
         if (toolbarAttached || windowManager == null) return;
         captureSurface = new CaptureSurface(context);
+        recordingStartedAt = android.os.SystemClock.elapsedRealtime();
         toolbar = new LinearLayout(context);
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
@@ -74,25 +81,45 @@ final class RawTouchCaptureOverlay {
         status.setTextColor(Color.WHITE);
         status.setTextSize(11);
         status.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        status.setText("● TOUCH RECORDING");
+        status.setText("● RECORDING");
         status.setMaxLines(1);
         toolbar.addView(status, new LinearLayout.LayoutParams(0, dp(40), 1f));
 
-        undoButton = toolbarButton("Undo");
-        undoButton.setOnClickListener(v -> listener.onUndo());
+        elapsedText = new TextView(context);
+        elapsedText.setTextColor(Color.WHITE);
+        elapsedText.setTextSize(9);
+        elapsedText.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+        elapsedText.setGravity(Gravity.CENTER);
+        elapsedText.setContentDescription("Recording elapsed time");
+        toolbar.addView(elapsedText, new LinearLayout.LayoutParams(dp(58), dp(40)));
+
+        countText = new TextView(context);
+        countText.setTextColor(Color.WHITE);
+        countText.setTextSize(9);
+        countText.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        countText.setGravity(Gravity.CENTER);
+        countText.setPadding(dp(5), 0, dp(5), 0);
+        GradientDrawable badge = new GradientDrawable();
+        badge.setColor(0xFF41445F);
+        badge.setCornerRadius(dp(8));
+        countText.setBackground(badge);
+        countText.setContentDescription("Recorded gesture count");
+        LinearLayout.LayoutParams countParams = new LinearLayout.LayoutParams(dp(32), dp(32));
+        countParams.leftMargin = dp(3);
+        countParams.rightMargin = dp(3);
+        toolbar.addView(countText, countParams);
+
+        undoButton = toolbarIcon(R.drawable.ic_mila_undo, "Undo last gesture", v -> listener.onUndo());
         toolbar.addView(undoButton, buttonParams());
 
-        pauseButton = toolbarButton("Pause");
-        pauseButton.setOnClickListener(v -> {
+        pauseButton = toolbarIcon(R.drawable.ic_mila_pause, "Pause recording", v -> {
             paused = !paused;
-            pauseButton.setText(paused ? "Resume" : "Pause");
             updateStatus();
             listener.onPauseChanged(paused);
         });
         toolbar.addView(pauseButton, buttonParams());
 
-        Button stopButton = toolbarButton("Stop");
-        stopButton.setOnClickListener(v -> listener.onStop());
+        stopButton = toolbarIcon(R.drawable.ic_mila_stop, "Stop and save recording", v -> listener.onStop());
         toolbar.addView(stopButton, buttonParams());
 
         captureParams = new WindowManager.LayoutParams(
@@ -105,7 +132,7 @@ final class RawTouchCaptureOverlay {
         captureParams.gravity = Gravity.TOP | Gravity.START;
 
         toolbarParams = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT, dp(52),
+                WindowManager.LayoutParams.MATCH_PARENT, dp(58),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -120,6 +147,7 @@ final class RawTouchCaptureOverlay {
             windowManager.addView(toolbar, toolbarParams);
             toolbarAttached = true;
             updateStatus();
+            startClockTicker();
         } catch (Exception failure) {
             dismiss();
             listener.onStop();
@@ -128,6 +156,8 @@ final class RawTouchCaptureOverlay {
 
     void dismiss() {
         clearGesture();
+        if (clockTicker != null) clockHandler.removeCallbacks(clockTicker);
+        clockTicker = null;
         detachCaptureWindow();
         if (toolbarAttached && toolbar != null) {
             try { windowManager.removeView(toolbar); } catch (Exception ignored) { }
@@ -138,6 +168,9 @@ final class RawTouchCaptureOverlay {
         status = null;
         undoButton = null;
         pauseButton = null;
+        stopButton = null;
+        elapsedText = null;
+        countText = null;
         captureParams = null;
         toolbarParams = null;
     }
@@ -174,30 +207,52 @@ final class RawTouchCaptureOverlay {
 
     private void updateStatus() {
         if (status == null) return;
-        String prefix = paused ? "Ⅱ PAUSED" : (captureEnabled ? "● TOUCH RECORDING" : "⌨ TEXT INPUT");
-        status.setText(prefix + "  ·  " + gestureCount + " gestures");
-        if (pauseButton != null) pauseButton.setText(paused ? "Resume" : "Pause");
+        String prefix = paused ? "Ⅱ PAUSED" : (captureEnabled ? "● RECORDING" : "⌨ TEXT INPUT");
+        status.setText(prefix);
+        if (elapsedText != null) {
+            long seconds = Math.max(0L, android.os.SystemClock.elapsedRealtime() - recordingStartedAt) / 1000L;
+            elapsedText.setText(String.format(java.util.Locale.ROOT, "%02d:%02d:%02d",
+                    seconds / 3600L, (seconds / 60L) % 60L, seconds % 60L));
+        }
+        if (countText != null) countText.setText(String.valueOf(gestureCount));
+        if (undoButton != null) undoButton.setEnabled(gestureCount > 0);
+        if (pauseButton != null) {
+            pauseButton.setImageResource(paused ? R.drawable.ic_mila_play : R.drawable.ic_mila_pause);
+            pauseButton.setContentDescription(paused ? "Resume recording" : "Pause recording");
+        }
     }
 
-    private Button toolbarButton(String label) {
-        Button button = new Button(context);
-        button.setText(label);
-        button.setAllCaps(false);
-        button.setTextSize(10);
-        button.setTextColor(Color.WHITE);
-        button.setMinWidth(dp(48));
-        button.setMinHeight(dp(38));
-        button.setPadding(dp(5), 0, dp(5), 0);
+    private void startClockTicker() {
+        if (clockTicker != null) clockHandler.removeCallbacks(clockTicker);
+        clockTicker = new Runnable() {
+            @Override public void run() {
+                if (!toolbarAttached) return;
+                updateStatus();
+                clockHandler.postDelayed(this, 1000L);
+            }
+        };
+        clockHandler.post(clockTicker);
+    }
+
+    private ImageButton toolbarIcon(int drawable, String description, View.OnClickListener listener) {
+        ImageButton button = new ImageButton(context);
+        button.setImageResource(drawable);
+        button.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+        button.setPadding(dp(12), dp(12), dp(12), dp(12));
+        button.setContentDescription(description);
+        button.setMinimumWidth(dp(48));
+        button.setMinimumHeight(dp(48));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xFF41445F);
-        bg.setCornerRadius(dp(8));
+        bg.setCornerRadius(dp(10));
         button.setBackground(bg);
+        button.setOnClickListener(listener);
         return button;
     }
 
     private LinearLayout.LayoutParams buttonParams() {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(40));
-        params.leftMargin = dp(4);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(48), dp(48));
+        params.leftMargin = dp(3);
         return params;
     }
 
@@ -260,14 +315,19 @@ final class RawTouchCaptureOverlay {
     private void appendAbsolute(PointerTrace trace, float x, float y, long eventTime) {
         long time = Math.max(trace.downOffset, eventTime - gestureStartEventTime);
         TouchPoint last = trace.points.isEmpty() ? null : trace.points.get(trace.points.size() - 1);
-        if (last != null && trace.points.size() >= MAX_POINTS_PER_POINTER) {
-            if (Math.abs(last.x - x) < 3f && Math.abs(last.y - y) < 3f) return;
-            if (trace.points.size() > MAX_POINTS_PER_POINTER) return;
-            trace.points.add(new TouchPoint(x, y, time));
-            return;
-        }
         if (last != null && last.timeMs == time && Math.abs(last.x - x) < 0.5f && Math.abs(last.y - y) < 0.5f) return;
-        if (trace.points.size() < MAX_POINTS_PER_POINTER) trace.points.add(new TouchPoint(x, y, time));
+        if (trace.points.size() >= MAX_POINTS_PER_POINTER) {
+            // Decimate only interior samples when the cap is reached. Keep the initial
+            // touch and the current endpoint so long drags still replay their full extent.
+            ArrayList<TouchPoint> compact = new ArrayList<>(MAX_POINTS_PER_POINTER / 2 + 2);
+            compact.add(trace.points.get(0));
+            for (int i = 2; i < trace.points.size() - 1; i += 2) compact.add(trace.points.get(i));
+            compact.add(last);
+            trace.points.clear();
+            trace.points.addAll(compact);
+        }
+        if (trace.points.size() < MAX_POINTS_PER_POINTER)
+            trace.points.add(new TouchPoint(x, y, time));
     }
 
     private void finish(MotionEvent event) {

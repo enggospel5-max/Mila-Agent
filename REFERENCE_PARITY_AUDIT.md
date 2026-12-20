@@ -88,3 +88,21 @@ The CMmBK sample also contains button-recognition records whose criteria can be 
 - Displays the requested pick type, 60-second countdown and Cancel action.
 - Leaves the app below the top strip touchable; success, cancel, timeout, picker replacement and service interruption all remove the overlay.
 - Functional guidance equivalent; exact original Flutter selector graphics and node-detail sheet remain partial.
+
+
+## v2.8.6 floating-state and timer-panel additions
+
+- Expanded running overlay now shows the active/next action label, target when available, executed/configured action progress, elapsed run time and action count.
+- Recording toolbar is icon-first: Undo, Pause/Resume and Stop; it displays elapsed recording time and the number of captured gestures.
+- The mini floating controller stays available above the raw capture layer during recording. Expanding it retains the normal Run/Pause/Stop/Record/Back/Recents/Settings/Launch/recognition/Home/Move/Mini/Close controls.
+- The touch-capture layer detaches while Mila's own activities are in front; returning to an external app restores capture and the mini controller.
+- Adds a separate movable wall-clock panel (HH:mm:ss) with an explicit close action, mirroring the reference timer-panel layout role. Its position is included in appearance backups.
+- Point-sample compaction retains the first and current final point when the per-pointer sample cap is reached.
+- Android accessibility-overlay runtime, system-navigation coexistence, and long-session recorder testing are still required.
+
+
+## v2.8.6 imported stop/source metadata review
+
+- The imported CMmBK task card now displays the original `stopInfo` type, count and countdown fields with an explicit “preserved, not auto-executed” warning.
+- More → Review preserved AutoClicker source data shows the original source task, stopInfo, schedule, display settings, variables, folder task metadata and archive manifest.
+- Mila's separate, explicitly configured maximum runtime and action-attempt limits remain the executable stop controls. The sample `type=count / count=1 / countDown=300` values are not silently mapped to those controls because the reference's exact field semantics are not proven by the sample or compiled string resources.

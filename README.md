@@ -1,14 +1,22 @@
-# Mila Agent for Android — v2.8.1
+# Mila Agent for Android — v2.8.6
 
 Mila Agent is an independent, local-first Android automation implementation informed by an uploaded AutoClicker+ v1.5.0 split-APK. The reference bundle is compiled Flutter/native output; its original Dart project, complete widget tree and private service implementation are not present in the APK resources. Mila recreates documented and observed feature families with its own Java/Android implementation and original vector artwork. It is not a byte-for-byte clone.
 
-## What's in v2.8.1
+## What's in v2.8.6
 
 ### Continued reference integration in v2.8.1
 - Added an `Open contacts` action based on the reference's `LaunchContacts` symbol.
 - Reworked the 2×2 home-screen widget into a contact shortcut. Setup uses Android's system picker, saves only the selected contact details locally, and opens `ACTION_DIAL` on tap; no `READ_CONTACTS` or direct-call permission is requested.
 - Corrected button recognition for package/class/rectangle-only criteria when the reference does not provide a text, description or resource-ID label.
 - Kept unresolved proprietary mini-program, stop/countdown, twin-app, full-recognition and wallpaper behavior explicitly marked rather than assigning guessed semantics.
+
+
+
+### v2.8.6 floating, recording and imported-source review
+- Expanded floating controls show the current action/target and executed/configured action progress.
+- Raw-touch recording has icon-only Undo/Pause/Stop controls, elapsed time and gesture count; the main mini controller stays reachable during capture.
+- Added a separate movable HH:mm:ss clock chip with backup-persisted position.
+- CMmBK imports expose the original stopInfo summary and a preserved-source-data viewer. Unknown stop/countdown semantics remain review-only rather than guessed.
 
 ## AutoClicker+ reference integration in v2.8.0
 - Imported source `loopCount` is now an executable per-action repeat count when it is within Mila's 1–100 safety bound. Repetition is success-driven; the action stops repeating on failure, and disabled or preview-only steps do not leave repeat state behind.
@@ -57,7 +65,7 @@ Mila Agent is an independent, local-first Android automation implementation info
 - Coordinate tap, double tap, multi-point tap, long press, swipe, multi-finger paths, random-area tap, repeated clicks, scroll, delay, random delay and recognition-relative offsets.
 - Accessibility matching by visible text, resource ID, content description and match index. The editor can pick the next clicked button/control or focused editable field from another app and populate its accessible label, resource ID and screen center; the picker automatically expires after 60 seconds. Supported node actions include focus, clear focus, select, copy text, long-click, set text, set checked state, scroll, expand/collapse, show on screen, slider progress and checked/enabled/selected conditions.
 - Indexed input-field read/write, focused text entry, clipboard operations, reusable text groups and input/choice prompts.
-- Accessibility event recorder captures observable clicks, long presses, scrolls and safe text prompts. It deliberately does not store password contents. Multi-finger physical gestures are configured manually where Android does not expose raw events.
+- Optional raw-touch recording captures taps, holds, swipes/drags and up to ten simultaneous pointers (bounded sample paths). Each completed gesture is replayed into the target app through the enabled AccessibilityService; capture pauses for editable text and Mila-owned screens. Typed/password values are not stored. The alternative accessibility-event recorder remains available.
 
 ### Recognition
 - Local OCR through ML Kit scripts for Latin, Chinese, Devanagari, Japanese and Korean.
@@ -80,12 +88,13 @@ Mila Agent is an independent, local-first Android automation implementation info
 - HTTPS requests (GET/POST/PUT/DELETE) are opt-in, use a configured HTTPS endpoint and have bounded request/response sizes. Broadcasts and external task launching are also opt-in.
 
 ### Floating controls and appearance
-- Compact movable bubble and expanded control panel with run-last-manual-task, pause/resume, stop, record/save, open Mila, mini and close actions.
+- Floating mini bubble and expanded panel include Run, Pause/Resume, Stop, Record/Save, Back, Recents, Settings, Launch App, Button Recognition, Image Recognition, Mila/Home, Clock, Move/Unlock, Mini and Close.
+- Expanded panel reports the current action/target, executed-versus-configured action progress, elapsed run time and action count.
+- Recording toolbar has icon-only Undo, Pause/Resume and Stop, plus elapsed recording time and a captured-gesture count; the main floating mini controller remains reachable while recording.
+- A separate draggable HH:mm:ss clock chip can be shown or closed independently. Its position is included in appearance backup/restore.
 - Quick Settings tile opens Mila. The reference's exact tile-to-floating-panel behavior remains unverified.
-- Mila provides a configurable image home-screen widget with user-selected local images. Contact-backed behavior, exact source widget click semantics and wallpaper service behavior are not claimed as reproduced.
-- Horizontal/vertical panel layouts and small/medium/large sizing.
-- Expanded panel status row shows current state, live elapsed time and action count. The status refreshes each second while expanded.
-- Seven original vector icons are used for floating panel controls.
+- Mila provides a 2×2 contact shortcut widget with system contact selection and dialer-only launch; exact original widget layout is not claimed.
+- Horizontal/vertical floating-panel layouts and small/medium/large sizing.
 - 17 palettes include light, dark and custom background/accent choices.
 
 ## Reference inspection notes

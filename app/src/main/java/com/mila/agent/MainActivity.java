@@ -493,7 +493,15 @@ public class MainActivity extends Activity {
         if ("cmmbk".equals(task.optString("reference_format"))) {
             JSONArray taskSteps = task.optJSONArray("steps"); int unsupportedCount = 0;
             if (taskSteps != null) for (int i = 0; i < taskSteps.length(); i++) { JSONObject action = taskSteps.optJSONObject(i); if (action != null && "reference_unsupported".equals(action.optString("type"))) unsupportedCount++; }
-            addText(box, "Imported CMmBK · disabled until reviewed · " + unsupportedCount + " action(s) preserved for manual review", 12, Color.rgb(165, 100, 32), false, 0, 0, 0, 9);
+            addText(box, "Imported CMmBK · disabled until reviewed · " + unsupportedCount + " action(s) preserved for manual review", 12, Color.rgb(165, 100, 32), false, 0, 0, 0, 5);
+            JSONObject stopInfo = task.optJSONObject("reference_stop_info");
+            if (stopInfo != null) {
+                String stopSummary = "Original stopInfo preserved · type " + stopInfo.optString("type", "unknown")
+                        + " · count " + stopInfo.optString("count", "—")
+                        + " · countdown " + stopInfo.optString("countDown", "—")
+                        + " · not auto-executed until its meaning is reviewed";
+                addText(box, stopSummary, 10, Color.rgb(165, 100, 32), false, 0, 0, 0, 7);
+            }
         }
         LinearLayout actions = new LinearLayout(this); actions.setOrientation(LinearLayout.HORIZONTAL);
         Button run = smallButton("Run", true), edit = smallButton("Edit", false), more = smallButton("More", false);
@@ -501,21 +509,57 @@ public class MainActivity extends Activity {
         run.setEnabled(task.optBoolean("enabled", true));
         if (!task.optBoolean("enabled", true)) run.setText("Disabled");
         run.setOnClickListener(v -> requestTaskRun(task)); edit.setOnClickListener(v -> showBuilder(task));
-        more.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(name).setItems(new String[]{
-                task.optBoolean("favorite", false) ? "Remove favorite" : "Add favorite",
-                task.optBoolean("enabled", true) ? "Disable automation" : "Enable automation",
-                task.optBoolean("external_run_enabled", false) ? "Disable external app launch" : "Allow external app launch",
-                "Duplicate", "Share task JSON", "Create home-screen shortcut", "Delete", "Share password-protected task"
-        }, (d, which) -> {
-            if (which == 0) { try { task.put("favorite", !task.optBoolean("favorite", false)); TaskStore.saveTask(this, task); showHome(); } catch (Exception ignored) { } }
-            else if (which == 1) { try { boolean enabled = !task.optBoolean("enabled", true); task.put("enabled", enabled); TaskStore.saveTask(this, task); if (enabled) TaskScheduler.refresh(this, task); else TaskScheduler.cancelTask(this, task.optString("id")); showHome(); } catch (Exception ignored) { } }
-            else if (which == 2) { try { task.put("external_run_enabled", !task.optBoolean("external_run_enabled", false)); TaskStore.saveTask(this, task); toast(task.optBoolean("external_run_enabled") ? "External launch enabled" : "External launch disabled"); showHome(); } catch (Exception ignored) { } }
-            else if (which == 3) duplicateTask(task);
-            else if (which == 4) shareTask(task);
-            else if (which == 5) pinTaskShortcut(task);
-            else if (which == 6) confirmDeleteTask(task);
-            else if (which == 7) shareEncryptedTask(task);
-        }).show());
+        more.setOnClickListener(v -> {
+            java.util.ArrayList<String> menu = new java.util.ArrayList<>(java.util.Arrays.asList(
+                    task.optBoolean("favorite", false) ? "Remove favorite" : "Add favorite",
+                    task.optBoolean("enabled", true) ? "Disable automation" : "Enable automation",
+                    task.optBoolean("external_run_enabled", false) ? "Disable external app launch" : "Allow external app launch",
+                    "Duplicate", "Share task JSON", "Create home-screen shortcut", "Delete", "Share password-protected task"));
+            final int sourceDataIndex = "cmmbk".equals(task.optString("reference_format")) ? menu.size() : -1;
+            if (sourceDataIndex >= 0) menu.add("Review preserved AutoClicker source data");
+            new AlertDialog.Builder(this).setTitle(name).setItems(menu.toArray(new String[0]), (d, which) -> {
+                if (which == 0) { try { task.put("favorite", !task.optBoolean("favorite", false)); TaskStore.saveTask(this, task); showHome(); } catch (Exception ignored) { } }
+                else if (which == 1) { try { boolean enabled = !task.optBoolean("enabled", true); task.put("enabled", enabled); TaskStore.saveTask(this, task); if (enabled) TaskScheduler.refresh(this, task); else TaskScheduler.cancelTask(this, task.optString("id")); showHome(); } catch (Exception ignored) { } }
+                else if (which == 2) { try { task.put("external_run_enabled", !task.optBoolean("external_run_enabled", false)); TaskStore.saveTask(this, task); toast(task.optBoolean("external_run_enabled") ? "External launch enabled" : "External launch disabled"); showHome(); } catch (Exception ignored) { } }
+                else if (which == 3) duplicateTask(task);
+                else if (which == 4) shareTask(task);
+                else if (which == 5) pinTaskShortcut(task);
+                else if (which == 6) confirmDeleteTask(task);
+                else if (which == 7) shareEncryptedTask(task);
+                else if (which == sourceDataIndex && sourceDataIndex >= 0) showReferenceSourceData(task);
+            }).show();
+        });
+    }
+
+    private void showReferenceSourceData(JSONObject task) {
+        if (task == null || !"cmmbk".equals(task.optString("reference_format"))) return;
+        JSONObject source = new JSONObject();
+        try {
+            source.put("source_task", task.optJSONObject("reference_source_task"));
+            source.put("source_stop_info", task.opt("reference_stop_info"));
+            source.put("source_schedule", task.optJSONObject("reference_schedule"));
+            source.put("source_display", task.optJSONObject("reference_display"));
+            source.put("source_variables", task.optJSONArray("reference_source_variables"));
+            source.put("source_folder_tasks", task.optJSONArray("reference_source_folder_tasks"));
+            source.put("archive_manifest", task.optJSONArray("reference_archive_manifest"));
+            source.put("import_state", task.optString("reference_import_state", "review_required"));
+        } catch (Exception ignored) { }
+        TextView contents = new TextView(this);
+        contents.setText(source.toString(2));
+        contents.setTextColor(INK);
+        contents.setTextSize(11);
+        contents.setTypeface(android.graphics.Typeface.MONOSPACE);
+        contents.setTextIsSelectable(true);
+        contents.setPadding(dp(14), dp(10), dp(14), dp(10));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.addView(contents);
+        new AlertDialog.Builder(this)
+                .setTitle("Preserved AutoClicker source data")
+                .setMessage("Original values are preserved for inspection. Unsupported or ambiguous values are not executed automatically.")
+                .setView(scroll)
+                .setPositiveButton("Close", null)
+                .show();
     }
 
     private void confirmDeleteTask(JSONObject task) {

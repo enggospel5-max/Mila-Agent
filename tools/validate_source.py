@@ -196,8 +196,8 @@ if not all(token in main_source for token in ["selectedStepIds", "Select all act
 if "java.util.Map;" not in store_source:
     fail("CMmBK persistence map dependency is missing")
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
-if "versionCode 36" not in gradle_source or "versionName '2.8.5'" not in gradle_source:
-    fail("Version metadata was not advanced to 2.8.5")
+if "versionCode 37" not in gradle_source or "versionName '2.8.6'" not in gradle_source:
+    fail("Version metadata was not advanced to 2.8.6")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -424,3 +424,40 @@ if not all(token in picker_overlay_source for token in [
 if not all(token in service_source for token in ["nodePickOverlay", "clearNodePickMode()", "nodePickTimeout"]):
     fail("The accessibility picker overlay is not integrated with selection, cancellation and timeout cleanup")
 print("PASS: visible non-modal button/input picker, countdown, cancel and timeout cleanup")
+
+
+# v2.8.6 expanded floating execution status, recording console and independent clock panel.
+floating_layout = (ROOT / "app/src/main/res/layout/floating_control_panel.xml").read_text(encoding="utf-8")
+clock_source = (ROOT / "app/src/main/java/com/mila/agent/FloatingClockOverlay.java").read_text(encoding="utf-8")
+recording_source = (ROOT / "app/src/main/java/com/mila/agent/RawTouchCaptureOverlay.java").read_text(encoding="utf-8")
+theme_source = (ROOT / "app/src/main/java/com/mila/agent/MilaTheme.java").read_text(encoding="utf-8")
+if not all(token in floating_layout for token in [
+    "floating_panel_current_row", "floating_panel_current_action", "floating_panel_progress",
+]):
+    fail("Expanded floating panel is missing its current-action and execution-progress row")
+if not all(token in service_source for token in [
+    "countConfiguredActions", "currentFloatingActionText", "overlayProgressText",
+    "showOverlay();", "rawRecordingHasEditableFocus",
+]):
+    fail("Floating runtime progress or recording mini-controller restoration is not connected")
+if not all(token in recording_source for token in [
+    "ImageButton", "ic_mila_undo", "ic_mila_pause", "ic_mila_stop", "startClockTicker",
+    "MAX_POINTS_PER_POINTER = 180",
+]):
+    fail("Recording toolbar is missing icon controls, elapsed timer or bounded sample handling")
+if not all(token in clock_source for token in [
+    "HH:mm:ss", "Close clock panel", "saveClockPanelPosition", "TYPE_ACCESSIBILITY_OVERLAY",
+]):
+    fail("Independent floating clock panel is incomplete")
+if not all(token in theme_source for token in ["clockPanelX", "clockPanelY", "clock_panel_x_dp", "clock_panel_y_dp"]):
+    fail("Floating clock position is not persisted in appearance backup")
+print("PASS: floating running/current-action progress, recorder timer/icon controls, mini-controller availability and persistent clock panel")
+
+
+# CMmBK source settings that cannot yet be mapped are visible from the task card.
+if not all(token in main_source for token in [
+    "reference_stop_info", "Original stopInfo preserved", "Review preserved AutoClicker source data",
+    "showReferenceSourceData", "reference_source_task", "archive_manifest",
+]):
+    fail("Preserved AutoClicker task stop/schedule/source records are not visible for review")
+print("PASS: imported AutoClicker stopInfo, schedule, variables, folder data and raw task metadata are reviewable without guessed execution")
