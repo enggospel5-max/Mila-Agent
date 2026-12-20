@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.10.3
+# Reference coverage — Mila Agent v2.10.4
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -6,7 +6,7 @@ The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout
 |---|---|---|
 | CMmBK task backup import | Implemented for archive parsing and evidence-backed conversion | Supports multiple bundles and `taskInfoKey="other"` shared actions; exact source archive and JSON/opaque records are retained. Non-mappable records remain disabled for review. |
 | Source jump, area-click, mini-program and variable-dialog payloads | Preserved / not yet executable | The supplied sample has no populated area-click, mini-program, variable batch or variable choice data; jumps have no destination. AOT symbols alone do not establish their full field semantics. |
-| Source click random offset | Partially mapped | Imported `randomOffset` is retained in the archive and mapped to Mila's bounded pixel random-offset field; source units are not independently established by the sample. |
+| Source click types and random offset | Partially mapped | Observed enum values `click`, `double` and `longPress` map to tap, double-tap and long-press runners. `randomOffset` is retained and mapped to Mila's bounded pixel offset, but its original unit/distribution is unverified. `isRandomData` and populated `clickOffsetInfo` remain preserved and disabled. |
 | Button-recognition OR criteria | Implemented in source | Each alternative now traverses a fresh accessibility-node copy; node references are recycled to avoid cross-criterion duplicate results. Android runtime match order still needs verification. |
 | Task stop/countdown configuration | Preserved as metadata | Sample `stopInfo` is retained exactly (`type=count`, `count=1`, `countDown=300`); duration/countdown execution semantics still require confirmation. |
 | Per-action source repeat count | Implemented for counts 1–100 | Imported `loopCount` is mapped to action repeat count; repetitions advance after success and stop on failure. Counts above 100 remain disabled for review. Exact source callback ordering is not claimed. |
@@ -175,7 +175,13 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - These editors use Mila's existing action schema. The supplied CMmBK has no populated setVariableBatchInfo or setVariableInfoChoiceDialogInfo example, so no imported source-only payload is assumed.
 
 
-## v2.10.3 full-feature packaging
+## v2.10.4 reference click-type import
+
+- The AutoClicker+ AOT string table contains the ClickType values `click`, `double` and `longPress`; those exact values are now mapped to the matching Mila gesture actions.
+- The long-press runner now uses the same screen-relative coordinate conversion as imported tap actions.
+- Random-data mode, anchored click offsets and unknown enum values remain review-only; no assumptions are made about their sampling or anchor rules.
+
+## v2.10.4 full-feature packaging
 
 - No automation action or recognition feature is removed for the size optimization.
 - All five OCR language packages remain bundled in every ABI APK; OCR works offline and does not require Google Play services.

@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.10.3
+# AutoClicker+ parity checklist — Mila Agent v2.10.4
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 
@@ -9,6 +9,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [x] Sample folder nesting, success/failure/retry references and source action order are parsed; source jumps without a verified destination remain disabled.
 - [x] Per-action `loopCount` is mapped to bounded repeats for 1–100; repeats advance after success and stop on failure.
 - [x] Supported button recognition maps text/description/resource-ID priority, package/class filters, bounds, exact/partial matching and result index. OR criteria now traverse fresh accessibility-node copies.
+- [x] Observed imported `clickType` values `click`, `double` and `longPress` map to tap, double-tap and long-press runners; long-press uses source-normalized coordinates.
 - [x] Imported click `randomOffset` maps to Mila's bounded random pixel offset; source JSON and raw value remain preserved because units are not proven.
 - [x] Stop-task actions that explicitly target the task are mapped to Mila stop; unsupported stop targets remain preserved.
 - [x] Contact image widget uses Android contact picker, private storage and dialer confirmation.
@@ -27,6 +28,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [~] Wallpaper keep-alive. The new service draws a selected static image via Android WallpaperService. Reference OEM process-persistence behavior is unknown and not reproduced.
 - [~] Button-recognition `isFullRecognize`, variable criteria, non-default `searchType`, mixed color/image criteria and exact source click-index semantics. Some simple button criteria work; undocumented flags remain disabled/preserved.
 - [~] `randomOffset` is mapped to Mila's pixel offset. Source sample does not independently establish the original unit or sampling distribution.
+- [~] Source click `isRandomData` and `clickOffsetInfo` payloads; unknown click types remain disabled until populated examples establish the random-coordinate and anchor behavior.
 - [~] Floating UI and app screens. Core panel roles and states exist, but exact Flutter hierarchy, animation, typography and every screen are not pixel-identical.
 - [~] History. Mila records run/action outcomes and filters runs; original Isar query, paging, export and deletion model is not reproduced one-for-one.
 - [~] Quick Settings tile. Mila opens the app; original tile-specific state/control behavior is not fully recovered.
@@ -39,6 +41,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [ ] WeChat notification/task coupling. AOT labels exist but the request schema, notification permission expectations, trigger lifecycle and account semantics are not established. Required evidence: populated export and observed workflow.
 - [ ] Twin/clone-app launch (`isLaunchTwinApp`, `appIndex`). The sample requests twin-app launch; standard package launch cannot safely select OEM clone profiles. Required evidence: supported OEM/API contract and test device behavior.
 - [ ] `areaClickInfo`, `clickOffsetInfo`, `classNameInfos`, `gesturePoint` and `gestureLineList`. They are empty or unpopulated in the sample. Required evidence: populated CMmBK records and coordinate/time semantics.
+- [ ] Randomized click coordinate mode (`isRandomData`) and anchored click offsets (`clickOffsetInfo`). Required evidence: populated records and observed source execution to establish the actual random bounds/anchor semantics.
 - [ ] Variable-backed recognition (`textVariableKeyInfo`, `idVariableKeyInfo`, `descVariableKeyInfo`) and non-default recognition modes. Required evidence: populated export and observed matching results.
 - [ ] Exact recorder service semantics outside Accessibility events and the app's cooperative overlay. Required evidence: observed original recording/replay on a device, including cross-app and system-window gestures.
 - [ ] Exact Flutter widget tree, app typography and proprietary interaction transitions. Required evidence: screen recordings/screenshots of each original screen and interaction. The compiled AOT APK does not contain a readily reconstructable Dart source tree.
@@ -55,8 +58,8 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 Do not mark a partial or blocked row complete merely because the source compiles. Exact parity requires the missing backup fixtures or reproducible runtime observations listed above.
 
 
-## v2.10.3 cross-device verification
+## v2.10.4 cross-device verification
 - [x] ARMv7, ARM64, x86 and x86_64 ABI APKs are configured; universal APK output is disabled.
 - [x] All five OCR model packages remain bundled and offline-capable.
 - [x] Preview and release builds enable R8 and resource shrinking.
-- [ ] Confirm exact per-ABI sizes and API 35 x86_64 / API 24 x86 emulator smoke results in the v2.10.3 Actions run.
+- [ ] Confirm exact per-ABI sizes and API 35 x86_64 / API 24 x86 emulator smoke results in the v2.10.4 Actions run.

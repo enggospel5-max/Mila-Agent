@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.4 — reference click-type import parity
+- Mapped the observed AutoClicker+ clickType values `click`, `double` and `longPress` to Mila's existing single-tap, double-tap and long-press execution paths.
+- Imported long-press gestures now honor source-normalized coordinates just like imported taps.
+- Unknown click types, randomized-data mode and non-empty anchored-offset payloads remain preserved and disabled until their exact semantics are verified.
+- Added host regression tests for all three mappings and for refusing unknown modes.
+
 ## 2.10.3 — complete feature set with compact device APKs
 - Kept all 108 automation action types and all AutoClicker-style feature families intact.
 - Builds separate ARM64, ARMv7, x86 and x86_64 APKs instead of one all-ABI universal package.

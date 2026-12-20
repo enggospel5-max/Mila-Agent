@@ -418,10 +418,17 @@ final class CmmbkImporter {
                 }
                 case "click": {
                     String clickType = source.optString("clickType", "");
-                    if (!"click".equalsIgnoreCase(clickType) || source.optBoolean("isRandomData", false)
-                            || (source.has("clickOffsetInfo") && !source.isNull("clickOffsetInfo")))
-                        return unsupported(source, "Click uses long/double/random/offset behavior not covered by Mila's verified tap mapping");
-                    step.put("type", "tap");
+                    String mappedClickType = ReferenceClickTypeMapper.map(clickType);
+                    if (mappedClickType == null || source.optBoolean("isRandomData", false)
+                            || (source.has("clickOffsetInfo") && !source.isNull("clickOffsetInfo"))) {
+                        JSONObject preserved = unsupported(source,
+                                "Click uses an unknown type, random-data mode or anchored offset that has not been mapped");
+                        preserved.put("reference_click_type", clickType);
+                        preserved.put("reference_random_data", source.opt("isRandomData"));
+                        preserved.put("reference_click_offset", source.opt("clickOffsetInfo"));
+                        return preserved;
+                    }
+                    step.put("type", mappedClickType);
                     if (source.has("randomOffset") && !source.isNull("randomOffset"))
                         step.put("random_offset", clampInt(source.optInt("randomOffset", 0), 0, 300));
                     if (source.has("xp")) step.put("x_ratio", clampRatio(source.optDouble("xp", 0.5)));

@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "46" or version_name_match.group(1) != "2.10.3":
-    fail("Version metadata was not advanced to 2.10.3 / versionCode 46")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "47" or version_name_match.group(1) != "2.10.4":
+    fail("Version metadata was not advanced to 2.10.4 / versionCode 47")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -515,8 +515,23 @@ importer_source = (ROOT / "app/src/main/java/com/mila/agent/CmmbkImporter.java")
 matcher_service = service_source
 if 'step.put("random_offset", clampInt(source.optInt("randomOffset", 0), 0, 300))' not in importer_source:
     fail("Reference tap randomOffset must map into Mila's bounded random tap offset")
+click_mapper = (ROOT / "app/src/main/java/com/mila/agent/ReferenceClickTypeMapper.java").read_text()
+if not all(token in click_mapper for token in [
+    'case "click": return "tap";',
+    'case "double": return "double_tap";',
+    'case "longPress": return "long_press";',
+]):
+    fail("Observed AutoClicker+ click types are not mapped to their corresponding Mila gestures")
+if "ReferenceClickTypeMapper.map(clickType)" not in importer_source:
+    fail("CMmBK click import does not use the evidence-backed click-type adapter")
+if 'source.optBoolean("isRandomData", false)' not in importer_source or 'source.opt("clickOffsetInfo")' not in importer_source:
+    fail("Unverified randomized/anchored click variants must remain preserved and disabled")
+long_press_source = service_source[service_source.index('case "long_press":'):service_source.index('case "swipe":')]
+if 'actionCoordinate(step, "x_ratio", "x", true, 0)' not in long_press_source:
+    fail("Long-press runner must honor normalized imported source coordinates")
 if "nodes.add(AccessibilityNodeInfo.obtain(root))" not in matcher_service or "for (AccessibilityNodeInfo previous : nodes) recycleNode(previous)" not in matcher_service:
     fail("Each alternative reference button criterion must traverse a fresh accessibility-node list")
+print("PASS: reference click, double-click and long-press imports; unresolved random/offset modes remain review-only")
 print("PASS: reference tap random offsets and isolated multi-criterion button traversal")
 color_sampler = (ROOT / "app/src/main/java/com/mila/agent/ScreenColorSampler.java").read_text()
 color_dialog = (ROOT / "app/src/main/java/com/mila/agent/ColorSampleDialog.java").read_text()

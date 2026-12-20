@@ -1393,8 +1393,13 @@ public class AutomationAccessibilityService extends AccessibilityService {
             case "multi_swipe": {
                 dispatchMultiSwipe(step, delay); return;
             }
-            case "long_press":
-                dispatchLine(step.optInt("x", 0), step.optInt("y", 0), step.optInt("x", 0), step.optInt("y", 0), clamp(Math.max(650, step.optInt("duration_ms", 700)), 650, 60000), delay, step); return;
+            case "long_press": {
+                int pressX = actionCoordinate(step, "x_ratio", "x", true, 0);
+                int pressY = actionCoordinate(step, "y_ratio", "y", false, 0);
+                dispatchLine(pressX, pressY, pressX, pressY,
+                        clamp(Math.max(650, step.optInt("duration_ms", 700)), 650, 60000), delay, step);
+                return;
+            }
             case "swipe":
                 dispatchLine(step.optInt("x", 0), step.optInt("y", 0), step.optInt("x2", 0), step.optInt("y2", 0), Math.max(100, step.optInt("duration_ms", 400)), delay, step); return;
             case "tap": {
