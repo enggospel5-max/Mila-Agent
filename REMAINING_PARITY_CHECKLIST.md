@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.10.6
+# AutoClicker+ parity checklist — Mila Agent v2.10.7
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 
@@ -6,7 +6,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 
 - [x] 108 unique Mila action types have service handlers; 33 Android XML resources/manifests parse.
 - [x] CMmBK archive import preserves the original archive and opaque/unmapped records; imported actions are reviewed before execution.
-- [x] Sample folder nesting, success/failure/retry references and source action order are parsed; source jumps without a verified destination remain disabled.
+- [x] Sample folder nesting, success/failure/retry references and source action order are parsed; jumps with a unique target inside the same contiguous task/folder sequence can execute. Empty/ambiguous targets remain disabled.
 - [x] Per-action `loopCount` is mapped to bounded repeats for 1–100; repeats advance after success and stop on failure.
 - [x] Supported button recognition maps text/description/resource-ID priority, package/class filters, bounds, exact/partial matching and result index. OR criteria now traverse fresh accessibility-node copies.
 - [x] Observed imported `clickType` values `click`, `double` and `longPress` map to tap, double-tap and long-press runners; long-press uses source-normalized coordinates.
@@ -64,11 +64,11 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 Do not mark a partial or blocked row complete merely because the source compiles. Exact parity requires the missing backup fixtures or reproducible runtime observations listed above.
 
 
-## v2.10.6 cross-device verification
+## v2.10.7 cross-device verification
 - [x] ARMv7, ARM64, x86 and x86_64 ABI APKs are configured; universal APK output is disabled.
 - [x] All five OCR model packages remain bundled and offline-capable.
 - [x] Preview and release builds enable R8 and resource shrinking.
-- [ ] Confirm exact per-ABI sizes and API 35 x86_64 / API 24 x86 emulator smoke results in the v2.10.6 Actions run.
+- [ ] Confirm exact per-ABI sizes and API 35 x86_64 / API 24 x86 emulator smoke results in the v2.10.7 Actions run.
 
 
 ## v2.10.6 imported text-group selection
@@ -76,3 +76,10 @@ Do not mark a partial or blocked row complete merely because the source compiles
 - The reference `textGroupInfo` exposes an explicit `isRandom` field, and Mila's existing paste-group runner supports the `match_index = -1` random-item sentinel. Those two verified code paths are now connected for multi-item paste groups only when `isRandom=true`.
 - Non-random multi-item order, variable-backed entries and random clipboard selection remain preserved but unexecuted because the supplied fixture does not establish their selection semantics.
 - Nine pure-Java host checks cover supported and rejected combinations. This does not replace WeChat/OEM editable-field runtime testing.
+
+
+## v2.10.7 scoped jump import
+
+- A source jump is mapped to Mila's existing `jump` runner only when a non-empty UUID or explicit index resolves uniquely inside the exact same task/folder sibling sequence used to build the local steps.
+- Before enabling a jump, the sibling indices must be contiguous from zero, UUIDs must be unique, and any supplied UUID/index pair must agree. Cross-task, cross-folder, empty, duplicate, gapped or out-of-range destinations remain preserved and disabled.
+- The supplied AutoClicker+ sample's 12 jump records have empty `toUUID` and null `toIndex`, so all 12 remain review-only. Ten host-policy checks cover future populated exports.

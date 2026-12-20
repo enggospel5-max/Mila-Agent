@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.10.6
+# Reference coverage — Mila Agent v2.10.7
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -200,3 +200,10 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 
 - Multiple text items are accepted for imported paste groups only when `textGroupInfo.isRandom` is explicitly true. The importer writes the existing random-selection sentinel and the runner selects one item.
 - Non-random multiple-item order, variable-backed entries, and randomized clipboard behavior remain review-only. The sample includes a single paste item; the multi-item branch is bounded by the source's explicit random flag and host-tested, but still needs an original-app export/runtime comparison.
+
+
+## v2.10.7 verified jump destinations
+
+- Imported jump actions are mapped to the existing step-jump runner only when UUID/index resolution succeeds inside the same ordered sibling list (the top-level task action sequence or the exact containing folder sequence).
+- The resolver requires contiguous zero-based indexes and unique UUIDs; an explicit UUID/index pair must point to the same sibling. Unknown or ambiguous targets remain disabled and the original record is retained.
+- The supplied `wechat_video_call.cmmbk` contains 12 empty jump records, so this update does not enable any of those placeholders or claim that its WeChat flow now runs end-to-end.

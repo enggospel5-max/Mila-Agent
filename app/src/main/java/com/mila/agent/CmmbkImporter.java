@@ -319,6 +319,45 @@ final class CmmbkImporter {
             }
         }
 
+        /**
+         * Resolves a source jump only against the exact sibling sequence used by this importer:
+         * top-level task actions use index/order ordering; folder children use their folder list.
+         */
+        private int resolveJumpTargetIndex(JSONObject source, String targetUuid, int explicitIndex) {
+            String scopeTaskInfo = source.optString("taskInfoKey", taskKey);
+            String scopeFolderKey = source.optString("folderKey", "");
+            List<JSONObject> scopedActions = new ArrayList<>();
+            if (!scopeFolderKey.isEmpty()) {
+                List<JSONObject> folder = folderChildren.get(scopeFolderKey);
+                if (folder != null) {
+                    for (JSONObject candidate : folder) {
+                        if (scopeTaskInfo.equals(candidate.optString("taskInfoKey", ""))
+                                && scopeFolderKey.equals(candidate.optString("folderKey", ""))) {
+                            scopedActions.add(candidate);
+                        }
+                    }
+                }
+            } else {
+                for (int i = 0; i < allActions.length(); i++) {
+                    JSONObject candidate = allActions.optJSONObject(i);
+                    if (candidate == null) continue;
+                    if (scopeTaskInfo.equals(candidate.optString("taskInfoKey", ""))
+                            && candidate.optString("folderKey", "").isEmpty()) {
+                        scopedActions.add(candidate);
+                    }
+                }
+                Collections.sort(scopedActions, Comparator
+                        .comparingInt((JSONObject o) -> o.optInt("index", Integer.MAX_VALUE))
+                        .thenComparingLong(o -> o.optLong("order", 0L)));
+            }
+            List<ReferenceJumpPolicy.ActionRef> refs = new ArrayList<>();
+            for (JSONObject candidate : scopedActions) {
+                refs.add(new ReferenceJumpPolicy.ActionRef(
+                        candidate.optString("uuid", ""), candidate.optInt("index", -1)));
+            }
+            return ReferenceJumpPolicy.resolveTargetIndex(refs, targetUuid, explicitIndex);
+        }
+
         JSONObject convertAction(JSONObject source, int depth, Set<String> path) throws JSONException {
             if (depth > 8) return unsupported(source, "Nested source action depth exceeded Mila's safe import limit");
             String key = source.optString("key", "");
@@ -504,18 +543,22 @@ final class CmmbkImporter {
                 case "jump": {
                     JSONObject jump = source.optJSONObject("jumpInfo");
                     String uuid = jump == null ? "" : jump.optString("toUUID", "");
-                    if (!uuid.isEmpty()) {
-                        step.put("target_uuid", uuid).put("type", "reference_jump_uuid");
-                        step.put("type", "reference_unsupported").put("enabled", false)
-                                .put("reference_warning", "Jump target UUID is retained but not mapped to a safe Mila step index");
-                        warnings.put("jump: source destination UUID is retained but unresolved");
+                    int explicitIndex = jump != null && jump.has("toIndex") && !jump.isNull("toIndex")
+                            ? jump.optInt("toIndex", -1) : -1;
+                    int resolvedIndex = resolveJumpTargetIndex(source, uuid, explicitIndex);
+                    if (resolvedIndex >= 0) {
+                        step.put("type", "jump").put("to_step", resolvedIndex)
+                                .put("reference_jump_target_uuid", uuid)
+                                .put("reference_jump_target_index", explicitIndex)
+                                .put("reference_jump_scope_task_info", source.optString("taskInfoKey", taskKey))
+                                .put("reference_jump_scope_folder_key", source.optString("folderKey", ""));
                         return step;
                     }
-                    if (jump != null && jump.has("toIndex") && !jump.isNull("toIndex"))
-                        step.put("reference_jump_target_index", jump.optInt("toIndex", -1));
+                    if (!uuid.isEmpty()) step.put("target_uuid", uuid);
+                    if (explicitIndex >= 0) step.put("reference_jump_target_index", explicitIndex);
                     step.put("type", "reference_unsupported").put("enabled", false)
-                            .put("reference_warning", "Reference jump destination is preserved, but its index scope is not established by the inspected backup");
-                    warnings.put("jump: destination index/UUID is retained but not mapped because its index scope is unverified");
+                            .put("reference_warning", "Reference jump destination is preserved because a unique target inside the same ordered task/folder sequence could not be proven");
+                    warnings.put("jump: destination is empty, ambiguous, cross-sequence, or has non-contiguous sibling indices; preserved but disabled");
                     return step;
                 }
                 default:

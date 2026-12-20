@@ -1,6 +1,6 @@
-# Mila Agent 2.10.6 build status — full-feature, compact ABI APKs
+# Mila Agent 2.10.7 build status — full-feature, compact ABI APKs
 
-- Current source version: v2.10.6 (versionCode 49)
+- Current source version: v2.10.7 (versionCode 50)
 - Android package: com.mila.agent
 - Minimum Android: API 24 (Android 7.0)
 - Compile SDK / target SDK: 35 / 35
@@ -13,12 +13,13 @@
 - Preview uses the ephemeral CI debug identity; release APKs remain unsigned for owner signing. No AAB or private signing key is generated or uploaded.
 - The workflow checks every ABI output, tests the minified preview on Android 15/API 35 x86_64 and Android 7/API 24 x86, and reports the measured size of each APK without an arbitrary size cap.
 
-## v2.10.6 validation status
+## v2.10.7 validation status
 
 - Added CMmBK `inputViewIndex` import/runner handling and regression checks.
 - Added support for multiple imported paste items only when the source explicitly sets `isRandom=true`, with a pure-Java policy and nine host regression checks.
-- Added host-side click-type and text-group selection policy checks to the required GitHub Actions source-validation job. The v2.10.6 build/emulator result is pending.
-- The previous v2.10.5 source build compiled successfully, but its emulator smoke script exited with SIGPIPE before app installation. The script now avoids short-circuit pipelines under `pipefail`; v2.10.6 will re-run both emulator checks.
+- Added scoped CMmBK jump resolution for UUID/index destinations when a unique target exists in the same contiguous task/folder sequence; ten host regression checks cover safe rejection.
+- Added host-side click-type, text-group and scoped jump policy checks to the required GitHub Actions source-validation job. The v2.10.7 build/emulator result is pending.
+- The v2.10.6 build passed, and both Android 15/API 35 x86_64 and Android 7/API 24 x86 install/launch smoke tests succeeded. The v2.10.7 workflow will re-run them after the new jump-import policy.
 - All five bundled ML Kit dependencies have been restored, so optional-language OCR is not dependent on Google Play services.
 - The first 15 MiB preview cap has been removed; exact measured APK sizes are reported instead. This avoids shrinking by deleting required functionality.
 - This version is not validated until a fresh GitHub Actions run passes source checks, Gradle compilation, four-ABI package checks, both emulator smoke tests and APK-only artifact upload.
@@ -35,3 +36,8 @@
 ## v2.10.6 feature boundary
 
 - No action handlers, OCR packages or ABI targets were removed. This update adds one verified CMmBK multi-item paste mode; unsupported variants remain preserved for review.
+
+
+## v2.10.7 feature boundary
+
+- Existing imported jump placeholders with empty `toUUID` and null `toIndex` remain disabled. The new mapping only enables destinations that can be resolved uniquely within their exact sibling sequence.

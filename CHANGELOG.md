@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.7 — verified imported jump targets
+- CMmBK jump actions can now execute when their target UUID or explicit index resolves uniquely inside the same ordered task/folder sibling sequence.
+- Empty, ambiguous, cross-sequence, duplicate-UUID and non-contiguous index destinations remain disabled with their original source records preserved.
+- Added a pure-Java jump policy with ten host regression checks; no existing action handler, ABI or OCR language was removed.
+
 ## 2.10.6 — randomized imported text groups
 - CMmBK paste text groups explicitly marked `isRandom=true` now support multiple text items using Mila's existing random-item runner path.
 - Non-random multi-item ordering, variable-backed items and random multi-item clipboard semantics remain disabled and preserved until their behavior is verified.

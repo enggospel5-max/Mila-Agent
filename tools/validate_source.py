@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "49" or version_name_match.group(1) != "2.10.6":
-    fail("Version metadata was not advanced to 2.10.6 / versionCode 49")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "50" or version_name_match.group(1) != "2.10.7":
+    fail("Version metadata was not advanced to 2.10.7 / versionCode 50")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -531,6 +531,23 @@ if 'actionCoordinate(step, "x_ratio", "x", true, 0)' not in long_press_source:
     fail("Long-press runner must honor normalized imported source coordinates")
 if 'groupInfo.optInt("inputViewIndex", -1)' not in importer_source or 'step.put("input_view_index", inputViewIndex)' not in importer_source:
     fail("Imported text groups must retain the reference inputViewIndex target")
+
+jump_policy = (ROOT / "app/src/main/java/com/mila/agent/ReferenceJumpPolicy.java").read_text()
+if "resolveJumpTargetIndex(source, uuid, explicitIndex)" not in importer_source:
+    fail("CMmBK jump import is not connected to the scoped target resolver")
+if not all(token in importer_source for token in [
+    "candidate.optString(\"taskInfoKey\", \"\")",
+    "scopeFolderKey.equals(candidate.optString(\"folderKey\", \"\"))",
+    "ReferenceJumpPolicy.resolveTargetIndex(refs, targetUuid, explicitIndex)",
+    'step.put("type", "jump").put("to_step", resolvedIndex)',
+]):
+    fail("CMmBK jump mapping must verify the same task/folder sibling scope and map the local sequence index")
+if "ref.index != i" not in jump_policy or "uuidMatches != 1" not in jump_policy:
+    fail("Ambiguous or non-contiguous jump target sequences must remain unsupported")
+jump_test = ROOT / "tools/java/com/mila/agent/ReferenceJumpPolicyHostTest.java"
+if not jump_test.exists():
+    fail("Verified CMmBK jump target policy host tests are missing")
+print("PASS: same-sequence CMmBK UUID/index jumps; ambiguous, empty and cross-scope targets remain review-only")
 paste_action = service_source[service_source.index('case "paste_text_group"'):service_source.index('case "random_number"')]
 if "pasteTextAtEditableIndex" not in paste_action or 'step.optInt("input_view_index", -1)' not in paste_action:
     fail("Imported indexed text paste must target the selected editable-field index")
