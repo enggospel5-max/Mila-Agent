@@ -2799,6 +2799,33 @@ public class AutomationAccessibilityService extends AccessibilityService {
         finally { frame.recycle(); }
     }
 
+    /** Store the final frame locally for an opted-in run-history entry. */
+    private String saveRunScreenshot() {
+        Bitmap frame = ScreenRecognition.frameCopy();
+        if (frame == null) return "";
+        File dir = new File(getFilesDir(), "run_screenshots");
+        if (!dir.exists() && !dir.mkdirs()) { frame.recycle(); return ""; }
+        File file = new File(dir, "mila-run-result-" + System.currentTimeMillis() + ".jpg");
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            if (!frame.compress(Bitmap.CompressFormat.JPEG, 78, out)) { file.delete(); return ""; }
+            out.flush();
+            pruneRunScreenshots(dir, 40);
+            return file.getAbsolutePath();
+        } catch (Exception ignored) {
+            if (file.exists()) file.delete();
+            return "";
+        } finally { frame.recycle(); }
+    }
+
+    private void pruneRunScreenshots(File dir, int keep) {
+        File[] files = dir.listFiles((parent, name) -> name.startsWith("mila-run-result-") && name.endsWith(".jpg"));
+        if (files == null || files.length <= keep) return;
+        java.util.Arrays.sort(files, java.util.Comparator.comparingLong(File::lastModified).reversed());
+        for (int i = keep; i < files.length; i++) {
+            try { files[i].delete(); } catch (Exception ignored) { }
+        }
+    }
+
     private void startRecording() {
         if (!TaskStore.recordActionsEnabled(this)) { toast("Action recording is disabled in Settings"); return; }
         recording = true; recordingStartedElapsedAtMs = SystemClock.elapsedRealtime(); recordedSteps = new JSONArray();
@@ -2952,7 +2979,13 @@ public class AutomationAccessibilityService extends AccessibilityService {
         if (reason != null) {
             if ("success".equals(status) || "failed".equals(status) || "stopped".equals(status) || "interrupted".equals(status)) {
                 long duration = taskStartedElapsedAtMs > 0L ? Math.max(0L, SystemClock.elapsedRealtime() - taskStartedElapsedAtMs) : 0L;
-                TaskStore.addRunHistory(this, reason, runningId, status, taskStartedAt, executionSteps, executedActionDetails, duration);
+                String resultScreenshot = "";
+                JSONObject savedRunTask = runningId.isEmpty() ? null : TaskStore.task(this, runningId);
+                if (savedRunTask != null && savedRunTask.optBoolean("save_result_screenshot", false)) {
+                    resultScreenshot = saveRunScreenshot();
+                }
+                TaskStore.addRunHistory(this, reason, runningId, status, taskStartedAt, executionSteps,
+                        executedActionDetails, duration, resultScreenshot);
             } else TaskStore.addHistory(this, reason, runningId, status);
         }
         if (!retainVariables && variablesBeforeRun != null) TaskStore.restoreTemporaryVariables(this, variablesBeforeRun);

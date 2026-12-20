@@ -65,3 +65,10 @@ The CMmBK sample also contains button-recognition records whose criteria can be 
 - `tools/test_core_runner_semantics.py` — passed, 13 host-side runner regression tests.
 - `ReferenceButtonMatcherHostTest` — passed, 18 matcher cases and 5 repeat-policy cases.
 - Android build is run separately by the `Mila Agent Android release and split builds` GitHub Actions workflow. Host checks do not replace Android compilation or device testing.
+
+
+## v2.8.2 additions
+
+- Task-result screenshots can now be opted into per automation. They are stored in Mila's app-private files and linked to the matching run-history entry.
+- The setting defaults off and uses a frame only when the user has already approved and started screen capture. It does not trigger a new permission prompt or upload screenshots.
+- Mila retains up to 40 result screenshots to limit storage use.

@@ -572,6 +572,9 @@ public class MainActivity extends Activity {
         stopAfterSuccess.setTextColor(INK); stopAfterSuccess.setTextSize(13); stopAfterSuccess.setChecked(existing != null && existing.optBoolean("stop_after_success", false)); taskOptions.addView(stopAfterSuccess);
         CheckBox notifyResult = new CheckBox(this); notifyResult.setText("Notify after completion or failure");
         notifyResult.setTextColor(INK); notifyResult.setTextSize(13); notifyResult.setChecked(existing == null || existing.optBoolean("notify_result", true)); taskOptions.addView(notifyResult);
+        CheckBox saveResultScreenshot = new CheckBox(this); saveResultScreenshot.setText("Save a local screenshot when this run ends (requires active screen capture)");
+        saveResultScreenshot.setTextColor(INK); saveResultScreenshot.setTextSize(13);
+        saveResultScreenshot.setChecked(existing != null && existing.optBoolean("save_result_screenshot", false)); taskOptions.addView(saveResultScreenshot);
         EditText taskSuccessActions = addFollowupComposer(taskOptions, "Run actions when this automation succeeds", existing == null || existing.optJSONArray("on_task_success_actions") == null ? "[]" : existing.optJSONArray("on_task_success_actions").toString());
         EditText taskFailureActions = addFollowupComposer(taskOptions, "Run actions when this automation fails its success check", existing == null || existing.optJSONArray("on_task_failure_actions") == null ? "[]" : existing.optJSONArray("on_task_failure_actions").toString());
         Spinner successCheckType = new Spinner(this); String[] checkTypes = {"variable", "page_text", "foreground_app"};
@@ -833,6 +836,7 @@ public class MainActivity extends Activity {
                 task.put("stop_after_success", stopAfterSuccess.isChecked());
                 task.put("retain_variables", retainVariables.isChecked()).put("reset_temporary_variables", resetTemporary.isChecked());
                 task.put("daily_required", dailyRequired.isChecked()).put("notify_result", notifyResult.isChecked());
+                task.put("save_result_screenshot", saveResultScreenshot.isChecked());
                 JSONArray taskSuccess = new JSONArray(taskSuccessActions.getText().toString().trim().isEmpty() ? "[]" : taskSuccessActions.getText().toString());
                 JSONArray taskFailure = new JSONArray(taskFailureActions.getText().toString().trim().isEmpty() ? "[]" : taskFailureActions.getText().toString());
                 task.put("on_task_success_actions", taskSuccess).put("on_task_failure_actions", taskFailure);
@@ -2192,7 +2196,7 @@ public class MainActivity extends Activity {
                 if (item.has("duration_ms")) addText(row, formatTrackedTime(item.optLong("duration_ms")) + "  ·  " + item.optInt("actions_executed", 0) + " steps", 12, MUTED, false, 0, 2, 0, 0);
                 Button detail = smallButton("View run details", false); row.addView(detail); detail.setOnClickListener(v -> showHistoryDetail(item));
                 String screenshotPath = item.optString("screenshot_path", "");
-                if (!screenshotPath.isEmpty()) { Button viewShot = smallButton("View failure screenshot", false); row.addView(viewShot); viewShot.setOnClickListener(v -> showFailureScreenshot(screenshotPath)); }
+                if (!screenshotPath.isEmpty()) { Button viewShot = smallButton("View screenshot", false); row.addView(viewShot); viewShot.setOnClickListener(v -> showAutomationScreenshot(screenshotPath)); }
             }
             if (shown == 0) addText(results, q.isEmpty() ? "Completed, stopped and failed runs will appear here." : "No history entries match this search.", 13, MUTED, false, 0, 0, 0, 8);
             else addText(results, shown + " matching run(s)", 11, MUTED, false, 0, 0, 0, 8);
@@ -2250,11 +2254,11 @@ public class MainActivity extends Activity {
         Button back = button("Back to history", true); c.addView(back); back.setOnClickListener(v -> showHistory());
     }
 
-    private void showFailureScreenshot(String path) {
+    private void showAutomationScreenshot(String path) {
         android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeFile(path);
         if (bitmap == null) { toast("Screenshot is no longer available"); return; }
         android.widget.ImageView image = new android.widget.ImageView(this); image.setImageBitmap(bitmap); image.setAdjustViewBounds(true); image.setMaxHeight(dp(520));
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Failure screenshot").setView(image).setPositiveButton("Close", null).create();
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Automation screenshot").setView(image).setPositiveButton("Close", null).create();
         dialog.setOnDismissListener(d -> { if (!bitmap.isRecycled()) bitmap.recycle(); }); dialog.show();
     }
 

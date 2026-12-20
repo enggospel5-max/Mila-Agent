@@ -688,6 +688,11 @@ final class TaskStore {
 
     static void addRunHistory(Context c, String message, String taskId, String status, long startedAt,
                               int actionsExecuted, JSONArray actionDetails, long measuredDurationMs) {
+        addRunHistory(c, message, taskId, status, startedAt, actionsExecuted, actionDetails, measuredDurationMs, "");
+    }
+
+    static void addRunHistory(Context c, String message, String taskId, String status, long startedAt,
+                              int actionsExecuted, JSONArray actionDetails, long measuredDurationMs, String screenshotPath) {
         JSONArray old = history(c), next = new JSONArray();
         long endedAt = System.currentTimeMillis();
         long duration = measuredDurationMs >= 0L ? measuredDurationMs
@@ -705,6 +710,7 @@ final class TaskStore {
             if (actionDetails != null && actionDetails.length() > 0) {
                 item.put("action_details", new JSONArray(actionDetails.toString()));
             }
+            if (screenshotPath != null && !screenshotPath.trim().isEmpty()) item.put("screenshot_path", screenshotPath);
             next.put(item);
         } catch (JSONException ignored) { return; }
         for (int i = 0; i < old.length() && i < 499; i++) {

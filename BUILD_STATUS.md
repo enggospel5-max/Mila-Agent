@@ -1,20 +1,26 @@
-# Mila Agent 2.8.1 build status
+# Mila Agent 2.8.2 build status
 
-- Source revision: v2.8.1 (versionCode 32)
-- Verified source commit: `7fa9ccf022ea1c8b6616e3859cf5d42a1abb6245`
+- Source revision: v2.8.2 (versionCode 33)
+- Parent source revision: v2.8.1, commit `3b2694063736cd3420fd3b312a97b12a220311f6`
 - Android package: `com.mila.agent`
 - Minimum Android: API 24
 - Compile SDK: 35
 - Java target: 17
 - Supported native ABIs: `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`
-- Universal and ABI-specific debug/release APKs: built successfully in GitHub Actions run `50620133456`
-- Play Store app bundle: built successfully; bundle output is unsigned and requires signing with the owner's Play upload key before publishing.
-- Universal release APK and ABI-specific release APKs: generated as unsigned APK files.
-- Installable debug APKs: generated using Gradle's default debug signing configuration.
+- v2.8.1 universal, ABI-specific debug/release APKs and Play Store AAB built successfully in GitHub Actions run `50620133456`.
+- v2.8.2 Android build: pending GitHub Actions.
+- Physical-device / emulator testing: pending.
 
-## Measured output sizes
+## v2.8.2 change
 
-Sizes are from the verified v2.8.1 build artifact and use MiB (1 MiB = 1,048,576 bytes).
+- Adds opt-in, local run-result screenshots to task history.
+- Screen capture is not requested automatically; the feature uses a screen frame only when the user has already approved and started MediaProjection capture.
+- Keeps at most 40 run-result screenshot files.
+- Existing contact widget, contact picker, contacts action and four-ABI build targets are retained.
+
+## Previous v2.8.1 measured output sizes
+
+Values below are the verified v2.8.1 outputs, not a measurement of v2.8.2.
 
 | Output | Size |
 |---|---:|
@@ -30,18 +36,4 @@ Sizes are from the verified v2.8.1 build artifact and use MiB (1 MiB = 1,048,576
 | x86_64 release APK (unsigned) | 17.87 MiB |
 | Play Store AAB (unsigned) | 22.59 MiB |
 
-## Validation status
-
-- Source validator: PASS — 108 unique action labels/types, 108 service handlers, 21 XML/manifest resources.
-- Core runner regression tests: PASS — 13 cases.
-- Reference button matcher / repeat policy host tests: PASS — 18 matcher cases and 5 repeat-policy cases.
-- Android debug/release/AAB compilation: PASS — GitHub Actions run `50620133456`.
-- Physical-device / emulator testing: pending. The APK has not been device-tested in this run.
-
-## v2.8.1 additions
-
-- Contact-backed 2×2 home-screen widget configured with Android's system contact picker.
-- User-selected contact name, number and bounded photo stored locally.
-- Widget tap opens the Android dialer for user confirmation; no direct-call permission is requested.
-- Selectable `Open contacts` automation action.
-- Class/rectangle-only button recognition, in addition to package/class/label/region/result-index matching.
+v2.8.2 artifact sizes and build result will be recorded only after the workflow finishes successfully.

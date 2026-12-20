@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.8.2 — Optional run-result screenshots
+- Added a per-automation opt-in to save the final screen frame alongside run history.
+- Screenshots stay in Mila's private app storage and are saved only when user-authorized screen capture is already active.
+- Run history exposes a generic screenshot viewer for both action-failure and task-result captures.
+- Retains up to 40 run-result screenshots to limit storage growth.
+- Does not request new permissions, upload images, or capture screenshots by default.
+
 ## 2.8.1 — contact widget and reference matching gaps
 - Added the `Open contacts` action using Android's contacts app.
 - Replaced the image-only launcher widget setup with a 2×2 contact widget. It uses the system phone-contact picker, stores only the chosen contact details/photo locally, and opens the system dialer (not a direct call).

@@ -196,8 +196,14 @@ if not all(token in main_source for token in ["selectedStepIds", "Select all act
 if "java.util.Map;" not in store_source:
     fail("CMmBK persistence map dependency is missing")
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
-if "versionCode 32" not in gradle_source or "versionName '2.8.1'" not in gradle_source:
-    fail("Version metadata was not advanced to 2.8.1")
+if "versionCode 33" not in gradle_source or "versionName '2.8.2'" not in gradle_source:
+    fail("Version metadata was not advanced to 2.8.2")
+if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
+    fail("Opt-in run-result screenshot configuration or history viewer is missing")
+if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
+    fail("Run-result screenshots are not captured and retained by the automation service")
+if not all(token in store_source for token in ["String screenshotPath", 'item.put("screenshot_path", screenshotPath)']):
+    fail("Run-result screenshot path is not stored with run history")
 audit_tool = ROOT / "tools/audit_cmmbk.py"
 if not audit_tool.exists():
     fail("Evidence-based CMmBK archive audit tool is missing")
