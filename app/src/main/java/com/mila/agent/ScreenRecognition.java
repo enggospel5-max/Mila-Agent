@@ -80,7 +80,6 @@ final class ScreenRecognition {
                     recognizers.put(mode, r);
                 }
             }
-            final String selectedScript = mode;
             final String wanted = target == null ? "" : target.toLowerCase(Locale.ROOT);
             final Bitmap cropToRecycle = ownedInput;
             final int offsetX = scan.left, offsetY = scan.top;
@@ -96,13 +95,7 @@ final class ScreenRecognition {
                 callback.done(wanted.isEmpty() || full.toLowerCase(Locale.ROOT).contains(wanted), full, found, null);
             }).addOnFailureListener(e -> {
                 if (cropToRecycle != null && !cropToRecycle.isRecycled()) cropToRecycle.recycle();
-                String failure = e.getMessage();
-                if (!"latin".equalsIgnoreCase(selectedScript)) {
-                    failure = "Optional " + selectedScript + " OCR needs Google Play services and may need a first-time model download. "
-                            + "Latin OCR remains bundled and works without this download. "
-                            + (failure == null ? "" : failure);
-                }
-                callback.done(false, "", null, failure);
+                callback.done(false, "", null, e.getMessage());
             });
         } catch (Exception e) {
             if (ownedInput != null && !ownedInput.isRecycled()) ownedInput.recycle();
