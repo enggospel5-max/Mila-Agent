@@ -95,7 +95,13 @@ final class ScreenRecognition {
                 callback.done(wanted.isEmpty() || full.toLowerCase(Locale.ROOT).contains(wanted), full, found, null);
             }).addOnFailureListener(e -> {
                 if (cropToRecycle != null && !cropToRecycle.isRecycled()) cropToRecycle.recycle();
-                callback.done(false, "", null, e.getMessage());
+                String failure = e.getMessage();
+                if (!"latin".equalsIgnoreCase(mode)) {
+                    failure = "Optional " + mode + " OCR needs Google Play services and may need a first-time model download. "
+                            + "Latin OCR remains bundled and works without this download. "
+                            + (failure == null ? "" : failure);
+                }
+                callback.done(false, "", null, failure);
             });
         } catch (Exception e) {
             if (ownedInput != null && !ownedInput.isRecycled()) ownedInput.recycle();

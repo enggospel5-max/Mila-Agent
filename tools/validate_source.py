@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "45" or version_name_match.group(1) != "2.10.2":
-    fail("Version metadata was not advanced to 2.10.2 / versionCode 45")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "46" or version_name_match.group(1) != "2.10.3":
+    fail("Version metadata was not advanced to 2.10.3 / versionCode 46")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -588,3 +588,31 @@ if not all(token in service_source for token in [
 ]):
     fail("Named choice options must accept a stored options array or a JSON array value")
 print("PASS: typed multi-variable assignment rows, visual choice-option rows and independent named-option source variable")
+
+
+# v2.10.3 low-size multi-device packaging guards.
+BUILD_GRADLE = ROOT / "app/build.gradle"
+SCREEN_RECOGNITION = ROOT / "app/src/main/java/com/mila/agent/ScreenRecognition.java"
+build_source = BUILD_GRADLE.read_text(encoding="utf-8")
+screen_source = SCREEN_RECOGNITION.read_text(encoding="utf-8")
+if "minSdk 24" not in build_source or "targetSdk 35" not in build_source:
+    fail("Android minimum/target SDK support declaration changed unexpectedly")
+if not all(token in build_source for token in [
+    "'armeabi-v7a'", "'arm64-v8a'", "'x86'", "'x86_64'", "universalApk false",
+]):
+    fail("Per-device APKs must cover ARMv7, ARM64, x86 and x86_64 with no universal APK")
+if not all(token in build_source for token in [
+    "minifyEnabled true", "shrinkResources true", "initWith release",
+    "signingConfig signingConfigs.debug",
+]):
+    fail("Minified and installable preview build types are missing")
+if "com.google.mlkit:text-recognition:16.0.1" not in build_source:
+    fail("Latin offline OCR must remain bundled")
+for script in ["chinese", "devanagari", "japanese", "korean"]:
+    if f"play-services-mlkit-text-recognition-{script}:16.0.2" not in build_source:
+        fail(f"Optional {script} OCR must use the small on-demand Google Play services artifact")
+    if f"com.google.mlkit:text-recognition-{script}:" in build_source:
+        fail(f"Optional {script} OCR must not be bundled in every ABI APK")
+if "Optional " not in screen_source or "Google Play services" not in screen_source:
+    fail("The optional OCR model download/GMS limitation must be explained on failure")
+print("PASS: Android 7+ packaging, four ABI-specific APKs, no universal build, R8/resource shrinking and small optional OCR models")

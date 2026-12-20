@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: mila-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android-build:
     runs-on: ubuntu-latest
@@ -59,7 +63,7 @@ jobs:
           for attempt in 1 2 3 4; do
             log_file="$(mktemp)"
             echo "Gradle APK-only build attempt ${attempt}/4"
-            if gradle --no-parallel --max-workers=2 assembleDebug assembleRelease --no-daemon >"$log_file" 2>&1; then
+            if gradle --no-parallel --max-workers=2 assemblePreview assembleRelease --no-daemon >"$log_file" 2>&1; then
               status=0
             else
               status=$?
@@ -97,31 +101,67 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           working-directory: ${{ github.workspace }}
-          script: >-
-            bash -euo pipefail -c 'APK="$(find "$GITHUB_WORKSPACE/app/build/outputs/apk/debug" -maxdepth 1 -type f -name "*x86_64*debug*.apk" -print -quit)"; test -n "$APK" && test -s "$APK"; echo "Installing $APK"; adb wait-for-device; adb shell getprop sys.boot_completed | grep -q 1; adb logcat -c; adb install -r "$APK"; adb shell am force-stop com.mila.agent; adb shell am start -W -n com.mila.agent/.MainActivity; sleep 8; PID="$(adb shell pidof com.mila.agent | tr -d "\r")"; test -n "$PID"; ACTIVITY="$(adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | tail -n 1 || true)"; echo "Resumed activity: $ACTIVITY"; echo "$ACTIVITY" | grep -q com.mila.agent; ANDROID_LOG="$(adb logcat -d -s AndroidRuntime:E)"; if printf "%s\n" "$ANDROID_LOG" | grep -A10 "FATAL EXCEPTION" | grep -q com.mila.agent; then printf "%s\n" "$ANDROID_LOG"; exit 1; fi; echo "Android emulator smoke test passed: package installed, MainActivity resumed, process $PID alive, no app fatal exception."'
+          script: bash tools/android_emulator_smoke.sh x86_64
 
 
 
-      - name: Verify APK-only outputs
+      - name: Test Android 7.0 minimum API 24 on x86
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 24
+          target: google_apis
+          arch: x86
+          profile: pixel
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          working-directory: ${{ github.workspace }}
+          script: bash tools/android_emulator_smoke.sh x86
+
+      - name: Verify ABI APK sizes and outputs
         run: |
           set -euo pipefail
-          DEBUG_DIR=app/build/outputs/apk/debug
+          ABIS=(armeabi-v7a arm64-v8a x86 x86_64)
+          PREVIEW_DIR=app/build/outputs/apk/preview
           RELEASE_DIR=app/build/outputs/apk/release
-          test -n "$(find "$DEBUG_DIR" -maxdepth 1 -name '*.apk' -print -quit)"
-          test -n "$(find "$RELEASE_DIR" -maxdepth 1 -name '*.apk' -print -quit)"
-          echo "### Mila Agent v${{ steps.app_version.outputs.version_name }} APK outputs only" >> "$GITHUB_STEP_SUMMARY"
-          for apk in "$RELEASE_DIR"/*.apk "$DEBUG_DIR"/*.apk; do
-            [ -f "$apk" ] || continue
-            abis=$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && NF > 2 {print $2}' | sort -u | paste -sd ',')
-            echo "- $(basename "$apk"): $(stat -c '%s' "$apk") bytes; ABIs: ${abis:-no native libraries}" >> "$GITHUB_STEP_SUMMARY"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          MAX_INSTALL_APK_BYTES=$((15 * 1024 * 1024))
+          test -d "$PREVIEW_DIR" && test -d "$RELEASE_DIR"
+          if find "$PREVIEW_DIR" "$RELEASE_DIR" -maxdepth 1 -iname '*universal*.apk' -print -quit | grep -q .; then
+            echo "Universal APK must not be generated; only per-device ABI APKs are allowed" >&2
+            exit 1
+          fi
+          echo "### Mila Agent v${{ steps.app_version.outputs.version_name }} — ABI-specific APKs" >> "$GITHUB_STEP_SUMMARY"
+          for abi in "${ABIS[@]}"; do
+            preview="$(find "$PREVIEW_DIR" -maxdepth 1 -name "app-${abi}-preview.apk" -print -quit)"
+            release="$(find "$RELEASE_DIR" -maxdepth 1 -name "app-${abi}-release-unsigned.apk" -print -quit)"
+            test -n "$preview" && test -s "$preview"
+            test -n "$release" && test -s "$release"
+            for apk in "$preview" "$release"; do
+              "$AAPT" dump badging "$apk" | grep -q "sdkVersion:'24'"
+              actual_abis="$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && NF > 2 {print $2}' | sort -u | paste -sd ',')"
+              if [ -n "$actual_abis" ] && [ "$actual_abis" != "$abi" ]; then
+                echo "Wrong native ABI in $(basename "$apk"): $actual_abis (expected $abi)" >&2
+                exit 1
+              fi
+              size="$(stat -c '%s' "$apk")"
+              mib="$(awk -v n="$size" 'BEGIN {printf "%.2f", n / 1048576}')"
+              echo "- $(basename "$apk"): ${mib} MiB; ABI $abi; min SDK 24" >> "$GITHUB_STEP_SUMMARY"
+            done
+            preview_size="$(stat -c '%s' "$preview")"
+            if [ "$preview_size" -gt "$MAX_INSTALL_APK_BYTES" ]; then
+              echo "Installable preview APK is over the 15 MiB size budget: $preview" >&2
+              exit 1
+            fi
           done
+          echo "- ABI outputs: ARM64, ARMv7, x86 and x86_64; no universal APK." >> "$GITHUB_STEP_SUMMARY"
+          echo "- Latin OCR is bundled; four additional scripts use on-demand Google Play services models." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload APKs only
+      - name: Upload device-specific APKs only
         uses: actions/upload-artifact@v4
         with:
-          name: mila-agent-v${{ steps.app_version.outputs.version_name }}-apks
+          name: mila-agent-v${{ steps.app_version.outputs.version_name }}-abi-apks
           path: |
-            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/preview/*.apk
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -148,6 +188,8 @@ jobs:
               '- Selected-action batch editors for button/text and image/color/OCR recognition.',
               '- Typed multi-variable assignment and choice/random-list option editors.',
               '- Separate source and output variables for named choice option lists.',
+              '- Four low-size ABI-specific APK pairs; release/preview variants use R8 and resource shrinking.',
+              '- Latin OCR stays bundled; additional scripts download through Google Play services when requested.',
               '',
               '### Validation',
               '- GitHub Actions source validation and host regression tests.',
@@ -182,7 +224,7 @@ jobs:
             }
 
             const directories = [
-              'app/build/outputs/apk/debug',
+              'app/build/outputs/apk/preview',
               'app/build/outputs/apk/release'
             ];
             const files = [];
@@ -219,5 +261,5 @@ jobs:
             core.summary.addHeading('GitHub integration preview release')
               .addLink('Mila Agent ' + version, release.html_url)
               .addList(uploaded.map(item => item.name + ' — ' + item.bytes + ' bytes — SHA-256 ' + item.sha256))
-              .addRaw('Debug APKs are preview-signed; release APKs are unsigned. No AAB or signing key is included.')
+              .addRaw('Preview APKs are CI-debug-signed and installable; release APKs are unsigned. Each APK targets one ABI. No AAB or private signing key is included.')
               .write();

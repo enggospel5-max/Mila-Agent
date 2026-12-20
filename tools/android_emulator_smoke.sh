@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ABI="${1:-x86_64}"
+ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}"
+PREVIEW_DIR="$ROOT/app/build/outputs/apk/preview"
+APK="$PREVIEW_DIR/app-$ABI-preview.apk"
+AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+
+if [[ ! -s "$APK" ]]; then
+  echo "Missing preview APK for ABI $ABI: $APK" >&2
+  exit 1
+fi
+"$AAPT" dump badging "$APK" | grep -q "sdkVersion:'24'"
+"$APKSIGNER" verify --verbose "$APK"
+
+adb wait-for-device
+adb shell getprop sys.boot_completed | grep -q 1
+adb logcat -c
+echo "Installing $APK"
+adb install -r "$APK"
+adb shell am force-stop com.mila.agent
+adb shell am start -W -n com.mila.agent/.MainActivity
+sleep 6
+
+PID="$(adb shell pidof com.mila.agent | tr -d '\r')"
+if [[ -z "$PID" ]]; then
+  echo "Mila Agent process did not remain alive on ABI $ABI" >&2
+  adb logcat -d -s AndroidRuntime:E
+  exit 1
+fi
+ACTIVITY="$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -n 1 || true)"
+echo "Resumed activity: $ACTIVITY"
+if ! grep -q 'com.mila.agent/.MainActivity' <<<"$ACTIVITY"; then
+  echo "Mila MainActivity did not remain resumed" >&2
+  exit 1
+fi
+ANDROID_LOG="$(adb logcat -d -s AndroidRuntime:E)"
+if grep -A10 'FATAL EXCEPTION' <<<"$ANDROID_LOG" | grep -q 'com.mila.agent'; then
+  printf '%s\n' "$ANDROID_LOG"
+  exit 1
+fi
+echo "PASS: minified preview APK installed and launched on Android ABI $ABI; process $PID alive."
