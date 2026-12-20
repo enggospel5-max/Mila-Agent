@@ -3,7 +3,7 @@
 ## 2.10.2 — structured variable and choice editors
 - Added a visual typed multi-variable assignment editor with add/remove rows, duplicate-name validation and string/number/boolean value types.
 - Added a visual choice / random-list option editor with add/remove rows.
-- Added an explicit source-variable field for named choice options so the selected result is written to the output variable without replacing the variable that stores the options.
+- Added an explicit source-variable field for named choice options so the selected result is written to the output variable without replacing the variable that stores the options. Lookups accept either a dedicated `options` array or a JSON array stored in the variable's value.
 - Kept the existing runner JSON formats and preserved imported opaque source records; the sample CMmBK contains no populated source payload for these dialog schemas.
 - GitHub Actions remains APK-only with no AAB or user signing-key output.
 
