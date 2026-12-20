@@ -124,7 +124,6 @@ jobs:
           PREVIEW_DIR=app/build/outputs/apk/preview
           RELEASE_DIR=app/build/outputs/apk/release
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          MAX_INSTALL_APK_BYTES=$((15 * 1024 * 1024))
           test -d "$PREVIEW_DIR" && test -d "$RELEASE_DIR"
           if find "$PREVIEW_DIR" "$RELEASE_DIR" -maxdepth 1 -iname '*universal*.apk' -print -quit | grep -q .; then
             echo "Universal APK must not be generated; only per-device ABI APKs are allowed" >&2
@@ -147,14 +146,10 @@ jobs:
               mib="$(awk -v n="$size" 'BEGIN {printf "%.2f", n / 1048576}')"
               echo "- $(basename "$apk"): ${mib} MiB; ABI $abi; min SDK 24" >> "$GITHUB_STEP_SUMMARY"
             done
-            preview_size="$(stat -c '%s' "$preview")"
-            if [ "$preview_size" -gt "$MAX_INSTALL_APK_BYTES" ]; then
-              echo "Installable preview APK is over the 15 MiB size budget: $preview" >&2
-              exit 1
-            fi
+            echo "- $(basename "$preview"): installable preview; all OCR languages retained." >> "$GITHUB_STEP_SUMMARY"
           done
           echo "- ABI outputs: ARM64, ARMv7, x86 and x86_64; no universal APK." >> "$GITHUB_STEP_SUMMARY"
-          echo "- Latin OCR is bundled; four additional scripts use on-demand Google Play services models." >> "$GITHUB_STEP_SUMMARY"
+          echo "- All five OCR languages (Latin, Chinese, Devanagari, Japanese and Korean) remain bundled and available offline." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload device-specific APKs only
         uses: actions/upload-artifact@v4
@@ -188,8 +183,8 @@ jobs:
               '- Selected-action batch editors for button/text and image/color/OCR recognition.',
               '- Typed multi-variable assignment and choice/random-list option editors.',
               '- Separate source and output variables for named choice option lists.',
-              '- Four low-size ABI-specific APK pairs; release/preview variants use R8 and resource shrinking.',
-              '- Latin OCR stays bundled; additional scripts download through Google Play services when requested.',
+              '- Four device-matched ABI-specific APK pairs; release/preview variants use R8 and resource shrinking.',
+              '- All five OCR languages remain bundled; no Google Play services dependency is required for OCR.',
               '',
               '### Validation',
               '- GitHub Actions source validation and host regression tests.',
@@ -262,5 +257,5 @@ jobs:
             core.summary.addHeading('GitHub integration preview release')
               .addLink('Mila Agent ' + version, release.html_url)
               .addList(uploaded.map(item => item.name + ' — ' + item.bytes + ' bytes — SHA-256 ' + item.sha256))
-              .addRaw('Preview APKs are CI-debug-signed and installable; release APKs are unsigned. Each APK targets one ABI. No AAB or private signing key is included.')
+              .addRaw('Preview APKs are CI-debug-signed and installable; release APKs are unsigned. Each APK targets one ABI and retains all OCR languages and features. No AAB or private signing key is included.')
               .write();
