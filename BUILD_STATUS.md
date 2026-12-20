@@ -1,7 +1,7 @@
-# Mila Agent 2.10.0 build status — APK-only CI
+# Mila Agent 2.10.1 build status — APK-only CI
 
-- Current source version: v2.10.0 (versionCode 43)
-- Parent source version: v2.9.1 (versionCode 42)
+- Current source version: v2.10.1 (versionCode 44)
+- Parent source version: v2.10.0 (versionCode 43)
 - Android package: com.mila.agent
 - Minimum Android: API 24
 - Compile SDK: 35
@@ -94,3 +94,11 @@ GitHub Actions run: 50639016459 (success), commit 499dbe5b4053672ec43a99e1fe6ab9
 - ScreenAreaPolicyHostTest exercises normalized/reversed selections, bounds clipping, handle hit-testing, movement and resizing. The CI Java host-test step compiles and runs it before the APK build.
 - Android 15 x86_64 emulator smoke remains the same: install the debug split APK, launch MainActivity, confirm resumed activity/process and check app fatal exceptions. This is not a substitute for manually dragging/resizing the overlay on a device.
 - APK-only workflow remains unchanged in signing scope: it produces debug APKs and unsigned release APKs only; no AAB or signing key is included.
+
+
+## v2.10.1 changes queued for CI validation
+
+- Added selected-action button/text recognition and image/color/OCR batch editors, including field-level apply switches, imported OR-button criterion updates and selected-region application.
+- Source validation now asserts that both editors are present and connected to the importer schema and adjustable area picker.
+- The next Actions run must pass source validation, Java host tests, APK compilation and Android 15 x86_64 install/launch smoke before v2.10.1 artifacts are considered validated.
+- The workflow still builds APKs only. No AAB, private keystore or signing key is uploaded.

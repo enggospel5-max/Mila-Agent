@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.10.1 — recognition batch editors
+- Added a selected-action button/text recognition editor for text, resource ID, content description, app package, widget class, exact/partial mode and result index.
+- Imported supported OR-button criteria are updated item-by-item, including the source's one-based clickIndex field, without rewriting the preserved original CMmBK archive.
+- Added a selected-action image/color/OCR batch editor for template URI, image threshold, color/tolerance, precision, repeat policy/count and recognition bounds.
+- The visual batch editor can open the adjustable screen-area selector to draw, move, resize and apply one local recognition rectangle to selected actions.
+- Non-matching action types are skipped and counted rather than silently modified.
+- GitHub Actions remains APK-only; no AAB or user signing key is generated or uploaded.
+
 ## 2.10.0 — adjustable recognition-area picker
 - Recognition-area selection now supports drawing a new rectangle, moving the existing selection and resizing from all eight edge/corner handles.
 - Added an explicit Clear action and disabled Use area until a valid rectangle exists.

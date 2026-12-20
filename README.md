@@ -63,6 +63,7 @@ Mila Agent is an independent, local-first Android automation implementation info
 - Multi-branch conditional groups execute the action sequence belonging to the first matching rule; a separate else sequence runs when no rule matches.
 - Action-level success/failure sequences, before-retry sequences, retry counts and delays, and task-level success/failure sequences.
 - Multi-select sequence editing for batch delay, duration, failure policy, enable/disable and deletion.
+- Selected-action recognition batch editors for button/text criteria and image/color/OCR settings, including imported OR-criteria updates and a shared adjustable screen region.
 - Editing an existing visual-recognition action exposes its saved rectangle and a live screen-area picker; older actions without a stored rectangle continue to use the full screen.
 - Legacy actions missing an explicit repeat-click count inherit the configured application default in the action editor. Existing-action and batch-edit controls also use the same configured delay, duration and failure-screenshot defaults as new actions.
 - Nested loops, loop break/continue, loop jumps, action-group jumps, subtasks, subtask stop/interrupt and execution bounds.

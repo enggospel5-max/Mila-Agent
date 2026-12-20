@@ -12,6 +12,7 @@ The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout
 | Per-action source repeat count | Implemented for counts 1–100 | Imported `loopCount` is mapped to action repeat count; repetitions advance after success and stop on failure. Counts above 100 remain disabled for review. Exact source callback ordering is not claimed. |
 | Reference button-recognition package/class/region/index settings | Partially executable | Imported button-only criteria map package/class constraints, text > description > resource ID priority, rectangles, exact/partial matching and result index. User-created actions also expose app package/widget class fields; the screen picker reviews text, ID, description, class, package and bounds before Use. Full-recognition mode, variable criteria and mixed color/image criteria remain disabled pending verified examples. |
 | Multi-action batch editing | Implemented in editor | Select actions, apply delay/duration/failure policy, enable/disable or delete selected actions. |
+| Recognition-specific batch editing | Implemented in source; emulator UI interaction pending | Separate selected-action editors update button/text criteria and image/color/OCR settings. Imported OR-button criteria are updated individually; image/color/OCR edits can apply a shared adjustable recognition rectangle. Non-compatible action types are reported as skipped. |
 | Exact source archive and unrecognized binary entries | Preserved | Original compressed `.cmmbk` bytes are saved in private storage; parsed JSON and opaque base metadata are also written to private storage with hashes. |
 | Coordinate tap, double tap, long press, swipe, scroll, repeated/random click, random wait | Implemented in source | Screen coordinates and user-configurable durations/intervals; device validation still needed |
 | Multi-finger swipe and gesture preview | Implemented in source | User-authored simultaneous finger paths plus recorder-captured multi-pointer paths (up to 10 pointers and 180 samples per pointer); captured paths are scaled to the playback display and previewed without flattening. Velocity timing between samples is approximated over each pointer duration. |
@@ -153,3 +154,13 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - All geometry is normalized and clamped to the overlay's current display bounds. A minimum 8-pixel width/height prevents zero-area regions.
 - ScreenAreaPolicy is pure Java and has host tests for reversed drags, screen-edge clipping, handle hit tests, bounded movement, eight-way resizing and invalid input.
 - GitHub Actions will compile the app and run the coordinate-policy tests, then install and launch the x86_64 APK on the Android 15 emulator. That CI smoke does not yet exercise real drag gestures or OEM accessibility behavior.
+
+
+## v2.10.1 selected-action recognition batch editors
+
+- Button/text batch editor fields: text, resource ID, content description, target package, widget class, exact/partial matching and result index.
+- Imported supported OR-button criteria are updated item-by-item, preserving each criterion's other fields. The user-facing result index is zero-based; source CMmBK clickIndex is written one-based to retain the importer/runtime mapping.
+- Image/color/OCR batch editor fields: image template URI, image threshold, color, tolerance, precision, repeat mode, repeat count and recognition rectangle.
+- The region picker reuses the eight-handle selector. A selected region can be drawn, moved, resized and applied to all selected compatible visual-recognition actions.
+- Both editors change only selected compatible actions. Skipped selected items are counted; unsupported source records remain disabled and their original backup data is preserved.
+- Source validation guards the new editor entry points. The Android emulator smoke test still checks installation and app launch; manual dialog interaction and actual recognition results require a full interactive device test.

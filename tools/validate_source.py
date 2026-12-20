@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "43" or version_name_match.group(1) != "2.10.0":
-    fail("Version metadata was not advanced to 2.10.0 / versionCode 43")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "44" or version_name_match.group(1) != "2.10.1":
+    fail("Version metadata was not advanced to 2.10.1 / versionCode 44")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -554,3 +554,18 @@ area_test = ROOT / "tools/java/com/mila/agent/ScreenAreaPolicyHostTest.java"
 if not area_test.exists():
     fail("Screen-area coordinate policy host tests are missing")
 print("PASS: adjustable screen-area selection with draw, move, eight resize handles, clear and bounds clamping")
+
+# v2.10.1 recognition batch editors.
+if not all(token in main_source for token in [
+    "Batch edit button recognition", "Batch edit image / color recognition",
+    "showBatchButtonRecognitionEditor", "showBatchImageRecognitionEditor",
+    "reference_or_button_criteria", "recognition_repeat_count",
+]):
+    fail("Button/image recognition batch editors are missing")
+if not all(token in main_source for token in [
+    'criterion.put("packageName"', 'criterion.put("className"',
+    'criterion.put("clickIndex"', 'beginScreenAreaPick("Select batch recognition area"',
+]):
+    fail("Recognition batch edits must cover imported OR criteria, result index and the shared screen-area picker")
+print("PASS: selected-action button and image/color/OCR batch recognition editors, imported OR criteria and screen-region selection")
+
