@@ -1,8 +1,8 @@
-# Mila Agent for Android — v2.8.7
+# Mila Agent for Android — v2.10.1
 
 Mila Agent is an independent, local-first Android automation implementation informed by an uploaded AutoClicker+ v1.5.0 split-APK. The reference bundle is compiled Flutter/native output; its original Dart project, complete widget tree and private service implementation are not present in the APK resources. Mila recreates documented and observed feature families with its own Java/Android implementation and original vector artwork. It is not a byte-for-byte clone.
 
-## What's in v2.8.7
+## What's in v2.10.1
 
 ### Continued reference integration in v2.8.1
 - Added an `Open contacts` action based on the reference's `LaunchContacts` symbol.
