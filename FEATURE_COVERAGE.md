@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.8.9
+# Reference coverage — Mila Agent v2.9.0
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -17,7 +17,7 @@ The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout
 | Multi-finger swipe and gesture preview | Implemented in source | User-authored simultaneous finger paths plus recorder-captured multi-pointer paths (up to 10 pointers and 180 samples per pointer); captured paths are scaled to the playback display and previewed without flattening. Velocity timing between samples is approximated over each pointer duration. |
 | Button/text/resource-ID/content-description matching | Implemented in source | Accessibility-node matching with index and match modes |
 | Input-box read/write by index and screen picker | Implemented in source; Android runtime pending | Non-modal floating selector identifies button/input mode and waits for the next accessible event. A selected-node detail sheet reviews visible text (non-input only), resource ID, content description, widget class, app package and bounds; Use confirms, Reselect retries and Cancel discards. Create/edit action forms persist optional target-package and exact widget-class constraints. Editable field contents and password values are not shown or saved. Exact Flutter artwork remains different. |
-| Image/color/area recognition | Implemented locally | MediaProjection consent; pixel-template/color matching rather than semantic recognition |
+| Image/color/area recognition | Implemented locally | MediaProjection consent; pixel-template/color matching rather than semantic recognition. The editor now also samples an expected hex color directly from the captured screen using a local image picker with letterbox-aware pixel mapping and explicit confirmation. |
 | OCR text check and full-screen extraction | Implemented locally | ML Kit languages are dependencies; no bundled reference OCR model copied |
 | Recognition repeat, threshold, precision and result offsets | Implemented in source | Requires screenshots/device tests for match quality |
 | Conditional checks and first-match branch groups | Implemented in source | Branch sequences and else path use the complete action editor |
@@ -128,3 +128,11 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - CMmBK `click.randomOffset` maps to Mila's bounded random tap offset. This mapping is retained as the nearest existing pixel-offset control; exact source unit semantics are not independently documented by the sample.
 - Each OR alternative in button recognition starts with a fresh accessibility tree copy, and every copied node plus the root is recycled after traversal. This avoids cross-criterion result duplication.
 - The v2.8.9 Android APK-only CI build is successful. Android runtime testing remains blocked because MyAndroid allocated a VNC guest without an active connection; no successful device/emulator launch is claimed.
+
+
+## v2.9.0 screen color picker
+
+- The visual-recognition editor offers “Pick color from current screen”. If a MediaProjection frame already exists, it is reused; otherwise Android's standard screen-capture consent is requested.
+- The picker displays a temporary local screenshot, maps taps through ImageView FIT_CENTER scaling (rejecting letterbox space), previews the sampled RGB hex value and requires the user to confirm “Use color”.
+- The temporary bitmap copy is recycled on dialog dismissal. Nothing is uploaded or saved as a screenshot. The color field then feeds the existing `if_color` / `tap_color` action.
+- Android runtime behavior remains pending the v2.9.0 emulator smoke test.

@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "40" or version_name_match.group(1) != "2.8.9":
-    fail("Version metadata was not advanced to 2.8.9 / versionCode 40")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "41" or version_name_match.group(1) != "2.9.0":
+    fail("Version metadata was not advanced to 2.9.0 / versionCode 41")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -518,3 +518,14 @@ if 'step.put("random_offset", clampInt(source.optInt("randomOffset", 0), 0, 300)
 if "nodes.add(AccessibilityNodeInfo.obtain(root))" not in matcher_service or "for (AccessibilityNodeInfo previous : nodes) recycleNode(previous)" not in matcher_service:
     fail("Each alternative reference button criterion must traverse a fresh accessibility-node list")
 print("PASS: reference tap random offsets and isolated multi-criterion button traversal")
+color_sampler = (ROOT / "app/src/main/java/com/mila/agent/ScreenColorSampler.java").read_text()
+color_dialog = (ROOT / "app/src/main/java/com/mila/agent/ColorSampleDialog.java").read_text()
+if 'Button pickScreenColor = smallButton("Pick color from current screen"' not in main_source:
+    fail("Screen color picker button is missing from the visual recognition editor")
+if "ScreenRecognition.frameCopy()" not in main_source or "MediaProjectionManager" not in main_source or "waitForScreenColorFrame" not in main_source:
+    fail("Screen color sampling must reuse the user-approved on-device MediaProjection frame")
+if "mapFitCenterPoint" not in color_dialog or "frame.getPixel(point[0], point[1])" not in color_dialog or "dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false)" not in color_dialog:
+    fail("Screen color picker must map the displayed screenshot to its source pixels and require confirmation")
+if "return null" not in color_sampler or "toHex" not in color_sampler:
+    fail("Screen color sampler must reject letterbox taps and format RGB hex colors")
+print("PASS: local screenshot color picker reuses consented MediaProjection, maps FIT_CENTER pixel coordinates and requires Use color confirmation")

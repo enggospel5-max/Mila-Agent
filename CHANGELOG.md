@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.0 — on-device screen color picker
+- Added a screen-color picker in the visual-recognition editor. It samples the user-approved MediaProjection frame locally, maps taps through FIT_CENTER letterboxing, previews the hex value and requires explicit Use color confirmation.
+- Added host tests for portrait/landscape letterboxing, image-edge mapping, invalid dimensions and RGB hex formatting.
+- No screenshot is uploaded or retained by the picker; the temporary bitmap copy is recycled when the dialog closes.
+
+
 ## 2.8.9 — opt-in keep-alive wallpaper
 - Added the reference app's live-wallpaper keep-alive path as an optional Android wallpaper service.
 - Image selection is private to Mila and opens Android's system preview; the Home wallpaper changes only after explicit system confirmation.

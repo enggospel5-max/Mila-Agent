@@ -1,7 +1,7 @@
-# Mila Agent 2.8.9 build status — APK-only CI
+# Mila Agent 2.9.0 build status — APK-only CI
 
-- Current source version: v2.8.9 (versionCode 40)
-- Parent source version: v2.8.8 (versionCode 39)
+- Current source version: v2.9.0 (versionCode 41)
+- Parent source version: v2.8.9 (versionCode 40)
 - Android package: com.mila.agent
 - Minimum Android: API 24
 - Compile SDK: 35
@@ -12,7 +12,7 @@
 - Local source validation: pass (108 action handlers, 33 XML resources); 13 core runner regression tests: pass.
 - Android XML resources: pass (33 parsed).
 - v2.8.7 CI compilation failed because targetPackage and targetClass were declared inside the editor method but referenced by the separate save method. v2.8.8 promotes them to activity fields and source validation rejects local shadowing.
-- v2.8.8 build passed. v2.8.9 also passes APK-only Android CI after correcting an unsupported wallpaper-settings intent constant. Code build commit: `de2295a1634fe1700b8912e4cdf581dceab4ed31`; run `50646441125`.
+- v2.8.9 APK-only Android build passed in run `50646441125`. v2.9.0 adds the on-device screen color picker and coordinate-mapping host tests; build and Android 15 emulator smoke are pending.
 - No AAB or signing key is built, uploaded or published by this workflow.
 - MyAndroid.org current-source x86 upload: successful; Android runtime: blocked by MyAndroid remote VNC session error (HTTP 404: no readable active connection). No app install/launch was verified.
 
@@ -38,13 +38,13 @@
 - The VNC protocol endpoint responded HTTP 200, but the active-connection endpoint returned HTTP 404, `No readable active connection for tunnel`. The remote canvas remained black; Android home screen, installer and Mila launch were not reached. Runtime test is blocked by the MyAndroid guest service, not counted as passed.
 - Older v2.8.6 x86 guest attempts downloaded the APK and reached Android's package installer, which reported incompatibility; v2.8.6 x86_64 was not installed.
 
-## v2.8.9 current validation status
+## v2.9.0 current validation status
 
-- Source validation: pass (108 unique action labels/types and handlers; 33 XML resources; wallpaper/icon-first/reference-matcher source guards).
-- Host regression tests: pass (13/13).
-- Android APK-only CI: pass, run `50646441125`, code commit `de2295a1634fe1700b8912e4cdf581dceab4ed31`.
-- New Android emulator smoke-test step: queued for the next workflow run; result not yet available.
-- MyAndroid x86 upload: pass. MyAndroid Android installation/runtime: blocked by remote guest's missing VNC active connection; no Android execution result is claimed.
+- Source validation: pass (108 action types/handlers; 33 XML resources; screen-color picker guards).
+- Host regression tests: 13 core runner tests pass locally. Java matcher/repeat-policy and screen-color coordinate tests are wired into the Java 17 CI stage; Box shell does not include `javac`.
+- Android APK-only CI: v2.8.9 passed in run `50646441125`; v2.9.0 build and Android 15 emulator smoke are pending.
+- Latest available CI run at this checkpoint: `50648389869` is building v2.8.9; v2.9.0 will trigger its own build after push.
+- MyAndroid x86 v2.8.9 upload: pass. MyAndroid Android installation/runtime: blocked by remote guest's missing VNC active connection; no Android execution result is claimed. v2.9.0 upload/runtime remain pending.
 
 ## Verified v2.8.6 outputs
 

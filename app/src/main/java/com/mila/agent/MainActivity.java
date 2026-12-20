@@ -9,6 +9,7 @@ import android.content.ComponentName;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
 import android.graphics.Color;
+import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -123,6 +124,7 @@ public class MainActivity extends Activity {
         }
     };
     private boolean exporting;
+    private boolean pendingColorPicker;
     private boolean homeVisible;
     private CheckBox allowNetworkRequest;
     private CheckBox allowBroadcastAction;
@@ -737,6 +739,8 @@ public class MainActivity extends Activity {
         previewOnlyAction.setTextColor(INK); previewOnlyAction.setTextSize(12); basics.addView(previewOnlyAction);
         persistentVariableAction = new CheckBox(this); persistentVariableAction.setText("Store values written by this action as persistent variables"); persistentVariableAction.setTextColor(INK); persistentVariableAction.setTextSize(12); persistentVariableAction.setChecked(true); variablesSection.addView(persistentVariableAction);
         color = field(recognitionSection, "Expected color (example #FFCC00)", "#FFFFFF"); tolerance = field(recognitionSection, "Color tolerance 0–255", "30");
+        Button pickScreenColor = smallButton("Pick color from current screen", false); recognitionSection.addView(pickScreenColor);
+        pickScreenColor.setOnClickListener(v -> beginScreenColorPick());
         width = field(recognitionSection, "Region width", "120"); height = field(recognitionSection, "Region height", "120");
         recognitionRegionLeft = field(recognitionSection, "Recognition region left", "0");
         recognitionRegionTop = field(recognitionSection, "Recognition region top", "0");
@@ -2626,6 +2630,45 @@ public class MainActivity extends Activity {
         catch (Exception e) { toast("Screen capture permission is not available on this device"); }
     }
 
+    private void beginScreenColorPick() {
+        Bitmap current = ScreenRecognition.frameCopy();
+        if (current != null) {
+            showScreenColorPicker(current);
+            return;
+        }
+        pendingColorPicker = true;
+        try {
+            MediaProjectionManager manager = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+            startActivityForResult(manager.createScreenCaptureIntent(), REQ_CAPTURE);
+        } catch (Exception failure) {
+            pendingColorPicker = false;
+            toast("Screen color sampling needs Android screen-capture approval");
+        }
+    }
+
+    private void waitForScreenColorFrame(int attempt) {
+        if (!pendingColorPicker || isFinishing()) return;
+        Bitmap frame = ScreenRecognition.frameCopy();
+        if (frame != null) {
+            pendingColorPicker = false;
+            showScreenColorPicker(frame);
+            return;
+        }
+        if (attempt >= 24) {
+            pendingColorPicker = false;
+            toast("No screen frame arrived. Start screen recognition and try again");
+            return;
+        }
+        new Handler().postDelayed(() -> waitForScreenColorFrame(attempt + 1), 250L);
+    }
+
+    private void showScreenColorPicker(Bitmap frame) {
+        ColorSampleDialog.show(this, frame, hex -> {
+            if (color != null) color.setText(hex);
+            toast("Selected screen color " + hex);
+        });
+    }
+
     private void pinTaskShortcut(JSONObject task) {
         if (Build.VERSION.SDK_INT < 26) { toast("Android 8.0 or later is required for pinned shortcuts"); return; }
         try {
@@ -2646,8 +2689,9 @@ public class MainActivity extends Activity {
                         .putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode).putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data);
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(capture); else startService(capture);
                 if (pendingRunTask != null) { JSONObject toRun = pendingRunTask; pendingRunTask = null; TaskStore.setLastManuallyRunTask(this, toRun.optString("id", "")); new android.os.Handler().postDelayed(() -> sendService(AutomationAccessibilityService.ACTION_RUN_TASK, toRun), 1200); }
+                else if (pendingColorPicker) new Handler().postDelayed(() -> waitForScreenColorFrame(0), 250L);
                 else toast("Screen recognition is ready");
-            } else { pendingRunTask = null; toast("Screen capture permission was not granted"); }
+            } else { pendingRunTask = null; if (pendingColorPicker) { pendingColorPicker = false; toast("Screen color sampling was cancelled"); } else toast("Screen capture permission was not granted"); }
         } else if (requestCode == REQ_EXPORT && resultCode == RESULT_OK && data != null && data.getData() != null) {
             try (OutputStream out = getContentResolver().openOutputStream(data.getData())) { if (out != null) out.write(TaskStore.exportAll(this).toString(2).getBytes(StandardCharsets.UTF_8)); toast("Mila backup exported"); }
             catch (Exception e) { toast("Backup export failed"); }

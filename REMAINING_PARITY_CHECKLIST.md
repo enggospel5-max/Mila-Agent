@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.8.9
+# AutoClicker+ parity checklist — Mila Agent v2.9.0
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 
@@ -15,7 +15,8 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [x] Floating controller has run/pause/resume/stop/record/back/recents/settings/launch-app/button-recognition/image-recognition/home/move/mini/close, compact icon-first defaults and state-aware bubble icons.
 - [x] Recorder includes tap/hold/swipe/multi-pointer capture and replay, undo/pause/stop controls, elapsed-time and gesture-count display. It does not claim to capture every system-global raw touch event.
 - [x] Optional static-image live-wallpaper path opens Android's preview; it never silently changes the wallpaper.
-- [x] Android APK-only CI build passed for v2.8.9; 13 host regression tests and source/XML checks pass.
+- [x] Native color-picker counterpart: sample color from the local, user-approved screen frame, preview hex and explicitly confirm; temporary screenshot copies are recycled.
+- [x] v2.8.9 Android APK-only CI build passed. v2.9.0 source/XML checks and 13 core runner regressions pass; Java helper tests and v2.9.0 APK/emulator smoke are pending CI.
 
 ## Partially reproduced — further work required
 
@@ -41,8 +42,9 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 
 - [x] GitHub APK-only Android build completed successfully.
 - [x] MyAndroid free file-manager upload accepted the v2.8.9 x86 debug APK.
-- [ ] GitHub Actions Android 15 emulator smoke test (added to CI; next run will verify install, MainActivity launch and crash-free process).
+- [ ] Upload and attempt the v2.9.0 x86 APK after CI succeeds; prior v2.8.9 guest VNC active-connection endpoint failed with HTTP 404.
+- [ ] GitHub Actions Android 15 emulator smoke test for the v2.9.0 commit (workflow includes install, MainActivity launch, foreground-process and crash checks).
 - [ ] MyAndroid Android guest installed and launched the APK. Blocker: allocated `mobile=yes` VNC guest has no active connection (HTTP 404), and its canvas remains black.
-- [ ] Test on a real Android device or working emulator: accessibility, overlay, media projection, raw gesture path, wallpaper preview and app picker.
+- [ ] Test on a real Android device or working emulator: accessibility, overlay, media projection, raw gesture path, wallpaper preview, screen color picker and app picker.
 
 Do not mark a partial or blocked row complete merely because the source compiles. Exact parity requires the missing backup fixtures or reproducible runtime observations listed above.
