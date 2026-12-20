@@ -1,4 +1,4 @@
-name: Mila Agent Android build
+name: Mila Agent Android release and split builds
 
 on:
   push:
@@ -42,27 +42,44 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Assemble arm64 debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build debug and release APK splits plus Play Store bundles
+        run: gradle assembleDebug assembleRelease bundleRelease --no-daemon
 
-      - name: Verify APK ABI contents and report size
+      - name: Verify architectures and report real output sizes
         run: |
           set -euo pipefail
-          APK=app/build/outputs/apk/debug/app-debug.apk
-          test -s "$APK"
-          unzip -l "$APK" | tee /tmp/mila-apk-files.txt
-          if grep -Eq 'lib/(x86|x86_64|armeabi-v7a)/' /tmp/mila-apk-files.txt; then
-            echo "Unexpected non-arm64 native library found" >&2
-            exit 1
-          fi
-          echo "### Mila Agent v2.8.0 arm64 debug APK" >> "$GITHUB_STEP_SUMMARY"
-          echo "- APK size: $(stat -c '%s' "$APK") bytes" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Native ABI: arm64-v8a" >> "$GITHUB_STEP_SUMMARY"
+          DEBUG_DIR=app/build/outputs/apk/debug
+          RELEASE_DIR=app/build/outputs/apk/release
+          RELEASE_AAB=app/build/outputs/bundle/release/app-release.aab
+          test -s "$RELEASE_AAB"
+          test -n "$(find "$DEBUG_DIR" -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$(find "$RELEASE_DIR" -maxdepth 1 -name '*.apk' -print -quit)"
+          UNIVERSAL="$RELEASE_DIR/app-universal-release.apk"
+          test -s "$UNIVERSAL"
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            unzip -l "$UNIVERSAL" | grep -q "lib/$abi/" || {
+              echo "Universal release APK is missing $abi native libraries" >&2
+              exit 1
+            }
+            test -s "$RELEASE_DIR/app-$abi-release.apk"
+          done
+          echo "### Mila Agent v2.8.0 release build sizes" >> "$GITHUB_STEP_SUMMARY"
+          for apk in "$RELEASE_DIR"/*.apk; do
+            echo "- $(basename "$apk"): $(stat -c '%s' "$apk") bytes" >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo "- app-release.aab: $(stat -c '%s' "$RELEASE_AAB") bytes" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Debug split sizes" >> "$GITHUB_STEP_SUMMARY"
+          for apk in "$DEBUG_DIR"/*.apk; do
+            echo "- $(basename "$apk"): $(stat -c '%s' "$apk") bytes" >> "$GITHUB_STEP_SUMMARY"
+          done
 
-      - name: Upload arm64 debug APK
+      - name: Upload universal APK, ABI splits and Play Store bundle
         uses: actions/upload-artifact@v4
         with:
-          name: mila-agent-v2.8.0-arm64-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: mila-agent-v2.8.0-release-and-splits
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 14
