@@ -95,35 +95,9 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           working-directory: ${{ github.workspace }}
-          script: |
-            set -euo pipefail
-            echo "Workspace: $GITHUB_WORKSPACE"
-            echo "Debug APK outputs:"
-            find "$GITHUB_WORKSPACE/app/build/outputs/apk/debug" -maxdepth 1 -type f -name '*.apk' -printf '%f (%s bytes)\n'
-            APK="$(find "$GITHUB_WORKSPACE/app/build/outputs/apk/debug" -maxdepth 1 -type f -name '*x86_64*debug*.apk' -print -quit)"
-            if [ -z "$APK" ] || [ ! -s "$APK" ]; then
-              echo "Missing x86_64 debug split APK in $GITHUB_WORKSPACE/app/build/outputs/apk/debug" >&2
-              exit 1
-            fi
-            echo "Installing $APK"
-            adb wait-for-device
-            adb shell getprop sys.boot_completed | grep -q '^1$'
-            adb logcat -c
-            adb install -r "$APK"
-            adb shell am force-stop com.mila.agent
-            adb shell am start -W -n com.mila.agent/.MainActivity
-            sleep 8
-            PID="$(adb shell pidof com.mila.agent | tr -d '\r')"
-            test -n "$PID"
-            ACTIVITY="$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -n 1 || true)"
-            echo "Resumed activity: $ACTIVITY"
-            echo "$ACTIVITY" | grep -q 'com.mila.agent'
-            ANDROID_LOG="$(adb logcat -d -s AndroidRuntime:E)"
-            if printf '%s\n' "$ANDROID_LOG" | grep -A10 'FATAL EXCEPTION' | grep -q 'com.mila.agent'; then
-              printf '%s\n' "$ANDROID_LOG"
-              exit 1
-            fi
-            echo "Android emulator smoke test passed: package installed, MainActivity resumed, process $PID alive, no app fatal exception."
+          script: >-
+            bash -euo pipefail -c 'APK="$(find "$GITHUB_WORKSPACE/app/build/outputs/apk/debug" -maxdepth 1 -type f -name "*x86_64*debug*.apk" -print -quit)"; test -n "$APK" && test -s "$APK"; echo "Installing $APK"; adb wait-for-device; adb shell "until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done"; adb logcat -c; adb install -r "$APK"; adb shell am force-stop com.mila.agent; adb shell am start -W -n com.mila.agent/.MainActivity; sleep 8; PID="$(adb shell pidof com.mila.agent | tr -d "\r")"; test -n "$PID"; ACTIVITY="$(adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | tail -n 1 || true)"; echo "Resumed activity: $ACTIVITY"; echo "$ACTIVITY" | grep -q com.mila.agent; ANDROID_LOG="$(adb logcat -d -s AndroidRuntime:E)"; if printf "%s\n" "$ANDROID_LOG" | grep -A10 "FATAL EXCEPTION" | grep -q com.mila.agent; then printf "%s\n" "$ANDROID_LOG"; exit 1; fi; echo "Android emulator smoke test passed: package installed, MainActivity resumed, process $PID alive, no app fatal exception."'
+
 
       - name: Verify APK-only outputs
         run: |
