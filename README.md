@@ -1,8 +1,10 @@
-# Mila Agent for Android — v2.10.10
+# Mila Agent for Android — v2.10.11
 
 Mila Agent is an independent, local-first Android automation implementation informed by an uploaded AutoClicker+ v1.5.0 split-APK. The reference bundle is compiled Flutter/native output; its original Dart project, complete widget tree and private service implementation are not present in the APK resources. Mila recreates documented and observed feature families with its own Java/Android implementation and original vector artwork. It is not a byte-for-byte clone.
 
-## What's in v2.10.10
+## What's in v2.10.11
+
+- The action builder's Preview selected action button now opens a visual phone-screen preview. It renders tap/swipe/multi-touch paths, random/area-click bounds, and full-screen or selected image/color/OCR/button/text recognition regions alongside the action settings; preview never executes the action.
 
 - Shared-task recognition resources now normalize group names before merging. Existing duplicates that differ only by case or surrounding spaces collapse into one canonical entry, and re-importing the same shared task does not create duplicate group labels.
 

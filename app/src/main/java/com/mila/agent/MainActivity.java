@@ -1188,8 +1188,62 @@ public class MainActivity extends Activity {
         int selected = actionType == null ? -1 : actionType.getSelectedItemPosition();
         if (selected < 0 || selected >= ACTION_TYPES.length) return;
         String type = ACTION_TYPES[selected];
-        StringBuilder details = new StringBuilder(ACTION_LABELS[selected]);
         String value = target == null ? "" : target.getText().toString().trim();
+        android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
+        try { getWindowManager().getDefaultDisplay().getRealMetrics(metrics); }
+        catch (Exception ignored) { metrics = getResources().getDisplayMetrics(); }
+
+        JSONObject preview = new JSONObject();
+        StringBuilder details = new StringBuilder(ACTION_LABELS[selected]);
+        try {
+            preview.put("type", type).put("target", value)
+                    .put("x", number(x1, 0)).put("y", number(y1, 0))
+                    .put("x2", number(x2, 0)).put("y2", number(y2, 0))
+                    .put("duration_ms", number(duration, 0))
+                    .put("screen_width_px", Math.max(1, metrics.widthPixels))
+                    .put("screen_height_px", Math.max(1, metrics.heightPixels));
+
+            if ("multi_tap".equals(type)) {
+                JSONArray points = parseTapPoints(pointsCsv == null ? "" : pointsCsv.getText().toString());
+                if (points.length() == 0) {
+                    points.put(new JSONObject().put("x", number(x1, 540)).put("y", number(y1, 960)));
+                    points.put(new JSONObject().put("x", number(x3, 650)).put("y", number(y3, 960)));
+                }
+                preview.put("points", points);
+            } else if ("multi_swipe".equals(type)) {
+                JSONArray paths = parseFingerPaths(fingersCsv == null ? "" : fingersCsv.getText().toString());
+                if (paths.length() == 0) {
+                    paths.put(new JSONObject().put("x", number(x1, 540)).put("y", number(y1, 960))
+                            .put("x2", number(x2, 700)).put("y2", number(y2, 1200)));
+                    paths.put(new JSONObject().put("x", number(x3, 650)).put("y", number(y3, 960))
+                            .put("x2", number(x4, 750)).put("y2", number(y4, 500)));
+                }
+                preview.put("fingers", paths);
+            }
+
+            if (ActionPreviewPolicy.isRecognitionAction(type)) {
+                int left = number(recognitionRegionLeft, 0);
+                int top = number(recognitionRegionTop, 0);
+                int right = number(recognitionRegionRight, 0);
+                int bottom = number(recognitionRegionBottom, 0);
+                if (right > left && bottom > top) {
+                    preview.put("recognition_region", new JSONObject()
+                            .put("left", left).put("top", top).put("right", right).put("bottom", bottom));
+                } else {
+                    preview.put("preview_full_screen_recognition", true);
+                }
+            }
+            if (ActionPreviewPolicy.isAreaGesture(type)) {
+                preview.put("x", number(x1, 0)).put("y", number(y1, 0))
+                        .put("x2", number(x2, 0)).put("y2", number(y2, 0));
+            }
+            if (color != null) preview.put("preview_color", color.getText().toString().trim());
+            if (imageUri != null) preview.put("preview_image_uri", imageUri.getText().toString().trim());
+        } catch (Exception invalidPreview) {
+            toast("Could not prepare the visual action preview");
+            return;
+        }
+
         details.append("\n\nTarget: ").append(value.isEmpty() ? "Not set" : value);
         details.append("\nPosition: ").append(number(x1, 0)).append(", ").append(number(y1, 0));
         details.append("\nEnd position: ").append(number(x2, 0)).append(", ").append(number(y2, 0));
@@ -1197,7 +1251,30 @@ public class MainActivity extends Activity {
         details.append("\nDelay before: ").append(number(beforeDelay, 0)).append(" ms");
         details.append("\nDelay after: ").append(number(delay, 0)).append(" ms");
         details.append("\nAction repeats: ").append(actionRepeatCount == null ? 1 : number(actionRepeatCount, 1));
-        if ("execution_counter".equals(type) || "task_counter".equals(type) || "time_counter".equals(type)) {
+        if (ActionPreviewPolicy.isRecognitionAction(type)) {
+            int left = number(recognitionRegionLeft, 0), top = number(recognitionRegionTop, 0);
+            int right = number(recognitionRegionRight, 0), bottom = number(recognitionRegionBottom, 0);
+            details.append("\nRecognition area: ").append(right > left && bottom > top
+                    ? left + ", " + top + " → " + right + ", " + bottom : "Full screen");
+        }
+        if (type.contains("text") || type.contains("button") || type.contains("node")) {
+            details.append("\nMatch mode: ").append(matchModeSelect.getSelectedItem());
+            details.append("\nMatch index: ").append(number(matchIndex, 0));
+            details.append("\nResource ID: ").append(viewId == null ? "" : viewId.getText().toString());
+            details.append("\nContent description: ").append(description == null ? "" : description.getText().toString());
+            details.append("\nTarget package: ").append(targetPackage == null ? "" : targetPackage.getText().toString());
+            details.append("\nTarget class: ").append(targetClass == null ? "" : targetClass.getText().toString());
+        }
+        if (type.contains("image") || type.contains("color") || type.contains("ocr")) {
+            details.append("\nRecognition: ").append(recognitionPrecisionSelect.getSelectedItem());
+            details.append("\nRepeat mode: ").append(recognitionRepeatModeSelect.getSelectedItem());
+            details.append("\nImage template: ").append(imageUri == null ? "" : imageUri.getText().toString());
+            details.append("\nExpected color: ").append(color == null ? "" : color.getText().toString());
+            details.append("\nImage threshold: ").append(threshold == null ? "" : threshold.getText().toString());
+            details.append("\nColor tolerance: ").append(tolerance == null ? "" : tolerance.getText().toString());
+            details.append("\nOCR script: ").append(recognitionScriptSelect.getSelectedItem());
+        }
+        if (("execution_counter".equals(type) || "task_counter".equals(type) || "time_counter".equals(type))) {
             details.append("\nCounter key: ").append(counterKey.getText().toString());
             details.append("\nOperation: ").append(counterOperationSelect.getSelectedItem());
             details.append("\nScope: ").append(counterScopeSelect.getSelectedItem());
@@ -1205,17 +1282,25 @@ public class MainActivity extends Activity {
             details.append("\nAmount / set value: ").append(counterAmountValue.getText().toString());
             details.append("\nOutput variable: ").append(variableName.getText().toString());
         }
-        if (type.contains("text") || type.contains("button") || type.contains("node")) {
-            details.append("\nMatch mode: ").append(matchModeSelect.getSelectedItem());
-            details.append("\nMatch index: ").append(number(matchIndex, 0));
-        }
-        if (type.contains("image") || type.contains("color") || type.contains("ocr")) {
-            details.append("\nRecognition: ").append(recognitionPrecisionSelect.getSelectedItem());
-            details.append("\nRepeat mode: ").append(recognitionRepeatModeSelect.getSelectedItem());
-        }
-        if (previewOnlyAction != null && previewOnlyAction.isChecked()) details.append("\n\nPreview-only is enabled; this step will not perform an action.");
-        new AlertDialog.Builder(this).setTitle("Action preview").setMessage(details.toString())
-                .setPositiveButton("Close", null).show();
+        if (previewOnlyAction != null && previewOnlyAction.isChecked())
+            details.append("\n\nPreview-only is enabled; this step will not perform an action.");
+
+        LinearLayout previewContent = new LinearLayout(this);
+        previewContent.setOrientation(LinearLayout.VERTICAL);
+        previewContent.setPadding(dp(8), dp(6), dp(8), dp(6));
+        GesturePreviewView canvasPreview = new GesturePreviewView(this, preview);
+        previewContent.addView(canvasPreview, new LinearLayout.LayoutParams(-1, dp(320)));
+        TextView detailText = new TextView(this);
+        detailText.setText(details.toString());
+        detailText.setTextColor(INK);
+        detailText.setTextSize(12);
+        detailText.setPadding(dp(12), dp(8), dp(12), dp(12));
+        detailText.setTextIsSelectable(true);
+        previewContent.addView(detailText, new LinearLayout.LayoutParams(-1, -2));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(previewContent);
+        new AlertDialog.Builder(this).setTitle("Action preview · " + ACTION_LABELS[selected])
+                .setView(scroll).setPositiveButton("Close", null).show();
     }
 
     private void addDraftStep(boolean saveFailureScreenshot) {
@@ -1993,7 +2078,7 @@ public class MainActivity extends Activity {
             super(context); step = value;
             screenWidth = Math.max(1, value.optInt("screen_width_px", getResources().getDisplayMetrics().widthPixels));
             screenHeight = Math.max(1, value.optInt("screen_height_px", getResources().getDisplayMetrics().heightPixels));
-            setMinimumWidth(dp(280)); setMinimumHeight(dp(390));
+            setMinimumWidth(dp(280)); setMinimumHeight(dp(320));
         }
         @Override protected void onDraw(android.graphics.Canvas canvas) {
             super.onDraw(canvas); float pad = dp(22), w = getWidth() - pad * 2, h = getHeight() - pad * 2;
@@ -2002,6 +2087,7 @@ public class MainActivity extends Activity {
             paint.setColor(0xfff2f2f8); paint.setStyle(android.graphics.Paint.Style.FILL); canvas.drawRoundRect(left, top, left + dw, top + dh, dp(16), dp(16), paint);
             paint.setColor(0xffc8c8d7); paint.setStyle(android.graphics.Paint.Style.STROKE); paint.setStrokeWidth(dp(1)); canvas.drawRoundRect(left, top, left + dw, top + dh, dp(16), dp(16), paint); paint.setStyle(android.graphics.Paint.Style.FILL);
             String type = step.optString("type");
+            drawRecognitionOverlay(canvas, left, top, scale, dw, dh, type);
             if ("tap".equals(type) || "long_press".equals(type)) {
                 JSONArray recordedPaths = step.optJSONArray("fingers");
                 boolean drewRecordedPath = false;
@@ -2039,10 +2125,67 @@ public class MainActivity extends Activity {
                 }
             } else if ("swipe".equals(type) || "scroll".equals(type)) {
                 line(canvas, left, top, scale, step.optInt("x"), step.optInt("y"), step.optInt("x2"), step.optInt("y2"), palette[0]);
-            } else {
+            } else if (ActionPreviewPolicy.isAreaGesture(type)) {
+                drawAreaGesture(canvas, left, top, scale, step.optInt("x"), step.optInt("y"),
+                        step.optInt("x2"), step.optInt("y2"));
+            } else if (ActionPreviewPolicy.isRecognitionAction(type)) {
+                paint.setColor(0xff655bd2);
+                paint.setTextSize(dp(11));
+                canvas.drawText("Recognition search", left + dp(10), top + dp(20), paint);
+            } else if (ActionPreviewPolicy.isGestureAction(type)) {
                 dot(canvas, left, top, scale, step.optInt("x"), step.optInt("y"), palette[0]);
-                if ("random_tap".equals(type)) { paint.setColor(palette[1]); paint.setStyle(android.graphics.Paint.Style.STROKE); paint.setStrokeWidth(dp(2)); canvas.drawRect(left + step.optInt("x") * scale, top + step.optInt("y") * scale, left + step.optInt("x2") * scale, top + step.optInt("y2") * scale, paint); paint.setStyle(android.graphics.Paint.Style.FILL); }
+                if ("double_tap".equals(type)) dot(canvas, left, top, scale, step.optInt("x") + 12, step.optInt("y") + 12, palette[1]);
+            } else {
+                paint.setColor(0xff77778e);
+                paint.setTextSize(dp(11));
+                canvas.drawText("No screen touch for this action", left + dp(10), top + dp(20), paint);
             }
+        }
+        private void drawRecognitionOverlay(android.graphics.Canvas canvas, float left, float top,
+                                            float scale, float displayWidth, float displayHeight, String type) {
+            JSONObject region = step.optJSONObject("recognition_region");
+            boolean full = step.optBoolean("preview_full_screen_recognition", false)
+                    || (region == null && ActionPreviewPolicy.isRecognitionAction(type));
+            float x1 = 0, y1 = 0, x2 = screenWidth, y2 = screenHeight;
+            if (region != null) {
+                x1 = region.optInt("left", 0); y1 = region.optInt("top", 0);
+                x2 = region.optInt("right", 0); y2 = region.optInt("bottom", 0);
+                if (!(x2 > x1 && y2 > y1)) full = ActionPreviewPolicy.isRecognitionAction(type);
+            }
+            if (!full && region == null) return;
+            if (full) { x1 = 0; y1 = 0; x2 = screenWidth; y2 = screenHeight; }
+            float l = left + Math.max(0, Math.min(screenWidth, x1)) * scale;
+            float t = top + Math.max(0, Math.min(screenHeight, y1)) * scale;
+            float r = left + Math.max(0, Math.min(screenWidth, x2)) * scale;
+            float b = top + Math.max(0, Math.min(screenHeight, y2)) * scale;
+            if (r <= l || b <= t) return;
+            paint.setColor(0x25655bd2);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            canvas.drawRoundRect(l, t, r, b, dp(5), dp(5), paint);
+            paint.setColor(0xff655bd2);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(2));
+            canvas.drawRoundRect(l, t, r, b, dp(5), dp(5), paint);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setTextSize(dp(10));
+            canvas.drawText(full ? "Full-screen search" : "Selected recognition area",
+                    l + dp(5), Math.min(b - dp(4), t + dp(15)), paint);
+        }
+        private void drawAreaGesture(android.graphics.Canvas canvas, float left, float top, float scale,
+                                     int x1, int y1, int x2, int y2) {
+            float l = left + Math.min(x1, x2) * scale;
+            float t = top + Math.min(y1, y2) * scale;
+            float r = left + Math.max(x1, x2) * scale;
+            float b = top + Math.max(y1, y2) * scale;
+            paint.setColor(0x25339b83);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            canvas.drawRect(l, t, r, b, paint);
+            paint.setColor(0xff299b83);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(2));
+            canvas.drawRect(l, t, r, b, paint);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            dot(canvas, left, top, scale, (x1 + x2) / 2, (y1 + y2) / 2, palette[1]);
         }
         private void dot(android.graphics.Canvas c, float l, float t, float s, int x, int y, int color) { float px=l+x*s, py=t+y*s; paint.setColor(color); c.drawCircle(px, py, dp(7), paint); paint.setColor(0xffffffff); c.drawCircle(px, py, dp(2), paint); }
         private void line(android.graphics.Canvas c, float l, float t, float s, int x1, int y1, int x2, int y2, int color) { float ax=l+x1*s, ay=t+y1*s, bx=l+x2*s, by=t+y2*s; paint.setColor(color); paint.setStyle(android.graphics.Paint.Style.STROKE); paint.setStrokeWidth(dp(3)); c.drawLine(ax, ay, bx, by, paint); paint.setStyle(android.graphics.Paint.Style.FILL); c.drawCircle(ax, ay, dp(6), paint); c.drawCircle(bx, by, dp(7), paint); }

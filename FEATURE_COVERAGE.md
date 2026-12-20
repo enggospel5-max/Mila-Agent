@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.10.10
+# Reference coverage — Mila Agent v2.10.11
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -226,3 +226,9 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - `assetGroups()` normalizes stored group labels whenever the library is read, persisting a deduplicated, trimmed list with one `Default` entry first.
 - Shared-task resource merging maps imported group names to the existing display spelling and trims new names before storing them. Case/space variants do not create parallel library groups.
 - Recognition assets retain their existing de-duplication by kind/value identity; this change only canonicalizes their group references and labels.
+
+
+## v2.10.11 action-builder preview
+
+- Preview selected action now reuses the task-detail canvas renderer for the unsaved action form. It visualizes coordinate points, gesture paths, random/area-click rectangles, and recognition-region selection/full-screen fallback while displaying target, match and recognition settings.
+- The preview operates only on the editor values already entered by the user. It does not dispatch gestures, start recognition or trigger screen capture.

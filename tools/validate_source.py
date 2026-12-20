@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "53" or version_name_match.group(1) != "2.10.10":
-    fail("Version metadata was not advanced to 2.10.10 / versionCode 53")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "54" or version_name_match.group(1) != "2.10.11":
+    fail("Version metadata was not advanced to 2.10.11 / versionCode 54")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -728,4 +728,28 @@ if not all(token in asset_policy for token in [
 if not asset_policy_test.exists():
     fail("Shared resource group deduplication host tests are missing")
 print("PASS: shared recognition resource groups are trimmed, case-insensitively deduplicated and canonicalized")
+
+# Visual action-builder preview must include coordinate gestures and recognition search regions.
+preview_policy = (ROOT / "app/src/main/java/com/mila/agent/ActionPreviewPolicy.java").read_text()
+preview_test = ROOT / "tools/java/com/mila/agent/ActionPreviewPolicyHostTest.java"
+preview_start = main_source.index("private void previewCurrentAction()")
+preview_end = main_source.index("private void addDraftStep(", preview_start)
+preview_method = main_source[preview_start:preview_end]
+preview_view_start = main_source.index("private final class GesturePreviewView")
+preview_view_end = main_source.index("private String friendlyAction(", preview_view_start)
+preview_view = main_source[preview_view_start:preview_view_end]
+if "new GesturePreviewView(this, preview)" not in preview_method or "preview.put(\"recognition_region\"" not in preview_method:
+    fail("Action-builder preview must render a visual canvas and selected recognition region")
+if not all(token in preview_view for token in [
+    "drawRecognitionOverlay", "drawAreaGesture", "ActionPreviewPolicy.isRecognitionAction",
+    "ActionPreviewPolicy.isGestureAction", "Full-screen search", "Selected recognition area"
+]):
+    fail("Gesture preview must distinguish gesture paths, full-screen recognition and selected recognition areas")
+if not all(token in preview_policy for token in [
+    'case "if_button":', 'case "tap_image":', 'case "if_ocr_text":',
+    'case "multi_swipe":', 'case "area_click":'
+]) or not preview_test.exists():
+    fail("Visual preview action-type policy or its host regression tests are missing")
+print("PASS: action-builder preview renders gesture coordinates and recognition regions without executing the task")
+
 print("PASS: Android 7+ packaging, four ABI-specific APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")

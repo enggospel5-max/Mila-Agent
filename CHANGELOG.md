@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.11 — visual action-builder preview
+- Replaced the builder's text-only action preview with a visual screen canvas plus the current settings summary.
+- The preview renders gesture coordinates, multi-touch paths, random/area-click bounds, selected recognition rectangles and full-screen recognition fallback; it shows matching fields, image/color/OCR settings and does not execute automation.
+- Added 16 pure-Java action-type preview policy checks to the GitHub Actions host suite.
+
 ## 2.10.10 — shared resource-group deduplication
 - Recognition-library groups are normalized when loaded and merged, so case/whitespace variants collapse into one canonical group label with `Default` first.
 - Shared recognition assets reuse the existing group spelling instead of creating a second label with different casing or surrounding spaces.

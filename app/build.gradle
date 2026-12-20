@@ -8,8 +8,8 @@ android {
         applicationId 'com.mila.agent'
         minSdk 24
         targetSdk 35
-        versionCode 53
-        versionName '2.10.10'
+        versionCode 54
+        versionName '2.10.11'
     }
 
     splits {
