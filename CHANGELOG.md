@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.10.2 — structured variable and choice editors
+- Added a visual typed multi-variable assignment editor with add/remove rows, duplicate-name validation and string/number/boolean value types.
+- Added a visual choice / random-list option editor with add/remove rows.
+- Added an explicit source-variable field for named choice options so the selected result is written to the output variable without replacing the variable that stores the options.
+- Kept the existing runner JSON formats and preserved imported opaque source records; the sample CMmBK contains no populated source payload for these dialog schemas.
+- GitHub Actions remains APK-only with no AAB or user signing-key output.
+
 ## 2.10.1 — recognition batch editors
 - Added a selected-action button/text recognition editor for text, resource ID, content description, app package, widget class, exact/partial mode and result index.
 - Imported supported OR-button criteria are updated item-by-item, including the source's one-based clickIndex field, without rewriting the preserved original CMmBK archive.
