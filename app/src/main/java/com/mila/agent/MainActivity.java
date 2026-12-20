@@ -2534,7 +2534,7 @@ public class MainActivity extends Activity {
         Button openWallpaperSettings = smallButton("Open Android wallpaper settings", false); wallpaper.addView(openWallpaperSettings);
         openWallpaperSettings.setOnClickListener(v -> {
             try { startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)); }
-            catch (Exception unavailable) { try { startActivity(new Intent(Settings.ACTION_WALLPAPER_SETTINGS)); } catch (Exception ignored) { toast("Android wallpaper settings are unavailable on this device"); } }
+            catch (Exception unavailable) { toast("Android live-wallpaper chooser is unavailable on this device"); }
         });
         LinearLayout privacy = card(c); addText(privacy, "Private by default", 17, INK, true, 0, 0, 0, 8);
         addText(privacy, "Tasks, variables, templates and run history remain on this device. Mila does not request broad contacts, SMS, call-log, microphone or account access. The contact widget uses Android's system contact picker and stores only the contact you select. Internet access is used only by explicitly enabled online-recognition or HTTPS automation actions.", 13, MUTED, false, 0, 0, 0, 8);

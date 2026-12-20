@@ -498,6 +498,8 @@ if not wallpaper_xml.exists() or "WallpaperService" not in wallpaper_service or 
     fail("Keep-alive wallpaper must use Android's system preview flow")
 if "25L * 1024L * 1024L" not in wallpaper_ui or "BitmapFactory.decodeFile" not in wallpaper_service:
     fail("Keep-alive wallpaper must bound imported image size and decode the stored image")
+if "ACTION_WALLPAPER_SETTINGS" in wallpaper_ui:
+    fail("Do not reference a non-existent Android wallpaper settings intent; use the live-wallpaper chooser")
 if "Automation keep-alive wallpaper" not in wallpaper_ui:
     fail("Keep-alive wallpaper must be exposed as an explicit optional setting")
 print("PASS: optional wallpaper keep-alive service, system preview confirmation, private image storage and bounded image import")
