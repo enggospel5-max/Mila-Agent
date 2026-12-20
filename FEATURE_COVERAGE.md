@@ -171,5 +171,5 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 
 - The multiple-variable assignment editor creates typed entries in the existing runner-supported object format: each variable has a value and a string/number/boolean type. Add/remove rows, duplicate-name checking and empty-name validation are provided.
 - The choice-options editor creates the JSON string array used by choice_dialog and random_from_list, with add/remove row controls.
-- Named variable options can be enabled separately. The source variable for the options array is stored as choice_source_variable; the action's var_name remains the output variable receiving the selected choice. This avoids replacing the source options object when the prompt completes.
+- Named variable options can be enabled separately. The source variable is stored as choice_source_variable; the action's var_name remains the output variable receiving the selected choice. Lookup prefers a dedicated options array and falls back to parsing the variable's value as a JSON string array. This avoids replacing the source options object when the prompt completes.
 - These editors use Mila's existing action schema. The supplied CMmBK has no populated setVariableBatchInfo or setVariableInfoChoiceDialogInfo example, so no imported source-only payload is assumed.
