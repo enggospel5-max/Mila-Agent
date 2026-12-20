@@ -1,26 +1,19 @@
 # Mila Agent 2.8.2 build status
 
 - Source revision: v2.8.2 (versionCode 33)
-- Parent source revision: v2.8.1, commit `3b2694063736cd3420fd3b312a97b12a220311f6`
+- Verified source commit: `5c717bf5de09414a612525e6393a9f1c2b6c9320`
 - Android package: `com.mila.agent`
 - Minimum Android: API 24
 - Compile SDK: 35
 - Java target: 17
 - Supported native ABIs: `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`
-- v2.8.1 universal, ABI-specific debug/release APKs and Play Store AAB built successfully in GitHub Actions run `50620133456`.
-- v2.8.2 Android build: pending GitHub Actions.
+- GitHub Actions build run `50621210043`: **success** — source validation, host tests, debug/release APK compilation, and Play Store AAB compilation passed.
+- Artifact ID: `17363947921`; build artifact uploaded successfully.
 - Physical-device / emulator testing: pending.
 
-## v2.8.2 change
+## Measured v2.8.2 outputs
 
-- Adds opt-in, local run-result screenshots to task history.
-- Screen capture is not requested automatically; the feature uses a screen frame only when the user has already approved and started MediaProjection capture.
-- Keeps at most 40 run-result screenshot files.
-- Existing contact widget, contact picker, contacts action and four-ABI build targets are retained.
-
-## Previous v2.8.1 measured output sizes
-
-Values below are the verified v2.8.1 outputs, not a measurement of v2.8.2.
+Sizes are exact file sizes converted to MiB (1 MiB = 1,048,576 bytes).
 
 | Output | Size |
 |---|---:|
@@ -36,4 +29,14 @@ Values below are the verified v2.8.1 outputs, not a measurement of v2.8.2.
 | x86_64 release APK (unsigned) | 17.87 MiB |
 | Play Store AAB (unsigned) | 22.59 MiB |
 
-v2.8.2 artifact sizes and build result will be recorded only after the workflow finishes successfully.
+- Debug APKs use Gradle's debug signing configuration and are installable for testing.
+- Release APKs and the AAB are unsigned; release distribution requires the owner's signing key.
+- The universal APK includes all four ABIs. ABI-specific debug APKs are smaller for architecture-targeted downloads.
+
+## v2.8.2 changes
+
+- Adds an opt-in, local run-result screenshot to each selected automation's history entry.
+- Screenshots are saved only when screen capture has already been granted and started by the user.
+- Keeps at most 40 run-result screenshot files.
+- Retains the v2.8.1 contact photo widget, Android contact picker, dialer confirmation path, Open Contacts action, and four-ABI output.
+- The workflow artifact for this run retained its old display label `mila-agent-v2.8.1-release-and-splits`; the APK/AAB contents were built from v2.8.2 (versionCode 33). The workflow now reads the version from Gradle for future artifact names.

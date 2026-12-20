@@ -15,6 +15,13 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Read app version
+        id: app_version
+        run: |
+          version_name=$(sed -nE "s/^[[:space:]]*versionName[[:space:]]+'([^']+)'.*/\\1/p" app/build.gradle | head -n 1)
+          if [ -z "$version_name" ]; then echo "Could not read app versionName" >&2; exit 1; fi
+          echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
+
       - name: Validate automation source
         run: |
           python3 tools/validate_source.py
@@ -54,7 +61,7 @@ jobs:
           test -s "$RELEASE_AAB"
           test -n "$(find "$DEBUG_DIR" -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$(find "$RELEASE_DIR" -maxdepth 1 -name '*.apk' -print -quit)"
-          echo "### Mila Agent v2.8.1 release outputs" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Mila Agent v${{ steps.app_version.outputs.version_name }} release outputs" >> "$GITHUB_STEP_SUMMARY"
           for apk in "$RELEASE_DIR"/*.apk; do
             [ -f "$apk" ] || continue
             abis=$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && NF > 2 {print $2}' | sort -u | paste -sd ',')
@@ -72,7 +79,7 @@ jobs:
       - name: Upload universal/split APKs and Play Store bundle
         uses: actions/upload-artifact@v4
         with:
-          name: mila-agent-v2.8.1-release-and-splits
+          name: mila-agent-v${{ steps.app_version.outputs.version_name }}-release-and-splits
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
