@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "44" or version_name_match.group(1) != "2.10.1":
-    fail("Version metadata was not advanced to 2.10.1 / versionCode 44")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "45" or version_name_match.group(1) != "2.10.2":
+    fail("Version metadata was not advanced to 2.10.2 / versionCode 45")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -569,3 +569,17 @@ if not all(token in main_source for token in [
     fail("Recognition batch edits must cover imported OR criteria, result index and the shared screen-area picker")
 print("PASS: selected-action button and image/color/OCR batch recognition editors, imported OR criteria and screen-region selection")
 
+
+
+# v2.10.2 structured variable and choice option editors.
+if not all(token in main_source for token in [
+    "Edit multiple variable assignments", "Edit choice / random-list options",
+    "showVariableBatchEditor", "showChoiceOptionsEditor", "use_variable_options",
+    "choice_source_variable", "set_variables",
+]):
+    fail("Structured multiple-variable and choice-option editors are missing")
+if not all(token in service_source for token in [
+    "choice_source_variable", "getChoiceOptions", "use_variable_options",
+]):
+    fail("Choice option lookup must use a separately configured source variable when supplied")
+print("PASS: typed multi-variable assignment rows, visual choice-option rows and independent named-option source variable")
