@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.9.1
+# Reference coverage — Mila Agent v2.10.3
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -173,3 +173,12 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - The choice-options editor creates the JSON string array used by choice_dialog and random_from_list, with add/remove row controls.
 - Named variable options can be enabled separately. The source variable is stored as choice_source_variable; the action's var_name remains the output variable receiving the selected choice. Lookup prefers a dedicated options array and falls back to parsing the variable's value as a JSON string array. This avoids replacing the source options object when the prompt completes.
 - These editors use Mila's existing action schema. The supplied CMmBK has no populated setVariableBatchInfo or setVariableInfoChoiceDialogInfo example, so no imported source-only payload is assumed.
+
+
+## v2.10.3 full-feature packaging
+
+- No automation action or recognition feature is removed for the size optimization.
+- All five OCR language packages remain bundled in every ABI APK; OCR works offline and does not require Google Play services.
+- Four ABI-specific APKs replace the all-architecture universal APK, so each device receives only its own CPU architecture.
+- R8 code shrinking and Android resource shrinking are enabled in preview and release builds. Both minified variants require emulator validation.
+- CI reports the measured preview and unsigned release APK sizes for each architecture. It does not enforce an arbitrary size limit that might encourage dropping required features.
