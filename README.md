@@ -1,8 +1,8 @@
-# Mila Agent for Android — v2.10.1
+# Mila Agent for Android — v2.10.2
 
 Mila Agent is an independent, local-first Android automation implementation informed by an uploaded AutoClicker+ v1.5.0 split-APK. The reference bundle is compiled Flutter/native output; its original Dart project, complete widget tree and private service implementation are not present in the APK resources. Mila recreates documented and observed feature families with its own Java/Android implementation and original vector artwork. It is not a byte-for-byte clone.
 
-## What's in v2.10.1
+## What's in v2.10.2
 
 ### Continued reference integration in v2.8.1
 - Added an `Open contacts` action based on the reference's `LaunchContacts` symbol.
@@ -64,6 +64,7 @@ Mila Agent is an independent, local-first Android automation implementation info
 - Action-level success/failure sequences, before-retry sequences, retry counts and delays, and task-level success/failure sequences.
 - Multi-select sequence editing for batch delay, duration, failure policy, enable/disable and deletion.
 - Selected-action recognition batch editors for button/text criteria and image/color/OCR settings, including imported OR-criteria updates and a shared adjustable screen region.
+- Structured multiple-variable assignments with typed rows, visual choice/random-list option rows, and separate source/output variables.
 - Editing an existing visual-recognition action exposes its saved rectangle and a live screen-area picker; older actions without a stored rectangle continue to use the full screen.
 - Legacy actions missing an explicit repeat-click count inherit the configured application default in the action editor. Existing-action and batch-edit controls also use the same configured delay, duration and failure-screenshot defaults as new actions.
 - Nested loops, loop break/continue, loop jumps, action-group jumps, subtasks, subtask stop/interrupt and execution bounds.
