@@ -29,6 +29,15 @@ public final class ReferenceButtonMatcherHostTest {
                 "description is used when text is empty");
         check(ReferenceButtonMatcher.matchesByPriority("", "", "id/search", "", "", "id/search", true),
                 "resource ID is used when text and description are empty");
+        check(ReferenceButtonMatcher.matchesCriterion("", "", "", "android.widget.RelativeLayout",
+                        "", "", "", "android.widget.RelativeLayout", true),
+                "class-only recognition criterion succeeds without a configured text label");
+        check(!ReferenceButtonMatcher.matchesCriterion("", "", "", "android.widget.TextView",
+                        "", "", "", "android.widget.RelativeLayout", true),
+                "class-only recognition criterion rejects a different widget class");
+        check(ReferenceButtonMatcher.matchesCriterion("Video call", "", "", "android.widget.TextView",
+                        "Video", "", "", "android.widget.TextView", false),
+                "partial text plus class recognition succeeds");
         check(ReferenceButtonMatcher.pointInside(10, 10, new int[]{0, 0, 20, 20}, 0), "point inside rectangle");
         check(!ReferenceButtonMatcher.pointInside(30, 30, new int[]{0, 0, 20, 20}, 0), "point outside rectangle rejected");
         check(ActionRepeatPolicy.boundedTotal(0) == 1, "repeat minimum is one");
@@ -36,6 +45,6 @@ public final class ReferenceButtonMatcherHostTest {
         check(ActionRepeatPolicy.completedAfterSuccess(0) == 1, "successful action increments completion count");
         check(ActionRepeatPolicy.shouldRepeat(1, 2), "repeat continues until required successful count");
         check(!ActionRepeatPolicy.shouldRepeat(2, 2), "repeat stops at required successful count");
-        System.out.println("PASS: 15 reference matcher checks and 5 repeat-policy checks");
+        System.out.println("PASS: 18 reference matcher checks and 5 repeat-policy checks");
     }
 }

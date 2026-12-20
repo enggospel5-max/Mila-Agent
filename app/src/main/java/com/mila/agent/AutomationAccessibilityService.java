@@ -900,12 +900,12 @@ public class AutomationAccessibilityService extends AccessibilityService {
             case "scroll_node_backward": afterCondition(step, performMatchingNodeAction(step, target, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null), delay, "Could not scroll matching container backward"); return;
             case "expand_node": afterCondition(step, performMatchingNodeAction(step, target, AccessibilityNodeInfo.ACTION_EXPAND, null), delay, "Could not expand matching element"); return;
             case "collapse_node": afterCondition(step, performMatchingNodeAction(step, target, AccessibilityNodeInfo.ACTION_COLLAPSE, null), delay, "Could not collapse matching element"); return;
-            case "show_node": afterCondition(step, performMatchingNodeAction(step, target, AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId(), null), delay, "Could not bring matching element into view"); return;
+            case "show_node": afterCondition(step, performMatchingNodeAction(step, target, AccessibilityNodeInfo.ACTION_SHOW_ON_SCREEN, null), delay, "Could not bring matching element into view"); return;
             case "set_node_progress": {
                 Bundle args = new Bundle();
                 args.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,
                         (float) parseDouble(TaskStore.expandVariables(this, step.optString("value", "0")), 0));
-                afterCondition(step, performMatchingNodeAction(step, target, AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(), args), delay, "Could not set matching slider progress"); return;
+                afterCondition(step, performMatchingNodeAction(step, target, AccessibilityNodeInfo.ACTION_SET_PROGRESS, args), delay, "Could not set matching slider progress"); return;
             }
             case "long_click_node": afterCondition(step, longClickMatchingNode(step, target), delay, "Could not long-click matching element"); return;
             case "set_node_text": afterCondition(step, setMatchingNodeText(step, target, TaskStore.expandVariables(this, step.optString("value", ""))), delay, "Could not set text in matching field"); return;
@@ -1106,6 +1106,19 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(launch);
                     completeStep(step, Math.max(350, delay));
                 } catch (Exception e) { afterCondition(step, false, delay, "Could not launch app · " + packageName); }
+                return;
+            }
+            case "open_contacts": {
+                try {
+                    Intent contacts = new Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts.CONTENT_URI);
+                    contacts.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    if (contacts.resolveActivity(getPackageManager()) == null)
+                        throw new IllegalStateException("No contacts app is available");
+                    startActivity(contacts);
+                    completeStep(step, Math.max(350, delay));
+                } catch (Exception error) {
+                    afterCondition(step, false, delay, "Could not open the system contacts app");
+                }
                 return;
             }
             case "open_url": {
@@ -2535,15 +2548,14 @@ public class AutomationAccessibilityService extends AccessibilityService {
                             String nodeId = safeViewId(node);
                             CharSequence nodeClassValue = node.getClassName();
                             String nodeClass = nodeClassValue == null ? "" : nodeClassValue.toString();
-                            boolean classOk = wantedClass.isEmpty() || wantedClass.equals(nodeClass);
-                            boolean labelOk = ReferenceButtonMatcher.matchesByPriority(nodeText, nodeDescription, nodeId,
-                                    wantedText, wantedDescription, wantedId, fullMatch);
+                            boolean labelOk = ReferenceButtonMatcher.matchesCriterion(nodeText, nodeDescription, nodeId, nodeClass,
+                                    wantedText, wantedDescription, wantedId, wantedClass, fullMatch);
                             Rect bounds = new Rect();
                             node.getBoundsInScreen(bounds);
                             int centerX = bounds.centerX(), centerY = bounds.centerY();
                             boolean rectOk = expectedRect == null || ReferenceButtonMatcher.pointInside(centerX, centerY, expectedRect, dp(10));
                             boolean searchOk = searchRect == null || ReferenceButtonMatcher.pointInside(centerX, centerY, searchRect, 0);
-                            if (classOk && labelOk && rectOk && searchOk
+                            if (labelOk && rectOk && searchOk
                                     && bounds.width() > 0 && bounds.height() > 0) {
                                 if (matchedIndex++ == sourceIndex) {
                                     selected = AccessibilityNodeInfo.obtain(node);

@@ -1,0 +1,119 @@
+# Reference coverage — Mila Agent v2.8.1
+
+The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
+
+| Reference family | Mila status | Difference / verification note |
+|---|---|---|
+| CMmBK task backup import | Implemented for archive parsing and evidence-backed conversion | Supports multiple bundles and `taskInfoKey="other"` shared actions; exact source archive and JSON/opaque records are retained. Non-mappable records remain disabled for review. |
+| Source jump, area-click, mini-program and variable-dialog payloads | Preserved / not yet executable | The supplied sample has no populated area-click, mini-program, variable batch or variable choice data; jumps have no destination. AOT symbols alone do not establish their full field semantics. |
+| Task stop/countdown configuration | Preserved as metadata | Sample `stopInfo` is retained exactly (`type=count`, `count=1`, `countDown=300`); duration/countdown execution semantics still require confirmation. |
+| Per-action source repeat count | Implemented for counts 1–100 | Imported `loopCount` is mapped to action repeat count; repetitions advance after success and stop on failure. Counts above 100 remain disabled for review. Exact source callback ordering is not claimed. |
+| Reference button-recognition package/class/region/index settings | Partially executable | Button-only criteria map package/class constraints, text > description > resource ID matching priority, rectangles, exact/partial matching and result index; class/rectangle-only matches are accepted. Full-recognition mode, variable criteria, non-default search modes and mixed color/image criteria remain disabled pending verified examples. |
+| Multi-action batch editing | Implemented in editor | Select actions, apply delay/duration/failure policy, enable/disable or delete selected actions. |
+| Exact source archive and unrecognized binary entries | Preserved | Original compressed `.cmmbk` bytes are saved in private storage; parsed JSON and opaque base metadata are also written to private storage with hashes. |
+| Coordinate tap, double tap, long press, swipe, scroll, repeated/random click, random wait | Implemented in source | Screen coordinates and user-configurable durations/intervals; device validation still needed |
+| Multi-finger swipe and gesture preview | Implemented in source | Configurable simultaneous finger paths; generic recorder cannot recover every raw touch stream |
+| Button/text/resource-ID/content-description matching | Implemented in source | Accessibility-node matching with index and match modes |
+| Input-box read/write by index and screen picker | Implemented in source | Picker waits for the next accessible focus/click event, then fills the selected control label, resource ID and center coordinates into the editor; picker state automatically expires after 60 seconds; visual area-selector overlay is still different |
+| Image/color/area recognition | Implemented locally | MediaProjection consent; pixel-template/color matching rather than semantic recognition |
+| OCR text check and full-screen extraction | Implemented locally | ML Kit languages are dependencies; no bundled reference OCR model copied |
+| Recognition repeat, threshold, precision and result offsets | Implemented in source | Requires screenshots/device tests for match quality |
+| Conditional checks and first-match branch groups | Implemented in source | Branch sequences and else path use the complete action editor |
+| Retry, action success/failure follow-ups, task success/failure follow-ups | Implemented in source | Nested sequences are visually edited and recursively covered by import review |
+| Nested loops, break/continue, loop jump, step/group jump | Implemented in source | Execution guards limit runaway workflows |
+| Subtasks, stop/interrupt subtask | Implemented in source | Dependency warnings and nested branch reference scanning |
+| String/number/boolean variables, scopes, defaults, reset, options, operators | Implemented in source | Built-in value set is independently implemented |
+| Execution Counter / Task Counter / Time Counter | Implemented as action tools | These are selectable action types, not dashboard statistics |
+| App launch, page/time checks, notifications, clipboard, text groups, timers | Implemented in source | Some Android actions open the corresponding system UI rather than bypass its confirmation |
+| One-time/daily/weekly/interval scheduling and clock refresh | Implemented in source | Android may delay alarms due to power management |
+| Notification/app triggers | Implemented in source | Permission-gated; imported triggers disabled until reviewed |
+| Folder execution, favorites, task priority, daily-required tasks | Implemented in source | Independently recreated task-management screens |
+| Backup/restore, snapshots, task share and recognition-resource deduplication | Implemented in source | Branch sequences are now traversed during resource collection and import sanitisation |
+| HTTPS request and broadcast integration | Implemented with opt-in | Imported side effects disabled pending review; user controls request/recipient configuration |
+| Quick Settings tile | Partial recreation | Mila has a `TileService` that opens the app; reference `PanelTileService` behavior is not fully recovered. |
+| Home-screen contact/image widget | Implemented locally | 2×2 widget uses Android system phone-contact picker; stores one selected contact name, number and optional photo in app-private storage; tap opens ACTION_DIAL for user confirmation. |
+| Wallpaper service | Not implemented | Reference manifest/AOT strings confirm a wallpaper service and a possible keep-alive side effect; exact user-facing behavior is not established and is not recreated. |
+| WeChat mini-program and WeChat notification actions | Not implemented | AOT symbols and labels confirm these flows, but the supplied `.cmmbk` does not contain populated `miniProgramInfo` payloads or a safe test example. |
+| Task/action history screens | Partial recreation | Mila logs task and action outcomes, searches across task/action details, filters by outcome, and displays per-action details; source Isar query/paging/deletion semantics are not reconstructed one-for-one. |
+| Recorder, floating mini panel, expanded panel | Partial recreation | Floating panel has run/pause/stop/record/home/mini/close, original vector icons, orientation/size settings and live state/time/action count; reference panel states and selection overlays are not pixel-identical |
+| Main application Flutter layouts/theme | Partial recreation | Reference app's primary Flutter widget tree is not available as decoded Android XML; this project has its own Android-native interface |
+| Screen-area recognition picker and exact drag-mask gestures | Partial | Native layout structures were inspected; recognition-region handles and mask gestures are not yet one-for-one implementations |
+| Reference-only remote service, proprietary model binaries and private algorithms | Not reproduced | Independent local OCR/image/color implementations are used instead |
+| Automatic unlock / lock-screen bypass / protected permission auto-grant | Not implemented | User must unlock manually and approve all Android consent screens |
+| Automatic call/video-call placement | Not implemented | Mila can open the system dialer; the user confirms the call |
+
+## Counter action behavior
+
+Execution Counter, Task Counter and Time Counter are editor actions. They support named keys, task/global scope, read/count, increment/decrement, add/subtract, set/reset, start/pause/resume/stop and output-variable configuration. Task starts update the Task Counter store; Time Counter uses Android elapsed realtime for an active stopwatch.
+
+## Status meaning
+
+“Implemented in source” means the editor/runner code contains the corresponding implementation path. It does not mean the code has been compiled, installed, or verified on a device. Runtime testing is required for all Android API and recognition interactions.
+
+
+## v2.4.1 core execution status
+
+| Core path | v2.4.1 status | Evidence / limitation |
+|---|---|---|
+| Runner advance scheduling | Single queued transition | Host source guard + scheduler model test; Android runtime not instrumented |
+| Pause during gesture/worker | Resume blocked until callback resolves | In-flight flag checked by resume and runner pump |
+| Pause during timed wait/repeat tap | Continuation is retained and resumed | Host scheduler model covers timed continuation and repeat-tap boundary |
+| Poll waits | Poll owns runner until callback fires | Host model and static source guard |
+| Stop | Clears queued transition and continuation | Stop path also preserves unrelated UI handler |
+| Prompt launch failure | Clears pending prompt fields | Static source validation |
+
+These tests validate the runner model and source invariants. They do not replace Android instrumentation tests against AccessibilityService, MediaProjection, OEM battery policies, or real applications.
+
+
+## v2.6.0 core settings and execution corrections
+
+| Core root | Current implementation | Evidence / limitation |
+|---|---|---|
+| Task maximum runtime | Implemented | Per-task seconds cap plus app default; timer actively stops a live run and is cancelled on task cleanup. This is Mila's safety cap, not a claim of exact reference `StopInfo` parity. |
+| Task maximum action attempts | Implemented | Per-task limit plus app default; counts enabled non-preview action steps, including follow-ups; internal runner markers do not count. |
+| Visual recognition area | Implemented | Screen-selected bounds are proportionally mapped from physical display metrics to the current MediaProjection frame. |
+| OCR recognition area | Implemented | OCR is applied to the selected region; the detected text box is offset back to the full-screen frame before tap actions. |
+| Image/color region | Implemented | Uses the same scaled recognition-region calculation as OCR. |
+| Automation defaults | Implemented | Default action delay, swipe duration, random tap offset and task safety caps; saved in local settings and backup. |
+| Editor/floating-panel display | Implemented | Panel labels, duration/repeat/preview/performance labels, failure screenshot default, gesture trail visibility/opacity and point size. |
+| Theme/panel layout backup | Implemented | Palette/custom colors, panel size and horizontal/vertical orientation are included in the schema-10 backup and restored. |
+| Android recording | Partial | Records accessibility events Android exposes (click, long-click, scroll and safe text prompts); it does not claim complete raw multi-touch capture across every app/surface. |
+| Advanced source stop/countdown mode | Preserved / not equivalent | Reference stop metadata is retained, while Mila's new explicit max-runtime/action caps are separately defined and tested. Exact source countdown semantics remain unknown. |
+
+
+## v2.6.0 editor-path correction
+
+| Root | Status | Verified behavior |
+|---|---|---|
+| Existing action recognition rectangle | Implemented | Edit action shows left/top/right/bottom, launches the same screen-area picker, writes `recognition_region`, and removes it when all bounds are cleared/invalid. |
+| Full-screen fallback | Implemented | An action without a valid saved rectangle continues to search the full capture frame. |
+| Repeat-click app default | Implemented | Editing an older step with no `count` now initializes from `TaskStore.defaultRepeatClickCount`, not a hard-coded value. |
+
+| Application defaults across editor paths | Implemented | Existing-action editor and batch-edit defaults use the same saved delay, duration, repeat-count and failure-screenshot values as new actions. |
+
+## v2.6.0 settings-root additions
+
+| Reference settings family | Mila implementation | Backup behavior |
+|---|---|---|
+| Action-delay enable | Settings switch connected to post-action `delay_ms` runner gate | Exported/restored in `application_settings` |
+| Batch duration edit enable | Settings switch gates selected-action duration batch editor | Exported/restored in `application_settings` |
+| Wait-time range | App-wide random-wait minimum and maximum; used as defaults for new actions and existing-action fallbacks | Exported/restored in `application_settings` |
+| Older action defaults | Existing-action and batch editors inherit configured action delay, swipe duration, random-wait range, repeat count and failure-screenshot default when a field is absent | Stored values are not overwritten merely by opening the editor |
+
+These are Mila-native equivalents based on explicit settings semantics and connected code paths. AOT symbols alone do not establish the proprietary app's defaults or every internal edge case.
+
+| Per-action history outcomes | Implemented | The runner closes an action trace on success/failure/skip/preview/stop, records duration and message, and the history screen filters by run outcome. |
+
+
+## v2.6.1 action-history lifecycle correction
+
+| Runner path | Result | Evidence / boundary |
+|---|---|---|
+| Browser/web search action | Implemented | Delayed launch completion now calls the standard step-completion path and closes its action trace. |
+| `run_subtask` parent action | Implemented | Parent trace ID is attached to the inserted `subtask_end` marker and closed when the child sequence completes. |
+| `microtask` parent action | Implemented | Parent trace ID is attached to the inserted cleanup marker and closed when that inline sequence is removed. |
+| Conditional branch-group parent action | Implemented | The selected branch uses the same cleanup marker and closes the condition trace when the branch sequence completes. |
+| Explicit stop-subtask | Implemented | The associated parent trace is closed before skipping the subtask end marker. |
+| Whole-task stop during a subtask | Implemented | Remaining parent trace markers are closed with the task's terminal outcome. |
+| Jump or cleanup removes a subtask end marker | Implemented | Parent trace is marked interrupted before the marker is removed. |
+| Duplicate/late terminal callbacks | Implemented | A trace that already has a terminal result cannot be overwritten by a later completion callback. |

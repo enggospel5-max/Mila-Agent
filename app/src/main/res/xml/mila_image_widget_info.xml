@@ -3,6 +3,7 @@
     android:minHeight="110dp"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/mila_image_widget"
+    android:description="@string/mila_contact_widget_description"
     android:configure="com.mila.agent.MilaImageWidgetConfigActivity"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"

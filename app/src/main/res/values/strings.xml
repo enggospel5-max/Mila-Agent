@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Mila Agent</string>
     <string name="accessibility_description">Mila uses Accessibility only to carry out automation steps that you create and start.</string>
+    <string name="mila_contact_widget_description">A 2×2 contact shortcut. Choose a contact and tap to open the system dialer.</string>
 </resources>

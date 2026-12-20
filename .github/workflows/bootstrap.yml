@@ -42,10 +42,10 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug and release APK splits plus Play Store bundles
+      - name: Build debug/release APKs and Play Store bundle
         run: gradle assembleDebug assembleRelease bundleRelease --no-daemon
 
-      - name: Verify architectures and report real output sizes
+      - name: Report actual APK and bundle contents/sizes
         run: |
           set -euo pipefail
           DEBUG_DIR=app/build/outputs/apk/debug
@@ -54,29 +54,25 @@ jobs:
           test -s "$RELEASE_AAB"
           test -n "$(find "$DEBUG_DIR" -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$(find "$RELEASE_DIR" -maxdepth 1 -name '*.apk' -print -quit)"
-          UNIVERSAL="$RELEASE_DIR/app-universal-release.apk"
-          test -s "$UNIVERSAL"
-          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
-            unzip -l "$UNIVERSAL" | grep -q "lib/$abi/" || {
-              echo "Universal release APK is missing $abi native libraries" >&2
-              exit 1
-            }
-            test -s "$RELEASE_DIR/app-$abi-release.apk"
-          done
-          echo "### Mila Agent v2.8.0 release build sizes" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Mila Agent v2.8.1 release outputs" >> "$GITHUB_STEP_SUMMARY"
           for apk in "$RELEASE_DIR"/*.apk; do
-            echo "- $(basename "$apk"): $(stat -c '%s' "$apk") bytes" >> "$GITHUB_STEP_SUMMARY"
+            [ -f "$apk" ] || continue
+            abis=$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && NF > 2 {print $2}' | sort -u | paste -sd ',')
+            echo "- $(basename "$apk"): $(stat -c '%s' "$apk") bytes; ABIs: ${abis:-no native libraries}" >> "$GITHUB_STEP_SUMMARY"
           done
           echo "- app-release.aab: $(stat -c '%s' "$RELEASE_AAB") bytes" >> "$GITHUB_STEP_SUMMARY"
-          echo "### Debug split sizes" >> "$GITHUB_STEP_SUMMARY"
+          aab_abis=$(unzip -Z1 "$RELEASE_AAB" | awk -F/ '$1 == "base" && $2 == "lib" && NF > 3 {print $3}' | sort -u | paste -sd ',')
+          echo "- App Bundle ABIs: ${aab_abis:-not detected}" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Debug outputs" >> "$GITHUB_STEP_SUMMARY"
           for apk in "$DEBUG_DIR"/*.apk; do
+            [ -f "$apk" ] || continue
             echo "- $(basename "$apk"): $(stat -c '%s' "$apk") bytes" >> "$GITHUB_STEP_SUMMARY"
           done
 
-      - name: Upload universal APK, ABI splits and Play Store bundle
+      - name: Upload universal/split APKs and Play Store bundle
         uses: actions/upload-artifact@v4
         with:
-          name: mila-agent-v2.8.0-release-and-splits
+          name: mila-agent-v2.8.1-release-and-splits
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk

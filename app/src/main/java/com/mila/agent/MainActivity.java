@@ -118,7 +118,6 @@ public class MainActivity extends Activity {
     private CheckBox persistentVariableAction;
     private Spinner recognitionRepeatModeSelect, recognitionPrecisionSelect, recognitionScriptSelect, requestMethodSelect;
     private EditText recognitionRepeatCount, requestHeaders, statusVariableName, microtaskStepsJson;
-    private EditText beforeDelay, matchedOffsetX, matchedOffsetY, followSuccess, followFailure, retryActionsJson;
     private CheckBox notificationSound, notificationVibrate, useVariableOptions;
     private CheckBox previewOnlyAction;
     private Spinner builtInVariableSelect;
@@ -133,7 +132,7 @@ public class MainActivity extends Activity {
             "Tap button (text / ID / description)", "If text exists", "If button exists", "If app is foreground",
             "If color matches", "Tap matching color area", "If image matches", "Tap matching image area",
             "If OCR text exists", "Tap OCR text area", "Wait for text", "Wait for button", "Set focused text", "Paste text", "Set clipboard",
-            "Copy matched text", "Launch app", "Open URL", "Back", "Home", "Recent apps",
+            "Copy matched text", "Launch app", "Open contacts", "Open URL", "Back", "Home", "Recent apps",
             "Set variable", "Set multiple variables (JSON)", "Scan all visible text into a variable", "Change number variable", "Edit text variable", "Generate random number variable", "If variable matches", "Run subtask", "Jump to step",
             "Loop start", "Loop end", "Break loop", "Continue loop", "Jump to action group", "Send broadcast to app", "Stop current subtask", "Interrupt subtask", "Loop jump", "Wait for user input", "Pause for manual resume", "Send notification", "Open system timer", "Stop automation",
             "Check current time window", "Check current app page", "Choose one option and store it", "Choose random item from list", "HTTPS request · GET / POST / PUT / DELETE (opt-in)", "Show popup message", "Paste text group item", "Paste all text group items", "Open app settings", "Lock screen", "Open notification shade", "Open quick settings", "Open power menu", "Toggle split screen", "Take screenshot",
@@ -150,7 +149,7 @@ public class MainActivity extends Activity {
             "tap", "double_tap", "multi_tap", "long_press", "swipe", "multi_swipe", "random_tap", "repeat_click", "scroll",
             "wait", "random_wait", "tap_text", "tap_button", "if_text", "if_button", "if_app", "if_color",
             "tap_color", "if_image", "tap_image", "if_ocr_text", "tap_ocr_text", "wait_text", "wait_button", "set_text", "paste_text",
-            "set_clipboard", "copy_text", "launch_app", "open_url", "back", "home", "recents", "set_variable",
+            "set_clipboard", "copy_text", "launch_app", "open_contacts", "open_url", "back", "home", "recents", "set_variable",
             "math_variable", "set_variables", "scan_text", "text_variable", "random_number", "if_variable", "run_subtask", "jump", "loop", "loop_end", "break_loop", "continue_loop", "jump_group", "send_broadcast", "stop_subtask", "interrupt_subtask", "loop_jump", "wait_input", "pause", "notification", "set_timer", "stop",
             "if_time", "if_page", "choice_dialog", "random_from_list", "request_get", "popup_message", "paste_text_group", "paste_text_group_all", "open_app_settings", "lock_screen", "notifications_panel", "quick_settings", "power_dialog", "split_screen", "take_screenshot",
             "search_web", "read_page_text", "get_input_text", "set_input_text_index", "wait_app", "reminder", "wait_notification", "microtask", "wake_screen", "wait_unlock", "online_recognition", "open_dialer", "device_variable", "focus_node", "clear_focus_node", "select_node", "copy_node_text",
@@ -606,9 +605,9 @@ public class MainActivity extends Activity {
         actionGroup = field(basics, "Action group name (optional)", "Main");
         broadcastPackage = field(integrationSection, "Broadcast target package (optional)", "");
         duration = field(basics, "Duration / wait milliseconds", String.valueOf(TaskStore.defaultSwipeDurationMs(this))); delay = field(basics, "Delay after action milliseconds", String.valueOf(TaskStore.defaultActionDelayMs(this)));
-        beforeDelay = field(basics, "Delay before action milliseconds", "0");
-        matchedOffsetX = field(coordinates, "Tap X offset from matched recognition point", "0");
-        matchedOffsetY = field(coordinates, "Tap Y offset from matched recognition point", "0");
+        EditText beforeDelay = field(basics, "Delay before action milliseconds", "0");
+        EditText matchedOffsetX = field(coordinates, "Tap X offset from matched recognition point", "0");
+        EditText matchedOffsetY = field(coordinates, "Tap Y offset from matched recognition point", "0");
         min = field(basics, "Minimum milliseconds / interval minimum", String.valueOf(TaskStore.defaultRandomWaitMinMs(this))); max = field(basics, "Maximum milliseconds", String.valueOf(TaskStore.defaultRandomWaitMaxMs(this))); count = field(basics, "Repeat click / loop count", String.valueOf(TaskStore.defaultRepeatClickCount(this)));
         variableName = field(variablesSection, "Variable name", "counter"); variableValue = field(variablesSection, "Variable value / math amount / notification body keyword", "1");
         builtInVariableSelect = new Spinner(this);
@@ -707,10 +706,10 @@ public class MainActivity extends Activity {
         retryCount = field(logicSection, "Failure retry count", "1");
         retryDelay = field(logicSection, "Failure retry delay milliseconds", "700");
         addText(followupSection, "Follow-up actions are configured visually and saved with this action. Use retry steps before another attempt, success steps after a match, and failure steps when matching fails.", 11, MUTED, false, 0, 0, 0, 5);
-        retryActionsJson = addFollowupComposer(followupSection, "Actions before retry", "[]");
+        EditText retryActionsJson = addFollowupComposer(followupSection, "Actions before retry", "[]");
         microtaskStepsJson = addFollowupComposer(followupSection, "Microtask inline sequence", "[]");
-        followSuccess = addFollowupComposer(followupSection, "Actions after success", "[]");
-        followFailure = addFollowupComposer(followupSection, "Actions after failure", "[]");
+        EditText followSuccess = addFollowupComposer(followupSection, "Actions after success", "[]");
+        EditText followFailure = addFollowupComposer(followupSection, "Actions after failure", "[]");
         matchModeSelect = new Spinner(this); matchModeSelect.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"contains", "equals", "starts_with", "ends_with"})); elementSection.addView(matchModeSelect);
         operatorSelect = new Spinner(this); operatorSelect.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"equals", "not_equals", "contains", "not_contains", "greater", "less", "greater_equal", "less_equal", "add", "subtract", "multiply", "divide", "set", "append", "prepend", "uppercase", "lowercase", "trim", "length"})); variablesSection.addView(operatorSelect);
         valueTypeSelect = new Spinner(this); valueTypeSelect.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"string", "number", "boolean"})); variablesSection.addView(valueTypeSelect);
@@ -904,10 +903,7 @@ public class MainActivity extends Activity {
                 Button row = smallButton(label + "   ⋮", false); row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START); list.addView(row);
                 row.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Action " + (at + 1))
                     .setItems(new String[]{"Edit", "Move up", "Move down", "Delete"}, (d, choice) -> {
-                        if (choice == 0) editFollowupAction(title, sequence[0].optJSONObject(at), edited -> {
-                            try { sequence[0].put(at, edited); redraw[0].run(); }
-                            catch (Exception failure) { toast("Could not update the follow-up action"); }
-                        });
+                        if (choice == 0) editFollowupAction(title, sequence[0].optJSONObject(at), edited -> { sequence[0].put(at, edited); redraw[0].run(); });
                         else if (choice == 1 && at > 0) { swapJson(sequence[0], at, at - 1); redraw[0].run(); }
                         else if (choice == 2 && at < sequence[0].length() - 1) { swapJson(sequence[0], at, at + 1); redraw[0].run(); }
                         else if (choice == 3) { JSONArray next = new JSONArray(); for (int j = 0; j < sequence[0].length(); j++) if (j != at) next.put(sequence[0].optJSONObject(j)); sequence[0] = next; redraw[0].run(); }
@@ -963,10 +959,7 @@ public class MainActivity extends Activity {
                 Button row = smallButton(label + "   ⋮", false); row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START); list.addView(row);
                 row.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Branch " + (at + 1))
                     .setItems(new String[]{"Edit rule and actions", "Move up", "Move down", "Delete"}, (d, choice) -> {
-                        if (choice == 0) editConditionalBranch(title, branch, edited -> {
-                            try { branches[0].put(at, edited); redraw[0].run(); }
-                            catch (Exception failure) { toast("Could not update the condition branch"); }
-                        });
+                        if (choice == 0) editConditionalBranch(title, branch, edited -> { branches[0].put(at, edited); redraw[0].run(); });
                         else if (choice == 1 && at > 0) { swapJson(branches[0], at, at - 1); redraw[0].run(); }
                         else if (choice == 2 && at < branches[0].length() - 1) { swapJson(branches[0], at, at + 1); redraw[0].run(); }
                         else if (choice == 3) { JSONArray next = new JSONArray(); for (int j = 0; j < branches[0].length(); j++) if (j != at) next.put(branches[0].optJSONObject(j)); branches[0] = next; redraw[0].run(); }
@@ -1930,15 +1923,13 @@ public class MainActivity extends Activity {
         else if (type.contains("color")) { kind = "color"; value = color.getText().toString().trim(); }
         else { kind = "button"; value = target.getText().toString().trim(); if (value.isEmpty()) value = viewId.getText().toString().trim(); }
         if (value.isEmpty()) { toast("Enter a button, color or image reference first"); return; }
-        final String savedKind = kind;
-        final String savedValue = value;
         LinearLayout form = new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(dp(16), dp(8), dp(16), 0);
         EditText name = new EditText(this); name.setSingleLine(true); name.setHint("Resource name"); form.addView(name);
         JSONArray groups = TaskStore.assetGroups(this); String[] groupNames = new String[groups.length()];
         for (int i = 0; i < groups.length(); i++) groupNames[i] = groups.optString(i);
         Spinner group = new Spinner(this); group.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, groupNames)); form.addView(group);
         new AlertDialog.Builder(this).setTitle("Save recognition resource").setView(form).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
-            try { TaskStore.saveRecognitionAsset(this, name.getText().toString(), savedKind, savedValue, groupNames[group.getSelectedItemPosition()]); toast("Recognition resource saved"); showAssetLibrary(); }
+            try { TaskStore.saveRecognitionAsset(this, name.getText().toString(), kind, value, groupNames[group.getSelectedItemPosition()]); toast("Recognition resource saved"); showAssetLibrary(); }
             catch (Exception e) { toast("Could not save the resource"); }
         }).show();
     }
@@ -2188,7 +2179,7 @@ public class MainActivity extends Activity {
                 String title = item.optString("task_name", item.optString("message", "Automation run"));
                 addText(row, status.toUpperCase(java.util.Locale.ROOT) + "  ·  " + title, 14, INK, true, 0, 0, 0, 4);
                 addText(row, item.optString("message", ""), 12, MUTED, false, 0, 0, 0, 4);
-                addText(row, android.text.format.DateFormat.format("dd MMM yyyy · HH:mm:ss", item.optLong("time")).toString(), 12, MUTED, false, 0, 0, 0, 0);
+                addText(row, android.text.format.DateFormat.format("dd MMM yyyy · HH:mm:ss", item.optLong("time")), 12, MUTED, false, 0, 0, 0, 0);
                 if (item.has("duration_ms")) addText(row, formatTrackedTime(item.optLong("duration_ms")) + "  ·  " + item.optInt("actions_executed", 0) + " steps", 12, MUTED, false, 0, 2, 0, 0);
                 Button detail = smallButton("View run details", false); row.addView(detail); detail.setOnClickListener(v -> showHistoryDetail(item));
                 String screenshotPath = item.optString("screenshot_path", "");
@@ -2363,7 +2354,7 @@ public class MainActivity extends Activity {
         Button saveDisplay = smallButton("Save gesture display settings", false); displaySettings.addView(saveDisplay);
         saveDisplay.setOnClickListener(v -> { TaskStore.setGestureTrailOpacity(this, trailOpacity.getProgress() + 10); TaskStore.setPointSizeDp(this, pointSize.getProgress() + 1); TaskStore.performAutoBackup(this); sendService(AutomationAccessibilityService.ACTION_REFRESH_OVERLAY, null); toast("Display settings saved"); });
         LinearLayout privacy = card(c); addText(privacy, "Private by default", 17, INK, true, 0, 0, 0, 8);
-        addText(privacy, "Tasks, variables, templates and run history remain on this device. Mila does not request internet, contacts, SMS, call logs, microphone or account permissions.", 13, MUTED, false, 0, 0, 0, 8);
+        addText(privacy, "Tasks, variables, templates and run history remain on this device. Mila does not request broad contacts, SMS, call-log, microphone or account access. The contact widget uses Android's system contact picker and stores only the contact you select. Internet access is used only by explicitly enabled online-recognition or HTTPS automation actions.", 13, MUTED, false, 0, 0, 0, 8);
         addText(privacy, "Screen recognition uses Android MediaProjection after your explicit approval. OCR, image and color matching are processed locally. Capturing stops when you end the session or Android revokes access.", 13, MUTED, false, 0, 0, 0, 0);
         LinearLayout access = card(c); addText(access, "Android permissions", 16, INK, true, 0, 0, 0, 8);
         addText(access, "Accessibility: " + (isAccessibilityEnabled() ? "Enabled" : "Not enabled") + "  ·  Notification listener: " + (isNotificationListenerEnabled() ? "Enabled" : "Not enabled") + "  ·  Screen capture: " + (ScreenCaptureService.isRunning() ? "Active" : "Not active"), 12, MUTED, false, 0, 0, 0, 8);
@@ -2561,7 +2552,7 @@ public class MainActivity extends Activity {
         TextView t = text(value, size, color, bold); t.setPadding(dp(left), dp(top), dp(right), dp(bottom)); parent.addView(t);
     }
     private Button button(String value, boolean primary) {
-        Button b = new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(14); b.setTypeface(Typeface.DEFAULT, Typeface.BOLD); b.setTextColor(primary ? Color.WHITE : PURPLE); b.setBackground(round(primary ? PURPLE : palette.secondary, 13)); b.setMinHeight(dp(46)); return b;
+        Button b = new Button(this); b.setText(value); b.setTextAllCaps(false); b.setTextSize(14); b.setTypeface(Typeface.DEFAULT, Typeface.BOLD); b.setTextColor(primary ? Color.WHITE : PURPLE); b.setBackground(round(primary ? PURPLE : palette.secondary, 13)); b.setMinHeight(dp(46)); return b;
     }
     private Button smallButton(String value, boolean primary) { Button b = button(value, primary); b.setTextSize(12); b.setMinHeight(dp(38)); return b; }
     private Button navButton(String value) { Button b = button(value, false); b.setTextSize(12); return b; }

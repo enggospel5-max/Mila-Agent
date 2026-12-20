@@ -1,10 +1,16 @@
-# Mila Agent for Android — v2.8.0
+# Mila Agent for Android — v2.8.1
 
 Mila Agent is an independent, local-first Android automation implementation informed by an uploaded AutoClicker+ v1.5.0 split-APK. The reference bundle is compiled Flutter/native output; its original Dart project, complete widget tree and private service implementation are not present in the APK resources. Mila recreates documented and observed feature families with its own Java/Android implementation and original vector artwork. It is not a byte-for-byte clone.
 
-## What's in v2.8.0
+## What's in v2.8.1
 
-### AutoClicker+ reference integration in v2.8.0
+### Continued reference integration in v2.8.1
+- Added an `Open contacts` action based on the reference's `LaunchContacts` symbol.
+- Reworked the 2×2 home-screen widget into a contact shortcut. Setup uses Android's system picker, saves only the selected contact details locally, and opens `ACTION_DIAL` on tap; no `READ_CONTACTS` or direct-call permission is requested.
+- Corrected button recognition for package/class/rectangle-only criteria when the reference does not provide a text, description or resource-ID label.
+- Kept unresolved proprietary mini-program, stop/countdown, twin-app, full-recognition and wallpaper behavior explicitly marked rather than assigning guessed semantics.
+
+## AutoClicker+ reference integration in v2.8.0
 - Imported source `loopCount` is now an executable per-action repeat count when it is within Mila's 1–100 safety bound. Repetition is success-driven; the action stops repeating on failure, and disabled or preview-only steps do not leave repeat state behind.
 - Imported `buttonRecognize` steps now use an accessibility matcher for the evidenced package name, class name, source rectangle, optional recognition rectangle and result index, with text > description > resource ID matching priority and exact/partial match mode.
 - Source screen rectangles are scaled using the original action's `deviceInfo` and the current display metrics. The source `clickIndex=1` mapping to the first result is an evidence-based interpretation of the supplied backup sample, not a claim of byte-for-byte algorithm parity.
@@ -37,7 +43,7 @@ Mila Agent is an independent, local-first Android automation implementation info
 - Added regression guards for these history lifecycle boundaries.
 
 ### Automation editor and follow-ups
-- 107 selectable action types covering coordinate gestures, waits, text/button matching, image/color/OCR checks, app/page/time checks, variables, counters, logic, notifications, app and task integration, and accessibility-node operations.
+- 108 selectable action types covering coordinate gestures, waits, text/button matching, image/color/OCR checks, app/page/time checks, variables, counters, logic, notifications, app and task integration, and accessibility-node operations.
 - Action editor organised into collapsible groups for target/timing, coordinates, variables, counters, recognition, accessibility matching, conditions/retries, follow-ups and integrations.
 - Follow-up sequences are visual lists. Add/edit/delete/reorder actions; every nested follow-up action uses the same full action editor as a top-level action, including recognition, counters, condition branches, network/broadcast approvals and its own nested follow-ups.
 - Multi-branch conditional groups execute the action sequence belonging to the first matching rule; a separate else sequence runs when no rule matches.
@@ -116,9 +122,9 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 `REFERENCE_AUDIT.json` records the evidence found in the supplied `.cmmbk` sample and extracted Flutter AOT strings. The sample has 1 task, 46 action records and 8 checked follow-up references; all 8 resolve when shared `taskInfoKey="other"` records are included. The importer now executes supported button-only recognition criteria and per-action repeat counts within safe limits. Unmapped source jumps, mixed or variable-backed recognition modes, stop/countdown semantics and unverified launch options remain disabled with their original data preserved.
 
-The v2.8.0 revision adds evidence-backed AutoClicker+ button-recognition matching and bounded per-action repetition on top of the v2.7.0 image widget. The included `tools/validate_source.py` verifies unique action identifiers, editor/runner handler coverage, XML parsing, permission/trigger configuration, nested follow-up handling, counter actions, CMmBK source preservation, multi-select batch editing, and the serialized runner lifecycle guards added in v2.6.0 and deferred action-trace closure added in v2.6.1. The sequence and dispatch tests are host-side models and source checks, not Android instrumentation tests. v2.6.0 and v2.6.1 add regression checks for existing-action recognition-region editing, shared app-wide defaults, app-wide delay/batch-duration/random-wait settings and task safety-limit enforcement/cancellation. Android SDK/Gradle compilation, emulator execution and physical-device tests have not yet been completed. Treat this archive as source code, not an installable or device-verified APK.
+The v2.8.0–v2.8.1 revisions add evidence-backed AutoClicker+ button-recognition matching, bounded per-action repetition, the contact-backed 2×2 widget and the Open contacts action. The included `tools/validate_source.py` verifies unique action identifiers, editor/runner handler coverage, XML parsing, permission/trigger configuration, nested follow-up handling, counter actions, CMmBK source preservation, multi-select batch editing, and the serialized runner lifecycle guards added in v2.6.0 and deferred action-trace closure added in v2.6.1. The sequence and dispatch tests are host-side models and source checks, not Android instrumentation tests. v2.6.0 and v2.6.1 add regression checks for existing-action recognition-region editing, shared app-wide defaults, app-wide delay/batch-duration/random-wait settings and task safety-limit enforcement/cancellation. The GitHub Actions workflow compiles debug/release APKs and an Android App Bundle. Host-side validation and compile status are recorded in `BUILD_STATUS.md`; emulator execution and physical-device tests are tracked separately.
 
 
-## Home-screen image widget
+## Home-screen contact widget
 
-Mila includes an optional resizable image widget. Add it from the Android launcher, select an image with the system document picker, and tap the widget to replace the image. The selected image is copied into Mila private storage and is not uploaded.
+Mila includes an optional resizable 2×2 contact widget. Add it from the Android launcher, choose a phone contact using Android's system picker, and use the widget to open the system dialer for that number. Mila stores only the selected contact name, phone number and available photo in private storage. It does not request broad contacts access and does not place calls directly.

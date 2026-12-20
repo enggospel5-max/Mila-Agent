@@ -47,6 +47,19 @@ final class ReferenceButtonMatcher {
         return fullMatch ? a.equals(e) : a.contains(e);
     }
 
+    /** Class/rectangle-only criteria are valid; a label is optional when the source supplied none. */
+    static boolean matchesCriterion(String actualText, String actualDescription, String actualId, String actualClass,
+                                    String wantedText, String wantedDescription, String wantedId, String wantedClass,
+                                    boolean fullMatch) {
+        if (wantedClass != null && !wantedClass.trim().isEmpty()
+                && !wantedClass.trim().equals(actualClass == null ? "" : actualClass.trim())) return false;
+        boolean hasLabel = (wantedText != null && !wantedText.trim().isEmpty())
+                || (wantedDescription != null && !wantedDescription.trim().isEmpty())
+                || (wantedId != null && !wantedId.trim().isEmpty());
+        return !hasLabel || matchesByPriority(actualText, actualDescription, actualId,
+                wantedText, wantedDescription, wantedId, fullMatch);
+    }
+
     /** The reference explicitly documents text > description > resource ID priority. */
     static boolean matchesByPriority(String actualText, String actualDescription, String actualId,
                                      String wantedText, String wantedDescription, String wantedId,

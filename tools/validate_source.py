@@ -76,16 +76,21 @@ print(f"PASS: {len(list(ROOT.rglob('*.xml')))} XML resources/manifests parse suc
 # Configurable local image widget parity.
 widget_provider = (ROOT / "app/src/main/java/com/mila/agent/MilaImageWidgetProvider.java").read_text(encoding="utf-8")
 widget_config = (ROOT / "app/src/main/java/com/mila/agent/MilaImageWidgetConfigActivity.java").read_text(encoding="utf-8")
+widget_action_source = (ROOT / "app/src/main/java/com/mila/agent/MilaImageWidgetActionReceiver.java").read_text(encoding="utf-8")
 widget_info = (ROOT / "app/src/main/res/xml/mila_image_widget_info.xml").read_text(encoding="utf-8")
 if not all(token in manifest_source for token in [".MilaImageWidgetProvider", ".MilaImageWidgetConfigActivity", "@xml/mila_image_widget_info"]):
     fail("Mila image widget provider/configuration activity is not registered")
 if not all(token in widget_provider for token in ["AppWidgetProvider", "onDeleted", "updateOne", "setImageViewBitmap"]):
     fail("Mila image widget does not render or clean up widget instances")
-if not all(token in widget_config for token in ["ACTION_OPEN_DOCUMENT", "20 * 1024 * 1024", "image-widgets", "Bitmap.CompressFormat.JPEG"]):
-    fail("Mila image widget is missing bounded, user-selected local image storage")
+if not all(token in widget_config for token in ["ACTION_PICK", "Phone.CONTENT_URI", "5 * 1024 * 1024", "Bitmap.CompressFormat.JPEG"]) or "image-widgets" not in widget_provider:
+    fail("Mila contact widget is missing the system contact picker or bounded local photo storage")
+if "MilaImageWidgetActionReceiver" not in manifest_source or "android:exported=\"false\"" not in manifest_source:
+    fail("Mila contact widget action receiver is not registered as private")
+if "ACTION_DIAL" not in widget_action_source or "Intent.ACTION_DIAL" not in widget_action_source:
+    fail("Mila contact widget must open the system dialer rather than place calls directly")
 if "android:configure=\"com.mila.agent.MilaImageWidgetConfigActivity\"" not in widget_info:
     fail("Mila image widget provider metadata is missing its configuration activity")
-print("PASS: configurable home-screen image widget, bounded image import, and widget cleanup")
+print("PASS: 2x2 contact widget, system contact picker, bounded local contact photo, dialer-only tap and widget cleanup")
 if '"device_variable"' not in service_source or 'preview_only' not in service_source:
     fail("Built-in device variables or preview-only actions are missing")
 if "source.isPassword()" not in service_source or "resumeAfterPrompt" not in service_source:
@@ -179,9 +184,11 @@ if not all(token in importer_source for token in [
     fail("Evidence-backed source repeat and button-recognition mapping is incomplete")
 if not all(token in service_source for token in [
     'step.optInt("repeat_count", 1)', 'advanceSuccessfulRepeat', 'ActionRepeatPolicy.boundedTotal',
-    'findReferenceButtonNode', 'ReferenceButtonMatcher.resultIndex', 'ReferenceButtonMatcher.scaleRect', 'ReferenceButtonMatcher.matchesByPriority'
+    'findReferenceButtonNode', 'ReferenceButtonMatcher.resultIndex', 'ReferenceButtonMatcher.scaleRect', 'ReferenceButtonMatcher.matchesCriterion'
 ]):
     fail("Imported repeat-count or reference button-recognition execution path is missing")
+if "if (classOk && labelOk" in service_source:
+    fail("Reference button matcher still uses the removed classOk variable")
 if "private EditText actionRepeatCount;" not in main_source or "Action repeat count (1–100)" not in main_source:
     fail("Action repeat editor is not attached to the builder preview/save path")
 if not all(token in main_source for token in ["selectedStepIds", "Select all actions", "Apply delay to selected actions", "Apply duration to selected actions", "Delete selected actions"]):
@@ -189,8 +196,8 @@ if not all(token in main_source for token in ["selectedStepIds", "Select all act
 if "java.util.Map;" not in store_source:
     fail("CMmBK persistence map dependency is missing")
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
-if "versionCode 31" not in gradle_source or "versionName '2.8.0'" not in gradle_source:
-    fail("Version metadata was not advanced to 2.8.0")
+if "versionCode 32" not in gradle_source or "versionName '2.8.1'" not in gradle_source:
+    fail("Version metadata was not advanced to 2.8.1")
 audit_tool = ROOT / "tools/audit_cmmbk.py"
 if not audit_tool.exists():
     fail("Evidence-based CMmBK archive audit tool is missing")

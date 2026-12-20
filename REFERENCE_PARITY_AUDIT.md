@@ -1,0 +1,67 @@
+# Mila Agent 2.8.1 — reference parity audit
+
+This audit compares Mila with the uploaded AutoClicker+ 1.5.0 split-APK reference. It separates source-evidenced behavior from features whose private schemas or runtime semantics are not recoverable from the supplied artifact.
+
+## Implemented in Mila source
+
+- Task creation, editing, folders, favorites, priorities, schedules, task launch, import/export, backup and restore.
+- Floating control panel, record/run/pause/resume/stop, mini state, status, action count and elapsed time.
+- Coordinate tap, double tap, multi-touch tap, long press, swipe, multi-finger swipe, scroll, random area tap, repeat click and area-click selection.
+- Accessibility text/button/node recognition, node picker, OCR, image-template and colour recognition, selected recognition regions, screen capture, page/app checks and notification triggers.
+- Variables, batch variable setting, counters as selectable actions, loops, branches, jumps, subtasks, microtasks, retries, follow-ups, action delays and random waits.
+- Current app/time/device values, clipboard, text groups, notifications, HTTPS requests and explicitly reviewed external intents.
+- Per-action run trace and task history, status search/filter, counters and settings backup.
+- Configurable 2×2 home-screen contact widget with selected-contact photo/name/number stored locally; tap opens the Android dialer for user confirmation.
+
+## Partial parity or not yet verified
+
+- Recording is based on Android accessibility events. It captures accessible clicks, long-clicks, scrolls, app switches and prompts for replacement text; it does not capture arbitrary raw touch input outside accessible events. Android's accessibility API does not expose a universal raw touch stream to this service.
+- The reference APK contains a wallpaper service and a wallpaper resource. The available evidence does not establish a user-facing wallpaper feature versus a keep-alive mechanism. Mila does not reproduce a wallpaper-based background-persistence workaround.
+- The reference contains WeChat/mini-program labels and related dialogs, but the supplied sample backup does not contain a populated mini-program payload. No WeChat-specific action is guessed or fabricated.
+- The sample backup contains a `stopInfo` object with `type=count`, `count=1`, and `countDown=300`; the exact meaning and execution order are not established. Mila preserves this data instead of guessing.
+- The sample `buttonRecognize` records include package, class, prioritized text/description/ID matching, rectangle, match flags and click index. Mila now executes supported button-only criteria through its accessibility matcher, including display scaling and result-index selection. The `clickIndex=1` to first-result mapping is inferred from the supplied sample; `isFullRecognize`, variable-backed criteria, non-default search modes and mixed image/color alternatives remain preserved but are not claimed as equivalent.
+- Source `loopCount` is now supported as a per-action repetition count for values 1–100. Repetition is performed after successful completion and ends on failure; exact behavior outside the supplied evidence is not claimed.
+- Mila's local JSON history and current filters are functional but not a byte-for-byte recreation of the original database query/paging model.
+- The reference contact/image widget is now represented by Mila’s contact-backed widget; exact original widget visuals and video-call launch behavior are not claimed as identical.
+- The Flutter UI, theme system, proprietary recognition models and exact private matching algorithms cannot be reconstructed from the compiled AOT APK and decoded resources alone.
+
+## Safety and platform boundaries
+
+- Android permission dialogs remain under the user's control.
+- Secure windows, keyguard restrictions and permission gates are not bypassed.
+- Potentially destructive or external operations require explicit user configuration/approval.
+- No source APK executable, proprietary model binary or private app artwork is copied into Mila.
+
+## Validation
+
+- `tools/validate_source.py` checks the action editor/handler mapping, manifest and XML resources, and selected runner safety invariants.
+- `tools/test_core_runner_semantics.py` checks the host-side runner model.
+- Android APK compilation and emulator/device behavior still require GitHub Actions or an Android SDK runner; host-side tests are not a substitute for device testing.
+
+## v2.8.1 — continued evidence-backed integration
+
+The original split APK contains a built-in `LaunchContacts` symbol and describes a resizable 2×2 home-screen contact/image widget. Mila now provides:
+
+- A selectable `Open contacts` automation action that opens Android's contacts app.
+- A configurable 2×2 contact widget. Setup uses `ACTION_PICK` for the system phone-contact picker; no broad `READ_CONTACTS` permission is added.
+- Only the selected contact's display name, selected phone number and available contact photo are saved in Mila's private storage. The photo is resized and bounded before storage.
+- Tapping the widget opens `ACTION_DIAL`, leaving call confirmation to the user. Mila does not use `ACTION_CALL` or attempt to place a call directly.
+- Widget actions are delivered to a non-exported receiver, and removing the widget clears its stored contact metadata and photo.
+
+The CMmBK sample also contains button-recognition records whose criteria can be evaluated using package, class and screen bounds without a non-empty text/description/resource-ID. Mila now permits that class/rectangle-only form rather than rejecting every such node for lacking a label. Existing package, class, text/description/ID priority, display-scaled rectangles and match-index checks remain in place.
+
+### Still not fully reproduced
+
+- `MiniProgramInfo` and WeChat notification features are visible in the Flutter AOT strings, but the supplied sample has no populated mini-program payload or WeChat-notification request schema. The original APK text mentions an account/user name and a remote notification service, but this does not establish enough parameters or consent semantics for a faithful implementation.
+- The reference's wallpaper service includes a keep-alive description that says it may affect the desktop wallpaper. Mila does not silently replace a user's wallpaper as a background-persistence workaround.
+- Source `StopInfo` contains `type=count`, `count=1`, and `countDown=300`, but its complete timing/counting semantics and event ordering remain unresolved. The record is preserved; Mila's independently defined runtime/action limits are not presented as equivalent.
+- The sample WeChat launch action requests retry and a twin-app option. Mila preserves these options and does not pretend a normal package launch selects a cloned-app profile.
+- `isFullRecognize`, variable-backed button criteria and non-default recognition search modes remain unresolved. The sample's five actual button-recognition records use default search mode and no variable-backed criteria.
+- Raw physical touch capture, full original Flutter interface/theme, proprietary image/colour/OCR models, exact Isar history paging/query behavior, and OEM-specific background survival are not claimed as complete.
+
+## v2.8.1 validation status
+
+- `tools/validate_source.py` — passed, including 108 unique editor action identifiers with matching service handlers and XML/manifest parsing.
+- `tools/test_core_runner_semantics.py` — passed, 13 host-side runner regression tests.
+- `ReferenceButtonMatcherHostTest` — passed, 18 matcher cases and 5 repeat-policy cases.
+- Android build is run separately by the `Mila Agent Android release and split builds` GitHub Actions workflow. Host checks do not replace Android compilation or device testing.
