@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+"""Fast source consistency checks for Mila Agent; no third-party packages needed."""
+from pathlib import Path
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+MAIN = ROOT / "app/src/main/java/com/mila/agent/MainActivity.java"
+SERVICE = ROOT / "app/src/main/java/com/mila/agent/AutomationAccessibilityService.java"
+MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
+TASK_SCHEDULER = ROOT / "app/src/main/java/com/mila/agent/TaskScheduler.java"
+
+
+def fail(message: str) -> None:
+    print(f"FAIL: {message}")
+    sys.exit(1)
+
+
+def read_array(source: str, name: str) -> list[str]:
+    match = re.search(
+        rf"private static final String\[\] {name} = \{{(.*?)\n    \}};",
+        source,
+        re.S,
+    )
+    if not match:
+        fail(f"Could not locate {name}")
+    return re.findall(r'"((?:[^"\\]|\\.)*)"', match.group(1))
+
+
+main_source = MAIN.read_text(encoding="utf-8")
+service_source = SERVICE.read_text(encoding="utf-8")
+manifest_source = MANIFEST.read_text(encoding="utf-8")
+scheduler_source = TASK_SCHEDULER.read_text(encoding="utf-8")
+
+labels = read_array(main_source, "ACTION_LABELS")
+types = read_array(main_source, "ACTION_TYPES")
+if len(labels) != len(types):
+    fail(f"Action label/type count mismatch: {len(labels)} labels vs {len(types)} types")
+if len(set(labels)) != len(labels):
+    fail("Duplicate action labels found")
+if len(set(types)) != len(types):
+    fail("Duplicate action type identifiers found")
+
+handlers = set(re.findall(r'case\s+"([a-zA-Z0-9_]+)"', service_source))
+missing = [action_type for action_type in types if action_type not in handlers]
+if missing:
+    fail("Missing execution handlers: " + ", ".join(missing))
+
+for xml_path in ROOT.rglob("*.xml"):
+    try:
+        ET.parse(xml_path)
+    except ET.ParseError as exc:
+        fail(f"Invalid XML in {xml_path.relative_to(ROOT)}: {exc}")
+
+required_actions = [
+    "android.intent.action.TIME_SET",
+    "android.intent.action.TIMEZONE_CHANGED",
+    "android.intent.action.DATE_CHANGED",
+    "android.intent.action.TIMEZONE_OFFSET_CHANGED",
+    "android.intent.action.USER_PRESENT",
+]
+for action in required_actions:
+    if action not in manifest_source:
+        fail(f"Manifest is missing system broadcast action {action}")
+
+if '"allow_broadcast"' not in service_source or '"allow_network"' not in service_source:
+    fail("Expected external-action consent gates are missing from the automation runner")
+if "runPendingAfterUnlock" not in scheduler_source or "isAccessibilityServiceEnabled" not in scheduler_source:
+    fail("Queued-after-unlock scheduling safeguards are missing")
+
+print(f"PASS: {len(labels)} unique action labels and {len(types)} unique action types")
+print(f"PASS: all {len(types)} action types have service handlers")
+print(f"PASS: {len(list(ROOT.rglob('*.xml')))} XML resources/manifests parse successfully")
+
+# Configurable local image widget parity.
+widget_provider = (ROOT / "app/src/main/java/com/mila/agent/MilaImageWidgetProvider.java").read_text(encoding="utf-8")
+widget_config = (ROOT / "app/src/main/java/com/mila/agent/MilaImageWidgetConfigActivity.java").read_text(encoding="utf-8")
+widget_info = (ROOT / "app/src/main/res/xml/mila_image_widget_info.xml").read_text(encoding="utf-8")
+if not all(token in manifest_source for token in [".MilaImageWidgetProvider", ".MilaImageWidgetConfigActivity", "@xml/mila_image_widget_info"]):
+    fail("Mila image widget provider/configuration activity is not registered")
+if not all(token in widget_provider for token in ["AppWidgetProvider", "onDeleted", "updateOne", "setImageViewBitmap"]):
+    fail("Mila image widget does not render or clean up widget instances")
+if not all(token in widget_config for token in ["ACTION_OPEN_DOCUMENT", "20 * 1024 * 1024", "image-widgets", "Bitmap.CompressFormat.JPEG"]):
+    fail("Mila image widget is missing bounded, user-selected local image storage")
+if "android:configure=\"com.mila.agent.MilaImageWidgetConfigActivity\"" not in widget_info:
+    fail("Mila image widget provider metadata is missing its configuration activity")
+print("PASS: configurable home-screen image widget, bounded image import, and widget cleanup")
+if '"device_variable"' not in service_source or 'preview_only' not in service_source:
+    fail("Built-in device variables or preview-only actions are missing")
+if "source.isPassword()" not in service_source or "resumeAfterPrompt" not in service_source:
+    fail("Recorder privacy or return-to-app prompt handling is missing")
+node_actions = ["focus_node", "clear_focus_node", "select_node", "copy_node_text", "scroll_node_forward", "scroll_node_backward", "expand_node", "collapse_node", "show_node", "set_node_progress", "long_click_node", "set_node_text", "set_node_checked", "if_node_checked", "if_node_enabled", "if_node_selected"]
+for action in node_actions:
+    if action not in types or f'case "{action}"' not in service_source:
+        fail(f"UI-node action is missing from editor or runner: {action}")
+for permission in ["android.permission.ACCESS_NETWORK_STATE", "android.permission.ACCESS_WIFI_STATE", "android.permission.VIBRATE"]:
+    if permission not in manifest_source:
+        fail(f"Manifest is missing built-in device-state permission {permission}")
+if "showGestureTrail" not in service_source or "gestureTrailsEnabled" not in service_source:
+    fail("Optional gesture-trail visualization is missing")
+if '"enabled", true' not in service_source or "toggleStepEnabled" not in main_source:
+    fail("Per-action enable/disable controls are missing")
+if "battery_temperature" not in service_source or "network_transport" not in service_source or "airplane_mode" not in service_source:
+    fail("Extended built-in device state variables are missing")
+print("PASS: clock/time-zone refresh, manual-unlock queue, and external-action gates are present")
+print("PASS: built-in variables, preview-only steps, safe recording and prompt return are present")
+print(f"PASS: {len(node_actions)} accessibility node actions, connectivity variables, gesture trails, and per-action enable/disable are present")
+
+store_source = (ROOT / "app/src/main/java/com/mila/agent/TaskStore.java").read_text(encoding="utf-8")
+
+counter_actions = ["execution_counter", "task_counter", "time_counter"]
+for action in counter_actions:
+    if action not in types or f'case "{action}"' not in service_source:
+        fail(f"Counter automation action is missing from the editor or runner: {action}")
+if not all(token in main_source for token in ["counterOperationSelect", "counterScopeSelect", "counterUnitSelect", "counter_key", "counter_operation"]):
+    fail("Counter action editor configuration is incomplete")
+if not all(token in store_source for token in ["performCounterAction", "recordTaskCounterRun", "COUNTER_STATE", "counter_state", "counterStateForBackup"]):
+    fail("Persistent, task-scoped counter engine or backup support is missing")
+if "TaskStore.recordTaskCounterRun(this, runningId)" not in service_source:
+    fail("Task Counter is not incremented at task start")
+if "counter_amount_expression" not in main_source or "counter_amount_expression" not in service_source:
+    fail("Counter amount expressions are not saved and expanded during execution")
+if "refreshDashboardCounters" in main_source or "addCounterCard" in main_source:
+    fail("Counters must be automation action tools, not dashboard cards")
+print("PASS: execution, task and time counters are selectable automation actions with count/read/set/reset/start/pause/resume/stop operations")
+
+if not all(token in store_source for token in ["ASSET_GROUPS", "saveAssetGroup", "renameAssetGroup", "deleteAssetGroup", "moveRecognitionAsset", "mergeSharedRecognitionAssets"]):
+    fail("Recognition asset group management or shared-resource deduplication is missing")
+if "buildTaskSharePackage" not in main_source or "asset_groups" not in store_source:
+    fail("Task sharing does not preserve recognition resource groups")
+print("PASS: grouped, deduplicated shared recognition resources are present")
+
+# v2.0 deep-editor, nested-branch, and reference-overlay regression checks.
+if 'editStepJson(0, temporary, save, editorTitle)' not in main_source:
+    fail("Nested follow-up actions do not reuse the full action editor")
+for source, label in [(store_source, "task storage"), (main_source, "import review")]:
+    if 'optJSONArray("branches")' not in source or 'optJSONArray("else_actions")' not in source:
+        fail(f"Conditional branch traversal is incomplete in {label}")
+if "sanitizeImportedSteps(branch.optJSONArray(\"actions\")" not in store_source:
+    fail("External side-effect safety is not recursively applied inside conditional branches")
+if "referencesTask(branch.optJSONArray(\"actions\")" not in store_source:
+    fail("Subtask dependency checks do not scan conditional-branch action sequences")
+if "evaluateConditionalBranch" not in service_source or 'case "conditional_branch_group"' not in service_source:
+    fail("First-match conditional branch execution is missing")
+if not all(token in service_source for token in ["updateOverlayStatus", "floating_panel_timer", "floating_panel_count", "recordingStartedElapsedAtMs"]):
+    fail("Floating panel live timer/action counter status is incomplete")
+if not all(token in (ROOT / "app/src/main/res/layout/floating_control_panel.xml").read_text(encoding="utf-8") for token in ["floating_panel_state", "floating_panel_timer", "floating_panel_count"]):
+    fail("Floating panel status row is missing one of its live indicators")
+if "floating_panel_timer" not in service_source or "floating_panel_count" not in service_source:
+    fail("Floating panel status IDs are not wired to the service")
+if not all((ROOT / "app/src/main/res/drawable" / name).exists() for name in ["ic_mila_play.xml", "ic_mila_pause.xml", "ic_mila_stop.xml", "ic_mila_record.xml", "ic_mila_home.xml", "ic_mila_minimize.xml", "ic_mila_close.xml"]):
+    fail("Floating panel action-vector set is incomplete")
+print("PASS: recursive follow-up editor, nested branch import safety/dependency checks, and live overlay status indicators")
+
+if not all(token in service_source for token in ["ACTION_PICK_NODE", "ACTION_NODE_PICKED", "capturePickedNode", "nearestEditableParent", "nearestClickableParent"]):
+    fail("Accessibility event-based button/input picker is missing from the service")
+if not all(token in main_source for token in ["beginAccessibilityPick", "Pick button/control from screen", "Pick input field from screen", "nodePickReceiver"]):
+    fail("Button/input screen picker is not wired into the action editor")
+if main_source.count("private boolean isAccessibilityEnabled()") != 1:
+    fail("Duplicate accessibility-enabled helper declaration found")
+if "nodePickTimeout" not in service_source or "60_000L" not in service_source or "clearNodePickMode" not in service_source:
+    fail("Screen picker expiry and cleanup are missing")
+print("PASS: event-based screen button/input pickers, 60-second timeout, and cleanup")
+
+# v2.3 reference preservation and evidence-led editor regressions.
+IMPORTER = ROOT / "app/src/main/java/com/mila/agent/CmmbkImporter.java"
+importer_source = IMPORTER.read_text(encoding="utf-8")
+if not all(token in importer_source for token in ["archive_base64", "archive_sha256", "archiveManifestForBundle", "countActionTree", "reference_unsupported"]):
+    fail("CMmBK import must preserve original archive bytes, source hashes, shared records, and nested conversion counts")
+if "reference_source_record_paths" not in store_source or "persistCmmbkOriginalArchive" not in store_source:
+    fail("Original CMmBK archive and per-bundle source records are not persisted to private storage")
+if 'step.put("allow_intent_uri", false)' not in store_source:
+    fail("Imported Android Intent URI actions are not held for explicit review")
+if not all(token in importer_source for token in [
+    "sourceLoopCount > 100", 'step.put("repeat_count", sourceLoopCount)',
+    'reference_or_button_criteria', 'reference_device_info', 'clickIndex', 'searchType', 'ReferenceButtonMatcher.parseRect'
+]):
+    fail("Evidence-backed source repeat and button-recognition mapping is incomplete")
+if not all(token in service_source for token in [
+    'step.optInt("repeat_count", 1)', 'advanceSuccessfulRepeat', 'ActionRepeatPolicy.boundedTotal',
+    'findReferenceButtonNode', 'ReferenceButtonMatcher.resultIndex', 'ReferenceButtonMatcher.scaleRect', 'ReferenceButtonMatcher.matchesByPriority'
+]):
+    fail("Imported repeat-count or reference button-recognition execution path is missing")
+if "private EditText actionRepeatCount;" not in main_source or "Action repeat count (1–100)" not in main_source:
+    fail("Action repeat editor is not attached to the builder preview/save path")
+if not all(token in main_source for token in ["selectedStepIds", "Select all actions", "Apply delay to selected actions", "Apply duration to selected actions", "Delete selected actions"]):
+    fail("Evidence-backed multi-action batch editing is incomplete")
+if "java.util.Map;" not in store_source:
+    fail("CMmBK persistence map dependency is missing")
+gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
+if "versionCode 31" not in gradle_source or "versionName '2.8.0'" not in gradle_source:
+    fail("Version metadata was not advanced to 2.8.0")
+audit_tool = ROOT / "tools/audit_cmmbk.py"
+if not audit_tool.exists():
+    fail("Evidence-based CMmBK archive audit tool is missing")
+print("PASS: exact source archive retention, per-bundle records, safe unsupported mapping, and selected-action batch editing")
+
+
+# v2.4 core execution regression checks: lifecycle queue isolation, per-step retry,
+# Android callback truthfulness, and accessibility node ownership.
+if "private final Handler executionHandler" not in service_source:
+    fail("Automation callbacks are not isolated from service/UI callbacks")
+if "executionHandler.removeCallbacksAndMessages(null)" not in service_source:
+    fail("Stop does not clear the automation execution queue")
+stop_method = service_source[service_source.index("private void stopTask("):service_source.index("private void showGestureTrail(")]
+if "handler.removeCallbacksAndMessages(null)" in stop_method:
+    fail("Stopping an automation still cancels unrelated UI/picker callbacks")
+if not all(token in service_source for token in ["runtimeStepId(JSONObject step)", "retryAttemptsByStep.getOrDefault(retryKey, 0)", "clearRetryState(step)"]):
+    fail("Retry state is not keyed and cleared per action")
+matching_method = service_source[service_source.index("private AccessibilityNodeInfo findMatchingNode("):service_source.index("private boolean longClickMatchingNode(")]
+if not all(token in matching_method for token in ["AccessibilityNodeInfo.obtain(node)", "for (AccessibilityNodeInfo node : nodes) recycleNode(node)"]):
+    fail("Accessibility matching does not return an owned copy and release traversed nodes")
+editable_method = service_source[service_source.index("private AccessibilityNodeInfo findEditableNode("):service_source.index("private String collectPageText(")]
+if not all(token in editable_method for token in ["AccessibilityNodeInfo.obtain(node)", "for (AccessibilityNodeInfo node : queue) recycleNode(node)"]):
+    fail("Editable-field lookup leaks accessibility node references")
+if "for (AccessibilityNodeInfo node : queue) recycleNode(node)" not in service_source[service_source.index("private String collectPageText("):service_source.index("private void setStepVariable(")]:
+    fail("Page text collection does not recycle its accessibility tree")
+for failure_text in ["Android cancelled the tap gesture", "Android rejected the tap gesture", "Android cancelled the multi-touch tap", "Android rejected the multi-touch tap", "Android cancelled the multi-finger swipe", "Android rejected the multi-finger swipe", "Android cancelled the touch gesture", "Android rejected the touch gesture"]:
+    if failure_text not in service_source:
+        fail("Gesture dispatch result is not treated as failure: " + failure_text)
+if not all(token in service_source for token in ["Recognition worker is unavailable", "Remote recognition worker is unavailable", "HTTPS request worker is unavailable"]):
+    fail("Asynchronous runner worker rejection is not converted into an action failure")
+if not all(token in service_source for token in ["Multi-tap has no valid touch points", "Multi-finger swipe has no valid finger paths", "clampScreenCoordinate(finger.optInt"]):
+    fail("Multi-touch actions do not validate and clamp their touch paths")
+print("PASS: isolated execution queue, per-action retries, accessibility node cleanup, and truthful gesture/worker failures")
+
+# v2.4.1 runner lifecycle regression guards: single advance queue, in-flight action
+# protection, resumable timed continuations, and serialized repeat-gesture intervals.
+if not all(token in service_source for token in [
+    "private Runnable scheduledRunnerAdvance",
+    "private Runnable pausedActionContinuation",
+    "private boolean asyncOperationPending",
+    "private void postRunnerAdvance(long delayMs)",
+    "private void postPollAdvance(long delayMs)",
+    "private void postTimedCompletion(long delayMs, Runnable completion)",
+    "if (stopped || paused || asyncOperationPending || runningSteps == null) return;",
+    "if (paused) {\n                pausedActionContinuation = completion;",
+    "postTimedCompletion(interval, () -> dispatchTapAt",
+]):
+    fail("Pause/resume and asynchronous runner ownership protections are incomplete")
+resume_method = service_source[service_source.index("private void resumeTask()"):service_source.index("private void postRunnerAdvance(")]
+if "if (asyncOperationPending)" not in resume_method or "pausedActionContinuation" not in resume_method:
+    fail("Resume can race an in-flight Android action or lose a paused timed continuation")
+if "scheduledRunnerAdvance = null;" not in service_source[service_source.index("private void stopTask("):service_source.index("private void showGestureTrail(")]:
+    fail("Stop does not clear its scheduled runner transition")
+if "if (sourceStep != null) completeStep(sourceStep, afterDelay);\n                    else { asyncOperationPending = false; postRunnerAdvance(afterDelay); }" not in service_source:
+    fail("Recorded gesture replay does not release in-flight runner ownership")
+print("PASS: serialized runner advances, pause-safe continuations, in-flight operation guards, and repeat-tap pause boundaries")
+
+# v2.5 task-safety limits, area recognition calibration, and settings round-trip.
+if not all(token in service_source for token in [
+    'max_runtime_seconds', 'max_action_executions', 'handler.postDelayed(maxRuntimeStopRunnable, maxRuntimeMs)',
+    'actionExecutions >= maxActionExecutions', 'handler.removeCallbacks(maxRuntimeStopRunnable)',
+    'private int[] recognitionRegion(JSONObject step, Bitmap frame)', 'getRealMetrics(metrics)',
+    'ocrRegion[0], ocrRegion[1], ocrRegion[2], ocrRegion[3]',
+]):
+    fail("Task stop limits or capture/display recognition-region mapping are incomplete")
+if not all(token in main_source for token in [
+    'Stop task after this runtime', 'Stop task after this many action attempts',
+    'Select recognition area on screen', 'Select tap area on screen',
+]):
+    fail("Task limit or coordinate-area configuration is missing from the editor")
+if not all(token in store_source for token in [
+    'default_task_max_runtime_seconds', 'default_task_max_action_executions',
+    'appearance_settings', 'MilaTheme.exportSettings(c)', 'MilaTheme.importSettings(c, appearanceSettings)',
+    '.put("schema", 10)',
+]):
+    fail("Application and appearance settings do not round-trip through the Mila backup")
+print("PASS: task runtime/action limits, display-scaled OCR/image/color regions, and appearance/settings backup round-trip")
+
+# v2.5.1 editor parity: edit existing recognition-region bounds and select them live.
+if not all(token in main_source for token in [
+    'Recognition area left', 'Recognition area top', 'Recognition area right', 'Recognition area bottom',
+    'Select recognition area on screen', 'beginScreenAreaPick("Select visual recognition area"',
+    'changed.put("recognition_region"', 'TaskStore.defaultRepeatClickCount(this)', 'TaskStore.defaultActionDelayMs(this)', 'TaskStore.defaultSwipeDurationMs(this)', 'TaskStore.failureScreenshotDefault(this)'
+]):
+    fail("Existing-action editor cannot review/update selected recognition regions or use the configured repeat default")
+print("PASS: existing-action recognition-region picker/editing and shared repeat-click default")
+
+# v2.6 app-wide core settings: action-delay gate, batch duration gate and random-wait range.
+if not all(token in store_source for token in [
+    'CONFIG_ACTION_DELAY_ENABLED', 'CONFIG_BATCH_DURATION_EDIT_ENABLED',
+    'CONFIG_RANDOM_WAIT_MIN_MS', 'CONFIG_RANDOM_WAIT_MAX_MS',
+    'setDefaultRandomWaitRange', 'action_delay_enabled', 'batch_duration_edit_enabled',
+    'default_random_wait_min_ms', 'default_random_wait_max_ms'
+]):
+    fail("App-wide delay, batch-duration or random-wait settings are not stored and backed up")
+if not all(token in main_source for token in [
+    'Default random-wait minimum', 'Default random-wait maximum',
+    'Apply post-action delays', 'Enable batch duration editing for selected actions',
+    'TaskStore.defaultRandomWaitMinMs(this)', 'TaskStore.defaultRandomWaitMaxMs(this)'
+]):
+    fail("App-wide delay, batch-duration or random-wait settings are not exposed in Settings/editor")
+if 'TaskStore.actionDelayEnabled(this) ? clamp(step.optInt("delay_ms"' not in service_source:
+    fail("The action-delay Settings switch is not connected to the execution runner")
+print("PASS: app-wide action delay, batch-duration and random-wait configuration and backup")
+
+# v2.6 app-wide settings are stored, backed up, exposed in Settings and applied.
+if not all(token in store_source for token in [
+    'CONFIG_ACTION_DELAY_ENABLED', 'CONFIG_BATCH_DURATION_EDIT_ENABLED',
+    'CONFIG_RANDOM_WAIT_MIN_MS', 'CONFIG_RANDOM_WAIT_MAX_MS',
+    'setDefaultRandomWaitRange', 'action_delay_enabled', 'batch_duration_edit_enabled',
+    'default_random_wait_min_ms', 'default_random_wait_max_ms'
+]):
+    fail("App-wide delay, batch-duration or random-wait settings are not stored and backed up")
+if not all(token in main_source for token in [
+    'Default random-wait minimum', 'Default random-wait maximum',
+    'Apply post-action delays', 'Enable batch duration editing for selected actions',
+    'TaskStore.defaultRandomWaitMinMs(this)', 'TaskStore.defaultRandomWaitMaxMs(this)'
+]):
+    fail("App-wide delay, batch-duration or random-wait settings are not exposed in Settings/editor")
+if 'TaskStore.actionDelayEnabled(this) ? clamp(step.optInt("delay_ms"' not in service_source:
+    fail("The action-delay Settings switch is not connected to the execution runner")
+print("PASS: app-wide action delay, batch-duration and random-wait configuration and backup")
+
+# Per-action history now records actual outcomes and exposes an outcome filter.
+if not all(token in service_source for token in [
+    'private void startActionTrace(JSONObject step, int stepIndex, String type)',
+    'private void finishActionTrace(JSONObject step, String result, String message)',
+    'finishActionTrace(step, "success", "")', 'finishActionTrace(step, success ? "success" : "failed"',
+    '"started_elapsed_ms"', '"duration_ms"'
+]):
+    fail("Per-action history is missing result/duration trace completion")
+if not all(token in main_source for token in [
+    'String[] outcomeLabels', 'String[] outcomeValues', 'historyMatches(item, q, selectedOutcome)',
+    'detail.optString("result", "recorded")', 'detail.optLong("duration_ms", 0L)'
+]):
+    fail("History cannot filter and display per-action execution outcomes")
+print("PASS: per-action result/duration history and status filtering")
+
+# Deferred action traces must close when asynchronous/compound actions finish.
+search_case = service_source[service_source.index('case "search_web":'):service_source.index('case "read_page_text":')]
+subtask_end_case = service_source[service_source.index('case "subtask_end":'):service_source.index('case "stop_subtask":')]
+subtask_attach = service_source[service_source.index('private void attachSubtaskSuccessActions('):service_source.index('private boolean insertSubtask(')]
+microtask_case = service_source[service_source.index('case "microtask":'):service_source.index('case "wake_screen":')]
+conditional_method = service_source[service_source.index('private void executeConditionalBranchGroup('):service_source.index('private boolean evaluateConditionalBranch(')]
+cleanup_case = service_source[service_source.index('case "__mila_cleanup_injected":'):service_source.index('case "__mila_failure_resume":')]
+if 'postTimedCompletion(Math.max(350L, delay), () -> completeStep(step, 0))' not in search_case:
+    fail("Web-search action history trace is not closed on completion")
+if 'finishDeferredParentTrace(step, "success", "Subtask completed")' not in subtask_end_case or '__mila_parent_trace_id' not in subtask_attach:
+    fail("Subtask parent action history trace is not completed at its end marker")
+if 'attachDeferredParentTraceToInsertedSegment(inline.length(), step)' not in microtask_case:
+    fail("Microtask parent action trace is not connected to its cleanup marker")
+if 'attachDeferredParentTraceToInsertedSegment(selectedActions.length(), step)' not in conditional_method:
+    fail("Conditional branch group parent trace is not connected to its cleanup marker")
+if 'private void attachDeferredParentTraceToInsertedSegment(' not in service_source:
+    fail("Compound action parent trace attachment helper is missing")
+if 'finishDeferredParentTrace(step, "success", "Nested action group completed")' not in cleanup_case:
+    fail("Microtask cleanup does not close its parent action trace")
+stop_source = service_source[service_source.index('private void stopTask('):service_source.index('private void showGestureTrail(')]
+if 'finishDeferredParentTrace(marker, traceStopResult' not in stop_source:
+    fail("Stopping a task inside nested work leaves its parent action trace open")
+if 'finishDeferredParentTrace(removed, "interrupted"' not in service_source or 'finishDeferredParentTrace(marker, "interrupted"' not in service_source:
+    fail("Jump/temporary-sequence cleanup can remove a deferred action end marker without closing its parent trace")
+print("PASS: deferred web-search, subtask, microtask and conditional-branch traces close on completion, stop and skipped-sequence cleanup")

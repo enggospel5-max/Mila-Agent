@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/floating_panel_bubble"
+    android:layout_width="40dp"
+    android:layout_height="40dp"
+    android:gravity="center"
+    android:text="M"
+    android:textColor="#FFFFFFFF"
+    android:textSize="15sp"
+    android:textStyle="bold"
+    android:background="@drawable/mila_floating_bubble_background"
+    android:elevation="10dp" />

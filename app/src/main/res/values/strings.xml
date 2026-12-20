@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Mila Agent</string>
+    <string name="accessibility_description">Mila uses Accessibility only to carry out automation steps that you create and start.</string>
+</resources>

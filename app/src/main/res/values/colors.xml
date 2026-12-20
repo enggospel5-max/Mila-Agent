@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mila_background">#F7F7FC</color>
+    <color name="mila_ink">#1F2033</color>
+    <color name="mila_muted">#6F7189</color>
+    <color name="mila_accent">#6860D2</color>
+    <color name="mila_surface">#FFFFFF</color>
+    <color name="mila_field">#F0EFF8</color>
+    <color name="mila_panel">#202039</color>
+</resources>

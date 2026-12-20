@@ -1,0 +1,21 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mila_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#20212A"
+    android:padding="4dp">
+    <ImageView
+        android:id="@+id/mila_widget_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Selected Mila widget image"
+        android:scaleType="centerCrop" />
+    <TextView
+        android:id="@+id/mila_widget_empty"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:text="tap to choose image"
+        android:textColor="#FFFFFF"
+        android:textSize="13sp" />
+</FrameLayout>

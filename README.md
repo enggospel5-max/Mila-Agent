@@ -1,2 +1,124 @@
-# Mila-Agent
-Auto Clicker With all tools for android.
+# Mila Agent for Android — v2.8.0
+
+Mila Agent is an independent, local-first Android automation implementation informed by an uploaded AutoClicker+ v1.5.0 split-APK. The reference bundle is compiled Flutter/native output; its original Dart project, complete widget tree and private service implementation are not present in the APK resources. Mila recreates documented and observed feature families with its own Java/Android implementation and original vector artwork. It is not a byte-for-byte clone.
+
+## What's in v2.8.0
+
+### AutoClicker+ reference integration in v2.8.0
+- Imported source `loopCount` is now an executable per-action repeat count when it is within Mila's 1–100 safety bound. Repetition is success-driven; the action stops repeating on failure, and disabled or preview-only steps do not leave repeat state behind.
+- Imported `buttonRecognize` steps now use an accessibility matcher for the evidenced package name, class name, source rectangle, optional recognition rectangle and result index, with text > description > resource ID matching priority and exact/partial match mode.
+- Source screen rectangles are scaled using the original action's `deviceInfo` and the current display metrics. The source `clickIndex=1` mapping to the first result is an evidence-based interpretation of the supplied backup sample, not a claim of byte-for-byte algorithm parity.
+- The action builder and existing-action editor expose a bounded action repeat count (1–100); the action preview shows the selected count.
+- Unsupported/mixed recognition modalities, non-default search modes and variable-backed source criteria remain preserved but disabled for review. Original backup bytes remain stored.
+
+### Core task safety and screen recognition
+- Optional task-level runtime cap (seconds) and action-attempt cap, each with a no-limit value of 0. App-wide defaults can be set in Settings and overridden per automation. The runtime deadline is cancelled when the task ends; exceeding either cap stops the run and records the reason.
+- Screen-area selection is calibrated from the physical display coordinate space to the active MediaProjection frame dimensions. OCR, image matching and color matching all use the same selected recognition rectangle; OCR match coordinates are translated back to full-screen coordinates. Existing actions can re-open the area picker, inspect all four bounds, and save or clear the selected region.
+- Backup/restore now includes appearance preferences (palette/custom colors, floating panel size and orientation), display options and task-safety defaults.
+- Added Settings controls for enabling/disabling post-action delays, enabling/disabling selected-action batch duration editing, and configuring the default random-wait minimum/maximum. These settings are persisted and included in JSON backup/restore.
+- Run history now records action-level outcomes and elapsed durations and can filter runs by status.
+
+
+### Core execution repairs in v2.6.0
+- A single scheduled runner transition is coalesced, preventing Pause/Resume from leaving duplicate advancement callbacks queued.
+- Resume refuses to skip past an in-flight Android gesture, recognition worker, HTTPS request or timed action.
+- Timed waits and repeated-tap intervals preserve their continuation when Pause is pressed at a safe boundary; Resume continues that same action rather than jumping to the next one.
+- Wait-text, wait-app, wait-notification, wait-unlock and repeated-recognition polls hold runner ownership until the next poll, so Resume cannot overlap the active wait.
+- Stop clears the per-run transition and continuation state without cancelling unrelated overlay, picker or service UI callbacks.
+- Failed input/choice prompt launches clear their pending prompt state rather than leaving the runner permanently blocked.
+
+### Core history and subtask trace repairs in v2.6.1
+- Web-search actions now close their action trace after the browser launch completes instead of leaving a permanent `running` record.
+- Subtask, microtask and conditional-branch-group parent actions are linked to their inserted end/cleanup markers and close when their nested sequence finishes.
+- `run_subtask` keeps a deferred parent trace and closes it when the inserted subtask end marker is reached.
+- Explicit subtask stop, whole-task stop, control-flow jumps, and temporary-sequence cleanup close the affected parent trace as success, stopped, failed, or interrupted as appropriate.
+- Trace completion is idempotent: a late callback or duplicate stop cannot overwrite an already-final result.
+- Whole-task stop, explicit subtask stop, jumps and temporary-sequence cleanup also close skipped or interrupted parent traces. Late callbacks cannot overwrite a terminal result.
+- Added regression guards for these history lifecycle boundaries.
+
+### Automation editor and follow-ups
+- 107 selectable action types covering coordinate gestures, waits, text/button matching, image/color/OCR checks, app/page/time checks, variables, counters, logic, notifications, app and task integration, and accessibility-node operations.
+- Action editor organised into collapsible groups for target/timing, coordinates, variables, counters, recognition, accessibility matching, conditions/retries, follow-ups and integrations.
+- Follow-up sequences are visual lists. Add/edit/delete/reorder actions; every nested follow-up action uses the same full action editor as a top-level action, including recognition, counters, condition branches, network/broadcast approvals and its own nested follow-ups.
+- Multi-branch conditional groups execute the action sequence belonging to the first matching rule; a separate else sequence runs when no rule matches.
+- Action-level success/failure sequences, before-retry sequences, retry counts and delays, and task-level success/failure sequences.
+- Multi-select sequence editing for batch delay, duration, failure policy, enable/disable and deletion.
+- Editing an existing visual-recognition action exposes its saved rectangle and a live screen-area picker; older actions without a stored rectangle continue to use the full screen.
+- Legacy actions missing an explicit repeat-click count inherit the configured application default in the action editor. Existing-action and batch-edit controls also use the same configured delay, duration and failure-screenshot defaults as new actions.
+- Nested loops, loop break/continue, loop jumps, action-group jumps, subtasks, subtask stop/interrupt and execution bounds.
+
+### Gestures and UI automation
+- Coordinate tap, double tap, multi-point tap, long press, swipe, multi-finger paths, random-area tap, repeated clicks, scroll, delay, random delay and recognition-relative offsets.
+- Accessibility matching by visible text, resource ID, content description and match index. The editor can pick the next clicked button/control or focused editable field from another app and populate its accessible label, resource ID and screen center; the picker automatically expires after 60 seconds. Supported node actions include focus, clear focus, select, copy text, long-click, set text, set checked state, scroll, expand/collapse, show on screen, slider progress and checked/enabled/selected conditions.
+- Indexed input-field read/write, focused text entry, clipboard operations, reusable text groups and input/choice prompts.
+- Accessibility event recorder captures observable clicks, long presses, scrolls and safe text prompts. It deliberately does not store password contents. Multi-finger physical gestures are configured manually where Android does not expose raw events.
+
+### Recognition
+- Local OCR through ML Kit scripts for Latin, Chinese, Devanagari, Japanese and Korean.
+- User-approved MediaProjection for OCR, screenshot capture, image-template matching and color sampling.
+- Image threshold, precision, matching region and repeat modes; accessibility text/button checks and wait-for-match operations.
+- Reusable recognition resources organised into named groups. Sharing includes the task's referenced resources; import deduplicates them by type/value.
+- Optional user-configured HTTPS recognition/request actions require explicit per-action network consent. Imported tasks have network actions disabled until reviewed.
+
+### Variables and counters
+- String, number and boolean variables; persistent and temporary scopes; default values, options, daily resets and batch JSON assignment.
+- Arithmetic and text operations, random values and built-in device, battery, screen, network, app, clipboard and date/time values.
+- **Execution Counter**, **Task Counter** and **Time Counter** are action tools in the automation editor, not dashboard tiles. Each has named keys, task/global scope, read/count, increment/decrement, add/subtract, set/reset, start/pause/resume/stop and output-variable settings.
+
+### Tasks, scheduling and external actions
+- Task folders, favorites, icons, priorities, sort modes, folder execution, duplication, daily-required status, shortcuts and task sharing.
+- One-time, daily, weekly and interval schedules; foreground-app and notification triggers; per-trigger enable/disable and schedule refresh after date/time/time-zone changes or reboot.
+- CMmBK import supports multiple task bundles and shared `taskInfoKey="other"` action records. Exact original archive bytes and per-bundle JSON/opaque records are retained in app-private storage; imported tasks remain disabled for review. Evidence-backed source button-recognition criteria and per-action repeats are now executable within bounded limits.
+- Import review disables triggers, HTTP actions, broadcasts and Android Intent URI actions until the user re-enables trusted actions. Semantics that are not losslessly mapped (for example source jump targets, mixed/variable-backed recognition constraints and unknown stop/countdown rules) remain non-executable with original data preserved.
+- JSON backup/restore, private local snapshots, task history with per-action outcome/duration/message traces, status filtering, completion/failure notifications and failure screenshots.
+- HTTPS requests (GET/POST/PUT/DELETE) are opt-in, use a configured HTTPS endpoint and have bounded request/response sizes. Broadcasts and external task launching are also opt-in.
+
+### Floating controls and appearance
+- Compact movable bubble and expanded control panel with run-last-manual-task, pause/resume, stop, record/save, open Mila, mini and close actions.
+- Quick Settings tile opens Mila. The reference's exact tile-to-floating-panel behavior remains unverified.
+- Mila provides a configurable image home-screen widget with user-selected local images. Contact-backed behavior, exact source widget click semantics and wallpaper service behavior are not claimed as reproduced.
+- Horizontal/vertical panel layouts and small/medium/large sizing.
+- Expanded panel status row shows current state, live elapsed time and action count. The status refreshes each second while expanded.
+- Seven original vector icons are used for floating panel controls.
+- 17 palettes include light, dark and custom background/accent choices.
+
+## Reference inspection notes
+
+- The `.apks` file contains a base APK and configuration splits. The extracted base APK exposes Flutter AOT/native libraries, ML/runtime assets and Android resources.
+- 115 Android layout XML files were decoded. This includes app-specific native overlay/selection/recording screens plus AndroidX, preference, image-crop, notification and ad/library layouts; 115 is not a count of 115 proprietary app screens.
+- The native reference panel uses 40dp controls in its main window. Its normal compact status layout uses 28dp icons, 8dp side margins, 8dp row vertical padding and 8dp captions. Its mini handle is 24×48dp at approximately 0.6 alpha. The running status layout includes a time display, run-count badge and 48dp leading controls. The recording layout uses 32dp secondary controls with 8dp labels. See `REFERENCE_ANALYSIS.md` for the inspected resource inventory and the implementation map.
+
+## Deliberate security boundaries and differences
+
+Mila does not silently grant Android permissions, click protected system consent prompts, defeat the keyguard, automatically unlock the device or place calls. A queued workflow can resume after the owner manually unlocks and enables the required Android service. The phone action opens the system dialer for the owner to confirm.
+
+This source does not reproduce the reference's compiled Flutter UI, private recognition algorithms, proprietary model binaries, remote online-recognition service or app-specific account/paywall/ad flows. The OCR and image matcher in Mila are separate implementations. Image matching is pixel-template based, not semantic object recognition. Accessibility recording is limited to events Android exposes. Screen layout changes, device density and OEM background restrictions can affect results.
+
+## Build
+
+- Java 17
+- Android Gradle Plugin 8.7.3
+- Gradle 8.9
+- Compile/target SDK 35
+- Minimum SDK 24 (Android 7.0)
+
+With Android SDK platform 35 and Gradle 8.9 installed:
+
+```bash
+gradle assembleDebug --no-daemon
+```
+
+Output: `app/build/outputs/apk/debug/app-debug.apk`.
+
+`.github/workflows/android.yml` validates the source and builds a debug APK on pushes to `main` or a manual workflow dispatch, then uploads a 14-day Actions artifact.
+
+## Reference backup audit and verification status
+
+`REFERENCE_AUDIT.json` records the evidence found in the supplied `.cmmbk` sample and extracted Flutter AOT strings. The sample has 1 task, 46 action records and 8 checked follow-up references; all 8 resolve when shared `taskInfoKey="other"` records are included. The importer now executes supported button-only recognition criteria and per-action repeat counts within safe limits. Unmapped source jumps, mixed or variable-backed recognition modes, stop/countdown semantics and unverified launch options remain disabled with their original data preserved.
+
+The v2.8.0 revision adds evidence-backed AutoClicker+ button-recognition matching and bounded per-action repetition on top of the v2.7.0 image widget. The included `tools/validate_source.py` verifies unique action identifiers, editor/runner handler coverage, XML parsing, permission/trigger configuration, nested follow-up handling, counter actions, CMmBK source preservation, multi-select batch editing, and the serialized runner lifecycle guards added in v2.6.0 and deferred action-trace closure added in v2.6.1. The sequence and dispatch tests are host-side models and source checks, not Android instrumentation tests. v2.6.0 and v2.6.1 add regression checks for existing-action recognition-region editing, shared app-wide defaults, app-wide delay/batch-duration/random-wait settings and task safety-limit enforcement/cancellation. Android SDK/Gradle compilation, emulator execution and physical-device tests have not yet been completed. Treat this archive as source code, not an installable or device-verified APK.
+
+
+## Home-screen image widget
+
+Mila includes an optional resizable image widget. Add it from the Android launcher, select an image with the system document picker, and tap the widget to replace the image. The selected image is copied into Mila private storage and is not uploaded.
