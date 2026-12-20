@@ -141,6 +141,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private boolean selectingNodeMode;
     private boolean selectingInputOnly;
     private Runnable nodePickTimeout;
+    private AccessibilityPickOverlay nodePickOverlay;
     private long lastAppTriggerAt;
     private long waitTextStartedAt;
     private int waitTextStep = -1;
@@ -209,18 +210,28 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     clearNodePickMode();
                     selectingNodeMode = true;
                     selectingInputOnly = intent.getBooleanExtra(EXTRA_PICK_INPUT_ONLY, false);
+                    nodePickOverlay = new AccessibilityPickOverlay(AutomationAccessibilityService.this, windowManager,
+                            selectingInputOnly, 60_000L, new AccessibilityPickOverlay.Listener() {
+                        @Override public void onCancelled() {
+                            clearNodePickMode();
+                            toast("Screen picker cancelled");
+                        }
+                        @Override public void onExpired() {
+                            clearNodePickMode();
+                            toast("Screen picker expired · return to Mila and try again");
+                        }
+                    });
+                    nodePickOverlay.show();
                     nodePickTimeout = () -> {
                         if (selectingNodeMode) {
-                            selectingNodeMode = false;
-                            selectingInputOnly = false;
-                            nodePickTimeout = null;
+                            clearNodePickMode();
                             toast("Screen picker expired · return to Mila and try again");
                         }
                     };
                     handler.postDelayed(nodePickTimeout, 60_000L);
-                    toast(selectingInputOnly ? "Tap the input field within 60 seconds to select it for Mila" : "Tap the button or control within 60 seconds to select it for Mila");
                 }
                 else if (ACTION_PICK_AREA.equals(action)) {
+                    clearNodePickMode();
                     if (areaSelectionOverlay != null) areaSelectionOverlay.dismiss();
                     areaSelectionOverlay = new AreaSelectionOverlay(AutomationAccessibilityService.this, windowManager,
                             intent.getStringExtra("area_title"), new AreaSelectionOverlay.Listener() {
@@ -373,6 +384,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
         selectingInputOnly = false;
         if (nodePickTimeout != null) handler.removeCallbacks(nodePickTimeout);
         nodePickTimeout = null;
+        if (nodePickOverlay != null) {
+            nodePickOverlay.dismiss();
+            nodePickOverlay = null;
+        }
     }
 
     private boolean capturePickedNode(AccessibilityEvent event, AccessibilityNodeInfo source, int eventType) {
@@ -458,6 +473,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
     @Override public void onInterrupt() {
         if (recording) stopRecording();
         if (rawTouchOverlay != null) { rawTouchOverlay.dismiss(); rawTouchOverlay = null; }
+        clearNodePickMode();
         stopTask("Interrupted by Android", "interrupted");
     }
 

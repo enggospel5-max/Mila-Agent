@@ -196,8 +196,8 @@ if not all(token in main_source for token in ["selectedStepIds", "Select all act
 if "java.util.Map;" not in store_source:
     fail("CMmBK persistence map dependency is missing")
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
-if "versionCode 35" not in gradle_source or "versionName '2.8.4'" not in gradle_source:
-    fail("Version metadata was not advanced to 2.8.4")
+if "versionCode 36" not in gradle_source or "versionName '2.8.5'" not in gradle_source:
+    fail("Version metadata was not advanced to 2.8.5")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -412,3 +412,15 @@ if not all(token in store_source for token in ["rawTouchRecordingEnabled", "raw_
 if "originalFingersCsv" not in main_source or "linePoints(canvas" not in main_source:
     fail("Recorded gesture paths are not retained and previewed without flattening")
 print("PASS: raw multi-pointer touch recorder, replay, pause/text-focus pass-through, undo, and path-preserving editor preview")
+
+
+# v2.8.5 button/input screen selector floating guidance.
+picker_overlay_source = (ROOT / "app/src/main/java/com/mila/agent/AccessibilityPickOverlay.java").read_text(encoding="utf-8")
+if not all(token in picker_overlay_source for token in [
+    "class AccessibilityPickOverlay", "FLAG_NOT_TOUCH_MODAL", "onCancelled", "onExpired",
+    "PICK INPUT FIELD", "PICK BUTTON / CONTROL",
+]):
+    fail("Visible button/input selector overlay is missing its non-modal guidance and cancellation flow")
+if not all(token in service_source for token in ["nodePickOverlay", "clearNodePickMode()", "nodePickTimeout"]):
+    fail("The accessibility picker overlay is not integrated with selection, cancellation and timeout cleanup")
+print("PASS: visible non-modal button/input picker, countdown, cancel and timeout cleanup")

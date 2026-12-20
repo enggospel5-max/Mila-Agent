@@ -81,3 +81,10 @@ The CMmBK sample also contains button-recognition records whose criteria can be 
 - Text safety: capture window is removed while editable input has focus; typed text and password values are not serialized. Accessibility events can add a replacement-text prompt.
 - Path persistence: captured paths are stored as multi-swipe finger point arrays with source display dimensions, pointer down offsets and durations. The action editor preserves them when unrelated fields are edited and preview-renders the captured path.
 - Boundaries: this is a cooperative capture/replay implementation, not a transparent raw input observer. Velocity between individual touch samples is approximated by Android gesture interpolation. Android emulator/physical-device verification is pending.
+
+## v2.8.5 floating input/button selector
+
+- Adds a visible, non-modal top bar while the AccessibilityService waits for a button/control or input field.
+- Displays the requested pick type, 60-second countdown and Cancel action.
+- Leaves the app below the top strip touchable; success, cancel, timeout, picker replacement and service interruption all remove the overlay.
+- Functional guidance equivalent; exact original Flutter selector graphics and node-detail sheet remain partial.

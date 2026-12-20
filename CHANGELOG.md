@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.8.5 — Floating screen selector
+- Added a non-modal floating guidance bar for button and input-field screen selection.
+- Shows whether Mila is picking a button/control or input field, with a live 60-second countdown.
+- Added an in-overlay Cancel action; timeout, success and service cleanup all remove the selector.
+- The picker bar occupies only the top strip; the target app remains touchable everywhere below it.
+
 ## 2.8.4 — Raw-touch gesture recording
 - Added an optional full-screen raw-touch capture surface, separate from accessibility-event recording.
 - Captures taps, holds, swipes/drags and multi-pointer paths (up to 10 pointers, bounded to 180 points per pointer).
