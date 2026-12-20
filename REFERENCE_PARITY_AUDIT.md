@@ -53,7 +53,7 @@ The CMmBK sample also contains button-recognition records whose criteria can be 
 ### Still not fully reproduced
 
 - `MiniProgramInfo` and WeChat notification features are visible in the Flutter AOT strings, but the supplied sample has no populated mini-program payload or WeChat-notification request schema. The original APK text mentions an account/user name and a remote notification service, but this does not establish enough parameters or consent semantics for a faithful implementation.
-- The reference's wallpaper service includes a keep-alive description that says it may affect the desktop wallpaper. Mila now offers an explicit Android live-wallpaper preview; it never silently applies or replaces the user's wallpaper.
+- The reference's wallpaper service includes a keep-alive description that says it may affect the desktop wallpaper. Mila's current Android live-wallpaper preview is a partial safe recreation; it never silently applies or replaces the user's wallpaper.
 - Source `StopInfo` contains `type=count`, `count=1`, and `countDown=300`, but its complete timing/counting semantics and event ordering remain unresolved. The record is preserved; Mila's independently defined runtime/action limits are not presented as equivalent.
 - The sample WeChat launch action requests retry and a twin-app option. Mila preserves these options and does not pretend a normal package launch selects a cloned-app profile.
 - `isFullRecognize`, variable-backed button criteria and non-default recognition search modes remain unresolved. The sample's five actual button-recognition records use default search mode and no variable-backed criteria.
@@ -131,7 +131,7 @@ The CMmBK sample also contains button-recognition records whose criteria can be 
 
 ## v2.8.9 additional parity work
 
-- The reference wallpaper resource is represented by an optional Android `WallpaperService`; image selection is private and Android's system preview owns final confirmation. No wallpaper is silently applied.
+- The reference wallpaper resource is represented by a partial optional Android `WallpaperService`; image selection is private and Android's system preview owns final confirmation. This does not yet reproduce hidden keep-alive or process-persistence semantics.
 - Floating controls default to the compact size and icon-first layout; state is shown by vector image icons. Text captions remain an accessibility option.
 - Imported CMmBK click records now carry their bounded `randomOffset` into Mila's tap action. The source sample does not independently specify the unit, so Mila uses its existing pixel-offset field and retains the original source JSON.
 - Button-recognition OR criteria now use a fresh accessibility-node traversal for each alternative, preventing prior result lists from contaminating subsequent criteria.

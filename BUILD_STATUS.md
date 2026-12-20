@@ -11,7 +11,7 @@
 - Local source validation: pass (108 action handlers, 33 XML resources); 13 core runner regression tests: pass.
 - Android XML resources: pass (33 parsed).
 - v2.8.7 CI compilation failed because targetPackage and targetClass were declared inside the editor method but referenced by the separate save method. v2.8.8 promotes them to activity fields and source validation rejects local shadowing.
-- v2.8.8 build passed. v2.8.9 adds an opt-in live wallpaper service, compact icon-first floating controls, reference tap-offset mapping, and an OR-criterion traversal fix. Its first Android compile found and removed an invalid wallpaper-settings intent constant; the corrected build is pending.
+- v2.8.8 build passed. v2.8.9 adds a partial opt-in wallpaper recreation, compact icon-first floating controls, reference tap-offset mapping, and an OR-criterion traversal fix. Its first Android compile found and removed an invalid wallpaper-settings intent constant; the corrected build is pending.
 - No AAB or signing key is built, uploaded or published by this workflow.
 - MyAndroid.org Android installation/runtime for current source: not yet verified; see the historical attempt details below.
 
