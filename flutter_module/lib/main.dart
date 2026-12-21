@@ -1889,15 +1889,13 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     }).toList();
   }
 
-  Widget _switches(Iterable<String> keys) {
-    return Column(
-      children: keys.map((key) => SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(_fieldLabels[key] ?? key),
-        value: _switchValues[key] ?? false,
-        onChanged: (value) => setState(() => _switchValues[key] = value),
-      )).toList(),
-    );
+  List<Widget> _switches(Iterable<String> keys) {
+    return keys.map<Widget>((key) => SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(_fieldLabels[key] ?? key),
+      value: _switchValues[key] ?? false,
+      onChanged: (value) => setState(() => _switchValues[key] = value),
+    )).toList();
   }
 
   void _save() {
@@ -2877,6 +2875,41 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
           style: TextStyle(color: Color(0xFF77738E)),
         ),
         const SizedBox(height: 12),
+        const Text('Password-protected task sharing', style: TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _sharedTask,
+          minLines: 3,
+          maxLines: 6,
+          decoration: const InputDecoration(
+            labelText: 'Encrypted Mila task text',
+            alignLabelWithHint: true,
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _sharePassword,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: 'Share password',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: _importSharedTask,
+          child: const Text('Decrypt, review and import task'),
+        ),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          onPressed: _importCmmbk,
+          icon: const Icon(Icons.archive_outlined),
+          label: const Text('Choose CMmBK archive and review import'),
+        ),
+        const SizedBox(height: 18),
+        const Text('Full Mila data backup', style: TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
         FilledButton.icon(
           onPressed: () async {
             try {
