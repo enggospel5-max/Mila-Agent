@@ -152,7 +152,7 @@ raise SystemExit(0 if any(needle in (n.attrib.get("text","")+" "+n.attrib.get("c
       echo "PASS: UI contains '$needle' after scrolling"
       return 0
     fi
-    read -r screen_w screen_h <<<"$(adb shell wm size | sed -nE 's/.*: ([0-9]+)x([0-9]+).*/\\1 \\2/p' | tail -n 1)"
+    read -r screen_w screen_h <<<"$(adb shell wm size | awk -F '[: x]+' '{print $(NF-1), $NF}' | tail -n 1)"
     screen_w="${screen_w:-1080}"
     screen_h="${screen_h:-2340}"
     swipe_x=$((screen_w / 2))
@@ -195,7 +195,7 @@ raise SystemExit(1)
         return 0
       fi
     fi
-    read -r screen_w screen_h <<<"$(adb shell wm size | sed -nE 's/.*: ([0-9]+)x([0-9]+).*/\\1 \\2/p' | tail -n 1)"
+    read -r screen_w screen_h <<<"$(adb shell wm size | awk -F '[: x]+' '{print $(NF-1), $NF}' | tail -n 1)"
     screen_w="${screen_w:-1080}"
     screen_h="${screen_h:-2340}"
     adb shell input swipe "$((screen_w / 2))" "$((screen_h * 78 / 100))" "$((screen_w / 2))" "$((screen_h * 50 / 100))" 500
