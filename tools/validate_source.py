@@ -448,6 +448,7 @@ raw_touch_tokens = [
     "onGestureCaptured(JSONObject gesture)",
 ]
 raw_touch_source = (ROOT / "app/src/main/java/com/mila/agent/RawTouchCaptureOverlay.java").read_text(encoding="utf-8")
+recording_source = raw_touch_source
 if not all(token in raw_touch_source for token in raw_touch_tokens):
     fail("Raw-touch recorder is missing multi-pointer capture or safe input pass-through")
 if not all(token in service_source for token in [
@@ -830,7 +831,7 @@ print("PASS: Android 11/API30, Android 12L/API32, Android 15/API35 and Android 1
 print("PASS: Android 7+ packaging, Flutter-supported ARMv7/ARM64/x86_64 APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")
 
 # v2.10.19 reference-based home and stateful floating panel guards.
-main_source = (ROOT / "app/src/main/java/com/mila/agent/MainActivity.java").read_text(encoding="utf-8")
+main_source = MAIN.read_text(encoding="utf-8")
 for token in [
     "private void showHome()", "private void showAutomations()", "private void showMore()",
     "addHubRow(c, \"Variables\", \"Text groups\"", "addHubRow(c, \"Recognition library\", \"Folders and schedules\"",
