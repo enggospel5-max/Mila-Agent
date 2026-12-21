@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
     static final String ACTION_OPEN_TEXT_RECOGNITION = "com.mila.agent.OPEN_TEXT_RECOGNITION_FROM_FLOATING";
     static final String ACTION_OPEN_COLOR_RECOGNITION = "com.mila.agent.OPEN_COLOR_RECOGNITION_FROM_FLOATING";
     static final String ACTION_EXTERNAL_RUN_TASK = "com.mila.agent.EXTERNAL_RUN_TASK";
+    static final String ACTION_FLUTTER_ROUTE = "com.mila.agent.FLUTTER_ROUTE";
     static final String ACTION_PROMPT_INPUT = "com.mila.agent.PROMPT_INPUT";
     static final String ACTION_PROMPT_CHOICE = "com.mila.agent.PROMPT_CHOICE";
     static final String EXTRA_CHOICE_ITEMS = "choice_items";
@@ -269,6 +270,22 @@ public class MainActivity extends Activity {
             String shared = intent.getStringExtra(Intent.EXTRA_TEXT);
             if (SecureTaskShare.isEncrypted(shared)) promptEncryptedImport(shared.trim());
             else if (shared != null && shared.trim().startsWith("{")) importSharedTask(shared);
+        } else if (ACTION_FLUTTER_ROUTE.equals(intent.getAction())) {
+            String route = intent.getStringExtra("flutter_route");
+            if ("newAutomation".equals(route)) showBuilder(null);
+            else if ("editAutomation".equals(route)) showBuilder(TaskStore.task(this, intent.getStringExtra("task_id")));
+            else if ("automations".equals(route)) showAutomations();
+            else if ("history".equals(route)) showHistory();
+            else if ("settings".equals(route)) showSettings();
+            else if ("variables".equals(route)) showVariables();
+            else if ("textGroups".equals(route)) showTextGroups();
+            else if ("recognitionLibrary".equals(route)) showAssetLibrary();
+            else if ("foldersAndSchedules".equals(route)) showSchedulesAndFolders();
+            else if ("dailyTasks".equals(route)) showDailyTasks();
+            else if ("backup".equals(route)) showBackupTools();
+            else if ("more".equals(route)) showMore();
+            else if ("permissions".equals(route)) startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            else showHome();
         }
     }
 

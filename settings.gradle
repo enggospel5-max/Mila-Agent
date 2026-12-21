@@ -17,3 +17,9 @@ dependencyResolutionManagement {
 }
 rootProject.name = 'MilaAgent'
 include ':app'
+setBinding(new Binding([gradle: this]))
+def flutterModuleInclude = new File(settingsDir, 'flutter_module/.android/include_flutter.groovy')
+if (!flutterModuleInclude.isFile()) {
+    throw new GradleException("Flutter module is not bootstrapped. Run flutter pub get in flutter_module before Gradle.")
+}
+apply from: flutterModuleInclude

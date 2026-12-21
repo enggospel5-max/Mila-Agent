@@ -2,7 +2,7 @@ name: Mila Agent Android APK builds
 
 on:
   push:
-    branches: [mila-v2.8.0-integration, mila-floating-parity-v2.10.18]
+    branches: [mila-v2.8.0-integration, mila-floating-parity-v2.10.18, mila-flutter-rebuild]
   pull_request:
     branches: [mila-v2.8.0-integration]
   workflow_dispatch:
@@ -23,6 +23,21 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Set up Flutter 3.50.1
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+
+      - name: Resolve and test Flutter module
+        working-directory: flutter_module
+        run: |
+          flutter --version
+          flutter pub get
+          flutter analyze
+          flutter test
 
       - name: Read app version
         id: app_version
@@ -61,15 +76,15 @@ jobs:
           packages: platform-tools
 
       - name: Install Android platform and build tools
-        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Package Android APK signing tools for private local signing
         run: |
           set -euo pipefail
           mkdir -p app/build/signing-tools
-          cp "$ANDROID_HOME/build-tools/35.0.0/apksigner" app/build/signing-tools/apksigner
-          cp "$ANDROID_HOME/build-tools/35.0.0/zipalign" app/build/signing-tools/zipalign
-          cp -a "$ANDROID_HOME/build-tools/35.0.0/lib" app/build/signing-tools/lib
+          cp "$ANDROID_HOME/build-tools/36.0.0/apksigner" app/build/signing-tools/apksigner
+          cp "$ANDROID_HOME/build-tools/36.0.0/zipalign" app/build/signing-tools/zipalign
+          cp -a "$ANDROID_HOME/build-tools/36.0.0/lib" app/build/signing-tools/lib
           chmod +x app/build/signing-tools/apksigner app/build/signing-tools/zipalign
           app/build/signing-tools/apksigner version
           tar -czf app/build/mila-apk-signing-tools.tar.gz -C app/build/signing-tools .
@@ -111,10 +126,10 @@ jobs:
       - name: Verify ABI APK sizes and outputs
         run: |
           set -euo pipefail
-          ABIS=(armeabi-v7a arm64-v8a x86 x86_64)
+          ABIS=(armeabi-v7a arm64-v8a x86_64)
           PREVIEW_DIR=app/build/outputs/apk/preview
           RELEASE_DIR=app/build/outputs/apk/release
-          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           test -d "$PREVIEW_DIR" && test -d "$RELEASE_DIR"
           if find "$PREVIEW_DIR" "$RELEASE_DIR" -maxdepth 1 -iname '*universal*.apk' -print -quit | grep -q .; then
             echo "Universal APK must not be generated; only per-device ABI APKs are allowed" >&2
@@ -139,7 +154,7 @@ jobs:
             done
             echo "- $(basename "$preview"): installable preview; all OCR languages retained." >> "$GITHUB_STEP_SUMMARY"
           done
-          echo "- ABI outputs: ARM64, ARMv7, x86 and x86_64; no universal APK." >> "$GITHUB_STEP_SUMMARY"
+          echo "- ABI outputs: ARM64, ARMv7 and x86_64; no universal APK. Flutter AOT does not ship a 32-bit x86 engine." >> "$GITHUB_STEP_SUMMARY"
           echo "- All five OCR languages (Latin, Chinese, Devanagari, Japanese and Korean) remain bundled." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload device-specific APKs only
@@ -155,7 +170,7 @@ jobs:
       - name: Upload Android signing utilities (no private keys)
         uses: actions/upload-artifact@v4
         with:
-          name: mila-android-signing-tools-35.0.0
+          name: mila-android-signing-tools-36.0.0
           path: app/build/mila-apk-signing-tools.tar.gz
           if-no-files-found: error
           retention-days: 14
@@ -171,8 +186,8 @@ jobs:
           - api_level: 24
             android_release: "7.0 minimum"
             system_image_api_level: "24"
-            abi: x86
-            profile: pixel
+            abi: x86_64
+            profile: pixel_5
           - api_level: 30
             android_release: "11"
             system_image_api_level: "30"
@@ -210,7 +225,7 @@ jobs:
           packages: platform-tools
 
       - name: Install APK inspection tools
-        run: sdkmanager "platform-tools" "build-tools;35.0.0"
+        run: sdkmanager "platform-tools" "build-tools;36.0.0"
 
       - name: Enable KVM for Android Emulator
         run: |
