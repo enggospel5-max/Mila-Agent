@@ -572,8 +572,11 @@ public final class MilaFlutterActivity extends FlutterActivity {
 
     private List<Map<String, Object>> actionCatalog() {
         List<Map<String, Object>> actions = new ArrayList<>();
-        for (int i = 0; i < MainActivity.ACTION_TYPES.length; i++) {
-            actions.add(mapOf("type", MainActivity.ACTION_TYPES[i], "label", MainActivity.ACTION_LABELS[i]));
+        String[] types = MainActivity.flutterActionTypes();
+        String[] labels = MainActivity.flutterActionLabels();
+        if (types.length != labels.length) throw new IllegalStateException("Action catalog labels and types do not match");
+        for (int i = 0; i < types.length; i++) {
+            actions.add(mapOf("type", types[i], "label", labels[i]));
         }
         return actions;
     }

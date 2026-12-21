@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
     private EditText actionRepeatCount;
     private EditText promptTimeoutSeconds;
 
-    static final String[] ACTION_LABELS = {
+    private static final String[] ACTION_LABELS = {
             "Tap coordinates", "Double tap", "Multi-touch tap", "Long press", "Swipe", "Two-finger / multi-finger swipe",
             "Random tap in area", "Repeat clicks", "Scroll", "Wait", "Random wait", "Tap text",
             "Tap button (text / ID / description)", "If text exists", "If button exists", "If app is foreground",
@@ -169,7 +169,7 @@ public class MainActivity extends Activity {
             "Execution Counter", "Task Counter", "Time Counter", "Conditional Branch Group · first matching rule",
             "Open Android Intent URI · explicit approval", "Preserved reference action · review required", "Area click · repeated random taps inside rectangle", "Open contacts"
     };
-    static final String[] ACTION_TYPES = {
+    private static final String[] ACTION_TYPES = {
             "tap", "double_tap", "multi_tap", "long_press", "swipe", "multi_swipe", "random_tap", "repeat_click", "scroll",
             "wait", "random_wait", "tap_text", "tap_button", "if_text", "if_button", "if_app", "if_color",
             "tap_color", "if_image", "tap_image", "if_ocr_text", "tap_ocr_text", "wait_text", "wait_button", "set_text", "paste_text",
@@ -181,6 +181,9 @@ public class MainActivity extends Activity {
             "long_click_node", "set_node_text", "set_node_checked", "if_node_checked", "if_node_enabled", "if_node_selected",
             "execution_counter", "task_counter", "time_counter", "conditional_branch_group", "intent_uri", "reference_unsupported", "area_click", "open_contacts"
     };
+
+    static String[] flutterActionLabels() { return ACTION_LABELS.clone(); }
+    static String[] flutterActionTypes() { return ACTION_TYPES.clone(); }
 
     static String actionLabelForType(String type) {
         if (type == null) return "Unknown action";
