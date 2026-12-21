@@ -233,7 +233,7 @@ tap_button "Add action"
 assert_ui_text_scrolling "Tap coordinates"
 capture_screen "03-action-added"
 tap_button "Save automation"
-assert_ui_text "Your automations"
+assert_ui_text_scrolling "My automation"
 capture_screen "04-builder-saved"
 sleep 2
 # Verify the saved automation survives process death / relaunch. The task list is below the
@@ -244,7 +244,80 @@ sleep 4
 assert_ui_text_scrolling "My automation"
 capture_screen "05-home-persisted"
 
-# Navigate to run history and settings and check their principal controls.
+# Enable Mila's real AccessibilityService in this disposable GitHub Android emulator.
+# This is an emulator-only setting; it does not touch the user's phone.
+ACCESSIBILITY_COMPONENT="com.mila.agent/com.mila.agent.AutomationAccessibilityService"
+adb shell settings put secure enabled_accessibility_services "$ACCESSIBILITY_COMPONENT"
+adb shell settings put secure accessibility_enabled 1
+ACCESSIBILITY_ENABLED="$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')"
+if [[ "$ACCESSIBILITY_ENABLED" != *"com.mila.agent"* ]]; then
+  echo "Mila AccessibilityService was not enabled in the emulator" >&2
+  exit 1
+fi
+sleep 4
+capture_screen "06-accessibility-enabled"
+
+# Execute safe, local-only runner actions through Mila's own RUN_SHORTCUT route.
+# No taps in other apps, network requests, broadcasts, calls or permission bypasses.
+TASK_JSON="$(python3 - <<'PY'
+import json
+steps = [
+    {"type":"set_variable","var_name":"ci_smoke_number","value":"41","value_type":"number","variable_persistent":True,"delay_ms":0},
+    {"type":"math_variable","var_name":"ci_smoke_number","value":"1","operator":"add","variable_persistent":True,"delay_ms":0},
+    {"type":"random_number","var_name":"ci_smoke_random","min_ms":10,"max_ms":20,"variable_persistent":True,"delay_ms":0},
+    {"type":"set_variables","value":json.dumps({"ci_multi_num":7,"ci_multi_text":"ok"},separators=(",",":")),"variable_persistent":True,"delay_ms":0},
+    {"type":"text_variable","var_name":"ci_smoke_text","value":"mila","operator":"set","variable_persistent":True,"delay_ms":0},
+    {"type":"execution_counter","counter_key":"ci_exec","counter_operation":"increment","counter_scope":"task","counter_amount_expression":"1","var_name":"ci_exec_value","variable_persistent":True,"delay_ms":0},
+    {"type":"task_counter","counter_key":"runs","counter_operation":"read","counter_scope":"task","counter_amount_expression":"1","var_name":"ci_task_runs","variable_persistent":True,"delay_ms":0},
+    {"type":"time_counter","counter_key":"ci_timer","counter_operation":"start","counter_scope":"task","counter_unit":"milliseconds","var_name":"ci_timer_started","variable_persistent":True,"delay_ms":0},
+    {"type":"wait","duration_ms":180,"delay_ms":0},
+    {"type":"time_counter","counter_key":"ci_timer","counter_operation":"stop","counter_scope":"task","counter_unit":"milliseconds","var_name":"ci_timer_elapsed","variable_persistent":True,"delay_ms":0}
+]
+task = {
+    "id":"ci-core-action-run",
+    "name":"CI Core Action Runner",
+    "enabled":True,
+    "repeat":1,
+    "notify_result":False,
+    "retain_variables":True,
+    "max_runtime_seconds":30,
+    "max_action_executions":20,
+    "success_check_type":"variable",
+    "success_check_var":"",
+    "steps":steps
+}
+print(json.dumps(task,separators=(",",":")))
+PY
+)"
+adb shell am start -W -n com.mila.agent/.MainActivity -a com.mila.agent.RUN_SHORTCUT --es task_json "$TASK_JSON"
+sleep 4
+capture_screen "07-core-runner-executed"
+
+# Verify the real runner wrote its results back to Mila's local variable store.
+tap_button "Variables  ·  Create persistent or temporary values, defaults and daily resets"
+assert_ui_text "Task variables"
+assert_ui_text_scrolling "ci_smoke_number"
+assert_ui_text_scrolling "number  ·  42"
+assert_ui_text_scrolling "ci_smoke_random"
+assert_ui_text_scrolling "ci_multi_num"
+assert_ui_text_scrolling "number  ·  7"
+assert_ui_text_scrolling "ci_multi_text"
+assert_ui_text_scrolling "string  ·  ok"
+assert_ui_text_scrolling "ci_smoke_text"
+assert_ui_text_scrolling "string  ·  mila"
+assert_ui_text_scrolling "ci_exec_value"
+assert_ui_text_scrolling "number  ·  1"
+assert_ui_text_scrolling "ci_task_runs"
+assert_ui_text_scrolling "ci_timer_elapsed"
+capture_screen "08-core-runner-variables"
+tap_button "Back"
+tap_button "History"
+assert_ui_text "Execution history"
+assert_ui_text_scrolling "CI Core Action Runner"
+capture_screen "09-core-runner-history"
+
+# Navigate to settings and check their principal controls.
+tap_button "Back to home"
 tap_button "History"
 assert_ui_text "Execution history"
 assert_ui_text "Search history"
