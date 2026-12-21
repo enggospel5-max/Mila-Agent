@@ -6,7 +6,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-MAIN = ROOT / "app/src/main/java/com/mila/agent/MainActivity.java"
+MAIN = ROOT / "tools/reference/LegacyMainActivity.java"  # feature parity reference only; never compiled into the Android app
 SERVICE = ROOT / "app/src/main/java/com/mila/agent/AutomationAccessibilityService.java"
 MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
 TASK_SCHEDULER = ROOT / "app/src/main/java/com/mila/agent/TaskScheduler.java"
@@ -39,6 +39,17 @@ if not re.search(r"private\s+EditText\s+[^;]*\btargetPackage\b[^;]*\btargetClass
     fail("Target package/class editor fields must be class-scoped so the action save handler can read them")
 if re.search(r"EditText\s+(?:targetPackage|targetClass)\s*=", main_source):
     fail("Target package/class fields must not be shadowed as local variables")
+active_main = (ROOT / "app/src/main/java/com/mila/agent/MainActivity.java").read_text(encoding="utf-8")
+if "MilaFlutterActivity" not in active_main or "forwardToFlutter" not in active_main:
+    fail("Legacy activity must hand all app entry points to Flutter")
+if any(token in active_main for token in ["setContentView(", "new AlertDialog.Builder(", "LayoutInflater.from("]):
+    fail("Application-owned native UI remains in the active compatibility activity")
+flutter_main = (ROOT / "flutter_module/lib/main.dart").read_text(encoding="utf-8")
+if not all(token in flutter_main for token in [
+    "class MilaApp", "class _MainWorkspace", "class _AutomationEditorPage",
+    "class _FlutterToolScreen", "class _FlutterLaunchEventHost", "_MilaTimedPromptDialog",
+]):
+    fail("Flutter application shell, editor, tools or automation prompts are missing")
 if len(labels) != len(types):
     fail(f"Action label/type count mismatch: {len(labels)} labels vs {len(types)} types")
 if len(set(labels)) != len(labels):
