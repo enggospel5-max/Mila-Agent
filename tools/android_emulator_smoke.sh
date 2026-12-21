@@ -60,15 +60,26 @@ dump_ui() {
 
 
 dismiss_known_emulator_system_dialog() {
-  local xml bounds
-  xml="$(dump_ui)"
-  if grep -qi 'Messenger has stopped' <<<"$xml"; then
-    echo "Dismissing unrelated Android emulator Messenger system dialog"
+  local xml bounds title attempt
+  for attempt in 1 2 3; do
+    xml="$(dump_ui)"
+    title="$(printf '%s' "$xml" | python3 -c '
+import sys, xml.etree.ElementTree as ET
+root=ET.fromstring(sys.stdin.read())
+for node in root.iter():
+    if node.attrib.get("resource-id")=="android:id/alertTitle":
+        print(node.attrib.get("text",""))
+        break
+' 2>/dev/null || true)"
+    if ! grep -Eqi 'Messenger has stopped|Pixel Launcher' <<<"$title"; then
+      return 0
+    fi
+    echo "Dismissing unrelated Android emulator system dialog: $title"
     bounds="$(printf '%s' "$xml" | python3 -c '
 import re, sys, xml.etree.ElementTree as ET
 root=ET.fromstring(sys.stdin.read())
 for node in root.iter():
-    if node.attrib.get("text","").strip().lower()=="close app" and node.attrib.get("clickable")=="true":
+    if node.attrib.get("resource-id")=="android:id/aerr_close" and node.attrib.get("clickable")=="true":
         m=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",node.attrib.get("bounds",""))
         if m:
             x1,y1,x2,y2=map(int,m.groups())
@@ -76,18 +87,36 @@ for node in root.iter():
             raise SystemExit(0)
 raise SystemExit(1)
 ' 2>/dev/null || true)"
-    if [[ -n "$bounds" ]]; then
-      read -r cx cy <<<"$bounds"
-      adb shell input tap "$cx" "$cy"
-      sleep 2
-      adb shell am force-stop com.mila.agent
-      adb shell am start -W -n com.mila.agent/.MainActivity
-      sleep 5
-    else
-      echo "Could not locate Close app on the Android system crash dialog" >&2
-      exit 1
+    if [[ -z "$bounds" ]]; then
+      bounds="$(printf '%s' "$xml" | python3 -c '
+import re, sys, xml.etree.ElementTree as ET
+root=ET.fromstring(sys.stdin.read())
+for node in root.iter():
+    if node.attrib.get("resource-id")=="android:id/aerr_wait" and node.attrib.get("clickable")=="true":
+        m=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",node.attrib.get("bounds",""))
+        if m:
+            x1,y1,x2,y2=map(int,m.groups())
+            print((x1+x2)//2, (y1+y2)//2)
+            raise SystemExit(0)
+raise SystemExit(1)
+' 2>/dev/null || true)"
+      if [[ -z "$bounds" ]]; then
+        echo "Could not locate Android system error dialog action buttons" >&2
+        return 1
+      fi
     fi
+    read -r cx cy <<<"$bounds"
+    adb shell input tap "$cx" "$cy"
+    sleep 3
+  done
+  xml="$(dump_ui)"
+  if grep -Eqi 'Messenger has stopped|Pixel Launcher' <<<"$xml"; then
+    echo "Android emulator system dialog remained after dismissal attempts" >&2
+    return 1
   fi
+  adb shell am force-stop com.mila.agent
+  adb shell am start -W -n com.mila.agent/.MainActivity
+  sleep 5
 }
 
 dismiss_known_emulator_system_dialog
