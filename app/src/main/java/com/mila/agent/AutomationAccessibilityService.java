@@ -3639,7 +3639,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private void showFloatingMoreMenu() {
         final String[] items = {
                 "Android Home", "Back", "Recent apps", "Launch app",
-                "Button recognition", "Image recognition", "Clock",
+                "Button recognition", "Image recognition", "Text recognition",
+                "Color recognition", "Clock",
                 overlayDragLocked ? "Unlock panel position" : "Lock panel position",
                 "Open Mila"
         };
@@ -3653,13 +3654,15 @@ public class AutomationAccessibilityService extends AccessibilityService {
                         case 3: removeOverlay(); showOverlay(); showLaunchAppPicker(); break;
                         case 4: openFloatingActivity(MainActivity.ACTION_OPEN_BUTTON_PICKER); break;
                         case 5: openFloatingActivity(MainActivity.ACTION_OPEN_IMAGE_RECOGNITION); break;
-                        case 6: toggleFloatingClock(); break;
-                        case 7:
+                        case 6: openFloatingActivity(MainActivity.ACTION_OPEN_TEXT_RECOGNITION); break;
+                        case 7: openFloatingActivity(MainActivity.ACTION_OPEN_COLOR_RECOGNITION); break;
+                        case 8: toggleFloatingClock(); break;
+                        case 9:
                             overlayDragLocked = !overlayDragLocked;
                             MilaTheme.savePanelDragLocked(this, overlayDragLocked);
                             if (overlayExpanded) { removeOverlay(); expandOverlay(); }
                             break;
-                        case 8: openFloatingActivity(MainActivity.ACTION_OPEN_PANEL); break;
+                        case 10: openFloatingActivity(MainActivity.ACTION_OPEN_PANEL); break;
                     }
                 })
                 .setNegativeButton("Close", null)
