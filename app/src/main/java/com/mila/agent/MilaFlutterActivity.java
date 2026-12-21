@@ -20,6 +20,8 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.InputStream;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -30,7 +32,11 @@ import java.util.Map;
 public final class MilaFlutterActivity extends FlutterActivity {
     private static final String CHANNEL = "mila.agent/native";
     private static final int REQUEST_SCREEN_CAPTURE = 7160;
+    private static final int REQUEST_CMMBK_IMPORT = 7161;
     private String pendingTaskId;
+    private MethodChannel.Result pendingCmmbkPicker;
+    private final java.util.concurrent.ExecutorService importExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
     private EventChannel.EventSink eventSink;
     private BroadcastReceiver selectionReceiver;
 
@@ -117,6 +123,11 @@ public final class MilaFlutterActivity extends FlutterActivity {
     @Override
     protected void onDestroy() {
         unregisterSelectionReceiver();
+        if (pendingCmmbkPicker != null) {
+            pendingCmmbkPicker.error("CANCELLED", "CMmBK import activity closed", null);
+            pendingCmmbkPicker = null;
+        }
+        importExecutor.shutdownNow();
         super.onDestroy();
     }
 
@@ -280,6 +291,94 @@ public final class MilaFlutterActivity extends FlutterActivity {
                 case "exportBackup":
                     result.success(TaskStore.exportAll(this).toString());
                     return;
+                case "pickCmmbkArchive":
+                    if (pendingCmmbkPicker != null) {
+                        result.error("BUSY", "A reference archive picker is already open", null);
+                        return;
+                    }
+                    pendingCmmbkPicker = result;
+                    try {
+                        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+                        startActivityForResult(picker, REQUEST_CMMBK_IMPORT);
+                    } catch (Exception error) {
+                        pendingCmmbkPicker = null;
+                        result.error("PICKER_UNAVAILABLE", "Could not open Android's file picker", null);
+                    }
+                    return;
+                case "importCmmbkReport": {
+                    JSONObject report = objectArgument(call, "report");
+                    if (report == null) throw new JSONException("Reference archive report is missing");
+                    int added = TaskStore.appendCmmbkImport(this, report);
+                    TaskScheduler.refreshAll(this);
+                    result.success(mapOf("added", added));
+                    return;
+                }
+                case "createTaskShare": {
+                    JSONObject task = TaskStore.task(this, stringArgument(call, "taskId"));
+                    if (task == null) {
+                        result.error("NOT_FOUND", "Automation not found", null);
+                        return;
+                    }
+                    char[] password = stringArgument(call, "password").toCharArray();
+                    try {
+                        if (password.length < 8) throw new IllegalArgumentException("Use at least 8 characters");
+                        JSONArray assets = TaskStore.recognitionAssetsForTask(this, task);
+                        JSONObject share = new JSONObject()
+                                .put("format", "mila-task")
+                                .put("schema", 2)
+                                .put("task", task)
+                                .put("recognition_assets", assets)
+                                .put("asset_groups", TaskStore.assetGroupsForAssets(this, assets));
+                        result.success(mapOf("encrypted", SecureTaskShare.encrypt(share.toString(), password)));
+                    } finally {
+                        Arrays.fill(password, '\\0');
+                    }
+                    return;
+                }
+                case "previewSharedTask": {
+                    String raw = stringArgument(call, "content");
+                    String passwordText = stringArgument(call, "password");
+                    if (SecureTaskShare.isEncrypted(raw)) {
+                        char[] password = passwordText.toCharArray();
+                        try { raw = SecureTaskShare.decrypt(raw, password); }
+                        finally { Arrays.fill(password, '\\0'); }
+                    }
+                    JSONObject share = new JSONObject(raw);
+                    if (!"mila-task".equals(share.optString("format")))
+                        throw new JSONException("This file is not a Mila task share");
+                    JSONObject sourceTask = share.optJSONObject("task");
+                    if (sourceTask == null || sourceTask.optJSONArray("steps") == null)
+                        throw new JSONException("The shared task does not contain an action list");
+                    JSONObject safeTask = TaskStore.sanitizeImportedTask(sourceTask);
+                    safeTask.put("id", "imported-" + System.currentTimeMillis());
+                    safeTask.put("name", safeTask.optString("name", "Imported automation") + " (imported)");
+                    int disabled = countExternalActions(safeTask.optJSONArray("steps"), 0)
+                            + countExternalActions(safeTask.optJSONArray("on_task_success_actions"), 0)
+                            + countExternalActions(safeTask.optJSONArray("on_task_failure_actions"), 0);
+                    result.success(mapOf(
+                            "task", jsonValue(safeTask),
+                            "recognitionAssets", jsonValue(share.optJSONArray("recognition_assets")),
+                            "assetGroups", jsonValue(share.optJSONArray("asset_groups")),
+                            "disabledExternalActions", disabled,
+                            "isEncrypted", SecureTaskShare.isEncrypted(stringArgument(call, "content"))
+                    ));
+                    return;
+                }
+                case "importSharedTask": {
+                    JSONObject task = objectArgument(call, "task");
+                    JSONArray assets = arrayArgument(call, "recognitionAssets");
+                    JSONArray groups = arrayArgument(call, "assetGroups");
+                    if (task == null || task.optJSONArray("steps") == null)
+                        throw new JSONException("Reviewed task is invalid");
+                    JSONObject safeTask = TaskStore.sanitizeImportedTask(task);
+                    safeTask.put("enabled", false);
+                    safeTask.put("external_run_enabled", false);
+                    int mergedAssets = TaskStore.mergeSharedRecognitionAssets(this, assets, groups);
+                    TaskStore.saveTask(this, safeTask);
+                    result.success(mapOf("imported", true, "recognitionAssetsAdded", mergedAssets));
+                    return;
+                }
                 case "importBackup": {
                     JSONObject backup = objectArgument(call, "backup");
                     if (backup == null) throw new JSONException("Backup JSON is invalid");
@@ -472,6 +571,35 @@ public final class MilaFlutterActivity extends FlutterActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_CMMBK_IMPORT) {
+            MethodChannel.Result response = pendingCmmbkPicker;
+            pendingCmmbkPicker = null;
+            if (response == null) return;
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                response.error("CANCELLED", "No reference archive was selected", null);
+                return;
+            }
+            Uri selected = data.getData();
+            importExecutor.execute(() -> {
+                JSONObject report = null;
+                Exception failure = null;
+                try (InputStream input = getContentResolver().openInputStream(selected)) {
+                    if (input == null) throw new java.io.IOException("Could not read selected archive");
+                    report = CmmbkImporter.read(input);
+                } catch (Exception error) {
+                    failure = error;
+                }
+                JSONObject finalReport = report;
+                Exception finalFailure = failure;
+                runOnUiThread(() -> {
+                    if (finalFailure != null) response.error("CM​​MBK_IMPORT_FAILED",
+                            finalFailure.getMessage() == null ? "Could not read reference archive" : finalFailure.getMessage(), null);
+                    else try { response.success(jsonValue(finalReport)); }
+                    catch (Exception error) { response.error("CM​​MBK_IMPORT_FAILED", "Could not prepare archive preview", null); }
+                });
+            });
+            return;
+        }
         if (requestCode != REQUEST_SCREEN_CAPTURE) return;
         if (resultCode != RESULT_OK || data == null) {
             pendingTaskId = null;
@@ -494,6 +622,31 @@ public final class MilaFlutterActivity extends FlutterActivity {
                 }
             }, 1200L);
         }
+    }
+
+    private int countExternalActions(JSONArray steps, int depth) {
+        if (steps == null || depth > 8) return 0;
+        int total = 0;
+        for (int i = 0; i < steps.length(); i++) {
+            JSONObject step = steps.optJSONObject(i);
+            if (step == null) continue;
+            String type = step.optString("type", "");
+            if ("request_get".equals(type) || "online_recognition".equals(type)
+                    || "send_broadcast".equals(type)) total++;
+            total += countExternalActions(step.optJSONArray("microtask_steps"), depth + 1);
+            total += countExternalActions(step.optJSONArray("retry_actions"), depth + 1);
+            total += countExternalActions(step.optJSONArray("on_success_actions"), depth + 1);
+            total += countExternalActions(step.optJSONArray("on_failure_actions"), depth + 1);
+            total += countExternalActions(step.optJSONArray("else_actions"), depth + 1);
+            JSONArray branches = step.optJSONArray("branches");
+            if (branches != null && depth < 8) {
+                for (int j = 0; j < branches.length(); j++) {
+                    JSONObject branch = branches.optJSONObject(j);
+                    if (branch != null) total += countExternalActions(branch.optJSONArray("actions"), depth + 1);
+                }
+            }
+        }
+        return total;
     }
 
     private boolean requiresScreenCapture(JSONObject task, java.util.Set<String> visited, int depth) {
