@@ -406,23 +406,23 @@ if 'finishDeferredParentTrace(removed, "interrupted"' not in service_source or '
 print("PASS: deferred web-search, subtask, microtask and conditional-branch traces close on completion, stop and skipped-sequence cleanup")
 
 
-# Reference-backed floating toolbar coverage and persistent placement.
-floating_tokens = [
+# Reference-backed floating toolbar coverage; all visible controls are Flutter widgets.
+if not all(token in service_source for token in [
     "showLaunchAppPicker", "GLOBAL_ACTION_BACK", "GLOBAL_ACTION_RECENTS",
     "ACTION_OPEN_SETTINGS", "ACTION_OPEN_BUTTON_PICKER", "ACTION_OPEN_IMAGE_RECOGNITION",
-    "ic_mila_back", "ic_mila_recent", "ic_mila_settings", "ic_mila_launch",
-    "ic_mila_image_recognition", "ic_mila_button_recognition", "ic_mila_move",
-    "restoreOverlayPosition", "saveOverlayPosition", "updateExpandedOverlayControls",
-]
-if not all(token in service_source or token in main_source for token in floating_tokens):
-    missing = [token for token in floating_tokens if token not in service_source and token not in main_source]
-    fail("Floating toolbar parity additions are incomplete: " + ", ".join(missing))
+    "saveOverlayPosition", "updateExpandedOverlayControls", "flutterOverlayHost.moveBy",
+    "MilaTheme.panelX(this)", "MilaTheme.panelY(this)",
+]):
+    fail("Flutter floating controller is missing platform actions, movement or persistent placement")
+if not all(token in overlay_ui_source for token in [
+    "'back'", "'recents'", "'buttonPicker'", "'imagePicker'", "'textPicker'",
+    "'colorPicker'", "'apps'", "'toggleLock'", "'openMila'", "onPanUpdate",
+]):
+    fail("Flutter More menu is missing reference-backed navigation and recognition shortcuts")
 theme_source = (ROOT / "app/src/main/java/com/mila/agent/MilaTheme.java").read_text(encoding="utf-8")
 if not all(token in theme_source for token in ["panel_x_dp", "panel_y_dp", "panel_drag_locked", "savePanelPosition", "savePanelDragLocked"]):
     fail("Floating placement and move-lock preferences are not persisted/backed up")
-if not all(token in main_source for token in ["openFloatingButtonPicker", "openFloatingImageRecognition"]):
-    fail("Floating recognition shortcuts do not connect to the existing editor and capture flows")
-print("PASS: reference-backed floating toolbar shortcuts, app picker, movable/lockable panel and backupable position")
+print("PASS: Flutter-rendered floating shortcuts, app picker, movable/lockable panel and persistent position")
 
 
 # v2.8.4 raw-touch recorder: bounded multi-pointer capture, transparent pause/focus
