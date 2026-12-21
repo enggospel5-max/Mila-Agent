@@ -506,6 +506,19 @@ if any(token in recording_source for token in ["ImageButton", "TextView", "Linea
     fail("Android touch sensor must not render recording controls or gesture trails")
 print("PASS: Flutter recording toolbar and status; Android-only bounded multitouch sensor and replay")
 
+if not all(token in service_source for token in ["flutterNoticeOverlayHost", "show(\"notice\"", "noticeSequence"]):
+    fail("Accessibility-service notices must be rendered through the Flutter overlay host")
+if "Toast.makeText" in service_source or "import android.widget.Toast" in service_source:
+    fail("AutomationAccessibilityService must not render Android Toast UI")
+if not all(token in overlay_ui_source for token in ["case 'notice': return _notice", "Widget _notice(", "IgnorePointer("]):
+    fail("Flutter transient notice surface is missing or can intercept app touches")
+if not all(token in flutter_main for token in [
+    "duplicateTask(String id)", "Future<void> _duplicateTask(", "onDuplicate: () => _duplicateTask(task)",
+    "PopupMenuItem(value: 'duplicate', child: Text('Duplicate'))",
+]):
+    fail("Flutter automation cards must expose the connected duplicate-automation workflow")
+
+
 
 print("PASS: Flutter floating execution status/clock; bounded recorder capture and stored placement")
 
