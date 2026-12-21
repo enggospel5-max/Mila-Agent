@@ -851,6 +851,32 @@ class MilaNative {
     return result ?? <String, dynamic>{};
   }
 
+  static Future<Map<String, dynamic>> saveOnlineRecognitionSettings(String endpoint, String token) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'saveOnlineRecognitionSettings',
+      <String, dynamic>{'endpoint': endpoint, 'token': token},
+    );
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> clearOnlineRecognitionSettings() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('clearOnlineRecognitionSettings');
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<String?> pickImageTemplate() {
+    return _channel.invokeMethod<String>('pickImageTemplate');
+  }
+
+  static Future<Map<String, dynamic>> pickKeepAliveWallpaper() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('pickKeepAliveWallpaper');
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<void> openSystemSettings(String screen) {
+    return _channel.invokeMethod<void>('openSystemSettings', <String, dynamic>{'screen': screen});
+  }
+
   static Future<Map<String, dynamic>> setAppearanceSetting(String key, dynamic value) async {
     final result = await _channel.invokeMapMethod<String, dynamic>(
       'setAppearanceSetting',
@@ -923,6 +949,8 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
   List<Map<String, dynamic>> _catalog = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _savedTasks = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _templates = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _recognitionAssets = <Map<String, dynamic>>[];
+  List<String> _recognitionGroups = <String>['Default'];
   bool _loading = true;
   bool _saving = false;
 
@@ -1022,6 +1050,11 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
         _catalog = _mapList(data['actionCatalog']);
         _savedTasks = _mapList(data['tasks']);
         _templates = _mapList(data['actionGroupTemplates']);
+        _recognitionAssets = _mapList(data['recognitionAssets']);
+        _recognitionGroups = (data['assetGroups'] is List
+            ? (data['assetGroups'] as List).map((e) => _text(e)).toList()
+            : <String>['Default']);
+        if (_recognitionGroups.isEmpty) _recognitionGroups = <String>['Default'];
         _loading = false;
       });
     } catch (_) {
@@ -1898,6 +1931,102 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     )).toList();
   }
 
+  Future<void> _pickImageTemplate() async {
+    try {
+      final uri = await MilaNative.pickImageTemplate();
+      if (uri != null && uri.isNotEmpty && mounted) {
+        _controllers['image_uri']?.text = uri;
+      }
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not select an image: ' + error.toString());
+    }
+  }
+
+  Future<void> _chooseRecognitionResource() async {
+    if (_recognitionAssets.isEmpty) {
+      _showMessage(context, 'Save a recognition resource first');
+      return;
+    }
+    final asset = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Choose recognition resource'),
+        children: _recognitionAssets.map((item) => SimpleDialogOption(
+          onPressed: () => Navigator.pop(dialogContext, item),
+          child: ListTile(
+            title: Text(_text(item['name'], 'Recognition resource')),
+            subtitle: Text(_text(item['kind']) + ' · ' + _text(item['asset_group'], 'Default')),
+          ),
+        )).toList(),
+      ),
+    );
+    if (asset == null) return;
+    final kind = _text(asset['kind']);
+    final value = _text(asset['value']);
+    if (kind == 'image') _controllers['image_uri']?.text = value;
+    else if (kind == 'color') _controllers['color']?.text = value;
+    else {
+      _controllers['target']?.text = value;
+      _controllers['view_id']?.text = _text(asset['view_id']);
+      _controllers['description']?.text = _text(asset['description']);
+    }
+  }
+
+  Future<void> _saveRecognitionResource() async {
+    final type = _type;
+    String kind = 'button';
+    String value = _controllers['target']?.text.trim() ?? '';
+    if (type.contains('image')) {
+      kind = 'image';
+      value = _controllers['image_uri']?.text.trim() ?? '';
+    } else if (type.contains('color')) {
+      kind = 'color';
+      value = _controllers['color']?.text.trim() ?? '';
+    } else if (value.isEmpty) {
+      value = _controllers['view_id']?.text.trim() ?? '';
+    }
+    if (value.isEmpty) {
+      _showMessage(context, 'Enter a button, color or image reference first');
+      return;
+    }
+    final name = TextEditingController();
+    String selectedGroup = _recognitionGroups.first;
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Save recognition resource'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: name, decoration: const InputDecoration(labelText: 'Resource name')),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: selectedGroup,
+                  items: _recognitionGroups.map((group) => DropdownMenuItem(value: group, child: Text(group))).toList(),
+                  onChanged: (value) => setDialogState(() => selectedGroup = value ?? selectedGroup),
+                  decoration: const InputDecoration(labelText: 'Resource group'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    if (save == true && name.text.trim().isNotEmpty) {
+      await MilaNative.saveRecognitionAsset(name.text.trim(), kind, value, selectedGroup);
+      await _loadCatalog();
+      _showMessage(context, 'Recognition resource saved');
+    }
+    name.dispose();
+  }
+
   void _save() {
     final changed = _copyMap(_step);
     changed['type'] = _type;
@@ -2004,6 +2133,21 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
+                    OutlinedButton.icon(
+                      onPressed: _pickImageTemplate,
+                      icon: const Icon(Icons.image_outlined),
+                      label: const Text('Pick image template'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _chooseRecognitionResource,
+                      icon: const Icon(Icons.bookmark_outline_rounded),
+                      label: const Text('Use saved resource'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _saveRecognitionResource,
+                      icon: const Icon(Icons.save_outlined),
+                      label: const Text('Save recognition resource'),
+                    ),
                     OutlinedButton.icon(
                       onPressed: () async {
                         try {
@@ -2245,6 +2389,8 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
   final TextEditingController _backup = TextEditingController();
   final TextEditingController _sharedTask = TextEditingController();
   final TextEditingController _sharePassword = TextEditingController();
+  final TextEditingController _remoteEndpoint = TextEditingController();
+  final TextEditingController _remoteToken = TextEditingController();
 
   @override
   void initState() {
@@ -2257,6 +2403,8 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
     _backup.dispose();
     _sharedTask.dispose();
     _sharePassword.dispose();
+    _remoteEndpoint.dispose();
+    _remoteToken.dispose();
     super.dispose();
   }
 
@@ -2264,7 +2412,10 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
     if (mounted) setState(() => _loading = true);
     try {
       final data = await MilaNative.dashboard();
-      if (mounted) setState(() => _data = data);
+      if (mounted) setState(() {
+        _data = data;
+        _remoteEndpoint.text = _text(data['remoteRecognitionEndpoint']);
+      });
     } catch (_) {
       if (mounted) _showMessage(context, 'Could not load Mila data');
     } finally {
@@ -2586,6 +2737,38 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
       if (mounted) setState(() => _data = next);
     } catch (error) {
       if (mounted) _showMessage(context, 'Could not save appearance setting: ' + error.toString());
+    }
+  }
+
+  Future<void> _saveRemoteRecognitionSettings() async {
+    try {
+      final endpoint = _remoteEndpoint.text.trim();
+      final next = await MilaNative.saveOnlineRecognitionSettings(endpoint, _remoteToken.text);
+      if (!mounted) return;
+      setState(() => _data = next);
+      _remoteToken.clear();
+      _showMessage(context, 'Online recognition settings saved securely');
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not save online recognition settings: ' + error.toString());
+    }
+  }
+
+  Future<void> _clearRemoteRecognitionSettings() async {
+    final accepted = await _confirm(
+      context,
+      'Clear online recognition settings?',
+      'The saved HTTPS endpoint and encrypted bearer token will be removed.',
+    );
+    if (!accepted) return;
+    try {
+      final next = await MilaNative.clearOnlineRecognitionSettings();
+      if (!mounted) return;
+      setState(() => _data = next);
+      _remoteEndpoint.clear();
+      _remoteToken.clear();
+      _showMessage(context, 'Online recognition settings cleared');
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not clear online recognition settings: ' + error.toString());
     }
   }
 
@@ -3055,10 +3238,39 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
           decoration: const InputDecoration(labelText: 'Floating panel orientation'),
         ),
         const SizedBox(height: 10),
-        _SettingTextTile(
-          label: 'Theme palette ID',
+        DropdownButtonFormField<String>(
           value: _text(appearance['palette'], 'mila_violet'),
-          onSave: (value) => _setAppearance('palette', value),
+          items: _mapList(_data['paletteOptions']).map((palette) {
+            final id = _text(palette['id']);
+            return DropdownMenuItem(value: id, child: Text(_text(palette['label'], id)));
+          }).toList(),
+          onChanged: (value) => _setAppearance('palette', value ?? 'mila_violet'),
+          decoration: const InputDecoration(labelText: 'Color palette'),
+        ),
+        const SizedBox(height: 10),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Lock floating controls in place'),
+          value: _bool(appearance['panel_drag_locked']),
+          onChanged: (value) => _setAppearance('panel_drag_locked', value),
+        ),
+        _SettingNumberTile(
+          label: 'Floating panel horizontal offset · dp',
+          value: _int(appearance['panel_x_dp'], 14),
+          onSave: (value) => _setAppearance('panel_x_dp', value.clamp(0, 1200)),
+        ),
+        _SettingNumberTile(
+          label: 'Floating panel vertical offset · dp',
+          value: _int(appearance['panel_y_dp'], 180),
+          onSave: (value) => _setAppearance('panel_y_dp', value.clamp(0, 3000)),
+        ),
+        OutlinedButton(
+          onPressed: () async {
+            await _setAppearance('panel_x_dp', 14);
+            await _setAppearance('panel_y_dp', 180);
+            await MilaNative.refreshFloating();
+          },
+          child: const Text('Reset floating panel position'),
         ),
         _SettingTextTile(
           label: 'Custom background color · hex',
@@ -3069,6 +3281,67 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
           label: 'Custom accent color · hex',
           value: _text(appearance['custom_accent'], '#6860D2'),
           onSave: (value) => _setAppearance('custom_accent', value),
+        ),
+        const SizedBox(height: 24),
+        const Text('Online recognition', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        const Text(
+          'Optional service you control or trust. Screen content is sent off-device only when an Online recognition action is run and its per-action consent is enabled. The bearer token is stored with Android Keystore-backed encryption and is not returned to Flutter.',
+          style: TextStyle(fontSize: 12, color: Color(0xFF77738E)),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _remoteEndpoint,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            labelText: 'HTTPS recognition endpoint',
+            hintText: 'https://your-service.example/recognize',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _remoteToken,
+          obscureText: true,
+          decoration: InputDecoration(
+            labelText: _bool(_data['remoteRecognitionTokenConfigured'])
+                ? 'Bearer token · saved · leave blank to keep'
+                : 'Bearer token · optional',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: _saveRemoteRecognitionSettings,
+          child: const Text('Save online recognition settings'),
+        ),
+        OutlinedButton(
+          onPressed: _clearRemoteRecognitionSettings,
+          child: const Text('Clear remote recognition settings'),
+        ),
+        const SizedBox(height: 24),
+        const Text('Automation keep-alive wallpaper', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        const Text(
+          'Choose an image to preview the optional Mila live wallpaper. Android asks you to confirm before changing your Home-screen wallpaper.',
+          style: TextStyle(fontSize: 12, color: Color(0xFF77738E)),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () async {
+            try {
+              await MilaNative.pickKeepAliveWallpaper();
+              await _load();
+            } catch (error) {
+              _showMessage(context, 'Could not prepare wallpaper image: ' + error.toString());
+            }
+          },
+          icon: const Icon(Icons.wallpaper_rounded),
+          label: const Text('Choose image and preview wallpaper'),
+        ),
+        OutlinedButton(
+          onPressed: () => MilaNative.openSystemSettings('wallpaper'),
+          child: const Text('Open Android live wallpaper settings'),
         ),
         const SizedBox(height: 18),
         const Text('Data and maintenance', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
