@@ -29,6 +29,7 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -461,13 +462,26 @@ public class MainActivity extends Activity {
     private void base(String section) {
         homeVisible = false;
         root.removeAllViews();
-        TextView brand = text("mila", 27, INK, true); brand.setLetterSpacing(-0.04f);
-        TextView sub = text(section, 12, MUTED, false);
-        LinearLayout top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(22), dp(17), dp(22), dp(15)); top.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout labels = new LinearLayout(this); labels.setOrientation(LinearLayout.VERTICAL); labels.addView(brand); labels.addView(sub);
+        TextView brand = text("mila", 27, INK, true);
+        brand.setLetterSpacing(-0.04f);
+        TextView sub = text(section, 10, MUTED, true);
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(20), dp(15), dp(20), dp(14));
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.addView(brand);
+        if (section != null && !section.trim().isEmpty()) labels.addView(sub);
         top.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView mark = text("M", 16, Color.WHITE, true); mark.setGravity(Gravity.CENTER); mark.setBackground(circle(PURPLE)); top.addView(mark, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        root.addView(top); View divider = new View(this); divider.setBackgroundColor(palette.border); root.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.ic_mila_brand);
+        logo.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+        top.addView(logo, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        root.addView(top);
+        View divider = new View(this);
+        divider.setBackgroundColor(palette.border);
+        root.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
     }
 
     private ScrollView page() {
@@ -478,71 +492,182 @@ public class MainActivity extends Activity {
     private LinearLayout content(ScrollView s) { return (LinearLayout) s.getTag(); }
 
     private void showHome() {
-        base("automation workspace"); homeVisible = true; LinearLayout c = content(page());
-        LinearLayout hero = card(c); hero.setBackground(round(PURPLE, 22));
-        addText(hero, "Build automations that do more", 22, Color.WHITE, true, 0, 0, 0, 8);
-        addText(hero, "Coordinate actions, recognition, variables and triggers in one local workflow.", 14, Color.rgb(235, 233, 255), false, 0, 0, 0, 15);
-        Button create = button("Create automation", true); hero.addView(create); create.setOnClickListener(v -> showBuilder(null));
+        base("HOME");
+        homeVisible = true;
+        LinearLayout c = content(page());
 
-        LinearLayout status = card(c); addText(status, "Mila services", 16, INK, true, 0, 0, 0, 9);
-        boolean access = isAccessibilityEnabled();
-        status.addView(statusRow("Accessibility automation", access ? "Connected" : "Needs setup", access));
-        status.addView(statusRow("Screen recognition", ScreenCaptureService.isRunning() ? ScreenRecognition.describeFrame() : "Permission required for OCR / image / color", ScreenCaptureService.isRunning()));
-        status.addView(statusRow("Notification triggers", isNotificationAccessEnabled() ? "Connected" : "Optional", isNotificationAccessEnabled()));
-        Button service = button(access ? "Accessibility settings" : "Enable automation access", false); status.addView(service);
-        service.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-
-        LinearLayout tools = card(c); addText(tools, "Workspace tools", 16, INK, true, 0, 0, 0, 10);
-        addToolButton(tools, "Record actions", "Capture accessible taps, text changes and scroll events", () -> {
-            if (!requireService()) return; sendService(AutomationAccessibilityService.ACTION_RECORD_START, null); toast("Recording started · use the floating Mila control to finish and save");
+        LinearLayout actionsCard = card(c);
+        actionsCard.setPadding(dp(12), dp(12), dp(12), dp(12));
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button record = smallButton("Record", true);
+        Button create = smallButton("New automation", false);
+        actionRow.addView(record, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        LinearLayout.LayoutParams createParams = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        createParams.leftMargin = dp(8);
+        actionRow.addView(create, createParams);
+        actionsCard.addView(actionRow);
+        record.setOnClickListener(v -> {
+            if (!requireService()) return;
+            sendService(AutomationAccessibilityService.ACTION_RECORD_START, null);
+            toast("Recording started");
         });
-        addToolButton(tools, "Floating control panel", "Show or hide Mila's on-screen run, pause, stop and recording controls", () -> {
-            if (!requireService()) return; sendService(AutomationAccessibilityService.ACTION_TOGGLE_OVERLAY, null);
-        });
-        addToolButton(tools, "Stop and save recording", "Finish the current accessible action recording", () -> sendService(AutomationAccessibilityService.ACTION_RECORD_STOP, null));
-        addToolButton(tools, "Variables", "Create persistent or temporary values, defaults and daily resets", this::showVariables);
-        addToolButton(tools, "Text groups", "Save reusable blocks of text for automation input", this::showTextGroups);
-        addToolButton(tools, "Recognition resources", "Reuse saved button, color and image matching references", this::showAssetLibrary);
-        addToolButton(tools, "Folders and schedules", "Organize tasks and configure time, app or notification triggers", this::showSchedulesAndFolders);
-        addToolButton(tools, "Backup / import / export", "Move your automations, variables and history as a JSON backup", this::showBackupTools);
-        addToolButton(tools, "Run history", "Inspect completed, stopped and failed runs", this::showHistory);
+        create.setOnClickListener(v -> showBuilder(null));
 
-        TextView taskHeading = text("Your automations", 19, INK, true); taskHeading.setPadding(dp(2), dp(18), 0, dp(10)); c.addView(taskHeading);
+        Button floating = smallButton("Floating controls", false);
+        actionsCard.addView(floating, new LinearLayout.LayoutParams(-1, dp(42)));
+        floating.setOnClickListener(v -> {
+            if (!requireService()) return;
+            sendService(AutomationAccessibilityService.ACTION_TOGGLE_OVERLAY, null);
+        });
+
+        if (!isAccessibilityEnabled()) {
+            LinearLayout access = card(c);
+            access.setPadding(dp(14), dp(12), dp(14), dp(12));
+            addText(access, "Allow Mila automation access", 14, INK, true, 0, 0, 0, 8);
+            Button enable = smallButton("Enable", true);
+            access.addView(enable);
+            enable.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        }
+
+        JSONArray allTasks = TaskStore.tasks(this);
+        java.util.ArrayList<JSONObject> orderedTasks = orderedAutomationTasks();
+        TextView heading = text("Your automations", 19, INK, true);
+        heading.setPadding(dp(2), dp(10), 0, dp(8));
+        LinearLayout headingRow = new LinearLayout(this);
+        headingRow.setGravity(Gravity.CENTER_VERTICAL);
+        headingRow.addView(heading, new LinearLayout.LayoutParams(0, -2, 1f));
+        Button seeAll = navButton("See all");
+        headingRow.addView(seeAll, new LinearLayout.LayoutParams(-2, dp(38)));
+        seeAll.setOnClickListener(v -> showAutomations());
+        c.addView(headingRow);
+
+        if (orderedTasks.isEmpty()) {
+            LinearLayout empty = card(c);
+            empty.setPadding(dp(16), dp(16), dp(16), dp(16));
+            addText(empty, "No automations yet", 16, INK, true, 0, 0, 0, 6);
+            Button first = button("Create automation", true);
+            empty.addView(first);
+            first.setOnClickListener(v -> showBuilder(null));
+        } else {
+            int shown = Math.min(4, orderedTasks.size());
+            for (int i = 0; i < shown; i++) addTaskCard(c, orderedTasks.get(i));
+            if (orderedTasks.size() > shown) {
+                Button all = smallButton("View all " + orderedTasks.size() + " automations", false);
+                c.addView(all);
+                all.setOnClickListener(v -> showAutomations());
+            }
+        }
+
+        int pendingCount = TaskScheduler.pendingCount(this);
+        if (pendingCount > 0) {
+            Button pending = smallButton("Continue " + pendingCount + " queued automation(s)", false);
+            c.addView(pending);
+            pending.setOnClickListener(v -> {
+                if (!requireService()) return;
+                TaskScheduler.runPendingAfterUnlock(this);
+                showHome();
+            });
+        }
+        addBottomNav();
+    }
+
+    private java.util.ArrayList<JSONObject> orderedAutomationTasks() {
+        JSONArray tasks = TaskStore.tasks(this);
+        java.util.ArrayList<JSONObject> ordered = new java.util.ArrayList<>();
+        for (int i = 0; i < tasks.length(); i++) {
+            JSONObject task = tasks.optJSONObject(i);
+            if (task != null) ordered.add(task);
+        }
+        String mode = TaskStore.taskSortMode(this);
+        if ("name".equals(mode)) {
+            java.util.Collections.sort(ordered, (a, b) -> a.optString("name").compareToIgnoreCase(b.optString("name")));
+        } else if ("priority".equals(mode)) {
+            java.util.Collections.sort(ordered, (a, b) -> {
+                int p = Integer.compare(b.optInt("priority", 0), a.optInt("priority", 0));
+                return p != 0 ? p : Long.compare(a.optLong("order", 0), b.optLong("order", 0));
+            });
+        } else if ("favorites".equals(mode)) {
+            java.util.Collections.sort(ordered, (a, b) -> {
+                int favorite = Boolean.compare(b.optBoolean("favorite", false), a.optBoolean("favorite", false));
+                return favorite != 0 ? favorite : Long.compare(a.optLong("order", 0), b.optLong("order", 0));
+            });
+        } else {
+            java.util.Collections.sort(ordered, (a, b) -> Long.compare(a.optLong("order", 0), b.optLong("order", 0)));
+        }
+        return ordered;
+    }
+
+    private void showAutomations() {
+        base("AUTOMATIONS");
+        LinearLayout c = content(page());
+        Button create = button("New automation", true);
+        c.addView(create);
+        create.setOnClickListener(v -> showBuilder(null));
+
         Spinner sort = new Spinner(this);
-        String[] sortModes = {"Custom order", "Name A–Z", "Priority", "Favorites first"};
-        sort.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, sortModes));
-        String savedSort = TaskStore.taskSortMode(this);
-        sort.setSelection("name".equals(savedSort) ? 1 : ("priority".equals(savedSort) ? 2 : ("favorites".equals(savedSort) ? 3 : 0)));
+        String[] modes = {"Custom order", "Name A–Z", "Priority", "Favorites first"};
+        sort.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, modes));
+        String saved = TaskStore.taskSortMode(this);
+        sort.setSelection("name".equals(saved) ? 1 : ("priority".equals(saved) ? 2 : ("favorites".equals(saved) ? 3 : 0)));
         c.addView(sort, new LinearLayout.LayoutParams(-1, dp(44)));
         sort.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             private int previous = -1;
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
                 if (previous == -1) { previous = position; return; }
-                if (previous != position) { previous = position; TaskStore.setTaskSortMode(MainActivity.this, position == 1 ? "name" : (position == 2 ? "priority" : (position == 3 ? "favorites" : "order"))); showHome(); }
+                if (previous != position) {
+                    previous = position;
+                    TaskStore.setTaskSortMode(MainActivity.this, position == 1 ? "name" :
+                            (position == 2 ? "priority" : (position == 3 ? "favorites" : "order")));
+                    showAutomations();
+                }
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
         });
-        int pendingCount = TaskScheduler.pendingCount(this);
-        if (pendingCount > 0) {
-            Button pending = smallButton("Run " + pendingCount + " queued automation(s)", true); c.addView(pending);
-            pending.setOnClickListener(v -> { if (!requireService()) return; TaskScheduler.runPendingAfterUnlock(this); showHome(); });
-        }
-        Button daily = smallButton("Today's required automations", false); c.addView(daily); daily.setOnClickListener(v -> showDailyTasks());
-        JSONArray tasks = TaskStore.tasks(this);
-        java.util.ArrayList<JSONObject> orderedTasks = new java.util.ArrayList<>();
-        for (int i = 0; i < tasks.length(); i++) { JSONObject task = tasks.optJSONObject(i); if (task != null) orderedTasks.add(task); }
-        String mode = TaskStore.taskSortMode(this);
-        if ("name".equals(mode)) java.util.Collections.sort(orderedTasks, (a, b) -> a.optString("name").compareToIgnoreCase(b.optString("name")));
-        else if ("priority".equals(mode)) java.util.Collections.sort(orderedTasks, (a, b) -> { int p = Integer.compare(b.optInt("priority", 0), a.optInt("priority", 0)); return p != 0 ? p : Long.compare(a.optLong("order", 0), b.optLong("order", 0)); });
-        else if ("favorites".equals(mode)) java.util.Collections.sort(orderedTasks, (a, b) -> { int f = Boolean.compare(b.optBoolean("favorite", false), a.optBoolean("favorite", false)); return f != 0 ? f : Long.compare(a.optLong("order", 0), b.optLong("order", 0)); });
-        else java.util.Collections.sort(orderedTasks, (a, b) -> Long.compare(a.optLong("order", 0), b.optLong("order", 0)));
-        if (tasks.length() == 0) {
-            LinearLayout empty = card(c); addText(empty, "No automations yet", 15, INK, true, 0, 0, 0, 5);
-            addText(empty, "Create a sequence, record actions, or import a Mila backup.", 13, MUTED, false, 0, 0, 0, 0);
+
+        java.util.ArrayList<JSONObject> tasks = orderedAutomationTasks();
+        if (tasks.isEmpty()) {
+            LinearLayout empty = card(c);
+            addText(empty, "Your automations will appear here", 15, INK, true, 0, 0, 0, 5);
+            addText(empty, "Create a task or record actions on your screen", 12, MUTED, false, 0, 0, 0, 0);
         } else {
-            for (JSONObject task : orderedTasks) addTaskCard(c, task);
+            for (JSONObject task : tasks) addTaskCard(c, task);
         }
         addBottomNav();
+    }
+
+    private void showMore() {
+        base("MORE");
+        LinearLayout c = content(page());
+        addText(c, "Tools", 18, INK, true, 2, 0, 0, 8);
+        addHubRow(c, "Variables", "Text groups", this::showVariables, this::showTextGroups);
+        addHubRow(c, "Recognition library", "Folders and schedules", this::showAssetLibrary, this::showSchedulesAndFolders);
+        addHubRow(c, "Daily checklist", "Backup and import", this::showDailyTasks, this::showBackupTools);
+        addHubRow(c, "Settings", "Run history", this::showSettings, this::showHistory);
+        Button record = smallButton("Record actions", true);
+        c.addView(record);
+        record.setOnClickListener(v -> {
+            if (!requireService()) return;
+            sendService(AutomationAccessibilityService.ACTION_RECORD_START, null);
+            toast("Recording started");
+        });
+        addBottomNav();
+    }
+
+    private void addHubRow(LinearLayout parent, String first, String second, Runnable firstAction, Runnable secondAction) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        Button a = smallButton(first, false);
+        Button b = smallButton(second, false);
+        row.addView(a, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        bp.leftMargin = dp(8);
+        row.addView(b, bp);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+        rp.bottomMargin = dp(8);
+        parent.addView(row, rp);
+        a.setOnClickListener(v -> firstAction.run());
+        b.setOnClickListener(v -> secondAction.run());
     }
 
     private String formatTrackedTime(long millis) {
@@ -566,43 +691,71 @@ public class MainActivity extends Activity {
     }
 
     private void addBottomNav() {
-        LinearLayout nav = new LinearLayout(this); nav.setPadding(dp(12), dp(8), dp(12), dp(10)); nav.setGravity(Gravity.CENTER); nav.setBackgroundColor(CARD);
-        Button home = navButton("Home"), history = navButton("History"), settings = navButton("Settings");
-        nav.addView(home, new LinearLayout.LayoutParams(0, dp(42), 1)); nav.addView(history, new LinearLayout.LayoutParams(0, dp(42), 1)); nav.addView(settings, new LinearLayout.LayoutParams(0, dp(42), 1));
-        history.setOnClickListener(v -> showHistory()); settings.setOnClickListener(v -> showSettings()); root.addView(nav);
+        LinearLayout nav = new LinearLayout(this);
+        nav.setPadding(dp(8), dp(7), dp(8), dp(9));
+        nav.setGravity(Gravity.CENTER);
+        nav.setBackgroundColor(CARD);
+        Button home = navButton("Home");
+        Button tasks = navButton("Tasks");
+        Button history = navButton("History");
+        Button more = navButton("More");
+        nav.addView(home, new LinearLayout.LayoutParams(0, dp(44), 1));
+        nav.addView(tasks, new LinearLayout.LayoutParams(0, dp(44), 1));
+        nav.addView(history, new LinearLayout.LayoutParams(0, dp(44), 1));
+        nav.addView(more, new LinearLayout.LayoutParams(0, dp(44), 1));
+        home.setOnClickListener(v -> showHome());
+        tasks.setOnClickListener(v -> showAutomations());
+        history.setOnClickListener(v -> showHistory());
+        more.setOnClickListener(v -> showMore());
+        root.addView(nav);
     }
 
     private void addTaskCard(LinearLayout parent, JSONObject task) {
         LinearLayout box = card(parent);
-        String name = task.optString("name", "Untitled automation"); JSONArray steps = task.optJSONArray("steps"); int count = steps == null ? 0 : steps.length();
-        String marker = task.optBoolean("favorite", false) ? "★  " : "";
-        addText(box, task.optString("icon", "●") + "  " + marker + name, 16, INK, true, 0, 0, 0, 4);
-        String group = task.optString("folder", "").trim();
-        addText(box, count + " actions  ·  repeat " + task.optInt("repeat", 1) + "×  ·  " + (group.isEmpty() ? "Unfiled" : group), 12, MUTED, false, 0, 0, 0, 11);
-        if (task.optInt("max_runtime_seconds", 0) > 0 || task.optInt("max_action_executions", 0) > 0) {
-            String limits = (task.optInt("max_runtime_seconds", 0) > 0 ? "runtime ≤ " + task.optInt("max_runtime_seconds") + "s" : "")
-                    + (task.optInt("max_action_executions", 0) > 0 ? ((task.optInt("max_runtime_seconds", 0) > 0 ? " · " : "") + "actions ≤ " + task.optInt("max_action_executions")) : "");
-            addText(box, "Safety limits · " + limits, 11, MUTED, false, 0, 0, 0, 7);
+        box.setPadding(dp(14), dp(12), dp(14), dp(12));
+        String name = task.optString("name", "Untitled automation");
+        JSONArray steps = task.optJSONArray("steps");
+        int count = steps == null ? 0 : steps.length();
+        TextView title = text((task.optBoolean("favorite", false) ? "★  " : "") + name, 16, INK, true);
+        title.setMaxLines(1);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        box.addView(title);
+        String folderName = task.optString("folder", "").trim();
+        String summary = count + (count == 1 ? " step" : " steps");
+        if (!folderName.isEmpty()) summary += "  ·  " + folderName;
+        addText(box, summary, 11, MUTED, false, 0, 3, 0, 9);
+
+        if (!task.optBoolean("enabled", true)) {
+            addText(box, "Disabled", 10, MUTED, true, 0, 0, 0, 6);
         }
         if ("cmmbk".equals(task.optString("reference_format"))) {
-            JSONArray taskSteps = task.optJSONArray("steps"); int unsupportedCount = 0;
-            if (taskSteps != null) for (int i = 0; i < taskSteps.length(); i++) { JSONObject action = taskSteps.optJSONObject(i); if (action != null && "reference_unsupported".equals(action.optString("type"))) unsupportedCount++; }
-            addText(box, "Imported CMmBK · disabled until reviewed · " + unsupportedCount + " action(s) preserved for manual review", 12, Color.rgb(165, 100, 32), false, 0, 0, 0, 5);
-            JSONObject stopInfo = task.optJSONObject("reference_stop_info");
-            if (stopInfo != null) {
-                String stopSummary = "Original stopInfo preserved · type " + stopInfo.optString("type", "unknown")
-                        + " · count " + stopInfo.optString("count", "—")
-                        + " · countdown " + stopInfo.optString("countDown", "—")
-                        + " · not auto-executed until its meaning is reviewed";
-                addText(box, stopSummary, 10, Color.rgb(165, 100, 32), false, 0, 0, 0, 7);
+            int unsupported = 0;
+            if (steps != null) for (int i = 0; i < steps.length(); i++) {
+                JSONObject action = steps.optJSONObject(i);
+                if (action != null && "reference_unsupported".equals(action.optString("type"))) unsupported++;
             }
+            if (unsupported > 0 || !task.optBoolean("enabled", true))
+                addText(box, "Imported task · review required", 10, Color.rgb(165, 100, 32), true, 0, 0, 0, 7);
         }
-        LinearLayout actions = new LinearLayout(this); actions.setOrientation(LinearLayout.HORIZONTAL);
-        Button run = smallButton("Run", true), edit = smallButton("Edit", false), more = smallButton("More", false);
-        actions.addView(run, new LinearLayout.LayoutParams(0, dp(40), 1)); actions.addView(edit, new LinearLayout.LayoutParams(0, dp(40), 1)); actions.addView(more, new LinearLayout.LayoutParams(0, dp(40), 1)); box.addView(actions);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        Button run = smallButton("Run", true);
+        Button edit = smallButton("Edit", false);
+        Button more = smallButton("•••", false);
+        actions.addView(run, new LinearLayout.LayoutParams(0, dp(40), 1.25f));
+        LinearLayout.LayoutParams editParams = new LinearLayout.LayoutParams(0, dp(40), 1f);
+        editParams.leftMargin = dp(7);
+        actions.addView(edit, editParams);
+        LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(dp(48), dp(40));
+        moreParams.leftMargin = dp(7);
+        actions.addView(more, moreParams);
+        box.addView(actions);
+
         run.setEnabled(task.optBoolean("enabled", true));
-        if (!task.optBoolean("enabled", true)) run.setText("Disabled");
-        run.setOnClickListener(v -> requestTaskRun(task)); edit.setOnClickListener(v -> showBuilder(task));
+        if (!task.optBoolean("enabled", true)) run.setText("Off");
+        run.setOnClickListener(v -> requestTaskRun(task));
+        edit.setOnClickListener(v -> showBuilder(task));
         more.setOnClickListener(v -> {
             java.util.ArrayList<String> menu = new java.util.ArrayList<>(java.util.Arrays.asList(
                     task.optBoolean("favorite", false) ? "Remove favorite" : "Add favorite",
