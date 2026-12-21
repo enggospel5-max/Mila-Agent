@@ -111,21 +111,20 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <ScrollView
+    <HorizontalScrollView
         android:id="@+id/floating_panel_horizontal_scroll"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:maxHeight="360dp"
-        android:fillViewport="true"
+        android:fillViewport="false"
         android:scrollbars="none"
         android:overScrollMode="never">
         <LinearLayout
             android:id="@+id/floating_panel_controls_horizontal"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="center_horizontal" />
-    </ScrollView>
+            android:orientation="horizontal"
+            android:gravity="center_vertical" />
+    </HorizontalScrollView>
 
     <ScrollView
         android:id="@+id/floating_panel_vertical_scroll"
