@@ -62,7 +62,7 @@ jobs:
               )
               text = text.replace(
                   "gradlePluginPortal()",
-                  "maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }\\n        gradlePluginPortal()",
+                  "maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }\n        gradlePluginPortal()",
               )
               path.write_text(text, encoding="utf-8")
           PY
