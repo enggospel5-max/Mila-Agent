@@ -276,7 +276,7 @@ if not all(token in service_source for token in [
 ]):
     fail("Task stop limits or capture/display recognition-region mapping are incomplete")
 if not all(token in main_source for token in [
-    'Stop task after this runtime', 'Stop task after this many action attempts',
+    'Maximum run time in seconds (0 = unlimited)', 'Maximum action attempts (0 = unlimited)',
     'Select recognition area on screen', 'Select tap area on screen',
 ]):
     fail("Task limit or coordinate-area configuration is missing from the editor")
@@ -802,7 +802,7 @@ if not all(token in workflow_source for token in [
     fail("Android emulator matrix must cover API 30, 32, 35 and 37 after the APK build")
 smoke_source = (ROOT / "tools/android_emulator_smoke.sh").read_text(encoding="utf-8")
 for token in [
-    "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app", "New automation", "tap x2-x1 >= 8 and y2-y1 >= 8", "tap_button \"More\"", "tap_button \"Variables\"",
+    "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app", "New automation", "if x2-x1 >= 8 and y2-y1 >= 8:", "tap_button \"More\"", "tap_button \"Variables\"",
     "Add action", "Save automation", "My automation", "Execution history", "Appearance and panel style",
 ]:
     if token not in smoke_source:
