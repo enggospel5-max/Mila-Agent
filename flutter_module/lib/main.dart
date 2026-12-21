@@ -2483,6 +2483,10 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
   }
 
   Future<void> _importSharedTask() async {
+    if (_sharedTask.text.trim().isEmpty) {
+      _showMessage(context, 'Paste an encrypted Mila task first');
+      return;
+    }
     try {
       final preview = await MilaNative.previewSharedTask(_sharedTask.text.trim(), _sharePassword.text);
       final task = Map<String, dynamic>.from(preview['task'] as Map);
