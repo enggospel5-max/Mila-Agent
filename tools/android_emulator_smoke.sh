@@ -8,6 +8,13 @@ PREVIEW_DIR="$ROOT/app/build/outputs/apk/preview"
 APK="$PREVIEW_DIR/app-$ABI-preview.apk"
 AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
 APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+SCREENSHOT_DIR="$ROOT/artifacts/screenshots/api-$EXPECTED_API"
+mkdir -p "$SCREENSHOT_DIR"
+capture_screen() {
+  local name="$1"
+  adb exec-out screencap -p > "$SCREENSHOT_DIR/$name.png"
+}
+trap 'capture_screen "99-final-state" >/dev/null 2>&1 || true' EXIT
 
 if [[ ! -s "$APK" ]]; then
   echo "Missing preview APK for ABI $ABI: $APK" >&2
@@ -203,10 +210,14 @@ raise SystemExit(1)
 
 # Exercise actual Android UI routes and TaskStore persistence, not just process startup.
 assert_ui_text "Build automations that do more"
+capture_screen "01-home"
 tap_button "Create automation"
 assert_ui_text "My automation"
+capture_screen "02-builder"
 tap_button "Add action"
+capture_screen "03-action-added"
 tap_button "Save automation"
+capture_screen "04-builder-saved"
 sleep 2
 # Verify the saved automation survives process death / relaunch. The task list is below the
 # service cards, so scroll the real Android home screen until its task card is visible.
@@ -214,17 +225,21 @@ adb shell am force-stop com.mila.agent
 adb shell am start -W -n com.mila.agent/.MainActivity
 sleep 4
 assert_ui_text_scrolling "My automation"
+capture_screen "05-home-persisted"
 
 # Navigate to run history and settings and check their principal controls.
 tap_button "History"
 assert_ui_text "Execution history"
 assert_ui_text "Search history"
+capture_screen "06-history"
 tap_button "Back to home"
 tap_button "Settings"
 assert_ui_text "Appearance and panel style"
+capture_screen "07-settings-appearance"
 adb shell input swipe 540 1750 540 520 450
 sleep 1
 assert_ui_text "Automation defaults"
+capture_screen "08-settings-defaults"
 
 ANDROID_LOG="$(adb logcat -d -s AndroidRuntime:E)"
 FATAL_CONTEXT="$(grep -A10 'FATAL EXCEPTION' <<<"$ANDROID_LOG" || true)"
