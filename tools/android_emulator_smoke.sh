@@ -168,6 +168,18 @@ raise SystemExit(0 if any(needle in (n.attrib.get("text","")+" "+n.attrib.get("c
   exit 1
 }
 
+scroll_home_to_top() {
+  local screen_w screen_h attempt
+  read -r screen_w screen_h <<<"$(adb shell wm size | awk -F '[: x]+' '{print $(NF-1), $NF}' | tail -n 1)"
+  screen_w="${screen_w:-1080}"
+  screen_h="${screen_h:-2340}"
+  # Finger moves down, bringing the home page back toward its first section.
+  for attempt in $(seq 1 8); do
+    adb shell input swipe "$((screen_w / 2))" "$((screen_h * 28 / 100))" "$((screen_w / 2))" "$((screen_h * 82 / 100))" 250
+    sleep 0.2
+  done
+}
+
 tap_button() {
   local needle="$1" attempt xml bounds cx cy display_height content_bottom
   display_height="$(adb shell wm size | sed -nE 's/.*: [0-9]+x([0-9]+).*/\1/p' | tail -n 1)"
@@ -294,6 +306,7 @@ sleep 4
 capture_screen "07-core-runner-executed"
 
 # Verify the real runner wrote its results back to Mila's local variable store.
+scroll_home_to_top
 tap_button "Variables  ·  Create persistent or temporary values, defaults and daily resets"
 assert_ui_text "Task variables"
 assert_ui_text_scrolling "ci_smoke_number"
@@ -316,20 +329,15 @@ assert_ui_text "Execution history"
 assert_ui_text_scrolling "CI Core Action Runner"
 capture_screen "09-core-runner-history"
 
-# Navigate to settings and check their principal controls.
-tap_button "Back to home"
-tap_button "History"
-assert_ui_text "Execution history"
-assert_ui_text "Search history"
-capture_screen "06-history"
+# Return to home and verify settings after the runner's history has been recorded.
 tap_button "Back to home"
 tap_button "Settings"
 assert_ui_text "Appearance and panel style"
-capture_screen "07-settings-appearance"
+capture_screen "10-settings-appearance"
 adb shell input swipe 540 1750 540 520 450
 sleep 1
 assert_ui_text "Automation defaults"
-capture_screen "08-settings-defaults"
+capture_screen "11-settings-defaults"
 
 ANDROID_LOG="$(adb logcat -d -s AndroidRuntime:E)"
 FATAL_CONTEXT="$(grep -A10 'FATAL EXCEPTION' <<<"$ANDROID_LOG" || true)"
@@ -341,4 +349,4 @@ if grep -Eqi 'ANR in com\.mila\.agent' <<<"$ANDROID_LOG"; then
   printf '%s\n' "$ANDROID_LOG"
   exit 1
 fi
-echo "PASS: API $ACTUAL_API Android UI smoke; app launches, creates/saves an automation, persists it after restart, opens history/settings, and emits no app fatal/ANR."
+echo "PASS: API $ACTUAL_API Android emulator smoke; app launches, saves/persists an automation, executes local variable/math/random/counter/time/wait actions through Mila AccessibilityService, verifies persisted outputs/history/settings, and emits no app fatal/ANR."
