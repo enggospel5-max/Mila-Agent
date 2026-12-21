@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "61" or version_name_match.group(1) != "2.10.18":
-    fail("Version metadata must match 2.10.18 / versionCode 61")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "62" or version_name_match.group(1) != "2.10.19":
+    fail("Version metadata must match 2.10.19 / versionCode 62")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -812,23 +812,26 @@ print("PASS: Android 11/API30, Android 12L/API32, Android 15/API35 and Android 1
 
 print("PASS: Android 7+ packaging, four ABI-specific APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")
 
-# v2.10.18 AutoClicker floating-controller completeness and layout guards.
-if not all(token in service_source for token in [
-    'addOverlayIcon(rows[0], "play", "Run"',
-    'addOverlayIcon(rows[0], paused ? "play" : "pause"',
-    'addOverlayIcon(rows[0], "stop", "Stop"',
-    'addOverlayIcon(rows[0], recording ? "stop" : "record"',
-    'runFloatingGlobalAction(GLOBAL_ACTION_HOME',
-    'runFloatingGlobalAction(GLOBAL_ACTION_BACK',
-    'runFloatingGlobalAction(GLOBAL_ACTION_RECENTS',
-    'ACTION_OPEN_BUTTON_PICKER', 'ACTION_OPEN_IMAGE_RECOGNITION',
-    'showLaunchAppPicker()', 'toggleFloatingClock()',
-    'showFloatingTaskPicker()', 'undoLastRecordedTouchGesture()',
-    'addOverlayIcon(rows[3], "mila", "Mila"',
-]):
-    fail("Floating controller must expose Run/Pause/Stop/Record, Home/Back/Recents, app launch, recognition, task picker, clock and Mila entry points")
-if "android:maxHeight=\"360dp\"" not in (ROOT / "app/src/main/res/layout/floating_control_panel.xml").read_text():
-    fail("Expanded floating controller must remain bounded and scroll vertically")
-if "android:layout_width=\"48dp\"" not in (ROOT / "app/src/main/res/layout/floating_panel_bubble.xml").read_text():
-    fail("Floating mini controller must use the compact 48dp-wide touch target")
-print("PASS: AutoClicker floating controller includes all key controls, system navigation, task/app pickers, recorder undo, and bounded grouped layout")
+# v2.10.19 reference-based home and stateful floating panel guards.
+main_source = (ROOT / "app/src/main/java/com/mila/agent/MainActivity.java").read_text(encoding="utf-8")
+for token in [
+    "private void showHome()", "private void showAutomations()", "private void showMore()",
+    "addHubRow(c, \"Variables\", \"Text groups\"", "addHubRow(c, \"Recognition library\", \"Folders and schedules\"",
+    "addBottomNav()", "R.drawable.ic_mila_brand", "ImageView logo",
+    "ACTION_RECORD_START", "ACTION_TOGGLE_OVERLAY",
+]:
+    if token not in main_source:
+        fail(f"Consumer home/navigation is missing reference feature access: {token}")
+if "android:icon=\"@drawable/ic_mila_brand\"" not in (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8"):
+    fail("Mila launcher icon must use the original Mila brand mark")
+for token in [
+    "if (recording)", "else if (!stopped)", "this::undoLastRecordedTouchGesture",
+    "showFloatingMoreMenu()", "showFloatingTaskPicker()", "GLOBAL_ACTION_HOME",
+    "GLOBAL_ACTION_BACK", "GLOBAL_ACTION_RECENTS", "showLaunchAppPicker()",
+    "ACTION_OPEN_BUTTON_PICKER", "ACTION_OPEN_IMAGE_RECOGNITION",
+]:
+    if token not in service_source:
+        fail(f"Reference-derived floating panel state/shortcut is missing: {token}")
+if "<HorizontalScrollView" not in (ROOT / "app/src/main/res/layout/floating_control_panel.xml").read_text(encoding="utf-8"):
+    fail("Normal floating controls must remain a compact horizontal row, not a four-column grid")
+print("PASS: Reference-derived home, feature hub, Mila branding, and separate idle/running/recording floating controls")
