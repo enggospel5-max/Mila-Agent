@@ -45,6 +45,27 @@ jobs:
           test -f "$bootstrap_dir/mila_flutter_module/.android/include_flutter.groovy"
           cp -a "$bootstrap_dir/mila_flutter_module/.android" .android
           cp "$bootstrap_dir/mila_flutter_module/.metadata" .metadata
+          # Flutter creates a nested Gradle project for its engine plugin. Rewrite its
+          # direct Maven Central declarations to reachable mirrors before the Android build.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path(".android")
+          for path in root.rglob("*.gradle"):
+              text = path.read_text(encoding="utf-8")
+              text = re.sub(
+                  r"\\bmavenCentral\\(\\)",
+                  "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }\\n"
+                  "        maven { url 'https://maven.aliyun.com/repository/central/' }",
+                  text,
+              )
+              text = text.replace(
+                  "gradlePluginPortal()",
+                  "maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }\\n        gradlePluginPortal()",
+              )
+              path.write_text(text, encoding="utf-8")
+          PY
           flutter pub get
           flutter analyze --no-fatal-infos --no-fatal-warnings
           flutter test

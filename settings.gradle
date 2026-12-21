@@ -3,7 +3,8 @@ pluginManagement {
         google()
         // Google-hosted Maven Central mirror avoids transient rate limits on repo.maven.apache.org.
         maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
-        mavenCentral()
+        maven { url 'https://maven.aliyun.com/repository/central/' }
+        maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }
         gradlePluginPortal()
     }
 }
@@ -13,7 +14,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
-        mavenCentral()
+        maven { url 'https://maven.aliyun.com/repository/central/' }
     }
 }
 rootProject.name = 'MilaAgent'
