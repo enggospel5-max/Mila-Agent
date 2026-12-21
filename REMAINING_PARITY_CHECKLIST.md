@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.10.17
+# AutoClicker+ parity checklist — Mila Agent v2.10.18
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 
@@ -15,7 +15,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [x] Imported click `randomOffset` maps to Mila's bounded random pixel offset; source JSON and raw value remain preserved because units are not proven.
 - [x] Stop-task actions that explicitly target the task are mapped to Mila stop; unsupported stop targets remain preserved.
 - [x] Contact image widget uses Android contact picker, private storage and dialer confirmation.
-- [x] Floating controller has run/pause/resume/stop/record/back/recents/settings/launch-app/button-recognition/image-recognition/home/move/mini/close, compact icon-first defaults and state-aware bubble icons.
+- [x] Floating controller has run/pause/resume/stop/record/back/recents/settings/launch-app/button-recognition/image-recognition/system-home/Mila/move/mini/close, compact icon-first defaults, a bounded four-column grid, state-aware bubble icons and task selection. Raw-touch recorder exposes its own Undo/Pause/Stop toolbar.
 - [x] Recorder includes tap/hold/swipe/multi-pointer capture and replay, undo/pause/stop controls, elapsed-time and gesture-count display. It does not claim to capture every system-global raw touch event. Stationary single-pointer recordings become native tap/long-press actions; stationary multi-pointer taps become native multi-tap actions with per-finger timing; moving paths and longer multi-finger holds remain multi-swipe.
 - [x] Optional static-image live-wallpaper path opens Android's preview; it never silently changes the wallpaper.
 - [x] Native color-picker counterpart: sample color from the local, user-approved screen frame, preview hex and explicitly confirm; temporary screenshot copies are recycled.
@@ -31,7 +31,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [~] Button-recognition `isFullRecognize`, variable criteria, non-default `searchType`, mixed color/image criteria and exact source click-index semantics. Some simple button criteria work; undocumented flags remain disabled/preserved.
 - [~] `randomOffset` is mapped to Mila's pixel offset. Source sample does not independently establish the original unit or sampling distribution.
 - [~] Source click `isRandomData` and `clickOffsetInfo` payloads; unknown click types remain disabled until populated examples establish the random-coordinate and anchor behavior.
-- [~] Floating UI and app screens. Core panel roles and states exist, but exact Flutter hierarchy, animation, typography and every screen are not pixel-identical.
+- [~] Floating UI and app screens. Floating controls are now grouped and cover the observed panel roles; exact Flutter hierarchy, animation, typography and every screen are not pixel-identical. Runtime panel interaction still requires API-matrix and physical-device verification.
 - [~] History. Mila records run/action outcomes and filters runs; original Isar query, paging, export and deletion model is not reproduced one-for-one.
 - [~] Quick Settings tile. Mila opens the app; original tile-specific state/control behavior is not fully recovered.
 

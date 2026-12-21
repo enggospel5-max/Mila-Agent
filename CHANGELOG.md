@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.10.18 — AutoClicker floating-controller rebuild
+- Reorganized the expanded floating controller into a bounded four-column grid instead of one horizontally scrolling strip; the vertical-layout preference remains supported.
+- Increased the compact floating handle touch target and kept its run/paused/recording state icon.
+- Restored separate Android Home, Back and Recents global actions; Mila's own app shortcut remains separate.
+- Run now opens a task picker when no previous automation is selected; long-press Run and tap the status header to choose another enabled automation.
+- Kept Run, Pause/Resume, Stop, Record/Save, Launch app, button/image recognition, Settings, Clock, Move/Lock, Mini and Close; raw-touch recording retains its own Undo/Pause/Stop capture toolbar.
+- Added source validation for the floating controls and layouts. GitHub Actions will build four ABI-specific APKs and run the API 24/30/32/35/37 emulator matrix.
+
 ## 2.10.17 — reliable task launch and expanded Android verification
 - Task-shortcut launches now accept a Base64-encoded JSON task extra (`task_json_base64`) and decode it as UTF-8, avoiding shell/intent quoting damage while retaining the existing raw task-extra path.
 - Expanded the Android smoke workflow to verify the real booted API level, app launch, automation creation/save, persistence after process restart, AccessibilityService enablement, and local runner execution using a Base64 task payload.
