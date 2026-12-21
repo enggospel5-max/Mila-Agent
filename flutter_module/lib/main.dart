@@ -920,10 +920,6 @@ class MilaNative {
     return _channel.invokeMethod<void>('stopScreenCapture');
   }
 
-  static Future<void> openSystemSettings(String screen) {
-    return _channel.invokeMethod<void>('openSystemSettings', <String, dynamic>{'screen': screen});
-  }
-
   static Future<void> pickAccessibilityNode() {
     return _channel.invokeMethod<void>('pickAccessibilityNode');
   }
@@ -3415,6 +3411,13 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
           enabled: false,
           button: 'Open app settings',
           onPressed: () => MilaNative.openSystemSettings('application'),
+        ),
+        _PermissionTile(
+          title: 'Xiaomi / Redmi auto-start',
+          detail: 'On supported Xiaomi and Redmi devices, allow Mila to start automatically when scheduled tasks need to run.',
+          enabled: false,
+          button: 'Open auto-start settings',
+          onPressed: () => MilaNative.openSystemSettings('autostart'),
         ),
         const SizedBox(height: 10),
         const Text(
