@@ -123,23 +123,34 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     final paused = _state['paused'] == true;
     return Align(
       alignment: Alignment.center,
-      child: GestureDetector(
+      child: Semantics(
+        container: true,
+        button: true,
+        label: 'Expand floating controls',
         onTap: () => _action('expand'),
-        onLongPress: () => _action('stop'),
-        onPanUpdate: _move,
-        onPanEnd: _moveEnd,
-        child: Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            color: accent,
-            borderRadius: BorderRadius.circular(19),
-            boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 12, offset: Offset(0, 4))],
-          ),
-          child: Icon(
-            recording ? Icons.fiber_manual_record_rounded : (paused ? Icons.pause_rounded : Icons.bolt_rounded),
-            color: Colors.white,
-            size: 28,
+        customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
+          CustomSemanticsAction(label: 'Stop automation'): () => _action('stop'),
+        },
+        child: ExcludeSemantics(
+          child: GestureDetector(
+            onTap: () => _action('expand'),
+            onLongPress: () => _action('stop'),
+            onPanUpdate: _move,
+            onPanEnd: _moveEnd,
+            child: Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(19),
+                boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 12, offset: Offset(0, 4))],
+              ),
+              child: Icon(
+                recording ? Icons.fiber_manual_record_rounded : (paused ? Icons.pause_rounded : Icons.bolt_rounded),
+                color: Colors.white,
+                size: 28,
+              ),
+            ),
           ),
         ),
       ),
@@ -255,7 +266,12 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     final primary = item['primary'] == true;
     final color = primary ? accent : ink.withValues(alpha: .09);
     final foreground = primary ? Colors.white : ink;
-    return Padding(
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: () => _action(action),
+      child: ExcludeSemantics(
+        child: Padding(
       padding: EdgeInsets.symmetric(horizontal: dense ? 2 : 4, vertical: dense ? 2 : 1),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -277,6 +293,8 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                       style: TextStyle(color: foreground, fontSize: 9, fontWeight: FontWeight.w700)),
                   ],
                 ),
+        ),
+      ),
         ),
       ),
     );

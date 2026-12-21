@@ -279,6 +279,18 @@ fi
 sleep 4
 capture_screen "06-accessibility-enabled"
 
+# Exercise the real Flutter bubble and expanded floating panel.
+tap_button "Floating controls"
+sleep 2
+assert_ui_text "Expand floating controls"
+capture_screen "06-flutter-floating-bubble"
+tap_button "Expand floating controls"
+assert_ui_text "READY"
+assert_ui_text "Record"
+capture_screen "07-flutter-floating-panel"
+tap_button "Close"
+sleep 2
+
 # Execute safe, local-only runner actions through Mila's own RUN_SHORTCUT route.
 # No taps in other apps, network requests, broadcasts, calls or permission bypasses.
 TASK_JSON="$(python3 - <<'PY'
@@ -318,7 +330,7 @@ if [[ -z "$TASK_JSON_B64" ]]; then
 fi
 adb shell am start -W -n com.mila.agent/.MilaFlutterActivity -a com.mila.agent.RUN_SHORTCUT --es task_json_base64 "$TASK_JSON_B64"
 sleep 4
-capture_screen "07-core-runner-executed"
+capture_screen "08-core-runner-executed"
 
 # Verify the real runner wrote its results back to Mila's local variable store.
 scroll_home_to_top
@@ -342,19 +354,19 @@ assert_variable_row "ci_exec_value" "1"
 assert_variable_row "ci_task_runs" "1"
 scroll_home_to_top
 assert_ui_text_scrolling "ci_timer_elapsed"
-capture_screen "08-core-runner-variables"
+capture_screen "09-core-runner-variables"
 tap_button "Back"
 tap_button "History"
 assert_ui_text "Execution history"
 assert_ui_text_scrolling "CI Core Action Runner"
-capture_screen "09-core-runner-history"
+capture_screen "10-core-runner-history"
 
 # Return to home and verify settings after the runner's history has been recorded.
 tap_button "Home"
 tap_button "More"
 tap_button "Settings"
 assert_ui_text "Automation defaults"
-capture_screen "10-settings-defaults"
+capture_screen "12-settings-defaults"
 assert_ui_text "Appearance and floating panel"
 capture_screen "11-settings-defaults"
 

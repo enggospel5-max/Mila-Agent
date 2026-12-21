@@ -416,6 +416,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
                     copy.put("created_at", System.currentTimeMillis());
                     copy.put("updated_at", System.currentTimeMillis());
                     TaskStore.saveTask(this, copy);
+                    TaskScheduler.refresh(this, copy);
                     result.success(mapOf("id", copy.optString("id")));
                     return;
                 }

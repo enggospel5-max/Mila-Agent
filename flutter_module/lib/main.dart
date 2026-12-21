@@ -4374,7 +4374,13 @@ class _QuickAction extends StatelessWidget {
         Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF817D95), fontSize: 10)),
       ],
     );
-    return Material(
+    return Semantics(
+      container: true,
+      button: true,
+      label: title,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
@@ -4385,6 +4391,8 @@ class _QuickAction extends StatelessWidget {
           child: horizontal
               ? Row(children: [iconWidget, const SizedBox(width: 12), Expanded(child: labels), const Icon(Icons.chevron_right_rounded)])
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [iconWidget, const SizedBox(height: 10), labels]),
+        ),
+      ),
         ),
       ),
     );

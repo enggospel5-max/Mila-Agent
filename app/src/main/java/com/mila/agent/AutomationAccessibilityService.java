@@ -9,11 +9,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.graphics.Color;
 import android.graphics.Path;
-import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
@@ -22,18 +19,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
-import android.app.AlertDialog;
 import android.app.KeyguardManager;
 import android.provider.AlarmClock;
-import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -185,9 +176,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private MilaFlutterOverlayHost flutterClockOverlayHost;
     private boolean overlayExpanded;
     private WindowManager.LayoutParams overlayParams;
-    private TextView overlayStatusText, overlayTimerText, overlayCountText, overlayPauseLabel, overlayRecordLabel, overlayMoveLabel;
-    private TextView overlayCurrentActionText, overlayProgressText, overlayStopCountdownText;
-    private ImageView overlayPauseIcon, overlayRecordIcon, overlayMoveIcon, overlayCurrentActionIcon;
     private boolean overlayDragLocked;
     private MilaFlutterOverlayHost flutterGestureTrailOverlayHost;
     private MilaFlutterOverlayHost flutterNoticeOverlayHost;
@@ -4002,4 +3990,5 @@ public class AutomationAccessibilityService extends AccessibilityService {
         recognitionExecutor.shutdownNow();
         networkExecutor.shutdownNow();
         super.onDestroy();
-    }}
+    }
+}
