@@ -241,6 +241,49 @@ public final class MilaFlutterActivity extends FlutterActivity {
                 });
     }
 
+    private void importCmmbkUri(Uri selected, MethodChannel.Result response) {
+        if (selected == null) {
+            response.error("INVALID_URI", "Reference archive URI is missing", null);
+            return;
+        }
+        importExecutor.execute(() -> {
+            JSONObject report = null;
+            Exception failure = null;
+            try (InputStream input = getContentResolver().openInputStream(selected)) {
+                if (input == null) throw new java.io.IOException("Could not read reference archive");
+                report = CmmbkImporter.read(input);
+            } catch (Exception error) {
+                failure = error;
+            }
+            JSONObject finalReport = report;
+            Exception finalFailure = failure;
+            runOnUiThread(() -> {
+                if (finalFailure != null) {
+                    response.error("CMMBK_IMPORT_FAILED",
+                            finalFailure.getMessage() == null ? "Could not read reference archive" : finalFailure.getMessage(), null);
+                    return;
+                }
+                try {
+                    String token = "cmmbk-" + System.currentTimeMillis();
+                    pendingCmmbkReports.put(token, finalReport);
+                    JSONObject sourceCounts = finalReport.optJSONObject("source_counts");
+                    JSONObject conversionCounts = finalReport.optJSONObject("conversion_counts");
+                    JSONArray incomingTasks = finalReport.optJSONArray("tasks");
+                    response.success(mapOf(
+                            "token", token,
+                            "taskCount", incomingTasks == null ? 0 : incomingTasks.length(),
+                            "archiveSize", finalReport.optLong("archive_size", 0L),
+                            "sourceCounts", jsonValue(sourceCounts),
+                            "conversionCounts", jsonValue(conversionCounts),
+                            "warnings", jsonValue(finalReport.optJSONArray("warnings"))
+                    ));
+                } catch (Exception error) {
+                    response.error("CMMBK_IMPORT_FAILED", "Could not prepare archive preview", null);
+                }
+            });
+        });
+    }
+
     private void registerSelectionReceiver() {
         if (selectionReceiver != null) return;
         selectionReceiver = new BroadcastReceiver() {
@@ -299,6 +342,11 @@ public final class MilaFlutterActivity extends FlutterActivity {
                             .putExtra(AutomationAccessibilityService.EXTRA_INPUT_VALUE, value);
                     sendBroadcast(response);
                     result.success(null);
+                    return;
+                }
+                case "previewCmmbkUri": {
+                    Uri selected = Uri.parse(stringArgument(call, "uri"));
+                    importCmmbkUri(selected, result);
                     return;
                 }
                 case "getDashboard":
@@ -817,38 +865,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
                 response.error("CANCELLED", "No reference archive was selected", null);
                 return;
             }
-            Uri selected = data.getData();
-            importExecutor.execute(() -> {
-                JSONObject report = null;
-                Exception failure = null;
-                try (InputStream input = getContentResolver().openInputStream(selected)) {
-                    if (input == null) throw new java.io.IOException("Could not read selected archive");
-                    report = CmmbkImporter.read(input);
-                } catch (Exception error) {
-                    failure = error;
-                }
-                JSONObject finalReport = report;
-                Exception finalFailure = failure;
-                runOnUiThread(() -> {
-                    if (finalFailure != null) response.error("CM​​MBK_IMPORT_FAILED",
-                            finalFailure.getMessage() == null ? "Could not read reference archive" : finalFailure.getMessage(), null);
-                    else try {
-                        String token = "cmmbk-" + System.currentTimeMillis();
-                        pendingCmmbkReports.put(token, finalReport);
-                        JSONObject sourceCounts = finalReport.optJSONObject("source_counts");
-                        JSONObject conversionCounts = finalReport.optJSONObject("conversion_counts");
-                        JSONArray incomingTasks = finalReport.optJSONArray("tasks");
-                        response.success(mapOf(
-                                "token", token,
-                                "taskCount", incomingTasks == null ? 0 : incomingTasks.length(),
-                                "archiveSize", finalReport.optLong("archive_size", 0L),
-                                "sourceCounts", jsonValue(sourceCounts),
-                                "conversionCounts", jsonValue(conversionCounts),
-                                "warnings", jsonValue(finalReport.optJSONArray("warnings"))
-                        ));
-                    } catch (Exception error) { response.error("CMMBK_IMPORT_FAILED", "Could not prepare archive preview", null); }
-                });
-            });
+            importCmmbkUri(data.getData(), response);
             return;
         }
         if (requestCode == REQUEST_IMAGE_PICK) {

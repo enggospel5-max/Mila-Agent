@@ -80,7 +80,256 @@ class MilaApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const _MainWorkspace(),
+      home: const _FlutterLaunchEventHost(child: _MainWorkspace()),
+    );
+  }
+}
+
+class _FlutterLaunchEventHost extends StatefulWidget {
+  const _FlutterLaunchEventHost({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<_FlutterLaunchEventHost> createState() => _FlutterLaunchEventHostState();
+}
+
+class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
+  StreamSubscription<Map<dynamic, dynamic>>? _subscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscription = MilaNative.events.listen(_handleNativeEvent);
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+
+  void _handleNativeEvent(Map<dynamic, dynamic> event) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final type = _text(event['event']);
+      if (type == 'promptInput' || type == 'promptChoice') {
+        _showAutomationPrompt(event, isChoice: type == 'promptChoice');
+      } else if (type == 'openRoute') {
+        _openRoute(_text(event['route'], 'home'), _text(event['detail']));
+      } else if (type == 'sharedTask') {
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => _FlutterToolScreen(
+            route: 'backup',
+            initialSharedContent: _text(event['content']),
+          ),
+        ));
+      } else if (type == 'incomingCmmbk') {
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => _FlutterToolScreen(
+            route: 'backup',
+            initialCmmbkUri: _text(event['uri']),
+          ),
+        ));
+      }
+    });
+  }
+
+  Future<void> _showAutomationPrompt(
+    Map<dynamic, dynamic> event, {
+    required bool isChoice,
+  }) async {
+    final rawChoices = event['choicesJson'];
+    List<String> choices = <String>[];
+    if (isChoice) {
+      try {
+        final decoded = jsonDecode(_text(rawChoices, '[]'));
+        if (decoded is List) choices = decoded.map((item) => _text(item)).toList();
+      } catch (_) {}
+    }
+    final initial = _text(event['defaultValue']);
+    final timeout = _int(event['timeoutSeconds'], 30).clamp(0, 3600);
+    final value = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _MilaTimedPromptDialog(
+        prompt: _text(event['prompt'], isChoice ? 'Choose an option' : 'Enter a value to continue'),
+        initialValue: initial,
+        choices: choices,
+        timeoutSeconds: timeout,
+      ),
+    );
+    if (value == null || !mounted) return;
+    try {
+      await MilaNative.submitPromptResult(_text(event['variable'], isChoice ? 'choice' : 'user_input'), value);
+    } catch (_) {
+      _showMessage(context, 'Could not return the prompt result to the automation');
+    }
+  }
+
+  Future<void> _openRoute(String route, String detail) async {
+    if (route == 'home' || route.isEmpty) return;
+    if (route == 'newAutomation') {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const _AutomationEditorPage(),
+      ));
+      return;
+    }
+    if (route == 'editAutomation') {
+      try {
+        final data = await MilaNative.dashboard();
+        final tasks = _mapList(data['tasks']);
+        final task = tasks.where((item) => _text(item['id']) == detail).firstOrNull;
+        if (!mounted || task == null) return;
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => _AutomationEditorPage(task: _copyMap(task)),
+        ));
+      } catch (_) {}
+      return;
+    }
+    if (route == 'buttonPicker' || route == 'imageRecognition'
+        || route == 'textRecognition' || route == 'colorRecognition') {
+      final action = detail.isNotEmpty ? detail : switch (route) {
+        'buttonPicker' => 'tap_button',
+        'imageRecognition' => 'if_image',
+        'textRecognition' => 'if_ocr_text',
+        _ => 'if_color',
+      };
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => _AutomationEditorPage(initialActionType: action),
+      ));
+      return;
+    }
+    if (route == 'variables' || route == 'textGroups' || route == 'recognitionLibrary'
+        || route == 'foldersAndSchedules' || route == 'dailyTasks'
+        || route == 'backup' || route == 'settings' || route == 'permissions') {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => _FlutterToolScreen(route: route),
+      ));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+class _MilaTimedPromptDialog extends StatefulWidget {
+  const _MilaTimedPromptDialog({
+    required this.prompt,
+    required this.initialValue,
+    required this.choices,
+    required this.timeoutSeconds,
+  });
+
+  final String prompt;
+  final String initialValue;
+  final List<String> choices;
+  final int timeoutSeconds;
+
+  @override
+  State<_MilaTimedPromptDialog> createState() => _MilaTimedPromptDialogState();
+}
+
+class _MilaTimedPromptDialogState extends State<_MilaTimedPromptDialog> {
+  late final TextEditingController _input;
+  Timer? _timer;
+  late int _remaining;
+
+  @override
+  void initState() {
+    super.initState();
+    _input = TextEditingController(text: widget.initialValue);
+    _remaining = widget.timeoutSeconds;
+    if (_remaining > 0) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
+        if (_remaining <= 1) {
+          timer.cancel();
+          Navigator.of(context).pop(_fallback);
+        } else {
+          setState(() => _remaining--);
+        }
+      });
+    }
+  }
+
+  String get _fallback => widget.choices.isEmpty
+      ? widget.initialValue
+      : widget.choices.first;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasChoices = widget.choices.isNotEmpty;
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        title: Text(widget.prompt),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasChoices)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 340),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: widget.choices.length,
+                    itemBuilder: (context, index) => ListTile(
+                      dense: true,
+                      title: Text(widget.choices[index]),
+                      onTap: () => Navigator.of(context).pop(widget.choices[index]),
+                    ),
+                  ),
+                )
+              else
+                TextField(
+                  controller: _input,
+                  autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (value) => Navigator.of(context).pop(value),
+                  decoration: const InputDecoration(
+                    labelText: 'Your response',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              Text(
+                widget.timeoutSeconds > 0
+                    ? (hasChoices
+                        ? 'Automatically choose the first option in $_remaining s'
+                        : 'Automatically continue in $_remaining s')
+                    : 'Waiting for your response',
+                style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          if (!hasChoices)
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(widget.initialValue),
+              child: const Text('Use default'),
+            ),
+          FilledButton(
+            onPressed: hasChoices
+                ? () => Navigator.of(context).pop(_fallback)
+                : () => Navigator.of(context).pop(_input.text),
+            child: Text(hasChoices ? 'Choose first' : 'Continue'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -688,10 +937,24 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
 class MilaNative {
   static const MethodChannel _channel = MethodChannel('mila.agent/native');
   static const EventChannel _events = EventChannel('mila.agent/events');
-  static Stream<Map<dynamic, dynamic>> get selections => _events
+  static final Stream<Map<dynamic, dynamic>> _eventStream = _events
       .receiveBroadcastStream()
       .where((value) => value is Map)
-      .map((value) => Map<dynamic, dynamic>.from(value as Map));
+      .map((value) => Map<dynamic, dynamic>.from(value as Map))
+      .asBroadcastStream();
+  static Stream<Map<dynamic, dynamic>> get events => _eventStream;
+  static Stream<Map<dynamic, dynamic>> get selections => _eventStream.where((value) {
+    final event = _text(value['event']);
+    return event == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED'
+        || event == 'com.mila.agent.SCREEN_AREA_PICKED';
+  });
+
+  static Future<void> submitPromptResult(String variable, String value) {
+    return _channel.invokeMethod<void>('submitPromptResult', <String, dynamic>{
+      'variable': variable,
+      'value': value,
+    });
+  }
 
   static Future<Map<String, dynamic>> dashboard() async {
     final result = await _channel.invokeMapMethod<String, dynamic>('getDashboard');
@@ -832,6 +1095,14 @@ class MilaNative {
     return _channel.invokeMapMethod<String, dynamic>('pickCmmbkArchive');
   }
 
+  static Future<Map<String, dynamic>> previewCmmbkUri(String uri) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'previewCmmbkUri',
+      <String, dynamic>{'uri': uri},
+    );
+    return result ?? <String, dynamic>{};
+  }
+
   static Future<Map<String, dynamic>> importCmmbkReport(String token) async {
     final result = await _channel.invokeMapMethod<String, dynamic>(
       'importCmmbkReport',
@@ -935,9 +1206,10 @@ class MilaNative {
 }
 
 class _AutomationEditorPage extends StatefulWidget {
-  const _AutomationEditorPage({this.task});
+  const _AutomationEditorPage({this.task, this.initialActionType});
 
   final Map<String, dynamic>? task;
+  final String? initialActionType;
 
   @override
   State<_AutomationEditorPage> createState() => _AutomationEditorPageState();
@@ -1058,10 +1330,18 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
         if (_recognitionGroups.isEmpty) _recognitionGroups = <String>['Default'];
         _loading = false;
       });
+      if (widget.initialActionType != null && !_initialActionOpened) {
+        _initialActionOpened = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _addAction(widget.initialActionType);
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  bool _initialActionOpened = false;
 
   String _label(String type) {
     for (final action in _catalog) {
@@ -1070,8 +1350,8 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     return type.replaceAll('_', ' ');
   }
 
-  Future<void> _addAction() async {
-    final type = await showDialog<String>(
+  Future<void> _addAction([String? initialType]) async {
+    final type = initialType ?? await showDialog<String>(
       context: context,
       builder: (dialogContext) {
         final search = TextEditingController();
@@ -2404,9 +2684,15 @@ class _TriggerEditorDialogState extends State<_TriggerEditorDialog> {
 }
 
 class _FlutterToolScreen extends StatefulWidget {
-  const _FlutterToolScreen({required this.route});
+  const _FlutterToolScreen({
+    required this.route,
+    this.initialSharedContent,
+    this.initialCmmbkUri,
+  });
 
   final String route;
+  final String? initialSharedContent;
+  final String? initialCmmbkUri;
 
   @override
   State<_FlutterToolScreen> createState() => _FlutterToolScreenState();
@@ -2424,7 +2710,13 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialSharedContent != null) {
+      _sharedTask.text = widget.initialSharedContent!;
+    }
     _load();
+    if (widget.initialCmmbkUri != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _importIncomingCmmbk(widget.initialCmmbkUri!));
+    }
   }
 
   @override
@@ -2699,55 +2991,70 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
     }
   }
 
+  Future<void> _reviewCmmbkReport(Map<String, dynamic> report) async {
+    final source = Map<String, dynamic>.from(report['sourceCounts'] as Map? ?? <String, dynamic>{});
+    final converted = Map<String, dynamic>.from(report['conversionCounts'] as Map? ?? <String, dynamic>{});
+    final warnings = report['warnings'] is List ? (report['warnings'] as List).map((e) => _text(e)).toList() : <String>[];
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Review reference archive'),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Tasks found: ' + _text(report['taskCount'], '0')),
+                Text('Source actions: ' + _text(source['actions'], '0')),
+                Text('Converted actions: ' + _text(converted['converted_actions'], '0')),
+                Text('Preserved unsupported actions: ' + _text(converted['preserved_unsupported_actions'], '0')),
+                Text('Embedded image assets: ' + _text(converted['embedded_image_assets'], '0')),
+                const SizedBox(height: 8),
+                const Text('Imported tasks stay disabled until reviewed.'),
+                if (warnings.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  const Text('Warnings', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ...warnings.take(20).map((warning) => Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('• ' + warning, style: const TextStyle(fontSize: 11)),
+                  )),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Import for review')),
+        ],
+      ),
+    );
+    if (accepted != true) return;
+    final imported = await MilaNative.importCmmbkReport(_text(report['token']));
+    await _load();
+    _showMessage(context, _text(imported['added'], '0') + ' reference tasks added for review');
+
+  }
+
+  Future<void> _importIncomingCmmbk(String uri) async {
+    try {
+      final report = await MilaNative.previewCmmbkUri(uri);
+      if (!mounted || report.isEmpty) return;
+      await _reviewCmmbkReport(report);
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not open reference archive: ' + error.toString());
+    }
+  }
+
   Future<void> _importCmmbk() async {
     try {
       final report = await MilaNative.pickCmmbkArchive();
-      if (report == null) return;
-      final source = Map<String, dynamic>.from(report['sourceCounts'] as Map? ?? <String, dynamic>{});
-      final converted = Map<String, dynamic>.from(report['conversionCounts'] as Map? ?? <String, dynamic>{});
-      final warnings = report['warnings'] is List ? (report['warnings'] as List).map((e) => _text(e)).toList() : <String>[];
-      final accepted = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Review reference archive'),
-          content: SizedBox(
-            width: 440,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Tasks found: ' + _text(report['taskCount'], '0')),
-                  Text('Source actions: ' + _text(source['actions'], '0')),
-                  Text('Converted actions: ' + _text(converted['converted_actions'], '0')),
-                  Text('Preserved unsupported actions: ' + _text(converted['preserved_unsupported_actions'], '0')),
-                  Text('Embedded image assets: ' + _text(converted['embedded_image_assets'], '0')),
-                  const SizedBox(height: 8),
-                  const Text('Imported tasks stay disabled until reviewed.'),
-                  if (warnings.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    const Text('Warnings', style: TextStyle(fontWeight: FontWeight.w800)),
-                    ...warnings.take(20).map((warning) => Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text('• ' + warning, style: const TextStyle(fontSize: 11)),
-                    )),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Import for review')),
-          ],
-        ),
-      );
-      if (accepted != true) return;
-      final imported = await MilaNative.importCmmbkReport(_text(report['token']));
-      await _load();
-      _showMessage(context, _text(imported['added'], '0') + ' reference tasks added for review');
+      if (report == null || !mounted) return;
+      await _reviewCmmbkReport(report);
     } catch (error) {
-      _showMessage(context, 'Reference archive import failed: ' + error.toString());
+      if (mounted) _showMessage(context, 'Reference archive import failed: ' + error.toString());
     }
   }
 
