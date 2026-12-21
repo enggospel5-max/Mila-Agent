@@ -169,11 +169,23 @@ raise SystemExit(0 if any(needle in (n.attrib.get("text","")+" "+n.attrib.get("c
 }
 
 tap_button() {
-  local needle="$1" attempt xml bounds cx cy display_height
+  local needle="$1" attempt xml bounds cx cy display_height content_bottom
   display_height="$(adb shell wm size | sed -nE 's/.*: [0-9]+x([0-9]+).*/\1/p' | tail -n 1)"
   display_height="${display_height:-2340}"
   for attempt in $(seq 1 36); do
     xml="$(dump_ui)"
+    content_bottom="$(printf '%s' "$xml" | python3 -c '
+import re, sys, xml.etree.ElementTree as ET
+root=ET.fromstring(sys.stdin.read())
+for node in root.iter():
+    if node.attrib.get("resource-id") == "android:id/content":
+        match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds",""))
+        if match:
+            print(int(match.group(4)))
+            raise SystemExit(0)
+raise SystemExit(1)
+' 2>/dev/null || true)"
+    content_bottom="${content_bottom:-$display_height}"
     bounds="$(printf '%s' "$xml" | python3 -c '
 import re, sys, xml.etree.ElementTree as ET
 needle=sys.argv[1].lower()
@@ -190,10 +202,13 @@ raise SystemExit(1)
 ' "$needle" 2>/dev/null || true)"
     if [[ -n "$bounds" ]]; then
       read -r cx cy <<<"$bounds"
-      if (( cy >= 0 && cy < display_height )); then
+      # Android's display size includes the system navigation bar. A control may
+      # have bounds below the app content root on some API/device combinations;
+      # tapping there is intercepted by system navigation, not the app.
+      if (( cy >= 0 && cy < content_bottom - 2 )); then
         adb shell input tap "$cx" "$cy"
         sleep 2
-        echo "PASS: tapped '$needle'"
+        echo "PASS: tapped '$needle' at ($cx,$cy) inside app content"
         return 0
       fi
     fi
@@ -215,8 +230,10 @@ tap_button "Create automation"
 assert_ui_text "My automation"
 capture_screen "02-builder"
 tap_button "Add action"
+assert_ui_text_scrolling "Tap coordinates"
 capture_screen "03-action-added"
 tap_button "Save automation"
+assert_ui_text "Your automations"
 capture_screen "04-builder-saved"
 sleep 2
 # Verify the saved automation survives process death / relaunch. The task list is below the
