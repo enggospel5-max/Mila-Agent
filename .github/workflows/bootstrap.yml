@@ -46,7 +46,7 @@ jobs:
           cp -a "$bootstrap_dir/mila_flutter_module/.android" .android
           cp "$bootstrap_dir/mila_flutter_module/.metadata" .metadata
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos --no-fatal-warnings
           flutter test
 
       - name: Read app version

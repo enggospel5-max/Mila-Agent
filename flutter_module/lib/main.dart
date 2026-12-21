@@ -1581,7 +1581,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
   late String _type;
   late TextEditingController _extras;
   final Map<String, TextEditingController> _controllers = <String, TextEditingController>{};
-  final Map<String, bool> _switches = <String, bool>{};
+  final Map<String, bool> _switchValues = <String, bool>{};
   String? _error;
   StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
 
@@ -1712,7 +1712,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       _controllers[key] = TextEditingController(text: display);
     }
     for (final key in _boolKeys) {
-      _switches[key] = _bool(_step[key], key == 'enabled' || key == 'variable_persistent');
+      _switchValues[key] = _bool(_step[key], key == 'enabled' || key == 'variable_persistent');
     }
     _selectionSubscription = MilaNative.selections.listen(_handleSelection);
     final extra = <String, dynamic>{};
@@ -1796,8 +1796,8 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       children: keys.map((key) => SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(_fieldLabels[key] ?? key),
-        value: _switches[key] ?? false,
-        onChanged: (value) => setState(() => _switches[key] = value),
+        value: _switchValues[key] ?? false,
+        onChanged: (value) => setState(() => _switchValues[key] = value),
       )).toList(),
     );
   }
@@ -1833,7 +1833,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       }
     }
     for (final key in _boolKeys) {
-      changed[key] = _switches[key] ?? false;
+      changed[key] = _switchValues[key] ?? false;
     }
     try {
       final extra = jsonDecode(_extras.text.trim().isEmpty ? '{}' : _extras.text) as Map;
