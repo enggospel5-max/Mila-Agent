@@ -63,15 +63,21 @@ final class MilaFlutterOverlayHost {
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
-            params.gravity = "areaPicker".equals(mode)
-                    ? Gravity.TOP | Gravity.START : Gravity.TOP | Gravity.END;
-            params.x = dp(Math.max(0, xDp));
-            params.y = dp(Math.max(0, yDp));
+            params.gravity = gravityForMode(mode);
+            params.x = "areaPicker".equals(mode) || "nodePicker".equals(mode)
+                    || "nodeDetails".equals(mode) || "recording".equals(mode) ? 0 : dp(Math.max(0, xDp));
+            params.y = "nodeDetails".equals(mode) ? dp(14)
+                    : ("nodePicker".equals(mode) || "recording".equals(mode) ? dp(18)
+                    : ("areaPicker".equals(mode) ? 0 : dp(Math.max(0, yDp))));
         } else {
             params.width = width;
             params.height = height;
-            params.gravity = "areaPicker".equals(mode)
-                    ? Gravity.TOP | Gravity.START : Gravity.TOP | Gravity.END;
+            params.gravity = gravityForMode(mode);
+            if ("areaPicker".equals(mode) || "nodePicker".equals(mode) || "nodeDetails".equals(mode) || "recording".equals(mode)) {
+                params.x = 0;
+                params.y = "nodeDetails".equals(mode) ? dp(14)
+                        : ("nodePicker".equals(mode) || "recording".equals(mode) ? dp(18) : 0);
+            }
         }
         if ("areaPicker".equals(mode)) {
             params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -172,6 +178,13 @@ final class MilaFlutterOverlayHost {
             return;
         }
         result.notImplemented();
+    }
+
+    private int gravityForMode(String mode) {
+        if ("areaPicker".equals(mode)) return Gravity.TOP | Gravity.START;
+        if ("nodeDetails".equals(mode)) return Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        if ("nodePicker".equals(mode) || "recording".equals(mode)) return Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        return Gravity.TOP | Gravity.END;
     }
 
     private void sendState() {

@@ -139,6 +139,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private boolean rawRecordingPaused;
     private boolean rawRecordingHasEditableFocus;
     private RawTouchCaptureOverlay rawTouchOverlay;
+    private MilaFlutterOverlayHost flutterSelectionOverlayHost;
+    private MilaFlutterOverlayHost flutterRecordingOverlayHost;
     private boolean selectingNodeMode;
     private boolean selectingInputOnly;
     private Runnable nodePickTimeout;
@@ -217,20 +219,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     beginNodePickMode(intent.getBooleanExtra(EXTRA_PICK_INPUT_ONLY, false));
                 }
                 else if (ACTION_PICK_AREA.equals(action)) {
-                    clearNodePickMode();
-                    if (areaSelectionOverlay != null) areaSelectionOverlay.dismiss();
-                    areaSelectionOverlay = new AreaSelectionOverlay(AutomationAccessibilityService.this, windowManager,
-                            intent.getStringExtra("area_title"), new AreaSelectionOverlay.Listener() {
-                        @Override public void selected(int left, int top, int right, int bottom) {
-                            areaSelectionOverlay = null;
-                            sendBroadcast(new Intent(ACTION_AREA_PICKED).setPackage(getPackageName())
-                                    .putExtra("area_left", left).putExtra("area_top", top)
-                                    .putExtra("area_right", right).putExtra("area_bottom", bottom));
-                            toast("Screen area selected · review coordinates before saving");
-                        }
-                        @Override public void cancelled() { areaSelectionOverlay = null; toast("Area selection cancelled"); }
-                    });
-                    areaSelectionOverlay.show();
+                    beginAreaPickMode(intent.getStringExtra("area_title"));
                 }
                 else if (ACTION_REFRESH_OVERLAY.equals(action)) {
                     overlayDragLocked = MilaTheme.panelDragLocked(AutomationAccessibilityService.this);
@@ -366,23 +355,39 @@ public class AutomationAccessibilityService extends AccessibilityService {
         } catch (Exception ignored) { }
     }
 
+    private void ensureFlutterSelectionOverlayHost() {
+        if (flutterSelectionOverlayHost != null) return;
+        flutterSelectionOverlayHost = new MilaFlutterOverlayHost(this,
+                (action, arguments) -> handleFlutterSelectionAction(action, arguments));
+    }
+
+    private void dismissFlutterSelectionOverlay() {
+        if (flutterSelectionOverlayHost != null) {
+            flutterSelectionOverlayHost.destroy();
+            flutterSelectionOverlayHost = null;
+        }
+    }
+
     private void beginNodePickMode(boolean inputOnly) {
         clearNodePickMode();
         selectingNodeMode = true;
         selectingInputOnly = inputOnly;
         selectionDetailsPending = false;
-        nodePickOverlay = new AccessibilityPickOverlay(this, windowManager, inputOnly, 60_000L,
-                new AccessibilityPickOverlay.Listener() {
-                    @Override public void onCancelled() {
-                        clearNodePickMode();
-                        toast("Screen picker cancelled");
-                    }
-                    @Override public void onExpired() {
-                        clearNodePickMode();
-                        toast("Screen picker expired · return to Mila and try again");
-                    }
-                });
-        nodePickOverlay.show();
+        ensureFlutterSelectionOverlayHost();
+        Map<String, Object> state = new HashMap<>();
+        state.put("inputOnly", inputOnly);
+        state.put("secondsRemaining", 60);
+        state.put("accent", MilaTheme.load(this).accent);
+        state.put("panel", MilaTheme.load(this).panel);
+        state.put("panelInk", MilaTheme.load(this).panelInk);
+        try {
+            flutterSelectionOverlayHost.show("nodePicker", state, 360, 72,
+                    MilaTheme.panelX(this), MilaTheme.panelY(this));
+        } catch (Exception failure) {
+            clearNodePickMode();
+            toast("Could not open the Flutter control picker");
+            return;
+        }
         nodePickTimeout = () -> {
             if (selectingNodeMode && !selectionDetailsPending) {
                 clearNodePickMode();
@@ -392,9 +397,87 @@ public class AutomationAccessibilityService extends AccessibilityService {
         handler.postDelayed(nodePickTimeout, 60_000L);
     }
 
+    private void beginAreaPickMode(String title) {
+        if (areaSelectionOverlay != null) {
+            areaSelectionOverlay.dismiss();
+            areaSelectionOverlay = null;
+        }
+        dismissFlutterSelectionOverlay();
+        ensureFlutterSelectionOverlayHost();
+        Map<String, Object> state = new HashMap<>();
+        state.put("title", title == null || title.trim().isEmpty() ? "Select screen area" : title);
+        MilaTheme.Palette palette = MilaTheme.load(this);
+        state.put("accent", palette.accent);
+        state.put("panel", palette.panel);
+        state.put("panelInk", palette.panelInk);
+        try {
+            flutterSelectionOverlayHost.show("areaPicker", state, -1, -1, 0, 0);
+        } catch (Exception failure) {
+            dismissFlutterSelectionOverlay();
+            toast("Could not open the Flutter area selector");
+        }
+    }
+
+    private void handleFlutterSelectionAction(String action, Map<String, Object> arguments) {
+        if ("areaCancel".equals(action)) {
+            dismissFlutterSelectionOverlay();
+            toast("Area selection cancelled");
+            return;
+        }
+        if ("areaClear".equals(action)) {
+            if (flutterSelectionOverlayHost != null) {
+                Map<String, Object> state = new HashMap<>();
+                state.put("title", "Select screen area");
+                state.put("accent", MilaTheme.load(this).accent);
+                state.put("panel", MilaTheme.load(this).panel);
+                state.put("panelInk", MilaTheme.load(this).panelInk);
+                flutterSelectionOverlayHost.update(state);
+            }
+            return;
+        }
+        if ("areaSelected".equals(action)) {
+            float density = getResources().getDisplayMetrics().density;
+            int left = Math.round(numberArgument(arguments, "left", 0f) * density);
+            int top = Math.round(numberArgument(arguments, "top", 0f) * density);
+            int right = Math.round(numberArgument(arguments, "right", 0f) * density);
+            int bottom = Math.round(numberArgument(arguments, "bottom", 0f) * density);
+            dismissFlutterSelectionOverlay();
+            if (right > left && bottom > top) {
+                sendBroadcast(new Intent(ACTION_AREA_PICKED).setPackage(getPackageName())
+                        .putExtra("area_left", left).putExtra("area_top", top)
+                        .putExtra("area_right", right).putExtra("area_bottom", bottom));
+                toast("Screen area selected · review coordinates before saving");
+            } else toast("Select a larger screen area");
+            return;
+        }
+        if ("nodeCancel".equals(action)) {
+            clearNodePickMode();
+            toast("Control selection cancelled");
+            return;
+        }
+        if ("nodeReselect".equals(action)) {
+            boolean inputOnly = selectingInputOnly;
+            pendingNodePickResult = null;
+            selectionDetailsPending = false;
+            beginNodePickMode(inputOnly);
+            return;
+        }
+        if ("nodeUse".equals(action)) {
+            Intent selected = pendingNodePickResult;
+            pendingNodePickResult = null;
+            selectionDetailsPending = false;
+            clearNodePickMode();
+            if (selected != null) sendBroadcast(selected);
+            toast("Selected control details sent to Mila · review matching fields before saving");
+        }
+    }
+
     private void dismissNodePickGuide() {
         if (nodePickTimeout != null) handler.removeCallbacks(nodePickTimeout);
         nodePickTimeout = null;
+        if (flutterSelectionOverlayHost != null && !selectionDetailsPending) {
+            flutterSelectionOverlayHost.hide();
+        }
         if (nodePickOverlay != null) {
             nodePickOverlay.dismiss();
             nodePickOverlay = null;
@@ -408,34 +491,29 @@ public class AutomationAccessibilityService extends AccessibilityService {
         pendingNodePickResult = result;
         selectionDetailsPending = true;
         dismissNodePickGuide();
-        if (nodeDetailOverlay != null) nodeDetailOverlay.dismiss();
-        nodeDetailOverlay = new PickedNodeDetailOverlay(this, windowManager, inputOnly,
-                label, text, resourceId, description, className, packageName,
-                bounds.left, bounds.top, bounds.right, bounds.bottom,
-                new PickedNodeDetailOverlay.Listener() {
-                    @Override public void onUse() {
-                        Intent selected = pendingNodePickResult;
-                        pendingNodePickResult = null;
-                        selectionDetailsPending = false;
-                        clearNodePickMode();
-                        if (selected != null) sendBroadcast(selected);
-                        toast("Selected control details sent to Mila · review matching fields before saving");
-                    }
-                    @Override public void onReselect() {
-                        pendingNodePickResult = null;
-                        selectionDetailsPending = false;
-                        if (nodeDetailOverlay != null) {
-                            nodeDetailOverlay.dismiss();
-                            nodeDetailOverlay = null;
-                        }
-                        beginNodePickMode(inputOnly);
-                    }
-                    @Override public void onCancel() {
-                        clearNodePickMode();
-                        toast("Control selection cancelled");
-                    }
-                });
-        nodeDetailOverlay.show();
+        ensureFlutterSelectionOverlayHost();
+        Map<String, Object> state = new HashMap<>();
+        state.put("inputOnly", inputOnly);
+        state.put("label", label == null ? "" : label);
+        state.put("text", text == null ? "" : text);
+        state.put("resourceId", resourceId == null ? "" : resourceId);
+        state.put("description", description == null ? "" : description);
+        state.put("className", className == null ? "" : className);
+        state.put("packageName", packageName == null ? "" : packageName);
+        state.put("left", bounds.left);
+        state.put("top", bounds.top);
+        state.put("right", bounds.right);
+        state.put("bottom", bounds.bottom);
+        MilaTheme.Palette palette = MilaTheme.load(this);
+        state.put("accent", palette.accent);
+        state.put("panel", palette.panel);
+        state.put("panelInk", palette.panelInk);
+        try {
+            flutterSelectionOverlayHost.show("nodeDetails", state, 380, 360, 0, 14);
+        } catch (Exception failure) {
+            clearNodePickMode();
+            toast("Could not show Flutter control details");
+        }
     }
 
     private void clearNodePickMode() {
@@ -443,11 +521,17 @@ public class AutomationAccessibilityService extends AccessibilityService {
         selectingInputOnly = false;
         selectionDetailsPending = false;
         pendingNodePickResult = null;
-        dismissNodePickGuide();
+        if (nodePickTimeout != null) handler.removeCallbacks(nodePickTimeout);
+        nodePickTimeout = null;
+        if (nodePickOverlay != null) {
+            nodePickOverlay.dismiss();
+            nodePickOverlay = null;
+        }
         if (nodeDetailOverlay != null) {
             nodeDetailOverlay.dismiss();
             nodeDetailOverlay = null;
         }
+        dismissFlutterSelectionOverlay();
     }
 
     private boolean capturePickedNode(AccessibilityEvent event, AccessibilityNodeInfo source, int eventType) {
@@ -3039,6 +3123,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         recording = false; recordingStartedElapsedAtMs = 0L;
         rawTouchRecording = false; rawRecordingPaused = false; rawRecordingHasEditableFocus = false;
         if (rawTouchOverlay != null) { rawTouchOverlay.dismiss(); rawTouchOverlay = null; }
+        if (flutterRecordingOverlayHost != null) { flutterRecordingOverlayHost.destroy(); flutterRecordingOverlayHost = null; }
         try {
             if (recordedSteps.length() > 0) {
                 JSONObject task = new JSONObject(); task.put("id", "recorded-" + System.currentTimeMillis());
@@ -3052,21 +3137,64 @@ public class AutomationAccessibilityService extends AccessibilityService {
         if (!isFloatingOverlayShown() && windowManager != null) showOverlay();
     }
 
+    private void ensureFlutterRecordingOverlayHost() {
+        if (flutterRecordingOverlayHost != null) return;
+        flutterRecordingOverlayHost = new MilaFlutterOverlayHost(this,
+                (action, arguments) -> handleFlutterRecordingAction(action));
+    }
+
+    private Map<String, Object> rawRecordingOverlayState() {
+        Map<String, Object> state = new HashMap<>();
+        state.put("paused", rawRecordingPaused);
+        state.put("captureEnabled", !rawRecordingPaused && !rawRecordingHasEditableFocus);
+        state.put("count", countRecordedTouchGestures());
+        long elapsed = recordingStartedElapsedAtMs > 0L
+                ? Math.max(0L, SystemClock.elapsedRealtime() - recordingStartedElapsedAtMs) : 0L;
+        state.put("elapsedSeconds", elapsed / 1000L);
+        MilaTheme.Palette palette = MilaTheme.load(this);
+        state.put("accent", palette.accent);
+        state.put("panel", palette.panel);
+        state.put("panelInk", palette.panelInk);
+        return state;
+    }
+
     private void showRawTouchCaptureOverlay() {
         if (!recording || !rawTouchRecording || windowManager == null) return;
         if (rawTouchOverlay != null) rawTouchOverlay.dismiss();
         rawTouchOverlay = new RawTouchCaptureOverlay(this, windowManager, new RawTouchCaptureOverlay.Listener() {
             @Override public void onGestureCaptured(JSONObject gesture) { replayCapturedTouchGesture(gesture); }
             @Override public void onUndo() { undoLastRecordedTouchGesture(); }
-            @Override public void onPauseChanged(boolean pause) {
-                rawRecordingPaused = pause;
-                refreshRawTouchCaptureAvailability();
-            }
+            @Override public void onPauseChanged(boolean pause) { rawRecordingPaused = pause; refreshRawTouchCaptureAvailability(); }
             @Override public void onStop() { stopRecording(); }
         });
-        rawTouchOverlay.show();
+        rawTouchOverlay.showCaptureOnly();
         rawTouchOverlay.setGestureCount(countRecordedTouchGestures());
+        ensureFlutterRecordingOverlayHost();
+        try {
+            int screenWidthDp = Math.max(280, Math.round(getResources().getDisplayMetrics().widthPixels
+                    / getResources().getDisplayMetrics().density) - 12);
+            flutterRecordingOverlayHost.show("recording", rawRecordingOverlayState(),
+                    Math.min(420, screenWidthDp), 68, 0, 18);
+        } catch (Exception failure) {
+            if (rawTouchOverlay != null) { rawTouchOverlay.dismiss(); rawTouchOverlay = null; }
+            if (flutterRecordingOverlayHost != null) { flutterRecordingOverlayHost.destroy(); flutterRecordingOverlayHost = null; }
+            stopRecording();
+            toast("Could not open the Flutter recording controls");
+            return;
+        }
         refreshRawTouchCaptureAvailability();
+    }
+
+    private void handleFlutterRecordingAction(String action) {
+        if ("rawUndo".equals(action)) {
+            undoLastRecordedTouchGesture();
+        } else if ("rawPause".equals(action)) {
+            rawRecordingPaused = !rawRecordingPaused;
+            if (rawTouchOverlay != null) rawTouchOverlay.setPaused(rawRecordingPaused);
+            refreshRawTouchCaptureAvailability();
+        } else if ("rawStop".equals(action)) {
+            stopRecording();
+        }
     }
 
     private int countRecordedTouchGestures() {
@@ -3079,7 +3207,14 @@ public class AutomationAccessibilityService extends AccessibilityService {
     }
 
     private void refreshRawTouchCaptureAvailability() {
-        if (rawTouchOverlay != null) rawTouchOverlay.setCaptureEnabled(!rawRecordingPaused && !rawRecordingHasEditableFocus);
+        boolean captureEnabled = !rawRecordingPaused && !rawRecordingHasEditableFocus;
+        if (rawTouchOverlay != null) {
+            rawTouchOverlay.setPaused(rawRecordingPaused);
+            rawTouchOverlay.setCaptureEnabled(captureEnabled);
+        }
+        if (flutterRecordingOverlayHost != null && flutterRecordingOverlayHost.isShown()) {
+            flutterRecordingOverlayHost.update(rawRecordingOverlayState());
+        }
     }
 
     private void undoLastRecordedTouchGesture() {
@@ -3102,6 +3237,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         GestureDescription gesture = buildMultiSwipeGesture(step);
         if (gesture == null) { toast("Could not replay that touch gesture · repeat it"); showRawTouchCaptureOverlay(); return; }
         if (rawTouchOverlay != null) { rawTouchOverlay.dismiss(); rawTouchOverlay = null; }
+        if (flutterRecordingOverlayHost != null) flutterRecordingOverlayHost.hide();
         final boolean[] finished = {false};
         GestureResultCallback callback = new GestureResultCallback() {
             private void finish(boolean success) {
@@ -3799,6 +3935,11 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private void toast(String message) { handler.post(() -> Toast.makeText(this, message, Toast.LENGTH_SHORT).show()); }
 
     @Override public void onDestroy() {
+        dismissFlutterSelectionOverlay();
+        if (flutterRecordingOverlayHost != null) { flutterRecordingOverlayHost.destroy(); flutterRecordingOverlayHost = null; }
+        if (flutterOverlayHost != null) { flutterOverlayHost.destroy(); flutterOverlayHost = null; }
+        if (flutterClockOverlayHost != null) { flutterClockOverlayHost.destroy(); flutterClockOverlayHost = null; }
+
         if (rawTouchOverlay != null) { rawTouchOverlay.dismiss(); rawTouchOverlay = null; }
         clearNodePickMode();
         if (flutterClockOverlayHost != null) { flutterClockOverlayHost.destroy(); flutterClockOverlayHost = null; }

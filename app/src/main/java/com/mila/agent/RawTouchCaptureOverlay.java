@@ -66,65 +66,10 @@ final class RawTouchCaptureOverlay {
         this.listener = listener;
     }
 
-    void show() {
-        if (toolbarAttached || windowManager == null) return;
+    void showCaptureOnly() {
+        if (captureAttached || captureSurface != null || windowManager == null) return;
         captureSurface = new CaptureSurface(context);
         recordingStartedAt = android.os.SystemClock.elapsedRealtime();
-        toolbar = new LinearLayout(context);
-        toolbar.setOrientation(LinearLayout.HORIZONTAL);
-        toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setPadding(dp(8), dp(5), dp(8), dp(5));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(0xEE202238);
-        background.setCornerRadius(dp(12));
-        toolbar.setBackground(background);
-        toolbar.setElevation(dp(10));
-
-        status = new TextView(context);
-        status.setTextColor(Color.WHITE);
-        status.setTextSize(11);
-        status.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        status.setText("● RECORDING");
-        status.setMaxLines(1);
-        toolbar.addView(status, new LinearLayout.LayoutParams(0, dp(40), 1f));
-
-        elapsedText = new TextView(context);
-        elapsedText.setTextColor(Color.WHITE);
-        elapsedText.setTextSize(9);
-        elapsedText.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-        elapsedText.setGravity(Gravity.CENTER);
-        elapsedText.setContentDescription("Recording elapsed time");
-        toolbar.addView(elapsedText, new LinearLayout.LayoutParams(dp(58), dp(40)));
-
-        countText = new TextView(context);
-        countText.setTextColor(Color.WHITE);
-        countText.setTextSize(9);
-        countText.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        countText.setGravity(Gravity.CENTER);
-        countText.setPadding(dp(5), 0, dp(5), 0);
-        GradientDrawable badge = new GradientDrawable();
-        badge.setColor(0xFF41445F);
-        badge.setCornerRadius(dp(8));
-        countText.setBackground(badge);
-        countText.setContentDescription("Recorded gesture count");
-        LinearLayout.LayoutParams countParams = new LinearLayout.LayoutParams(dp(32), dp(32));
-        countParams.leftMargin = dp(3);
-        countParams.rightMargin = dp(3);
-        toolbar.addView(countText, countParams);
-
-        undoButton = toolbarIcon(R.drawable.ic_mila_undo, "Undo last gesture", v -> listener.onUndo());
-        toolbar.addView(undoButton, buttonParams());
-
-        pauseButton = toolbarIcon(R.drawable.ic_mila_pause, "Pause recording", v -> {
-            paused = !paused;
-            updateStatus();
-            listener.onPauseChanged(paused);
-        });
-        toolbar.addView(pauseButton, buttonParams());
-
-        stopButton = toolbarIcon(R.drawable.ic_mila_stop, "Stop and save recording", v -> listener.onStop());
-        toolbar.addView(stopButton, buttonParams());
-
         captureParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -133,25 +78,8 @@ final class RawTouchCaptureOverlay {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT);
         captureParams.gravity = Gravity.TOP | Gravity.START;
-
-        toolbarParams = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT, dp(58),
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.TRANSLUCENT);
-        toolbarParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        toolbarParams.y = dp(24);
-
-        try {
-            // Add the touch window first; the separate toolbar is always above it.
-            attachCaptureWindow();
-            windowManager.addView(toolbar, toolbarParams);
-            toolbarAttached = true;
-            updateStatus();
-            startClockTicker();
-        } catch (Exception failure) {
+        attachCaptureWindow();
+        if (!captureAttached) {
             dismiss();
             listener.onStop();
         }
@@ -178,19 +106,24 @@ final class RawTouchCaptureOverlay {
         toolbarParams = null;
     }
 
-    boolean isAttached() { return toolbarAttached; }
+    boolean isAttached() { return captureAttached; }
 
     void setGestureCount(int count) {
         gestureCount = Math.max(0, count);
-        updateStatus();
     }
 
     void setCaptureEnabled(boolean enabled) {
         captureEnabled = enabled;
-        if (!toolbarAttached) return;
+        if (captureSurface == null) return;
         if (captureEnabled && !paused) attachCaptureWindow();
         else detachCaptureWindow();
-        updateStatus();
+    }
+
+    void setPaused(boolean value) {
+        paused = value;
+        if (captureSurface == null) return;
+        if (captureEnabled && !paused) attachCaptureWindow();
+        else detachCaptureWindow();
     }
 
     private void attachCaptureWindow() {
