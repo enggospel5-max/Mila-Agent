@@ -806,7 +806,7 @@ public class MainActivity extends Activity {
         scroll.addView(contents);
         new AlertDialog.Builder(this)
                 .setTitle("Preserved AutoClicker source data")
-                .setMessage("Original values are preserved for inspection. Unsupported or ambiguous values are not executed automatically.")
+                .setMessage("Original stopInfo, schedules, variables, folders and archive records are preserved for inspection. Unknown stop/countdown semantics are not inferred or executed automatically.")
                 .setView(scroll)
                 .setPositiveButton("Close", null)
                 .show();
