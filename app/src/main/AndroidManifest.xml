@@ -19,6 +19,8 @@
     <application
         android:allowBackup="false"
         android:label="Mila Agent"
+        android:icon="@drawable/ic_mila_brand"
+        android:roundIcon="@drawable/ic_mila_brand"
         android:theme="@style/AppTheme"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false">
