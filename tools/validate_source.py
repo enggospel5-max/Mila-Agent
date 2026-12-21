@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "54" or version_name_match.group(1) != "2.10.11":
-    fail("Version metadata was not advanced to 2.10.11 / versionCode 54")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "55" or version_name_match.group(1) != "2.10.12":
+    fail("Version metadata was not advanced to 2.10.12 / versionCode 55")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -741,15 +741,27 @@ preview_view = main_source[preview_view_start:preview_view_end]
 if "new GesturePreviewView(this, preview)" not in preview_method or "preview.put(\"recognition_region\"" not in preview_method:
     fail("Action-builder preview must render a visual canvas and selected recognition region")
 if not all(token in preview_view for token in [
-    "drawRecognitionOverlay", "drawAreaGesture", "ActionPreviewPolicy.isRecognitionAction",
-    "ActionPreviewPolicy.isGestureAction", "Full-screen search", "Selected recognition area"
+    "drawRecognitionOverlay", "drawAreaGesture", "drawActionCategory",
+    "ActionPreviewPolicy.isRecognitionAction", "ActionPreviewPolicy.requiresScreenRegion",
+    "ActionPreviewPolicy.categoryLabel"
 ]):
     fail("Gesture preview must distinguish gesture paths, full-screen recognition and selected recognition areas")
+category_start = preview_policy.index("static String category(")
+category_end = preview_policy.index("static String categoryLabel(", category_start)
+category_source = preview_policy[category_start:category_end]
+preview_types = re.findall(r'case "([^"]+)":', category_source)
+if len(preview_types) != len(set(preview_types)) or set(preview_types) != set(types):
+    missing_preview = sorted(set(types) - set(preview_types))
+    extra_preview = sorted(set(preview_types) - set(types))
+    fail(f"Action preview categories must map every action type exactly once; missing={missing_preview}; extra={extra_preview}")
 if not all(token in preview_policy for token in [
-    'case "if_button":', 'case "tap_image":', 'case "if_ocr_text":',
-    'case "multi_swipe":', 'case "area_click":'
+    'case "set_node_checked":', 'case "quick_settings":', 'case "conditional_branch_group":',
+    'case "set_variables":', 'case "reference_unsupported":',
+    'static boolean requiresScreenRegion(', 'static boolean isNodeAction('
 ]) or not preview_test.exists():
-    fail("Visual preview action-type policy or its host regression tests are missing")
+    fail("Exhaustive action preview categories or host regression tests are missing")
+if "ActionPreviewPolicy.requiresScreenRegion(type)" not in preview_method:
+    fail("Action-builder preview must show search regions for recognition, accessibility-match and node actions")
 print("PASS: action-builder preview renders gesture coordinates and recognition regions without executing the task")
 
 print("PASS: Android 7+ packaging, four ABI-specific APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")

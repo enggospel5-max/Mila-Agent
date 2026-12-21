@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.12 — exhaustive action preview categories
+- Added an explicit preview category for every one of the 108 action types exposed by the editor. The source validator compares the policy against the live action catalogue and fails on missing or duplicate mappings.
+- Accessibility-node operations now show a node-target region, distinct from visual image/color/OCR recognition and text/button matching.
+- Non-touch actions display their system, application, logic, variables, text, interaction, timing, notification, network, task-control or review-required category in the preview canvas.
+- Expanded host tests to cover all 108 types and category routing.
+
 ## 2.10.11 — visual action-builder preview
 - Replaced the builder's text-only action preview with a visual screen canvas plus the current settings summary.
 - The preview renders gesture coordinates, multi-touch paths, random/area-click bounds, selected recognition rectangles and full-screen recognition fallback; it shows matching fields, image/color/OCR settings and does not execute automation.

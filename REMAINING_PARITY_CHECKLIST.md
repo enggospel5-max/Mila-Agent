@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.10.11
+# AutoClicker+ parity checklist — Mila Agent v2.10.12
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 
@@ -64,11 +64,11 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 Do not mark a partial or blocked row complete merely because the source compiles. Exact parity requires the missing backup fixtures or reproducible runtime observations listed above.
 
 
-## v2.10.11 cross-device verification
+## v2.10.12 cross-device verification
 - [x] ARMv7, ARM64, x86 and x86_64 ABI APKs are configured; universal APK output is disabled.
 - [x] All five OCR model packages remain bundled and offline-capable.
 - [x] Preview and release builds enable R8 and resource shrinking.
-- [ ] Confirm exact per-ABI sizes and API 35 x86_64 / API 24 x86 emulator smoke results in the v2.10.11 Actions run.
+- [ ] Confirm exact per-ABI sizes and API 35 x86_64 / API 24 x86 emulator smoke results in the v2.10.12 Actions run.
 
 
 ## v2.10.6 imported text-group selection
@@ -111,3 +111,10 @@ Do not mark a partial or blocked row complete merely because the source compiles
 - The builder's Preview selected action dialog now shows a phone-screen canvas plus a selectable settings summary. Coordinate actions display taps, swipes, multi-touch points/paths and area-click bounds. Image/color/OCR/text/button/accessibility recognition actions display their selected search rectangle or full-screen search boundary.
 - Multi-touch preview reuses the builder's current point/path parsers. Visual preview is a local configuration illustration only; it does not run the action, capture the screen or request MediaProjection permission.
 - Sixteen pure-Java policy tests cover the action categories routed to the preview renderer. Interactive layout rendering still needs device testing beyond the install/launch smoke tests.
+
+
+## v2.10.12 complete action preview categories
+
+- All 108 action types in `MainActivity.ACTION_TYPES` have exactly one preview category, enforced by source validation. Gesture actions render touch coordinates and paths; visual-recognition, text/accessibility-match and accessibility-node actions render their full-screen or selected target area; non-touch types render a labelled category card.
+- The categories distinguish Android system controls, app navigation, logic flow, variables/counters, text/clipboard, user interactions, timers, notifications, network actions, task control and preserved unsupported imports. Preview remains non-executing.
+- The category policy is tied directly to the current action catalogue; adding a new action without an explicit preview class fails validation.

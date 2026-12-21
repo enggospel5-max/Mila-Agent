@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.10.11
+# Reference coverage — Mila Agent v2.10.12
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -232,3 +232,10 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 
 - Preview selected action now reuses the task-detail canvas renderer for the unsaved action form. It visualizes coordinate points, gesture paths, random/area-click rectangles, and recognition-region selection/full-screen fallback while displaying target, match and recognition settings.
 - The preview operates only on the editor values already entered by the user. It does not dispatch gestures, start recognition or trigger screen capture.
+
+
+## v2.10.12 exhaustive action-preview routing
+
+- Every builder action type receives exactly one preview category, and the source validator extracts the actual type list and compares it with the category switch.
+- Accessibility-node actions (focus, selection, scrolling, expansion/collapse, show, progress, long-click, text/check state and node conditions) show a node-target region. Text/button/page-input lookup has a separate accessibility-match category.
+- Non-touch actions show category cards for system controls, app navigation, logic, variables, text/clipboard, user interaction, timing, notifications, network and review-required records.

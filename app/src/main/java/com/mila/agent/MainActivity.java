@@ -1200,6 +1200,8 @@ public class MainActivity extends Activity {
                     .put("x", number(x1, 0)).put("y", number(y1, 0))
                     .put("x2", number(x2, 0)).put("y2", number(y2, 0))
                     .put("duration_ms", number(duration, 0))
+                    .put("preview_label", ACTION_LABELS[selected])
+                    .put("preview_category", ActionPreviewPolicy.category(type))
                     .put("screen_width_px", Math.max(1, metrics.widthPixels))
                     .put("screen_height_px", Math.max(1, metrics.heightPixels));
 
@@ -1221,7 +1223,7 @@ public class MainActivity extends Activity {
                 preview.put("fingers", paths);
             }
 
-            if (ActionPreviewPolicy.isRecognitionAction(type)) {
+            if (ActionPreviewPolicy.requiresScreenRegion(type)) {
                 int left = number(recognitionRegionLeft, 0);
                 int top = number(recognitionRegionTop, 0);
                 int right = number(recognitionRegionRight, 0);
@@ -1251,7 +1253,8 @@ public class MainActivity extends Activity {
         details.append("\nDelay before: ").append(number(beforeDelay, 0)).append(" ms");
         details.append("\nDelay after: ").append(number(delay, 0)).append(" ms");
         details.append("\nAction repeats: ").append(actionRepeatCount == null ? 1 : number(actionRepeatCount, 1));
-        if (ActionPreviewPolicy.isRecognitionAction(type)) {
+        details.append("\nPreview category: ").append(ActionPreviewPolicy.categoryLabel(type));
+        if (ActionPreviewPolicy.requiresScreenRegion(type)) {
             int left = number(recognitionRegionLeft, 0), top = number(recognitionRegionTop, 0);
             int right = number(recognitionRegionRight, 0), bottom = number(recognitionRegionBottom, 0);
             details.append("\nRecognition area: ").append(right > left && bottom > top
@@ -2136,21 +2139,43 @@ public class MainActivity extends Activity {
                 dot(canvas, left, top, scale, step.optInt("x"), step.optInt("y"), palette[0]);
                 if ("double_tap".equals(type)) dot(canvas, left, top, scale, step.optInt("x") + 12, step.optInt("y") + 12, palette[1]);
             } else {
-                paint.setColor(0xff77778e);
-                paint.setTextSize(dp(11));
-                canvas.drawText("No screen touch for this action", left + dp(10), top + dp(20), paint);
+                drawActionCategory(canvas, left, top, dw, dh, type);
             }
+        }
+        private void drawActionCategory(android.graphics.Canvas canvas, float left, float top,
+                                        float displayWidth, float displayHeight, String type) {
+            String category = ActionPreviewPolicy.categoryLabel(type);
+            String actionLabel = step.optString("preview_label", type.replace('_', ' '));
+            if (actionLabel.length() > 30) actionLabel = actionLabel.substring(0, 27) + "...";
+            float centerX = left + displayWidth / 2f;
+            float centerY = top + displayHeight / 2f;
+            paint.setColor(0xff655bd2);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(2));
+            canvas.drawRoundRect(centerX - dp(38), centerY - dp(38), centerX + dp(38), centerY + dp(38),
+                    dp(18), dp(18), paint);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setTextSize(dp(10));
+            float categoryWidth = paint.measureText(category);
+            canvas.drawText(category, Math.max(left + dp(6), centerX - categoryWidth / 2f),
+                    centerY + dp(54), paint);
+            paint.setTextSize(dp(11));
+            float actionWidth = paint.measureText(actionLabel);
+            canvas.drawText(actionLabel, Math.max(left + dp(6), centerX - actionWidth / 2f),
+                    centerY + dp(72), paint);
+            paint.setTextSize(dp(9));
+            canvas.drawText("No touch coordinates", left + dp(8), top + dp(16), paint);
         }
         private void drawRecognitionOverlay(android.graphics.Canvas canvas, float left, float top,
                                             float scale, float displayWidth, float displayHeight, String type) {
             JSONObject region = step.optJSONObject("recognition_region");
             boolean full = step.optBoolean("preview_full_screen_recognition", false)
-                    || (region == null && ActionPreviewPolicy.isRecognitionAction(type));
+                    || (region == null && ActionPreviewPolicy.requiresScreenRegion(type));
             float x1 = 0, y1 = 0, x2 = screenWidth, y2 = screenHeight;
             if (region != null) {
                 x1 = region.optInt("left", 0); y1 = region.optInt("top", 0);
                 x2 = region.optInt("right", 0); y2 = region.optInt("bottom", 0);
-                if (!(x2 > x1 && y2 > y1)) full = ActionPreviewPolicy.isRecognitionAction(type);
+                if (!(x2 > x1 && y2 > y1)) full = ActionPreviewPolicy.requiresScreenRegion(type);
             }
             if (!full && region == null) return;
             if (full) { x1 = 0; y1 = 0; x2 = screenWidth; y2 = screenHeight; }
@@ -2168,8 +2193,12 @@ public class MainActivity extends Activity {
             canvas.drawRoundRect(l, t, r, b, dp(5), dp(5), paint);
             paint.setStyle(android.graphics.Paint.Style.FILL);
             paint.setTextSize(dp(10));
-            canvas.drawText(full ? "Full-screen search" : "Selected recognition area",
-                    l + dp(5), Math.min(b - dp(4), t + dp(15)), paint);
+            String searchLabel;
+            if (ActionPreviewPolicy.isNodeAction(type)) searchLabel = full ? "Node target · full screen" : "Node target · selected area";
+            else if ("ACCESSIBILITY_MATCH".equals(ActionPreviewPolicy.category(type)))
+                searchLabel = full ? "Accessibility match · full screen" : "Accessibility match · selected area";
+            else searchLabel = full ? "Visual recognition · full screen" : "Visual recognition · selected area";
+            canvas.drawText(searchLabel, l + dp(5), Math.min(b - dp(4), t + dp(15)), paint);
         }
         private void drawAreaGesture(android.graphics.Canvas canvas, float left, float top, float scale,
                                      int x1, int y1, int x2, int y2) {
