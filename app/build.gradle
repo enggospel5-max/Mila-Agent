@@ -30,6 +30,9 @@ android {
         }
         preview {
             initWith release
+            // The Flutter add-to-app module exposes debug/profile/release variants only.
+            // Use its optimized release variant for Mila's installable preview APKs.
+            matchingFallbacks = ['release']
             // Preview APKs are installable for testing; this is the temporary CI debug identity.
             signingConfig signingConfigs.debug
         }
