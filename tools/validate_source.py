@@ -820,6 +820,7 @@ for token in [
     "addHubRow(c, \"Variables\", \"Text groups\"", "addHubRow(c, \"Recognition library\", \"Folders and schedules\"",
     "addBottomNav()", "R.drawable.ic_mila_brand", "ImageView logo",
     "ACTION_RECORD_START", "ACTION_TOGGLE_OVERLAY",
+    "ACTION_OPEN_TEXT_RECOGNITION", "ACTION_OPEN_COLOR_RECOGNITION",
 ]:
     if token not in main_source:
         fail(f"Consumer home/navigation is missing reference feature access: {token}")
@@ -830,6 +831,7 @@ for token in [
     "showFloatingMoreMenu()", "showFloatingTaskPicker()", "GLOBAL_ACTION_HOME",
     "GLOBAL_ACTION_BACK", "GLOBAL_ACTION_RECENTS", "showLaunchAppPicker()",
     "ACTION_OPEN_BUTTON_PICKER", "ACTION_OPEN_IMAGE_RECOGNITION",
+    "ACTION_OPEN_TEXT_RECOGNITION", "ACTION_OPEN_COLOR_RECOGNITION",
 ]:
     if token not in service_source:
         fail(f"Reference-derived floating panel state/shortcut is missing: {token}")
