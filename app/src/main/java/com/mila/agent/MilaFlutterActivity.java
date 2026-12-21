@@ -1,6 +1,9 @@
 package com.mila.agent;
 
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
@@ -9,6 +12,7 @@ import android.text.TextUtils;
 
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
+import io.flutter.plugin.common.EventChannel;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 
@@ -27,6 +31,14 @@ public final class MilaFlutterActivity extends FlutterActivity {
     private static final String CHANNEL = "mila.agent/native";
     private static final int REQUEST_SCREEN_CAPTURE = 7160;
     private String pendingTaskId;
+    private EventChannel.EventSink eventSink;
+    private BroadcastReceiver selectionReceiver;
+
+    @Override
+    protected void onCreate(android.os.Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        handleLaunchIntent(getIntent());
+    }
 
     @Override
     protected void onNewIntent(Intent intent) {
@@ -63,6 +75,49 @@ public final class MilaFlutterActivity extends FlutterActivity {
         super.configureFlutterEngine(flutterEngine);
         new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL)
                 .setMethodCallHandler(this::handleMethodCall);
+        new EventChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), "mila.agent/events")
+                .setStreamHandler(new EventChannel.StreamHandler() {
+                    @Override public void onListen(Object arguments, EventChannel.EventSink sink) {
+                        eventSink = sink;
+                        registerSelectionReceiver();
+                    }
+                    @Override public void onCancel(Object arguments) {
+                        eventSink = null;
+                        unregisterSelectionReceiver();
+                    }
+                });
+    }
+
+    private void registerSelectionReceiver() {
+        if (selectionReceiver != null) return;
+        selectionReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                if (eventSink == null || intent == null) return;
+                Map<String, Object> payload = new HashMap<>();
+                payload.put("event", intent.getAction());
+                android.os.Bundle extras = intent.getExtras();
+                if (extras != null) {
+                    for (String key : extras.keySet()) payload.put(key, extras.get(key));
+                }
+                eventSink.success(payload);
+            }
+        };
+        IntentFilter filter = new IntentFilter(AutomationAccessibilityService.ACTION_NODE_PICKED);
+        filter.addAction(AutomationAccessibilityService.ACTION_AREA_PICKED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(selectionReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(selectionReceiver, filter);
+    }
+
+    private void unregisterSelectionReceiver() {
+        if (selectionReceiver == null) return;
+        try { unregisterReceiver(selectionReceiver); } catch (Exception ignored) { }
+        selectionReceiver = null;
+    }
+
+    @Override
+    protected void onDestroy() {
+        unregisterSelectionReceiver();
+        super.onDestroy();
     }
 
     private void handleMethodCall(MethodCall call, MethodChannel.Result result) {
