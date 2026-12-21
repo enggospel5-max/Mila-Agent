@@ -152,7 +152,13 @@ raise SystemExit(0 if any(needle in (n.attrib.get("text","")+" "+n.attrib.get("c
       echo "PASS: UI contains '$needle' after scrolling"
       return 0
     fi
-    adb shell input swipe 540 1750 540 520 450
+    read -r screen_w screen_h <<<"$(adb shell wm size | sed -nE 's/.*: ([0-9]+)x([0-9]+).*/\\1 \\2/p' | tail -n 1)"
+    screen_w="${screen_w:-1080}"
+    screen_h="${screen_h:-2340}"
+    swipe_x=$((screen_w / 2))
+    swipe_start=$((screen_h * 78 / 100))
+    swipe_end=$((screen_h * 50 / 100))
+    adb shell input swipe "$swipe_x" "$swipe_start" "$swipe_x" "$swipe_end" 500
     sleep 1
   done
   echo "Saved automation did not appear after scrolling the relaunched app: $needle" >&2
@@ -164,7 +170,7 @@ tap_button() {
   local needle="$1" attempt xml bounds cx cy display_height
   display_height="$(adb shell wm size | sed -nE 's/.*: [0-9]+x([0-9]+).*/\1/p' | tail -n 1)"
   display_height="${display_height:-2340}"
-  for attempt in $(seq 1 32); do
+  for attempt in $(seq 1 36); do
     xml="$(dump_ui)"
     bounds="$(printf '%s' "$xml" | python3 -c '
 import re, sys, xml.etree.ElementTree as ET
@@ -172,7 +178,7 @@ needle=sys.argv[1].lower()
 root=ET.fromstring(sys.stdin.read())
 for node in root.iter():
     label=(node.attrib.get("text","")+" "+node.attrib.get("content-desc","")).lower()
-    if needle in label and node.attrib.get("clickable")=="true" and node.attrib.get("enabled","true")=="true":
+    if label.strip()==needle and node.attrib.get("clickable")=="true" and node.attrib.get("enabled","true")=="true":
         m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
         if m:
             x1,y1,x2,y2=map(int,m.groups())
@@ -189,7 +195,10 @@ raise SystemExit(1)
         return 0
       fi
     fi
-    adb shell input swipe 540 1750 540 520 450
+    read -r screen_w screen_h <<<"$(adb shell wm size | sed -nE 's/.*: ([0-9]+)x([0-9]+).*/\\1 \\2/p' | tail -n 1)"
+    screen_w="${screen_w:-1080}"
+    screen_h="${screen_h:-2340}"
+    adb shell input swipe "$((screen_w / 2))" "$((screen_h * 78 / 100))" "$((screen_w / 2))" "$((screen_h * 50 / 100))" 500
     sleep 1
   done
   echo "Could not find an on-screen clickable control matching: $needle" >&2
