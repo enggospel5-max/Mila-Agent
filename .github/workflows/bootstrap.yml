@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: mila-android-\${{ github.ref }}
+  group: mila-android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
-      version_name: \${{ steps.app_version.outputs.version_name }}
+      version_name: ${{ steps.app_version.outputs.version_name }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -70,7 +70,7 @@ jobs:
           set -uo pipefail
           for attempt in 1 2 3 4; do
             log_file="$(mktemp)"
-            echo "Gradle APK-only build attempt \${attempt}/4"
+            echo "Gradle APK-only build attempt ${attempt}/4"
             if gradle --no-parallel --max-workers=2 assemblePreview assembleRelease --no-daemon >"$log_file" 2>&1; then
               status=0
             else
@@ -83,7 +83,7 @@ jobs:
             fi
             if grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "$log_file" && [ "$attempt" -lt 4 ]; then
               delay=$((attempt * 25))
-              echo "Maven Central rate limit detected; retrying Gradle in \${delay}s"
+              echo "Maven Central rate limit detected; retrying Gradle in ${delay}s"
               rm -f "$log_file"
               sleep "$delay"
               continue
@@ -105,10 +105,10 @@ jobs:
             echo "Universal APK must not be generated; only per-device ABI APKs are allowed" >&2
             exit 1
           fi
-          echo "### Mila Agent v\${{ steps.app_version.outputs.version_name }} — ABI-specific APKs" >> "$GITHUB_STEP_SUMMARY"
-          for abi in "\${ABIS[@]}"; do
-            preview="$(find "$PREVIEW_DIR" -maxdepth 1 -name "app-\${abi}-preview.apk" -print -quit)"
-            release="$(find "$RELEASE_DIR" -maxdepth 1 -name "app-\${abi}-release-unsigned.apk" -print -quit)"
+          echo "### Mila Agent v${{ steps.app_version.outputs.version_name }} — ABI-specific APKs" >> "$GITHUB_STEP_SUMMARY"
+          for abi in "${ABIS[@]}"; do
+            preview="$(find "$PREVIEW_DIR" -maxdepth 1 -name "app-${abi}-preview.apk" -print -quit)"
+            release="$(find "$RELEASE_DIR" -maxdepth 1 -name "app-${abi}-release-unsigned.apk" -print -quit)"
             test -n "$preview" && test -s "$preview"
             test -n "$release" && test -s "$release"
             for apk in "$preview" "$release"; do
@@ -120,7 +120,7 @@ jobs:
               fi
               size="$(stat -c '%s' "$apk")"
               mib="$(awk -v n="$size" 'BEGIN {printf "%.2f", n / 1048576}')"
-              echo "- $(basename "$apk"): \${mib} MiB; ABI $abi; min SDK 24" >> "$GITHUB_STEP_SUMMARY"
+              echo "- $(basename "$apk"): ${mib} MiB; ABI $abi; min SDK 24" >> "$GITHUB_STEP_SUMMARY"
             done
             echo "- $(basename "$preview"): installable preview; all OCR languages retained." >> "$GITHUB_STEP_SUMMARY"
           done
@@ -130,7 +130,7 @@ jobs:
       - name: Upload device-specific APKs only
         uses: actions/upload-artifact@v4
         with:
-          name: mila-agent-v\${{ steps.app_version.outputs.version_name }}-abi-apks
+          name: mila-agent-v${{ steps.app_version.outputs.version_name }}-abi-apks
           path: |
             app/build/outputs/apk/preview/*.apk
             app/build/outputs/apk/release/*.apk
@@ -177,7 +177,7 @@ jobs:
       - name: Download device-specific APKs from build job
         uses: actions/download-artifact@v4
         with:
-          name: mila-agent-v\${{ needs.android-build.outputs.version_name }}-abi-apks
+          name: mila-agent-v${{ needs.android-build.outputs.version_name }}-abi-apks
           path: app/build/outputs/apk
 
       - name: Set up Android SDK tools
@@ -192,18 +192,18 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Install, exercise and inspect Mila on Android \${{ matrix.android_release }} (API \${{ matrix.api_level }})
+      - name: Install, exercise and inspect Mila on Android ${{ matrix.android_release }} (API ${{ matrix.api_level }})
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: \${{ matrix.api_level }}
-          system-image-api-level: \${{ matrix.system_image_api_level }}
+          api-level: ${{ matrix.api_level }}
+          system-image-api-level: ${{ matrix.system_image_api_level }}
           target: google_apis
-          arch: \${{ matrix.abi }}
-          profile: \${{ matrix.profile }}
+          arch: ${{ matrix.abi }}
+          profile: ${{ matrix.profile }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          working-directory: \${{ github.workspace }}
-          script: bash tools/android_emulator_smoke.sh \${{ matrix.abi }} \${{ matrix.api_level }}
+          working-directory: ${{ github.workspace }}
+          script: bash tools/android_emulator_smoke.sh ${{ matrix.abi }} ${{ matrix.api_level }}
 
   publish-integration-preview:
     needs: [android-build, android-emulator-matrix]
@@ -217,11 +217,105 @@ jobs:
       - name: Download tested device-specific APKs
         uses: actions/download-artifact@v4
         with:
-          name: mila-agent-v\${{ needs.android-build.outputs.version_name }}-abi-apks
+          name: mila-agent-v${{ needs.android-build.outputs.version_name }}-abi-apks
           path: app/build/outputs/apk
 
       - name: Publish Android integration preview
         uses: actions/github-script@v9.0.0
         with:
           script: |
-\${releaseScript}
+            const fs = await import('node:fs/promises');
+            const path = await import('node:path');
+            const crypto = await import('node:crypto');
+            const { owner, repo } = context.repo;
+            const version = '${{ needs.android-build.outputs.version_name }}';
+            const tag = 'v' + version;
+            const body = [
+              '## Mila Agent ' + version + ' — Android integration preview',
+              '',
+              'Built and validated from the mila-v2.8.0-integration branch.',
+              '',
+              '### Included changes',
+              '- 108 registered automation action types with matching service handlers.',
+              '- Searchable run history with 50-record incremental pages.',
+              '- Four device-matched ABI-specific APK pairs; release/preview variants use R8 and resource shrinking.',
+              '- All five offline OCR languages remain bundled.',
+              '',
+              '### Android verification',
+              '- Android 11 / API 30 emulator.',
+              '- Android 12L / API 32 emulator.',
+              '- Android 15 / API 35 emulator.',
+              '- Android 17 / API 37 emulator (37.2 system image).',
+              '- Android 7.0 / API 24 minimum-version emulator.',
+              '- Each emulator verifies the real booted API level, installs and launches the APK, creates and saves an automation, checks persistence after process restart, opens history/settings, and checks for fatal exceptions/ANRs.',
+              '- Host regression tests validate all 108 registered action handlers and reference-policy cases.',
+              '',
+              '### APK signing',
+              '- Preview APKs are installable CI-debug-signed test builds.',
+              '- GitHub preview release APK assets are unsigned build outputs.',
+              '- Separately delivered signed APKs and the new private keystore are not uploaded to this repository or GitHub Actions.',
+              '- Each APK contains one CPU ABI. There is no universal APK or Android App Bundle.',
+              '',
+              '### Reference parity boundary',
+              'This is not a one-to-one reconstruction of the compiled Flutter reference. Unpopulated CMmBK schemas and opaque source behavior remain documented in REMAINING_PARITY_CHECKLIST.md.'
+            ].join('\n');
+
+            let release;
+            try {
+              const result = await github.rest.repos.getReleaseByTag({ owner, repo, tag });
+              release = result.data;
+              await github.rest.repos.updateRelease({
+                owner, repo, release_id: release.id,
+                name: 'Mila Agent ' + version + ' — Android integration preview',
+                body, draft: false, prerelease: true
+              });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              const result = await github.rest.repos.createRelease({
+                owner, repo, tag_name: tag, target_commitish: context.sha,
+                name: 'Mila Agent ' + version + ' — Android integration preview',
+                body, draft: false, prerelease: true
+              });
+              release = result.data;
+            }
+
+            const directories = [
+              'app/build/outputs/apk/preview',
+              'app/build/outputs/apk/release'
+            ];
+            const files = [];
+            for (const directory of directories) {
+              for (const name of await fs.readdir(directory)) {
+                if (name.endsWith('.apk')) files.push(path.join(directory, name));
+              }
+            }
+            if (files.length === 0) throw new Error('No APK files were found for the GitHub release');
+
+            const listed = await github.rest.repos.listReleaseAssets({
+              owner, repo, release_id: release.id, per_page: 100
+            });
+            const existing = new Map(listed.data.map(asset => [asset.name, asset.id]));
+            const uploaded = [];
+            for (const file of files.sort()) {
+              const name = path.basename(file);
+              if (existing.has(name)) {
+                await github.rest.repos.deleteReleaseAsset({
+                  owner, repo, asset_id: existing.get(name)
+                });
+              }
+              const data = await fs.readFile(file);
+              await github.rest.repos.uploadReleaseAsset({
+                owner, repo, release_id: release.id, name, data,
+                headers: {
+                  'content-type': 'application/vnd.android.package-archive',
+                  'content-length': String(data.length)
+                }
+              });
+              const sha256 = crypto.createHash('sha256').update(data).digest('hex');
+              uploaded.push({ name, bytes: data.length, sha256 });
+            }
+            core.summary.addHeading('GitHub Android integration preview')
+              .addLink('Mila Agent ' + version, release.html_url)
+              .addList(uploaded.map(item => item.name + ' — ' + item.bytes + ' bytes — SHA-256 ' + item.sha256))
+              .addRaw('API 30/32/35/37 and API24 minimum emulators passed before publication. CI release APKs are unsigned; signed APKs and keystore are delivered privately in chat.')
+              .write();
