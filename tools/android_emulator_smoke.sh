@@ -173,7 +173,7 @@ scroll_home_to_top() {
   read -r screen_w screen_h <<<"$(adb shell wm size | awk -F '[: x]+' '{print $(NF-1), $NF}' | tail -n 1)"
   screen_w="${screen_w:-1080}"
   screen_h="${screen_h:-2340}"
-  # Finger moves down, bringing the home page back toward its first section.
+  # Finger moves down, bringing the current scrollable page back toward its first section.
   for attempt in $(seq 1 8); do
     adb shell input swipe "$((screen_w / 2))" "$((screen_h * 28 / 100))" "$((screen_w / 2))" "$((screen_h * 82 / 100))" 250
     sleep 0.2
@@ -309,18 +309,22 @@ capture_screen "07-core-runner-executed"
 scroll_home_to_top
 tap_button "Variables  ·  Create persistent or temporary values, defaults and daily resets"
 assert_ui_text "Task variables"
-assert_ui_text_scrolling "ci_smoke_number"
-assert_ui_text_scrolling "number  ·  42"
+assert_variable_row() {
+  local variable_name="$1" expected_value="$2"
+  scroll_home_to_top
+  assert_ui_text_scrolling "$variable_name"
+  scroll_home_to_top
+  assert_ui_text_scrolling "$expected_value"
+}
+assert_variable_row "ci_smoke_number" "number  ·  42"
+scroll_home_to_top
 assert_ui_text_scrolling "ci_smoke_random"
-assert_ui_text_scrolling "ci_multi_num"
-assert_ui_text_scrolling "number  ·  7"
-assert_ui_text_scrolling "ci_multi_text"
-assert_ui_text_scrolling "string  ·  ok"
-assert_ui_text_scrolling "ci_smoke_text"
-assert_ui_text_scrolling "string  ·  mila"
-assert_ui_text_scrolling "ci_exec_value"
-assert_ui_text_scrolling "number  ·  1"
-assert_ui_text_scrolling "ci_task_runs"
+assert_variable_row "ci_multi_num" "number  ·  7"
+assert_variable_row "ci_multi_text" "string  ·  ok"
+assert_variable_row "ci_smoke_text" "string  ·  mila"
+assert_variable_row "ci_exec_value" "number  ·  1"
+assert_variable_row "ci_task_runs" "number  ·  1"
+scroll_home_to_top
 assert_ui_text_scrolling "ci_timer_elapsed"
 capture_screen "08-core-runner-variables"
 tap_button "Back"
