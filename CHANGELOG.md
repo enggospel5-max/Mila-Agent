@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.10.19 — Reference-based interface and panel rebuild
+- Replaced the home screen diagnostic/status blocks and long tool descriptions with direct Record, New automation and Floating controls actions, concise automation cards, and four simple navigation destinations.
+- Added a dedicated Automations list and a More hub so variables, text groups, recognition resources, schedules, daily tasks, backup/import and settings remain reachable without crowding Home.
+- Replaced the speculative 4-column floating-control grid with separate normal, running and recording surfaces based on AutoClicker+ panel layout resources; retained the dedicated raw-touch recorder toolbar and its Undo/Pause/Stop behavior.
+- Added a bespoke Mila brand mark and assigned it as the Android launcher icon.
+- Added a source-backed AutoClicker+ v1.5.0 inventory and gap ledger. Unsupported/opaque source payloads remain preserved and explicitly unresolved; permission prompts remain user-controlled.
+- No ads, subscriptions, VIP locks or paid feature gates were added.
+
+
+## 2.10.18 — AutoClicker floating-controller rebuild
+- Reorganized the expanded floating controller into a bounded four-column grid instead of one horizontally scrolling strip; the vertical-layout preference remains supported.
+- Increased the compact floating handle touch target and kept its run/paused/recording state icon.
+- Restored separate Android Home, Back and Recents global actions; Mila's own app shortcut remains separate.
+- Run now opens a task picker when no previous automation is selected; long-press Run and tap the status header to choose another enabled automation.
+- Kept Run, Pause/Resume, Stop, Record/Save, Launch app, button/image recognition, Settings, Clock, Move/Lock, Mini and Close; raw-touch recording retains its own Undo/Pause/Stop capture toolbar.
+- Added source validation for the floating controls and layouts. GitHub Actions will build four ABI-specific APKs and run the API 24/30/32/35/37 emulator matrix.
+
 ## 2.10.17 — reliable task launch and expanded Android verification
 - Task-shortcut launches now accept a Base64-encoded JSON task extra (`task_json_base64`) and decode it as UTF-8, avoiding shell/intent quoting damage while retaining the existing raw task-extra path.
 - Expanded the Android smoke workflow to verify the real booted API level, app launch, automation creation/save, persistence after process restart, AccessibilityService enablement, and local runner execution using a Base64 task payload.

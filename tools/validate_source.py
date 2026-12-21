@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "60" or version_name_match.group(1) != "2.10.17":
-    fail("Version metadata must match 2.10.17 / versionCode 60")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "62" or version_name_match.group(1) != "2.10.19":
+    fail("Version metadata must match 2.10.19 / versionCode 62")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -276,7 +276,7 @@ if not all(token in service_source for token in [
 ]):
     fail("Task stop limits or capture/display recognition-region mapping are incomplete")
 if not all(token in main_source for token in [
-    'Stop task after this runtime', 'Stop task after this many action attempts',
+    'Maximum run time in seconds (0 = unlimited)', 'Maximum action attempts (0 = unlimited)',
     'Select recognition area on screen', 'Select tap area on screen',
 ]):
     fail("Task limit or coordinate-area configuration is missing from the editor")
@@ -484,7 +484,8 @@ print("PASS: floating running/current-action progress, recorder timer/icon contr
 
 # CMmBK source settings that cannot yet be mapped are visible from the task card.
 if not all(token in main_source for token in [
-    "reference_stop_info", "Original stopInfo preserved", "Review preserved AutoClicker source data",
+    "reference_stop_info", "source.put(\"source_stop_info\", task.opt(\"reference_stop_info\"))",
+    "Review preserved AutoClicker source data", "Original stopInfo, schedules, variables, folders",
     "showReferenceSourceData", "reference_source_task", "archive_manifest",
 ]):
     fail("Preserved AutoClicker task stop/schedule/source records are not visible for review")
@@ -802,7 +803,7 @@ if not all(token in workflow_source for token in [
     fail("Android emulator matrix must cover API 30, 32, 35 and 37 after the APK build")
 smoke_source = (ROOT / "tools/android_emulator_smoke.sh").read_text(encoding="utf-8")
 for token in [
-    "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app", "Create automation",
+    "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app", "New automation", "if x2-x1 >= 8 and y2-y1 >= 8:", "tap_button \"More\"", "tap_button \"Variables\"",
     "Add action", "Save automation", "My automation", "Execution history", "Appearance and panel style",
 ]:
     if token not in smoke_source:
@@ -811,3 +812,29 @@ print("PASS: Android 11/API30, Android 12L/API32, Android 15/API35 and Android 1
 
 
 print("PASS: Android 7+ packaging, four ABI-specific APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")
+
+# v2.10.19 reference-based home and stateful floating panel guards.
+main_source = (ROOT / "app/src/main/java/com/mila/agent/MainActivity.java").read_text(encoding="utf-8")
+for token in [
+    "private void showHome()", "private void showAutomations()", "private void showMore()",
+    "addHubRow(c, \"Variables\", \"Text groups\"", "addHubRow(c, \"Recognition library\", \"Folders and schedules\"",
+    "addBottomNav()", "R.drawable.ic_mila_brand", "ImageView logo",
+    "ACTION_RECORD_START", "ACTION_TOGGLE_OVERLAY",
+    "ACTION_OPEN_TEXT_RECOGNITION", "ACTION_OPEN_COLOR_RECOGNITION",
+]:
+    if token not in main_source:
+        fail(f"Consumer home/navigation is missing reference feature access: {token}")
+if "android:icon=\"@drawable/ic_mila_brand\"" not in (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8"):
+    fail("Mila launcher icon must use the original Mila brand mark")
+for token in [
+    "if (recording)", "else if (!stopped)", "this::undoLastRecordedTouchGesture",
+    "showFloatingMoreMenu()", "showFloatingTaskPicker()", "GLOBAL_ACTION_HOME",
+    "GLOBAL_ACTION_BACK", "GLOBAL_ACTION_RECENTS", "showLaunchAppPicker()",
+    "ACTION_OPEN_BUTTON_PICKER", "ACTION_OPEN_IMAGE_RECOGNITION",
+    "ACTION_OPEN_TEXT_RECOGNITION", "ACTION_OPEN_COLOR_RECOGNITION",
+]:
+    if token not in service_source:
+        fail(f"Reference-derived floating panel state/shortcut is missing: {token}")
+if "<HorizontalScrollView" not in (ROOT / "app/src/main/res/layout/floating_control_panel.xml").read_text(encoding="utf-8"):
+    fail("Normal floating controls must remain a compact horizontal row, not a four-column grid")
+print("PASS: Reference-derived home, feature hub, Mila branding, and separate idle/running/recording floating controls")

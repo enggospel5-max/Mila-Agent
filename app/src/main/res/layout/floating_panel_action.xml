@@ -9,18 +9,19 @@
     android:paddingEnd="1dp">
     <ImageView
         android:id="@+id/floating_panel_action_icon"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
         android:contentDescription=""
         android:scaleType="centerInside"
         android:src="@drawable/ic_mila_play" />
     <TextView
         android:id="@+id/floating_panel_action_label"
         android:layout_width="match_parent"
-        android:layout_height="12dp"
+        android:layout_height="15dp"
         android:gravity="center"
         android:maxLines="1"
         android:ellipsize="end"
         android:text="Run"
-        android:textSize="7sp" />
+        android:textSize="9sp"
+        android:textStyle="bold" />
 </LinearLayout>

@@ -209,8 +209,11 @@ for node in root.iter():
         m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
         if m:
             x1,y1,x2,y2=map(int,m.groups())
-            print((x1+x2)//2, (y1+y2)//2)
-            raise SystemExit(0)
+            # Ignore off-screen or collapsed/zero-area controls. Previously these
+            # produced a false "tap succeeded" at (0,0), leaving the draft empty.
+            if x2-x1 >= 8 and y2-y1 >= 8:
+                print((x1+x2)//2, (y1+y2)//2)
+                raise SystemExit(0)
 raise SystemExit(1)
 ' "$needle" 2>/dev/null || true)"
     if [[ -n "$bounds" ]]; then
@@ -237,9 +240,9 @@ raise SystemExit(1)
 }
 
 # Exercise actual Android UI routes and TaskStore persistence, not just process startup.
-assert_ui_text "Build automations that do more"
+assert_ui_text "New automation"
 capture_screen "01-home"
-tap_button "Create automation"
+tap_button "New automation"
 assert_ui_text "My automation"
 capture_screen "02-builder"
 tap_button "Add action"
@@ -313,7 +316,8 @@ capture_screen "07-core-runner-executed"
 
 # Verify the real runner wrote its results back to Mila's local variable store.
 scroll_home_to_top
-tap_button "Variables  ·  Create persistent or temporary values, defaults and daily resets"
+tap_button "More"
+tap_button "Variables"
 assert_ui_text "Task variables"
 assert_variable_row() {
   local variable_name="$1" expected_value="$2"
@@ -341,6 +345,7 @@ capture_screen "09-core-runner-history"
 
 # Return to home and verify settings after the runner's history has been recorded.
 tap_button "Back to home"
+tap_button "More"
 tap_button "Settings"
 assert_ui_text "Appearance and panel style"
 capture_screen "10-settings-appearance"

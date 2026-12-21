@@ -2,6 +2,8 @@ name: Mila Agent Android APK builds
 
 on:
   push:
+    branches: [mila-v2.8.0-integration, mila-floating-parity-v2.10.18]
+  pull_request:
     branches: [mila-v2.8.0-integration]
   workflow_dispatch:
 
