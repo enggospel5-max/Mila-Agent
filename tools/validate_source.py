@@ -152,14 +152,25 @@ if "referencesTask(branch.optJSONArray(\"actions\")" not in store_source:
     fail("Subtask dependency checks do not scan conditional-branch action sequences")
 if "evaluateConditionalBranch" not in service_source or 'case "conditional_branch_group"' not in service_source:
     fail("First-match conditional branch execution is missing")
-if not all(token in service_source for token in ["updateOverlayStatus", "floating_panel_timer", "floating_panel_count", "recordingStartedElapsedAtMs"]):
-    fail("Floating panel live timer/action counter status is incomplete")
-if not all(token in (ROOT / "app/src/main/res/layout/floating_control_panel.xml").read_text(encoding="utf-8") for token in ["floating_panel_state", "floating_panel_timer", "floating_panel_count"]):
-    fail("Floating panel status row is missing one of its live indicators")
-if "floating_panel_timer" not in service_source or "floating_panel_count" not in service_source:
-    fail("Floating panel status IDs are not wired to the service")
-if not all((ROOT / "app/src/main/res/drawable" / name).exists() for name in ["ic_mila_play.xml", "ic_mila_pause.xml", "ic_mila_stop.xml", "ic_mila_record.xml", "ic_mila_home.xml", "ic_mila_minimize.xml", "ic_mila_close.xml"]):
-    fail("Floating panel action-vector set is incomplete")
+overlay_ui_source = (ROOT / "flutter_module/lib/overlay.dart").read_text(encoding="utf-8")
+overlay_host_source = (ROOT / "app/src/main/java/com/mila/agent/MilaFlutterOverlayHost.java").read_text(encoding="utf-8")
+if not all(token in service_source for token in [
+    "floatingOverlayState()", "currentFloatingActionText()", "countConfiguredActions",
+    "recordingStartedElapsedAtMs", "flutterOverlayHost.update",
+]):
+    fail("Flutter overlay is missing live runtime timer/action progress data")
+if not all(token in overlay_ui_source for token in [
+    "milaOverlayMain", "_bubble(", "_panel(", "_menu(", "_tasks(", "_apps(", "_clock(",
+    "showPerformance", "elapsed", "count", "scrollDirection: Axis.horizontal",
+]):
+    fail("Flutter must render the floating bubble, controller, menus, pickers and clock")
+if not all(token in overlay_host_source for token in [
+    "FlutterEngine", "FlutterView", "TYPE_ACCESSIBILITY_OVERLAY", "milaOverlayMain",
+    "overlayAction", "updateState",
+]):
+    fail("Flutter overlay host is not connected to the Android window service")
+print("PASS: Flutter-owned floating controls, status, menu, automation/app pickers and clock
+
 print("PASS: recursive follow-up editor, nested branch import safety/dependency checks, and live overlay status indicators")
 
 if not all(token in service_source for token in ["ACTION_PICK_NODE", "ACTION_NODE_PICKED", "capturePickedNode", "nearestEditableParent", "nearestClickableParent"]):
@@ -453,33 +464,27 @@ if not all(token in service_source for token in ["nodePickOverlay", "clearNodePi
 print("PASS: visible non-modal button/input picker, countdown, cancel and timeout cleanup")
 
 
-# v2.8.6 expanded floating execution status, recording console and independent clock panel.
-floating_layout = (ROOT / "app/src/main/res/layout/floating_control_panel.xml").read_text(encoding="utf-8")
-clock_source = (ROOT / "app/src/main/java/com/mila/agent/FloatingClockOverlay.java").read_text(encoding="utf-8")
-recording_source = (ROOT / "app/src/main/java/com/mila/agent/RawTouchCaptureOverlay.java").read_text(encoding="utf-8")
-theme_source = (ROOT / "app/src/main/java/com/mila/agent/MilaTheme.java").read_text(encoding="utf-8")
-if not all(token in floating_layout for token in [
-    "floating_panel_current_row", "floating_panel_current_action", "floating_panel_progress",
-]):
-    fail("Expanded floating panel is missing its current-action and execution-progress row")
+# Flutter owns the floating runtime surface; Android retains only service state and system actions.
 if not all(token in service_source for token in [
-    "countConfiguredActions", "currentFloatingActionText", "overlayProgressText",
-    "showOverlay();", "rawRecordingHasEditableFocus",
+    "countConfiguredActions", "currentFloatingActionText", "flutterOverlayHost",
+    "rawRecordingHasEditableFocus", "ACTION_TOGGLE_OVERLAY",
 ]):
-    fail("Floating runtime progress or recording mini-controller restoration is not connected")
+    fail("Floating runtime progress or recorder restoration is not connected to the Flutter host")
+if not all(token in overlay_ui_source for token in [
+    "Widget _panel(", "Widget _clock(", "clockClose", "recording", "currentAction", "stopCountdown",
+]):
+    fail("Flutter floating controller is missing runtime status or its independent clock surface")
+if not all(token in theme_source for token in [
+    "clockPanelX", "clockPanelY", "clock_panel_x_dp", "clock_panel_y_dp",
+]):
+    fail("Floating clock position is not persisted in appearance backup")
 if not all(token in recording_source for token in [
     "import android.os.Handler;", "import android.os.Looper;", "ImageButton",
     "ic_mila_undo", "ic_mila_pause", "ic_mila_stop", "startClockTicker",
     "MAX_POINTS_PER_POINTER = 180",
 ]):
     fail("Recording toolbar is missing icon controls, elapsed timer or bounded sample handling")
-if not all(token in clock_source for token in [
-    "HH:mm:ss", "Close clock panel", "saveClockPanelPosition", "TYPE_ACCESSIBILITY_OVERLAY",
-]):
-    fail("Independent floating clock panel is incomplete")
-if not all(token in theme_source for token in ["clockPanelX", "clockPanelY", "clock_panel_x_dp", "clock_panel_y_dp"]):
-    fail("Floating clock position is not persisted in appearance backup")
-print("PASS: floating running/current-action progress, recorder timer/icon controls, mini-controller availability and persistent clock panel")
+print("PASS: Flutter floating execution status/clock; bounded recorder capture and stored placement")
 
 
 # CMmBK source settings that cannot yet be mapped are visible from the task card.
@@ -525,14 +530,13 @@ if "ACTION_WALLPAPER_SETTINGS" in wallpaper_ui:
 if "Automation keep-alive wallpaper" not in wallpaper_ui:
     fail("Keep-alive wallpaper must be exposed as an explicit optional setting")
 print("PASS: optional wallpaper keep-alive service, system preview confirmation, private image storage and bounded image import")
-panel_xml = (ROOT / "app/src/main/res/layout/floating_panel_action.xml").read_text()
-bubble_xml = (ROOT / "app/src/main/res/layout/floating_panel_bubble.xml").read_text()
-service_source = (ROOT / "app/src/main/java/com/mila/agent/AutomationAccessibilityService.java").read_text()
-if "CONFIG_PANEL_TEXT, false" not in (ROOT / "app/src/main/java/com/mila/agent/TaskStore.java").read_text() or 'getString(PANEL_SIZE, "small")' not in (ROOT / "app/src/main/java/com/mila/agent/MilaTheme.java").read_text():
+if "CONFIG_PANEL_TEXT, false" not in (ROOT / "app/src/main/java/com/mila/agent/TaskStore.java").read_text() or 'getString(PANEL_SIZE, "small")' not in theme_source:
     fail("Floating controls should default to compact icon-first presentation")
-if "<ImageView" not in bubble_xml or "updateMiniBubble(ImageView bubble)" not in service_source or "layout_width=\"match_parent\"" not in panel_xml:
-    fail("Collapsed floating control and expanded actions should use icon-first layouts")
-print("PASS: compact icon-first floating panel and state-aware image bubble; optional action labels remain configurable")
+if not all(token in overlay_ui_source for token in [
+    "Widget _bubble(", "Widget _control(", "GestureDetector", "Icons.bolt_rounded",
+]):
+    fail("Collapsed Flutter bubble and expanded icon-first controls are missing")
+print("PASS: compact Flutter-rendered floating bubble, draggable overlay and icon-first controls")
 importer_source = (ROOT / "app/src/main/java/com/mila/agent/CmmbkImporter.java").read_text()
 matcher_service = service_source
 if 'step.put("random_offset", clampInt(source.optInt("randomOffset", 0), 0, 300))' not in importer_source:
@@ -829,7 +833,7 @@ for token in [
 if "android:icon=\"@drawable/ic_mila_brand\"" not in (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8"):
     fail("Mila launcher icon must use the original Mila brand mark")
 for token in [
-    "if (recording)", "else if (!stopped)", "this::undoLastRecordedTouchGesture",
+    "if (recording)", "else if (!stopped)", "undoLastRecordedTouchGesture()",
     "showFloatingMoreMenu()", "showFloatingTaskPicker()", "GLOBAL_ACTION_HOME",
     "GLOBAL_ACTION_BACK", "GLOBAL_ACTION_RECENTS", "showLaunchAppPicker()",
     "ACTION_OPEN_BUTTON_PICKER", "ACTION_OPEN_IMAGE_RECOGNITION",
@@ -837,6 +841,6 @@ for token in [
 ]:
     if token not in service_source:
         fail(f"Reference-derived floating panel state/shortcut is missing: {token}")
-if "<HorizontalScrollView" not in (ROOT / "app/src/main/res/layout/floating_control_panel.xml").read_text(encoding="utf-8"):
+if "scrollDirection: Axis.horizontal" not in overlay_ui_source:
     fail("Normal floating controls must remain a compact horizontal row, not a four-column grid")
 print("PASS: Reference-derived home, feature hub, Mila branding, and separate idle/running/recording floating controls")
