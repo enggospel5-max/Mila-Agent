@@ -220,6 +220,14 @@ public class MainActivity extends Activity {
         if (intent == null) return;
         if (ACTION_SHORTCUT.equals(intent.getAction())) {
             String raw = intent.getStringExtra(AutomationAccessibilityService.EXTRA_TASK);
+            // Base64 extras avoid shell/launcher quoting damage when a full JSON task is
+            // delivered through Android's command-line intent tooling.
+            if (raw == null) {
+                String encoded = intent.getStringExtra("task_json_base64");
+                if (encoded != null) try {
+                    raw = new String(android.util.Base64.decode(encoded, android.util.Base64.DEFAULT), java.nio.charset.StandardCharsets.UTF_8);
+                } catch (Exception ignored) { raw = null; }
+            }
             if (raw != null) try { requestTaskRun(new JSONObject(raw)); } catch (Exception ignored) { }
         } else if (ACTION_OPEN_PANEL.equals(intent.getAction())) {
             showHome();
