@@ -1840,6 +1840,8 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     _type = widget.initialType;
     _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
     _recognitionGroups = List<String>.from(widget.recognitionGroups);
+    _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
+    _recognitionGroups = List<String>.from(widget.recognitionGroups);
     for (final key in _fieldKeys) {
       final value = _step[key];
       String display;
@@ -1937,6 +1939,20 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       value: _switchValues[key] ?? false,
       onChanged: (value) => setState(() => _switchValues[key] = value),
     )).toList();
+  }
+
+  Future<void> _reloadRecognitionAssets() async {
+    try {
+      final data = await MilaNative.dashboard();
+      if (!mounted) return;
+      setState(() {
+        _recognitionAssets = _mapList(data['recognitionAssets']);
+        _recognitionGroups = (data['assetGroups'] is List
+            ? (data['assetGroups'] as List).map((e) => _text(e)).toList()
+            : <String>['Default']);
+        if (_recognitionGroups.isEmpty) _recognitionGroups = <String>['Default'];
+      });
+    } catch (_) { }
   }
 
   Future<void> _reloadRecognitionAssets() async {
