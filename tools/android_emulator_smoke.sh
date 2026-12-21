@@ -247,6 +247,10 @@ assert_ui_text "My automation"
 capture_screen "02-builder"
 tap_button "Add action"
 assert_ui_text_scrolling "Tap coordinates"
+tap_button "Continue"
+assert_ui_text "Save action"
+tap_button "Save action"
+assert_ui_text_scrolling "Tap coordinates"
 capture_screen "03-action-added"
 tap_button "Save automation"
 assert_ui_text_scrolling "My automation"
@@ -310,7 +314,7 @@ if [[ -z "$TASK_JSON_B64" ]]; then
   echo "Could not encode the local CI test automation payload" >&2
   exit 1
 fi
-adb shell am start -W -n com.mila.agent/.MainActivity -a com.mila.agent.RUN_SHORTCUT --es task_json_base64 "$TASK_JSON_B64"
+adb shell am start -W -n com.mila.agent/.MilaFlutterActivity -a com.mila.agent.RUN_SHORTCUT --es task_json_base64 "$TASK_JSON_B64"
 sleep 4
 capture_screen "07-core-runner-executed"
 
@@ -318,7 +322,7 @@ capture_screen "07-core-runner-executed"
 scroll_home_to_top
 tap_button "More"
 tap_button "Variables"
-assert_ui_text "Task variables"
+assert_ui_text "Variables"
 assert_variable_row() {
   local variable_name="$1" expected_value="$2"
   scroll_home_to_top
@@ -326,14 +330,14 @@ assert_variable_row() {
   scroll_home_to_top
   assert_ui_text_scrolling "$expected_value"
 }
-assert_variable_row "ci_smoke_number" "number  ·  42"
+assert_variable_row "ci_smoke_number" "42"
 scroll_home_to_top
 assert_ui_text_scrolling "ci_smoke_random"
-assert_variable_row "ci_multi_num" "number  ·  7"
-assert_variable_row "ci_multi_text" "string  ·  ok"
-assert_variable_row "ci_smoke_text" "string  ·  mila"
-assert_variable_row "ci_exec_value" "number  ·  1"
-assert_variable_row "ci_task_runs" "number  ·  1"
+assert_variable_row "ci_multi_num" "7"
+assert_variable_row "ci_multi_text" "ok"
+assert_variable_row "ci_smoke_text" "mila"
+assert_variable_row "ci_exec_value" "1"
+assert_variable_row "ci_task_runs" "1"
 scroll_home_to_top
 assert_ui_text_scrolling "ci_timer_elapsed"
 capture_screen "08-core-runner-variables"
@@ -344,14 +348,12 @@ assert_ui_text_scrolling "CI Core Action Runner"
 capture_screen "09-core-runner-history"
 
 # Return to home and verify settings after the runner's history has been recorded.
-tap_button "Back to home"
+tap_button "Home"
 tap_button "More"
 tap_button "Settings"
-assert_ui_text "Appearance and panel style"
-capture_screen "10-settings-appearance"
-adb shell input swipe 540 1750 540 520 450
-sleep 1
 assert_ui_text "Automation defaults"
+capture_screen "10-settings-defaults"
+assert_ui_text "Appearance and floating panel"
 capture_screen "11-settings-defaults"
 
 ANDROID_LOG="$(adb logcat -d -s AndroidRuntime:E)"

@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
     const MethodChannel('mila.agent/native'),
@@ -11,7 +13,18 @@ void main() {
         return <String, Object?>{
           'tasks': <Object?>[],
           'history': <Object?>[],
+          'variables': <Object?>[],
+          'folders': <Object?>[],
+          'textGroups': <Object?>[],
+          'recognitionAssets': <Object?>[],
+          'assetGroups': <Object?>['Default'],
+          'actionGroupTemplates': <Object?>[],
+          'actionCatalog': <Object?>[],
+          'applicationSettings': <String, Object?>{},
+          'appearanceSettings': <String, Object?>{},
           'accessibilityEnabled': false,
+          'notificationListenerEnabled': false,
+          'screenCaptureRunning': false,
           'totalExecutions': 0,
           'totalRuntimeMs': 0,
           'pendingCount': 0,
@@ -21,7 +34,7 @@ void main() {
     },
   );
 
-  testWidgets('Mila Flutter shell renders the main workspace', (tester) async {
+  testWidgets('Mila Flutter interface renders its home workspace', (tester) async {
     await tester.pumpWidget(const MilaApp());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));

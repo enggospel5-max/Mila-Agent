@@ -29,6 +29,36 @@ public final class MilaFlutterActivity extends FlutterActivity {
     private String pendingTaskId;
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleLaunchIntent(intent);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        handleLaunchIntent(getIntent());
+    }
+
+    private void handleLaunchIntent(Intent intent) {
+        if (intent == null || !MainActivity.ACTION_SHORTCUT.equals(intent.getAction())) return;
+        String raw = intent.getStringExtra(AutomationAccessibilityService.EXTRA_TASK);
+        if (raw == null) {
+            String encoded = intent.getStringExtra("task_json_base64");
+            if (encoded != null) try {
+                raw = new String(android.util.Base64.decode(encoded, android.util.Base64.DEFAULT), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (Exception ignored) { raw = null; }
+        }
+        if (raw != null) {
+            Intent run = new Intent(AutomationAccessibilityService.ACTION_RUN_TASK).setPackage(getPackageName());
+            run.putExtra(AutomationAccessibilityService.EXTRA_TASK, raw);
+            sendBroadcast(run);
+        }
+        setIntent(new Intent(this, MilaFlutterActivity.class));
+    }
+
+    @Override
     public void configureFlutterEngine(FlutterEngine flutterEngine) {
         super.configureFlutterEngine(flutterEngine);
         new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL)
