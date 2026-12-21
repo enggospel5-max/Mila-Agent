@@ -33,8 +33,12 @@ public final class MilaFlutterActivity extends FlutterActivity {
     private static final String CHANNEL = "mila.agent/native";
     private static final int REQUEST_SCREEN_CAPTURE = 7160;
     private static final int REQUEST_CMMBK_IMPORT = 7161;
+    private static final int REQUEST_IMAGE_PICK = 7162;
+    private static final int REQUEST_WALLPAPER_PICK = 7163;
     private String pendingTaskId;
     private MethodChannel.Result pendingCmmbkPicker;
+    private MethodChannel.Result pendingImagePicker;
+    private MethodChannel.Result pendingWallpaperPicker;
     private final Map<String, JSONObject> pendingCmmbkReports = new HashMap<>();
     private final java.util.concurrent.ExecutorService importExecutor =
             java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -127,6 +131,14 @@ public final class MilaFlutterActivity extends FlutterActivity {
         if (pendingCmmbkPicker != null) {
             pendingCmmbkPicker.error("CANCELLED", "CMmBK import activity closed", null);
             pendingCmmbkPicker = null;
+        }
+        if (pendingImagePicker != null) {
+            pendingImagePicker.error("CANCELLED", "Image picker closed", null);
+            pendingImagePicker = null;
+        }
+        if (pendingWallpaperPicker != null) {
+            pendingWallpaperPicker.error("CANCELLED", "Wallpaper picker closed", null);
+            pendingWallpaperPicker = null;
         }
         pendingCmmbkReports.clear();
         importExecutor.shutdownNow();
@@ -409,6 +421,53 @@ public final class MilaFlutterActivity extends FlutterActivity {
                     setAppearanceSetting(stringArgument(call, "key"), argumentValue(call, "value"));
                     result.success(dashboard());
                     return;
+                case "saveOnlineRecognitionSettings": {
+                    String endpoint = stringArgument(call, "endpoint").trim();
+                    String token = stringArgument(call, "token");
+                    if (!endpoint.isEmpty() && !endpoint.startsWith("https://"))
+                        throw new IllegalArgumentException("Only HTTPS endpoints are accepted");
+                    SecurePrefs.put(this, "online_recognition_endpoint", endpoint);
+                    if (!token.isEmpty()) SecurePrefs.put(this, "online_recognition_token", token);
+                    result.success(dashboard());
+                    return;
+                }
+                case "clearOnlineRecognitionSettings":
+                    SecurePrefs.remove(this, "online_recognition_endpoint");
+                    SecurePrefs.remove(this, "online_recognition_token");
+                    result.success(dashboard());
+                    return;
+                case "pickImageTemplate":
+                    if (pendingImagePicker != null) {
+                        result.error("BUSY", "An image picker is already open", null);
+                        return;
+                    }
+                    pendingImagePicker = result;
+                    try {
+                        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                        startActivityForResult(picker, REQUEST_IMAGE_PICK);
+                    } catch (Exception error) {
+                        pendingImagePicker = null;
+                        result.error("PICKER_UNAVAILABLE", "Could not open image picker", null);
+                    }
+                    return;
+                case "pickKeepAliveWallpaper":
+                    if (pendingWallpaperPicker != null) {
+                        result.error("BUSY", "A wallpaper image picker is already open", null);
+                        return;
+                    }
+                    pendingWallpaperPicker = result;
+                    try {
+                        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivityForResult(picker, REQUEST_WALLPAPER_PICK);
+                    } catch (Exception error) {
+                        pendingWallpaperPicker = null;
+                        result.error("PICKER_UNAVAILABLE", "Could not open wallpaper image picker", null);
+                    }
+                    return;
                 case "startRecording":
                     if (!isAccessibilityEnabled()) {
                         result.success(mapOf("requiresAccessibility", true));
@@ -488,6 +547,13 @@ public final class MilaFlutterActivity extends FlutterActivity {
         response.put("textGroups", jsonValue(TaskStore.textGroups(this)));
         response.put("applicationSettings", jsonValue(TaskStore.applicationSettings(this)));
         response.put("appearanceSettings", jsonValue(MilaTheme.exportSettings(this)));
+        JSONArray paletteOptions = new JSONArray();
+        for (MilaTheme.Palette palette : MilaTheme.palettes()) {
+            paletteOptions.put(new JSONObject().put("id", palette.id).put("label", palette.label).put("dark", palette.dark));
+        }
+        response.put("paletteOptions", jsonValue(paletteOptions));
+        response.put("remoteRecognitionEndpoint", SecurePrefs.get(this, "online_recognition_endpoint", ""));
+        response.put("remoteRecognitionTokenConfigured", !SecurePrefs.get(this, "online_recognition_token", "").isEmpty());
         response.put("totalExecutions", TaskStore.totalExecutions(this));
         response.put("totalRuntimeMs", TaskStore.totalRuntimeMs(this));
         response.put("pendingCount", TaskScheduler.pendingCount(this));
@@ -565,6 +631,11 @@ public final class MilaFlutterActivity extends FlutterActivity {
             case "battery": intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS); break;
             case "application": intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())); break;
             case "wallpaper": intent = new Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER); break;
+            case "autostart":
+                intent = new Intent("miui.intent.action.OP_AUTO_START");
+                if (intent.resolveActivity(getPackageManager()) == null)
+                    intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+                break;
             default: intent = new Intent(Settings.ACTION_SETTINGS);
         }
         try { startActivity(intent); } catch (Exception ignored) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
@@ -622,6 +693,59 @@ public final class MilaFlutterActivity extends FlutterActivity {
                     } catch (Exception error) { response.error("CMMBK_IMPORT_FAILED", "Could not prepare archive preview", null); }
                 });
             });
+            return;
+        }
+        if (requestCode == REQUEST_IMAGE_PICK) {
+            MethodChannel.Result response = pendingImagePicker;
+            pendingImagePicker = null;
+            if (response == null) return;
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                response.error("CANCELLED", "No image selected", null);
+                return;
+            }
+            Uri imageUri = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(imageUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Exception ignored) { }
+            response.success(imageUri.toString());
+            return;
+        }
+        if (requestCode == REQUEST_WALLPAPER_PICK) {
+            MethodChannel.Result response = pendingWallpaperPicker;
+            pendingWallpaperPicker = null;
+            if (response == null) return;
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                response.error("CANCELLED", "No wallpaper image selected", null);
+                return;
+            }
+            try (InputStream input = getContentResolver().openInputStream(data.getData())) {
+                if (input == null) throw new java.io.IOException("Could not open selected image");
+                java.io.File directory = new java.io.File(getFilesDir(), "keepalive_wallpaper");
+                if (!directory.isDirectory() && !directory.mkdirs())
+                    throw new java.io.IOException("Could not create private wallpaper storage");
+                java.io.File imageFile = new java.io.File(directory, "selected-wallpaper.img");
+                try (java.io.FileOutputStream output = new java.io.FileOutputStream(imageFile, false)) {
+                    byte[] buffer = new byte[16384];
+                    int count;
+                    long total = 0L;
+                    while ((count = input.read(buffer)) != -1) {
+                        total += count;
+                        if (total > 20L * 1024L * 1024L) throw new java.io.IOException("Wallpaper image exceeds 20 MiB");
+                        output.write(buffer, 0, count);
+                    }
+                    output.flush();
+                }
+                getSharedPreferences(MilaKeepAliveWallpaperService.PREFS, MODE_PRIVATE)
+                        .edit().putString(MilaKeepAliveWallpaperService.IMAGE_PATH, imageFile.getAbsolutePath()).apply();
+                Intent preview = new Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                        .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                                new android.content.ComponentName(this, MilaKeepAliveWallpaperService.class));
+                startActivity(preview);
+                response.success(mapOf("saved", true));
+            } catch (Exception error) {
+                response.error("WALLPAPER_FAILED",
+                        error.getMessage() == null ? "Could not prepare wallpaper image" : error.getMessage(), null);
+            }
             return;
         }
         if (requestCode != REQUEST_SCREEN_CAPTURE) return;
