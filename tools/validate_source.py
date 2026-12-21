@@ -410,7 +410,7 @@ print("PASS: deferred web-search, subtask, microtask and conditional-branch trac
 if not all(token in service_source for token in [
     "showLaunchAppPicker", "GLOBAL_ACTION_BACK", "GLOBAL_ACTION_RECENTS",
     "ACTION_OPEN_SETTINGS", "ACTION_OPEN_BUTTON_PICKER", "ACTION_OPEN_IMAGE_RECOGNITION",
-    "saveOverlayPosition", "updateExpandedOverlayControls", "flutterOverlayHost.moveBy",
+    "saveOverlayPosition", "updateExpandedOverlayControls", "host.moveBy",
     "MilaTheme.panelX(this)", "MilaTheme.panelY(this)",
 ]):
     fail("Flutter floating controller is missing platform actions, movement or persistent placement")
