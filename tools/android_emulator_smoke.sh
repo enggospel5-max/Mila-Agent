@@ -301,7 +301,12 @@ task = {
 print(json.dumps(task,separators=(",",":")))
 PY
 )"
-adb shell am start -W -n com.mila.agent/.MainActivity -a com.mila.agent.RUN_SHORTCUT --es task_json "$TASK_JSON"
+TASK_JSON_B64="$(printf '%s' "$TASK_JSON" | base64 | tr -d '\\n')"
+if [[ -z "$TASK_JSON_B64" ]]; then
+  echo "Could not encode the local CI test automation payload" >&2
+  exit 1
+fi
+adb shell am start -W -n com.mila.agent/.MainActivity -a com.mila.agent.RUN_SHORTCUT --es task_json_base64 "$TASK_JSON_B64"
 sleep 4
 capture_screen "07-core-runner-executed"
 
