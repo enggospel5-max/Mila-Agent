@@ -75,6 +75,28 @@ raise SystemExit(0 if any(needle in (n.attrib.get("text","")+" "+n.attrib.get("c
   echo "PASS: UI contains '$needle'"
 }
 
+
+assert_ui_text_scrolling() {
+  local needle="$1" attempt xml
+  for attempt in $(seq 1 12); do
+    xml="$(dump_ui)"
+    if printf '%s' "$xml" | python3 -c '
+import sys, xml.etree.ElementTree as ET
+needle=sys.argv[1].lower()
+root=ET.fromstring(sys.stdin.read())
+raise SystemExit(0 if any(needle in (n.attrib.get("text","")+" "+n.attrib.get("content-desc","")).lower() for n in root.iter()) else 1)
+' "$needle"; then
+      echo "PASS: UI contains '$needle' after scrolling"
+      return 0
+    fi
+    adb shell input swipe 540 1750 540 520 450
+    sleep 1
+  done
+  echo "Saved automation did not appear after scrolling the relaunched app: $needle" >&2
+  printf '%s\\n' "$xml" >&2
+  exit 1
+}
+
 tap_button() {
   local needle="$1" attempt xml bounds cx cy display_height
   display_height="$(adb shell wm size | sed -nE 's/.*: [0-9]+x([0-9]+).*/\1/p' | tail -n 1)"
@@ -119,13 +141,12 @@ assert_ui_text "My automation"
 tap_button "Add action"
 tap_button "Save automation"
 sleep 2
-assert_ui_text "My automation"
-
-# Verify saved task survives process death / relaunch.
+# Verify the saved automation survives process death / relaunch. The task list is below the
+# service cards, so scroll the real Android home screen until its task card is visible.
 adb shell am force-stop com.mila.agent
 adb shell am start -W -n com.mila.agent/.MainActivity
 sleep 4
-assert_ui_text "My automation"
+assert_ui_text_scrolling "My automation"
 
 # Navigate to run history and settings and check their principal controls.
 tap_button "History"
