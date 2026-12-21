@@ -851,15 +851,16 @@ public class MainActivity extends Activity {
         selectedStepIds.clear();
         draftTriggers = existing == null ? new JSONArray() : existing.optJSONArray("triggers"); if (draftTriggers == null) draftTriggers = new JSONArray();
         taskName = field(c, "Automation name", existing == null ? "My automation" : existing.optString("name"));
-        repeat = field(c, "Repeat count (1–999)", String.valueOf(existing == null ? 1 : existing.optInt("repeat", 1)));
-        folder = field(c, "Folder (optional)", existing == null ? "" : existing.optString("folder", ""));
-        EditText priority = field(c, "Task priority (0–100, higher runs first)", String.valueOf(existing == null ? 0 : existing.optInt("priority", 0)));
-        EditText maxRuntimeSeconds = field(c, "Stop task after this runtime · seconds (0 = no limit)", String.valueOf(existing == null ? TaskStore.defaultTaskMaxRuntimeSeconds(this) : existing.optInt("max_runtime_seconds", 0)));
-        EditText maxActionExecutions = field(c, "Stop task after this many action attempts (0 = no limit)", String.valueOf(existing == null ? TaskStore.defaultTaskMaxActionExecutions(this) : existing.optInt("max_action_executions", 0)));
+        LinearLayout taskOptions = collapsibleSection(c, "Task settings", false);
+        repeat = field(taskOptions, "Repeat count", String.valueOf(existing == null ? 1 : existing.optInt("repeat", 1)));
+        folder = field(taskOptions, "Folder (optional)", existing == null ? "" : existing.optString("folder", ""));
+        EditText priority = field(taskOptions, "Priority", String.valueOf(existing == null ? 0 : existing.optInt("priority", 0)));
+        EditText maxRuntimeSeconds = field(taskOptions, "Maximum run time in seconds (0 = unlimited)", String.valueOf(existing == null ? TaskStore.defaultTaskMaxRuntimeSeconds(this) : existing.optInt("max_runtime_seconds", 0)));
+        EditText maxActionExecutions = field(taskOptions, "Maximum action attempts (0 = unlimited)", String.valueOf(existing == null ? TaskStore.defaultTaskMaxActionExecutions(this) : existing.optInt("max_action_executions", 0)));
         Spinner taskIcon = new Spinner(this); String[] taskIcons = {"●", "★", "⚡", "◉", "↗", "◷", "✉", "◎", "◆", "♥"};
         taskIcon.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, taskIcons));
         if (existing != null) for (int i = 0; i < taskIcons.length; i++) if (taskIcons[i].equals(existing.optString("icon", "●"))) taskIcon.setSelection(i);
-        LinearLayout taskOptions = card(c); addText(taskOptions, "Task settings", 15, INK, true, 0, 0, 0, 8);
+
         addText(taskOptions, "Task icon", 12, MUTED, false, 0, 2, 0, 0); taskOptions.addView(taskIcon);
         Button fav = smallButton(existing != null && existing.optBoolean("favorite", false) ? "★ Favorite" : "☆ Add to favorites", false); taskOptions.addView(fav);
         final boolean[] favorite = {existing != null && existing.optBoolean("favorite", false)};
@@ -893,7 +894,7 @@ public class MainActivity extends Activity {
         taskOptions.addView(successCheckOperator);
         taskOptions.setTag(successCheckOperator);
 
-        LinearLayout editor = card(c); addText(editor, "Action editor", 16, INK, true, 0, 0, 0, 8);
+        LinearLayout editor = card(c); addText(editor, "Actions", 16, INK, true, 0, 0, 0, 8);
         actionType = new Spinner(this); actionType.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, ACTION_LABELS)); editor.addView(actionType, new LinearLayout.LayoutParams(-1, dp(48)));
         LinearLayout basics = collapsibleSection(editor, "Action target and timing", true);
         LinearLayout coordinates = collapsibleSection(editor, "Coordinates and gesture paths", false);
@@ -1068,8 +1069,9 @@ public class MainActivity extends Activity {
         add.setOnClickListener(v -> addDraftStep(saveFailureScreenshot.isChecked()));
 
         LinearLayout stepsCard = card(c); addText(stepsCard, "Sequence", 16, INK, true, 0, 0, 0, 6);
-        EditText batchDelay = field(stepsCard, "Set delay on all actions (milliseconds)", String.valueOf(TaskStore.defaultActionDelayMs(this)));
-        Button applyDelay = smallButton("Apply delay to every action", false); stepsCard.addView(applyDelay);
+        LinearLayout batchTools = collapsibleSection(stepsCard, "Batch edit", false);
+        EditText batchDelay = field(batchTools, "Set delay on all actions (milliseconds)", String.valueOf(TaskStore.defaultActionDelayMs(this)));
+        Button applyDelay = smallButton("Apply delay to every action", false); batchTools.addView(applyDelay);
         applyDelay.setOnClickListener(v -> { int value = clamp(number(batchDelay, TaskStore.defaultActionDelayMs(this)), 0, 60000); for (int i = 0; i < draftSteps.length(); i++) { JSONObject step = draftSteps.optJSONObject(i); if (step != null) try { step.put("delay_ms", value); } catch (Exception ignored) { } } updateStepSummary(); toast("Updated delays for all actions"); });
         EditText batchDuration = field(stepsCard, "Set duration for selected actions (milliseconds)", String.valueOf(TaskStore.defaultSwipeDurationMs(this)));
         Button selectAll = smallButton("Select all actions", false); stepsCard.addView(selectAll);
