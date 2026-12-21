@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
     static final String ACTION_OPEN_SETTINGS = "com.mila.agent.OPEN_SETTINGS_FROM_FLOATING";
     static final String ACTION_OPEN_BUTTON_PICKER = "com.mila.agent.OPEN_BUTTON_PICKER_FROM_FLOATING";
     static final String ACTION_OPEN_IMAGE_RECOGNITION = "com.mila.agent.OPEN_IMAGE_RECOGNITION_FROM_FLOATING";
+    static final String ACTION_OPEN_TEXT_RECOGNITION = "com.mila.agent.OPEN_TEXT_RECOGNITION_FROM_FLOATING";
+    static final String ACTION_OPEN_COLOR_RECOGNITION = "com.mila.agent.OPEN_COLOR_RECOGNITION_FROM_FLOATING";
     static final String ACTION_EXTERNAL_RUN_TASK = "com.mila.agent.EXTERNAL_RUN_TASK";
     static final String ACTION_PROMPT_INPUT = "com.mila.agent.PROMPT_INPUT";
     static final String ACTION_PROMPT_CHOICE = "com.mila.agent.PROMPT_CHOICE";
@@ -238,6 +240,10 @@ public class MainActivity extends Activity {
             openFloatingButtonPicker();
         } else if (ACTION_OPEN_IMAGE_RECOGNITION.equals(intent.getAction())) {
             openFloatingImageRecognition();
+        } else if (ACTION_OPEN_TEXT_RECOGNITION.equals(intent.getAction())) {
+            openFloatingTextRecognition();
+        } else if (ACTION_OPEN_COLOR_RECOGNITION.equals(intent.getAction())) {
+            openFloatingColorRecognition();
         } else if (ACTION_PROMPT_INPUT.equals(intent.getAction())) {
             showInputPrompt(intent.getStringExtra(EXTRA_PROMPT_TEXT), intent.getStringExtra(EXTRA_PROMPT_VARIABLE),
                     intent.getStringExtra(EXTRA_PROMPT_DEFAULT), intent.getIntExtra(EXTRA_PROMPT_TIMEOUT_SECONDS, 30));
@@ -3346,6 +3352,21 @@ public class MainActivity extends Activity {
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
             startActivityForResult(pick, REQ_IMAGE);
         });
+    }
+
+    /** Open the OCR condition editor from the floating recognition tools. */
+    private void openFloatingTextRecognition() {
+        showBuilder(null);
+        if (actionType == null) return;
+        actionType.setSelection(actionPosition("if_ocr_text"));
+    }
+
+    /** Open the color condition editor and sample a color from the approved screen frame. */
+    private void openFloatingColorRecognition() {
+        showBuilder(null);
+        if (actionType == null) return;
+        actionType.setSelection(actionPosition("if_color"));
+        actionType.post(this::beginScreenColorPick);
     }
 
     private void showSettings() {
