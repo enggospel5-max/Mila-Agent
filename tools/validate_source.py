@@ -202,7 +202,7 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "58" or version_name_match.group(1) != "2.10.15":
+if not version_code_match or not version_name_match or version_code_match.group(1) != "59" or version_name_match.group(1) != "2.10.16":
     fail("Version metadata was not advanced to 2.10.15 / versionCode 58")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
@@ -794,5 +794,20 @@ if "timeout-minutes: 30" not in workflow_source:
     fail("Android build job must have a 30-minute timeout so stuck runner jobs terminate")
 
 print("PASS: action-builder preview renders gesture coordinates and recognition regions without executing the task")
+# Multi-version Android emulator matrix: real API 30/32/35/37 images plus the API 24 minimum.
+if not all(token in workflow_source for token in [
+    "strategy:", "api_level: 30", "api_level: 32", "api_level: 35", "api_level: 37",
+    "system_image_api_level: \"37.2\"", "actions/download-artifact@v4",
+]):
+    fail("Android emulator matrix must cover API 30, 32, 35 and 37 after the APK build")
+smoke_source = (ROOT / "tools/android_emulator_smoke.sh").read_text(encoding="utf-8")
+for token in [
+    "getprop ro.build.version.sdk", "uiautomator dump", "Create automation",
+    "Add action", "Save automation", "Execution history", "Appearance and panel style",
+]:
+    if token not in smoke_source:
+        fail(f"Android emulator UI smoke coverage is missing: {token}")
+print("PASS: Android 11/API30, Android 12L/API32, Android 15/API35 and Android 17/API37 emulator matrix; API24 minimum; UI creation/persistence/history/settings flow")
+
 
 print("PASS: Android 7+ packaging, four ABI-specific APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")
