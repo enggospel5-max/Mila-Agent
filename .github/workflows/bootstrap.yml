@@ -38,6 +38,11 @@ jobs:
           flutter --version
           bootstrap_dir="$(mktemp -d)"
           flutter create --template=module --org com.mila.flutter --project-name mila_flutter_module --no-pub "$bootstrap_dir/mila_flutter_module"
+          (
+            cd "$bootstrap_dir/mila_flutter_module"
+            flutter pub get
+          )
+          test -f "$bootstrap_dir/mila_flutter_module/.android/include_flutter.groovy"
           cp -a "$bootstrap_dir/mila_flutter_module/.android" .android
           cp "$bootstrap_dir/mila_flutter_module/.metadata" .metadata
           flutter pub get
