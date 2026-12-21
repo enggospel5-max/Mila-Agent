@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -33,7 +34,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     });
     _milaOverlayChannel.invokeMethod<void>('ready');
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && _state['mode'] == 'clock') setState(() => _now = DateTime.now());
+      if (mounted && (_state['mode'] == 'clock' || _state['mode'] == 'recording')) setState(() => _now = DateTime.now());
     });
   }
 
@@ -96,6 +97,11 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       case 'tasks': return _tasks(panel, ink);
       case 'apps': return _apps(panel, ink);
       case 'clock': return _clock(panel, ink);
+      case 'nodePicker': return _nodePicker(panel, ink);
+      case 'nodeDetails': return _nodeDetails(panel, ink);
+      case 'recording': return _recordingToolbar(accent, panel, ink);
+      case 'areaPicker': return _areaPicker(accent);
+
       default: return const SizedBox.shrink();
     }
   }
@@ -410,6 +416,215 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     );
   }
 
+  Widget _nodePicker(Color panel, Color ink) {
+    final inputOnly = _state['inputOnly'] == true;
+    final seconds = (_state['secondsRemaining'] ?? 60).toString();
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 18, 8, 0),
+        child: Material(
+          color: panel,
+          elevation: 14,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              children: [
+                Icon(inputOnly ? Icons.keyboard_alt_rounded : Icons.touch_app_rounded, color: Colors.white, size: 20),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(inputOnly ? 'PICK INPUT FIELD' : 'PICK BUTTON / CONTROL',
+                          style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 10)),
+                      Text('Tap the target below · $seconds s',
+                          style: TextStyle(color: ink.withValues(alpha: .76), fontSize: 10)),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => _action('nodeCancel'),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _nodeDetails(Color panel, Color ink) {
+    final inputOnly = _state['inputOnly'] == true;
+    final title = inputOnly ? 'INPUT FIELD DETAILS' : 'BUTTON / CONTROL DETAILS';
+    final label = (_state['label'] ?? '').toString();
+    final details = <(String, String)>[
+      ('TEXT', (_state['text'] ?? '').toString()),
+      ('RESOURCE ID', (_state['resourceId'] ?? '').toString()),
+      ('CONTENT DESCRIPTION', (_state['description'] ?? '').toString()),
+      ('CLASS', (_state['className'] ?? '').toString()),
+      ('PACKAGE', (_state['packageName'] ?? '').toString()),
+      ('SCREEN BOUNDS', '${_state['left'] ?? 0}, ${_state['top'] ?? 0}  →  ${_state['right'] ?? 0}, ${_state['bottom'] ?? 0}'),
+    ];
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
+        child: Material(
+          color: panel,
+          elevation: 18,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox.expand(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 9, 14, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text(title, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 11))),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _action('nodeCancel'),
+                        icon: Icon(Icons.close_rounded, color: ink, size: 19),
+                      ),
+                    ],
+                  ),
+                  Text(label.isEmpty ? '(no visible label)' : label,
+                      maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 14)),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.zero,
+                      children: details.map((item) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item.$1, style: TextStyle(color: ink.withValues(alpha: .6), fontSize: 8, fontWeight: FontWeight.w800)),
+                            Text(item.$2.isEmpty ? '—' : item.$2,
+                                maxLines: 2, overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: ink, fontSize: 10)),
+                          ],
+                        ),
+                      )).toList(),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(child: OutlinedButton.icon(
+                        onPressed: () => _action('nodeReselect'),
+                        icon: const Icon(Icons.refresh_rounded, size: 17),
+                        label: const Text('Reselect'),
+                      )),
+                      const SizedBox(width: 6),
+                      Expanded(child: OutlinedButton(
+                        onPressed: () => _action('nodeCancel'),
+                        child: const Text('Cancel'),
+                      )),
+                      const SizedBox(width: 6),
+                      Expanded(child: FilledButton.icon(
+                        onPressed: () => _action('nodeUse'),
+                        icon: const Icon(Icons.check_rounded, size: 17),
+                        label: const Text('Use'),
+                      )),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _recordingToolbar(Color accent, Color panel, Color ink) {
+    final paused = _state['paused'] == true;
+    final captureEnabled = _state['captureEnabled'] != false;
+    final count = (_state['count'] ?? 0).toString();
+    final startedAt = _state['elapsedSeconds'];
+    final elapsed = startedAt is num ? startedAt.toInt() : 0;
+    final currentSeconds = elapsed + (DateTime.now().difference(_now).inSeconds).abs();
+    final hours = (currentSeconds ~/ 3600).toString().padLeft(2, '0');
+    final minutes = ((currentSeconds ~/ 60) % 60).toString().padLeft(2, '0');
+    final seconds = (currentSeconds % 60).toString().padLeft(2, '0');
+    final status = paused ? 'PAUSED' : (captureEnabled ? 'RECORDING' : 'TEXT INPUT');
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(5, 22, 5, 0),
+        child: Material(
+          color: panel,
+          elevation: 14,
+          borderRadius: BorderRadius.circular(15),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            child: Row(
+              children: [
+                Icon(Icons.fiber_manual_record_rounded, size: 11, color: paused ? Colors.orangeAccent : Colors.redAccent),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 10)),
+                ),
+                Text('$hours:$minutes:$seconds',
+                    style: TextStyle(color: ink, fontSize: 10, fontFeatures: const [FontFeature.tabularFigures()])),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(color: ink.withValues(alpha: .1), borderRadius: BorderRadius.circular(8)),
+                  child: Text(count, style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(width: 5),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Undo last gesture',
+                  onPressed: _intValue(count) > 0 ? () => _action('rawUndo') : null,
+                  icon: Icon(Icons.undo_rounded, color: ink, size: 19),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: paused ? 'Resume recording' : 'Pause recording',
+                  onPressed: () => _action('rawPause'),
+                  icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded, color: accent, size: 20),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Stop recording',
+                  onPressed: () => _action('rawStop'),
+                  icon: const Icon(Icons.stop_rounded, color: Colors.redAccent, size: 20),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  int _intValue(dynamic value) => value is num ? value.toInt() : int.tryParse(value?.toString() ?? '') ?? 0;
+
+  Widget _areaPicker(Color accent) {
+    return _AreaSelectionSurface(
+      title: (_state['title'] ?? 'Select screen area').toString(),
+      accent: accent,
+      onCancel: () => _action('areaCancel'),
+      onClear: () => _action('areaClear'),
+      onUse: (rect) => _action('areaSelected', <String, dynamic>{
+        'left': rect.left,
+        'top': rect.top,
+        'right': rect.right,
+        'bottom': rect.bottom,
+      }),
+    );
+  }
+
   IconData _icon(dynamic key) {
     switch (key?.toString()) {
       case 'play': return Icons.play_arrow_rounded;
@@ -426,3 +641,231 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     }
   }
 }
+
+class _AreaSelectionSurface extends StatefulWidget {
+  const _AreaSelectionSurface({
+    required this.title,
+    required this.accent,
+    required this.onCancel,
+    required this.onClear,
+    required this.onUse,
+  });
+
+  final String title;
+  final Color accent;
+  final VoidCallback onCancel;
+  final VoidCallback onClear;
+  final ValueChanged<Rect> onUse;
+
+  @override
+  State<_AreaSelectionSurface> createState() => _AreaSelectionSurfaceState();
+}
+
+class _AreaSelectionSurfaceState extends State<_AreaSelectionSurface> {
+  Rect? _selected;
+  Rect? _preview;
+  Offset? _start;
+  int _mode = 0; // 1 draw, 2 move, 3 resize
+  int _handle = -1;
+  static const double _minSize = 8;
+
+  int _nearestHandle(Rect rect, Offset point) {
+    final points = <Offset>[
+      rect.topLeft, Offset(rect.center.dx, rect.top), rect.topRight,
+      Offset(rect.right, rect.center.dy), rect.bottomRight,
+      Offset(rect.center.dx, rect.bottom), rect.bottomLeft,
+      Offset(rect.left, rect.center.dy),
+    ];
+    for (var i = 0; i < points.length; i++) {
+      if ((points[i] - point).distance <= 22) return i;
+    }
+    return -1;
+  }
+
+  void _begin(DragStartDetails details) {
+    final point = details.localPosition;
+    _start = point;
+    if (_selected != null) {
+      _handle = _nearestHandle(_selected!, point);
+      if (_handle >= 0) {
+        _mode = 3;
+        _preview = _selected;
+        return;
+      }
+      if (_selected!.contains(point)) {
+        _mode = 2;
+        _preview = _selected;
+        return;
+      }
+    }
+    _mode = 1;
+    _handle = -1;
+    _preview = Rect.fromPoints(point, point);
+  }
+
+  void _update(DragUpdateDetails details) {
+    final start = _start;
+    if (start == null) return;
+    final point = details.localPosition;
+    final bounds = MediaQuery.sizeOf(context);
+    setState(() {
+      if (_mode == 1) {
+        _preview = Rect.fromPoints(start, point).intersect(Offset.zero & bounds);
+      } else if (_mode == 2 && _selected != null) {
+        final dx = point.dx - start.dx;
+        final dy = point.dy - start.dy;
+        final left = (_selected!.left + dx).clamp(0.0, bounds.width - _selected!.width);
+        final top = (_selected!.top + dy).clamp(0.0, bounds.height - _selected!.height);
+        _preview = Rect.fromLTWH(left, top, _selected!.width, _selected!.height);
+      } else if (_mode == 3 && _selected != null) {
+        final rect = _selected!;
+        var left = rect.left;
+        var top = rect.top;
+        var right = rect.right;
+        var bottom = rect.bottom;
+        if (_handle == 0 || _handle == 6 || _handle == 7) left = point.dx;
+        if (_handle == 0 || _handle == 1 || _handle == 2) top = point.dy;
+        if (_handle == 2 || _handle == 3 || _handle == 4) right = point.dx;
+        if (_handle == 4 || _handle == 5 || _handle == 6) bottom = point.dy;
+        left = left.clamp(0.0, bounds.width);
+        right = right.clamp(0.0, bounds.width);
+        top = top.clamp(0.0, bounds.height);
+        bottom = bottom.clamp(0.0, bounds.height);
+        _preview = Rect.fromLTRB(math.min(left, right), math.min(top, bottom),
+            math.max(left, right), math.max(top, bottom));
+      }
+    });
+  }
+
+  void _end(DragEndDetails details) {
+    final next = _preview;
+    setState(() {
+      if (next != null && next.width >= _minSize && next.height >= _minSize) {
+        _selected = next;
+      } else if (_mode == 1) {
+        _selected = null;
+      }
+      _preview = null;
+      _start = null;
+      _mode = 0;
+      _handle = -1;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rect = _preview ?? _selected;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onPanStart: _begin,
+            onPanUpdate: _update,
+            onPanEnd: _end,
+            child: CustomPaint(
+              painter: _AreaSelectionPainter(rect: rect, accent: widget.accent),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 22,
+          left: 16,
+          right: 16,
+          child: IgnorePointer(
+            child: Material(
+              color: const Color(0xDD25263A),
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Column(
+                  children: [
+                    Text(widget.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                    const SizedBox(height: 3),
+                    const Text('Drag to draw · move inside · resize with handles',
+                        textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 10)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: 28,
+          left: 16,
+          right: 16,
+          child: Material(
+            color: const Color(0xE6222335),
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.all(7),
+              child: Row(
+                children: [
+                  Expanded(child: OutlinedButton(onPressed: widget.onCancel, child: const Text('Cancel'))),
+                  const SizedBox(width: 6),
+                  Expanded(child: OutlinedButton(
+                    onPressed: _selected == null ? null : () {
+                      setState(() { _selected = null; _preview = null; });
+                    },
+                    child: const Text('Clear'),
+                  )),
+                  const SizedBox(width: 6),
+                  Expanded(child: FilledButton(
+                    onPressed: _selected == null ? null : () => widget.onUse(_selected!),
+                    child: const Text('Use area'),
+                  )),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AreaSelectionPainter extends CustomPainter {
+  const _AreaSelectionPainter({required this.rect, required this.accent});
+
+  final Rect? rect;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final layer = canvas.saveLayer(Offset.zero & size, Paint());
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0x77000000));
+    final selection = rect;
+    if (selection != null) {
+      canvas.drawRect(selection, Paint()..blendMode = BlendMode.clear);
+      canvas.drawRect(selection, Paint()
+        ..color = accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2);
+      final points = <Offset>[
+        selection.topLeft, Offset(selection.center.dx, selection.top), selection.topRight,
+        Offset(selection.right, selection.center.dy), selection.bottomRight,
+        Offset(selection.center.dx, selection.bottom), selection.bottomLeft,
+        Offset(selection.left, selection.center.dy),
+      ];
+      final fill = Paint()..color = const Color(0xFF2B2850);
+      final stroke = Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 1.5;
+      for (final point in points) {
+        canvas.drawCircle(point, 5.5, fill);
+        canvas.drawCircle(point, 5.5, stroke);
+      }
+      final text = TextPainter(
+        text: TextSpan(text: '${selection.width.round()} × ${selection.height.round()}',
+            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      text.paint(canvas, Offset(math.max(8, selection.left), math.max(56, selection.top - 22)));
+    }
+    canvas.restoreToCount(layer);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AreaSelectionPainter oldDelegate) =>
+      oldDelegate.rect != rect || oldDelegate.accent != accent;
+}
+

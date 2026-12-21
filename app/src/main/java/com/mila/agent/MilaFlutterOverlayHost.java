@@ -51,8 +51,10 @@ final class MilaFlutterOverlayHost {
         state = new HashMap<>();
         if (values != null) state.putAll(values);
         state.put("mode", mode);
-        int width = dp(widthDp);
-        int height = dp(heightDp);
+        int width = widthDp == -1 ? WindowManager.LayoutParams.MATCH_PARENT
+                : (widthDp == -2 ? WindowManager.LayoutParams.WRAP_CONTENT : dp(widthDp));
+        int height = heightDp == -1 ? WindowManager.LayoutParams.MATCH_PARENT
+                : (heightDp == -2 ? WindowManager.LayoutParams.WRAP_CONTENT : dp(heightDp));
         if (params == null) {
             params = new WindowManager.LayoutParams(
                     width, height,
@@ -61,13 +63,24 @@ final class MilaFlutterOverlayHost {
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
-            params.gravity = Gravity.TOP | Gravity.END;
+            params.gravity = "areaPicker".equals(mode)
+                    ? Gravity.TOP | Gravity.START : Gravity.TOP | Gravity.END;
             params.x = dp(Math.max(0, xDp));
             params.y = dp(Math.max(0, yDp));
         } else {
             params.width = width;
             params.height = height;
-            params.gravity = Gravity.TOP | Gravity.END;
+            params.gravity = "areaPicker".equals(mode)
+                    ? Gravity.TOP | Gravity.START : Gravity.TOP | Gravity.END;
+        }
+        if ("areaPicker".equals(mode)) {
+            params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+        } else {
+            params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
         }
         try {
             if (!shown) {
