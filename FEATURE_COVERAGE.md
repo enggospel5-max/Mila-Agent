@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.10.15
+# Reference coverage — Mila Agent v2.10.17
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 

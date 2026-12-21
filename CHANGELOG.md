@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.17 — reliable task launch and expanded Android verification
+- Task-shortcut launches now accept a Base64-encoded JSON task extra (`task_json_base64`) and decode it as UTF-8, avoiding shell/intent quoting damage while retaining the existing raw task-extra path.
+- Expanded the Android smoke workflow to verify the real booted API level, app launch, automation creation/save, persistence after process restart, AccessibilityService enablement, and local runner execution using a Base64 task payload.
+- The matrix covers API 24, 30, 32, 35 and 37. Results remain pending until the new commit's GitHub Actions run completes successfully.
+
 ## 2.10.15 — history paging callback initialization
 - Fixed the Load more callback to use an initialized render reference, avoiding Java's definite-assignment error for a lambda that referenced itself during initialization.
 - The 50-record page size, query/outcome resets and history data remain unchanged.

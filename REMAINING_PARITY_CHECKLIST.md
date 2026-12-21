@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.10.15
+# AutoClicker+ parity checklist — Mila Agent v2.10.17
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 

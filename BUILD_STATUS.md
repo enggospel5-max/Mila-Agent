@@ -1,32 +1,17 @@
-# Mila Agent 2.10.15 build status — full-feature, compact ABI APKs
+# Mila Agent 2.10.17 build status — ABI-specific Android release
 
-- Current source version: v2.10.15 (versionCode 58)
-- Android package: com.mila.agent
+- Current source version: v2.10.17 (versionCode 60)
+- Android package: `com.mila.agent`
 - Minimum Android: API 24 (Android 7.0)
 - Compile SDK / target SDK: 35 / 35
 - Java target: 17
-- Supported ABIs: armeabi-v7a, arm64-v8a, x86, x86_64
-- All 108 automation action types remain present in every ABI build.
-- All five OCR language models (Latin, Chinese, Devanagari, Japanese, Korean) remain bundled and available offline, including without Google Play services.
-- Size reduction uses ABI-specific APK delivery, R8 code shrinking and Android resource shrinking; no feature family, OCR language or ABI support is deliberately removed.
-- Universal APK is disabled. GitHub Actions builds four minified installable preview APKs and four minified unsigned release APKs.
-- Preview uses the ephemeral CI debug identity; release APKs remain unsigned for owner signing. No AAB or private signing key is generated or uploaded.
-- The workflow checks every ABI output, tests the minified preview on Android 15/API 35 x86_64 and Android 7/API 24 x86, and reports the measured size of each APK without an arbitrary size cap.
-
-## v2.10.15 validation status
-
-- Added CMmBK `inputViewIndex` import/runner handling and regression checks.
-- Added support for multiple imported paste items only when the source explicitly sets `isRandom=true`, with a pure-Java policy and nine host regression checks.
-- Added scoped CMmBK jump resolution for UUID destinations when a unique target exists in the same contiguous task/folder sequence; ten host regression checks cover safe rejection. Numeric `toIndex` fields remain preserved but uninterpreted.
-- Raw recorder classifies stationary one-pointer input as native tap/long-press and stationary multi-pointer input as native multi-tap with per-finger timing; moving input and longer multi-finger holds remain multi-swipe paths. Thirteen host checks cover the policy.
-- Shared-task recognition-resource group names are trimmed, de-duplicated case-insensitively and mapped to a canonical stored spelling, with thirteen host tests.
-- The action builder classifies all 108 action types for visual previews. Accessibility-node and text match actions get target regions; non-touch actions show their functional category. Recognition banner labels are distinct and online recognition settings are included.
-- History row rendering now pages through 50 matches at a time without changing search, outcome filters or details.
-- Added host-side click-type, text-group, scoped jump and raw recorder gesture policy checks to the required GitHub Actions source-validation job. v2.10.8 previously passed both emulator smoke tests, all four ABI package checks and APK release; v2.10.9 is pending.
-- The v2.10.8 build passed, including Android 15/API 35 x86_64 and Android 7/API 24 x86 install/launch smoke tests, four ABI package checks and all APK uploads.
-- All five bundled ML Kit dependencies have been restored, so optional-language OCR is not dependent on Google Play services.
-- The first 15 MiB preview cap has been removed; exact measured APK sizes are reported instead. This avoids shrinking by deleting required functionality.
-- This version is not validated until a fresh GitHub Actions run passes source checks, Gradle compilation, four-ABI package checks, both emulator smoke tests and APK-only artifact upload.
+- Supported ABIs: `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`
+- All 108 registered automation action types and their matching service handlers are retained.
+- All five bundled offline OCR language packages remain included.
+- R8 and resource shrinking remain enabled; the project emits per-ABI APKs and no universal APK.
+- The release source includes the Base64 task-shortcut extra used by the emulator's local automation runner.
+- Release verification is pending the v2.10.17 GitHub Actions build and API 24/30/32/35/37 emulator matrix. Signed release APKs must be created from the same tested commit using the private Box keystore.
+- The private signing key and passwords are not stored in GitHub or the repository.
 
 ## Size and parity policy
 
