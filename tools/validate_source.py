@@ -463,16 +463,18 @@ if "originalFingersCsv" not in main_source or "linePoints(canvas" not in main_so
 print("PASS: raw multi-pointer touch recorder, replay, pause/text-focus pass-through, undo, and path-preserving editor preview")
 
 
-# v2.8.5 button/input screen selector floating guidance.
-picker_overlay_source = (ROOT / "app/src/main/java/com/mila/agent/AccessibilityPickOverlay.java").read_text(encoding="utf-8")
-if not all(token in picker_overlay_source for token in [
-    "class AccessibilityPickOverlay", "FLAG_NOT_TOUCH_MODAL", "onCancelled", "onExpired",
-    "PICK INPUT FIELD", "PICK BUTTON / CONTROL",
+# Flutter-owned accessibility node picker guidance and timeout lifecycle.
+if not all(token in service_source for token in [
+    "beginNodePickMode", "clearNodePickMode()", "nodePickTimeout",
+    "flutterSelectionOverlayHost", "handleFlutterSelectionAction",
 ]):
-    fail("Visible button/input selector overlay is missing its non-modal guidance and cancellation flow")
-if not all(token in service_source for token in ["nodePickOverlay", "clearNodePickMode()", "nodePickTimeout"]):
-    fail("The accessibility picker overlay is not integrated with selection, cancellation and timeout cleanup")
-print("PASS: visible non-modal button/input picker, countdown, cancel and timeout cleanup")
+    fail("Accessibility picker service bridge is missing start, timeout or result handling")
+if not all(token in overlay_ui_source for token in [
+    "Widget _nodePicker(", "PICK BUTTON / CONTROL", "PICK INPUT FIELD",
+    "nodeCancel", "secondsRemaining",
+]):
+    fail("Flutter must render the non-modal button/input picker with countdown and cancellation")
+print("PASS: Flutter button/input picker, 60-second timeout, cancel and cleanup")
 
 
 # Flutter owns the floating runtime surface; Android retains only service state and system actions.
@@ -490,11 +492,21 @@ if not all(token in theme_source for token in [
 ]):
     fail("Floating clock position is not persisted in appearance backup")
 if not all(token in recording_source for token in [
-    "import android.os.Handler;", "import android.os.Looper;", "ImageButton",
-    "ic_mila_undo", "ic_mila_pause", "ic_mila_stop", "startClockTicker",
-    "MAX_POINTS_PER_POINTER = 180",
+    "class RawTouchCaptureOverlay", "showCaptureOnly()", "setCaptureEnabled(boolean enabled)",
+    "setPaused(boolean value)", "MotionEvent.ACTION_POINTER_DOWN", "MotionEvent.ACTION_POINTER_UP",
+    "MAX_POINTERS = 10", "MAX_POINTS_PER_POINTER = 180", "onGestureCaptured(JSONObject gesture)",
 ]):
-    fail("Recording toolbar is missing icon controls, elapsed timer or bounded sample handling")
+    fail("Android touch sensor is missing bounded multi-pointer capture and focus/pause pass-through")
+if not all(token in overlay_ui_source for token in [
+    "Widget _recordingToolbar(", "rawUndo", "rawPause", "rawStop",
+    "elapsedSeconds", "Recorded gesture count",
+]):
+    fail("Flutter recording toolbar must render undo/pause/stop controls and elapsed status")
+if any(token in recording_source for token in ["ImageButton", "TextView", "LinearLayout", "onDraw(Canvas canvas)"]):
+    fail("Android touch sensor must not render recording controls or gesture trails")
+print("PASS: Flutter recording toolbar and status; Android-only bounded multitouch sensor and replay")
+
+
 print("PASS: Flutter floating execution status/clock; bounded recorder capture and stored placement")
 
 
@@ -508,24 +520,23 @@ if not all(token in main_source for token in [
 print("PASS: imported AutoClicker stopInfo, schedule, variables, folder data and raw task metadata are reviewable without guessed execution")
 
 
-# v2.8.7 reference button-detail sheet and package/class matching.
-detail_source = (ROOT / "app/src/main/java/com/mila/agent/PickedNodeDetailOverlay.java").read_text(encoding="utf-8")
-if not all(token in detail_source for token in [
-    "BUTTON / CONTROL DETAILS", "RESOURCE ID", "CONTENT DESCRIPTION", "CLASS", "PACKAGE",
-    "SCREEN BOUNDS", "Reselect", "Cancel", "Use", "onUse",
-]):
-    fail("Picked-node detail sheet is missing required attributes or confirmation controls")
+# Flutter-owned selected-node detail confirmation and secure selector mapping.
 if not all(token in service_source for token in [
     "showPickedNodeDetails", "selectionDetailsPending", "pendingNodePickResult",
-    "target_package", "target_class", "picked.isPassword()",
+    "target_package", "target_class", "picked.isPassword()", "nodeUse", "nodeReselect",
 ]):
-    fail("Picker does not defer selection until confirmation or suppress sensitive input text")
+    fail("Accessibility node selection must defer selection until Flutter confirms it and suppress passwords")
+if not all(token in overlay_ui_source for token in [
+    "Widget _nodeDetails(", "BUTTON / CONTROL DETAILS", "RESOURCE ID",
+    "CONTENT DESCRIPTION", "SCREEN BOUNDS", "nodeReselect", "nodeUse", "nodeCancel",
+]):
+    fail("Flutter selected-node details must show identifying attributes and Use/Reselect/Cancel actions")
 if not all(token in main_source for token in [
     "pendingPickPackage", "pendingPickClass", "Target app package (optional)",
     "Target widget class (optional)", "node_package", "node_class",
 ]):
     fail("Action editor does not expose and save selected package/class match criteria")
-print("PASS: reference button-detail confirmation, package/class matching and editable/password text protection")
+print("PASS: Flutter node-detail confirmation, package/class matching and editable/password text protection")
 wallpaper_service = (ROOT / "app/src/main/java/com/mila/agent/MilaKeepAliveWallpaperService.java").read_text()
 wallpaper_manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
 wallpaper_ui = main_source
@@ -666,20 +677,23 @@ if "prompt_timeout_seconds" not in service_source:
     fail("Automation actions must pass their configured prompt countdown to MainActivity")
 print("PASS: manual input/choice prompts show the reference 30-second countdown and auto-continue with deterministic fallback; zero disables timer")
 
-# v2.10.0 adjustable recognition-area selector.
+# v2.10.0 adjustable Flutter recognition-area selector.
 area_policy = (ROOT / "app/src/main/java/com/mila/agent/ScreenAreaPolicy.java").read_text()
-area_overlay = (ROOT / "app/src/main/java/com/mila/agent/AreaSelectionOverlay.java").read_text()
 if not all(token in area_policy for token in ["hitHandle", "translate", "resize", "normalize"]):
-    fail("Recognition area policy must support normalized draw, move and resize operations")
-if not all(token in area_overlay for token in [
-    "Drag to draw", "move inside", "resize with handles", "clearSelection",
-    "ScreenAreaPolicy.hitHandle", "ScreenAreaPolicy.translate", "ScreenAreaPolicy.resize",
+    fail("Screen coordinate policy must support normalized draw, move and resize operations")
+if not all(token in overlay_ui_source for token in [
+    "class _AreaSelectionSurface", "Drag to draw", "move inside", "resize with handles",
+    "_nearestHandle", "_mode == 1", "_mode == 2", "_mode == 3",
+    "widget.onClear", "widget.onUse", "areaSelected",
 ]):
-    fail("Screen-area picker is missing adjustable handles, move, clear or resize wiring")
+    fail("Flutter area picker is missing draw, move, resize, clear or confirmed bounds flow")
+if not all(token in service_source for token in ["beginAreaPickMode", "areaSelected", "ACTION_AREA_PICKED"]):
+    fail("Android area result bridge is missing")
 area_test = ROOT / "tools/java/com/mila/agent/ScreenAreaPolicyHostTest.java"
 if not area_test.exists():
     fail("Screen-area coordinate policy host tests are missing")
-print("PASS: adjustable screen-area selection with draw, move, eight resize handles, clear and bounds clamping")
+print("PASS: Flutter adjustable screen-area picker with draw/move/eight handles/clear/confirm and bounded platform coordinates")
+
 
 # v2.10.1 recognition batch editors.
 if not all(token in main_source for token in [
