@@ -101,6 +101,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       case 'nodeDetails': return _nodeDetails(panel, ink);
       case 'recording': return _recordingToolbar(accent, panel, ink);
       case 'areaPicker': return _areaPicker(accent);
+      case 'gestureTrail': return _gestureTrail();
 
       default: return const SizedBox.shrink();
     }
@@ -610,6 +611,21 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   int _intValue(dynamic value) => value is num ? value.toInt() : int.tryParse(value?.toString() ?? '') ?? 0;
 
+  Widget _gestureTrail() {
+    final lines = (_state['lines'] is List ? _state['lines'] as List : const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+    final opacity = _intValue(_state['opacity']).clamp(0, 100) / 100.0;
+    final pointSize = _intValue(_state['pointSize']).clamp(1, 30).toDouble();
+    return IgnorePointer(
+      child: CustomPaint(
+        painter: _GestureTrailPainter(lines: lines, opacity: opacity, pointSize: pointSize),
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+
   Widget _areaPicker(Color accent) {
     return _AreaSelectionSurface(
       title: (_state['title'] ?? 'Select screen area').toString(),
@@ -823,6 +839,44 @@ class _AreaSelectionSurfaceState extends State<_AreaSelectionSurface> {
       ],
     );
   }
+}
+
+class _GestureTrailPainter extends CustomPainter {
+  const _GestureTrailPainter({
+    required this.lines,
+    required this.opacity,
+    required this.pointSize,
+  });
+
+  final List<Map<String, dynamic>> lines;
+  final double opacity;
+  final double pointSize;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFF8A80FF).withValues(alpha: opacity)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1, pointSize - 1)
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final points = Paint()
+      ..color = Colors.white.withValues(alpha: opacity)
+      ..style = PaintingStyle.fill;
+    for (final line in lines) {
+      final sx = (line['sx'] as num?)?.toDouble() ?? 0;
+      final sy = (line['sy'] as num?)?.toDouble() ?? 0;
+      final ex = (line['ex'] as num?)?.toDouble() ?? 0;
+      final ey = (line['ey'] as num?)?.toDouble() ?? 0;
+      canvas.drawLine(Offset(sx, sy), Offset(ex, ey), paint);
+      canvas.drawCircle(Offset(sx, sy), pointSize, points);
+      canvas.drawCircle(Offset(ex, ey), pointSize, points);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GestureTrailPainter oldDelegate) =>
+      oldDelegate.lines != lines || oldDelegate.opacity != opacity || oldDelegate.pointSize != pointSize;
 }
 
 class _AreaSelectionPainter extends CustomPainter {

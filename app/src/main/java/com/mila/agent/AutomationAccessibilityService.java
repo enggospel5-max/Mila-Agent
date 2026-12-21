@@ -144,8 +144,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private boolean selectingNodeMode;
     private boolean selectingInputOnly;
     private Runnable nodePickTimeout;
-    private AccessibilityPickOverlay nodePickOverlay;
-    private PickedNodeDetailOverlay nodeDetailOverlay;
     private Intent pendingNodePickResult;
     private boolean selectionDetailsPending;
     private long lastAppTriggerAt;
@@ -186,15 +184,14 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private View overlay;
     private MilaFlutterOverlayHost flutterOverlayHost;
     private MilaFlutterOverlayHost flutterClockOverlayHost;
-    private AreaSelectionOverlay areaSelectionOverlay;
     private boolean overlayExpanded;
     private WindowManager.LayoutParams overlayParams;
     private TextView overlayStatusText, overlayTimerText, overlayCountText, overlayPauseLabel, overlayRecordLabel, overlayMoveLabel;
     private TextView overlayCurrentActionText, overlayProgressText, overlayStopCountdownText;
     private ImageView overlayPauseIcon, overlayRecordIcon, overlayMoveIcon, overlayCurrentActionIcon;
     private boolean overlayDragLocked;
-    private GestureTrailView trailView;
-    private WindowManager.LayoutParams trailParams;
+    private MilaFlutterOverlayHost flutterGestureTrailOverlayHost;
+    private final ArrayList<Map<String, Object>> gestureTrailLines = new ArrayList<>();
     private Runnable hideTrailRunnable;
 
     @Override public void onServiceConnected() {
@@ -398,10 +395,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
     }
 
     private void beginAreaPickMode(String title) {
-        if (areaSelectionOverlay != null) {
-            areaSelectionOverlay.dismiss();
-            areaSelectionOverlay = null;
-        }
         dismissFlutterSelectionOverlay();
         ensureFlutterSelectionOverlayHost();
         Map<String, Object> state = new HashMap<>();
@@ -478,10 +471,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
         if (flutterSelectionOverlayHost != null && !selectionDetailsPending) {
             flutterSelectionOverlayHost.hide();
         }
-        if (nodePickOverlay != null) {
-            nodePickOverlay.dismiss();
-            nodePickOverlay = null;
-        }
     }
 
     private void showPickedNodeDetails(Intent result, boolean inputOnly,
@@ -526,10 +515,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
         if (nodePickOverlay != null) {
             nodePickOverlay.dismiss();
             nodePickOverlay = null;
-        }
-        if (nodeDetailOverlay != null) {
-            nodeDetailOverlay.dismiss();
-            nodeDetailOverlay = null;
         }
         dismissFlutterSelectionOverlay();
     }
@@ -3163,12 +3148,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
         if (rawTouchOverlay != null) rawTouchOverlay.dismiss();
         rawTouchOverlay = new RawTouchCaptureOverlay(this, windowManager, new RawTouchCaptureOverlay.Listener() {
             @Override public void onGestureCaptured(JSONObject gesture) { replayCapturedTouchGesture(gesture); }
-            @Override public void onUndo() { undoLastRecordedTouchGesture(); }
-            @Override public void onPauseChanged(boolean pause) { rawRecordingPaused = pause; refreshRawTouchCaptureAvailability(); }
-            @Override public void onStop() { stopRecording(); }
         });
         rawTouchOverlay.showCaptureOnly();
-        rawTouchOverlay.setGestureCount(countRecordedTouchGestures());
         ensureFlutterRecordingOverlayHost();
         try {
             int screenWidthDp = Math.max(280, Math.round(getResources().getDisplayMetrics().widthPixels
@@ -3222,7 +3203,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
             JSONObject step = recordedSteps.optJSONObject(i);
             if (step != null && step.optBoolean("raw_touch_recording", false)) {
                 recordedSteps.remove(i);
-                if (rawTouchOverlay != null) rawTouchOverlay.setGestureCount(countRecordedTouchGestures());
                 toast("Removed the last recorded touch gesture");
                 return;
             }
@@ -3488,50 +3468,39 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private void showGestureTrail(float sx, float sy, float ex, float ey, boolean reset) {
         if (!TaskStore.gestureTrailsEnabled(this) || windowManager == null) return;
         try {
-            if (trailView == null) {
-                trailView = new GestureTrailView(this);
-                trailParams = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
-                        WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                        PixelFormat.TRANSLUCENT);
-                trailParams.gravity = Gravity.TOP | Gravity.LEFT;
-                windowManager.addView(trailView, trailParams);
+            if (reset) gestureTrailLines.clear();
+            Map<String, Object> line = new HashMap<>();
+            line.put("sx", sx);
+            line.put("sy", sy);
+            line.put("ex", ex);
+            line.put("ey", ey);
+            gestureTrailLines.add(line);
+            if (gestureTrailLines.size() > 80) gestureTrailLines.remove(0);
+            if (flutterGestureTrailOverlayHost == null) {
+                flutterGestureTrailOverlayHost = new MilaFlutterOverlayHost(this,
+                        (action, arguments) -> { });
             }
-            trailView.addLine(sx, sy, ex, ey, reset);
+            Map<String, Object> state = new HashMap<>();
+            state.put("lines", new ArrayList<>(gestureTrailLines));
+            state.put("opacity", TaskStore.gestureTrailOpacity(this));
+            state.put("pointSize", TaskStore.pointSizeDp(this));
+            flutterGestureTrailOverlayHost.show("gestureTrail", state, -1, -1, 0, 0);
             if (hideTrailRunnable != null) handler.removeCallbacks(hideTrailRunnable);
             hideTrailRunnable = () -> {
-                if (trailView != null) try { windowManager.removeView(trailView); } catch (Exception ignored) { }
-                trailView = null; trailParams = null; hideTrailRunnable = null;
+                if (flutterGestureTrailOverlayHost != null) {
+                    flutterGestureTrailOverlayHost.destroy();
+                    flutterGestureTrailOverlayHost = null;
+                }
+                gestureTrailLines.clear();
+                hideTrailRunnable = null;
             };
             handler.postDelayed(hideTrailRunnable, 420L);
         } catch (Exception ignored) {
-            if (trailView != null) try { windowManager.removeView(trailView); } catch (Exception ignoredAgain) { }
-            trailView = null; trailParams = null;
-        }
-    }
-
-    private final class GestureTrailView extends View {
-        private final android.graphics.Path trail = new android.graphics.Path();
-        private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint pointPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final ArrayList<float[]> markers = new ArrayList<>();
-        GestureTrailView(Context context) {
-            super(context);
-            linePaint.setColor(0xff8a80ff); linePaint.setAlpha(TaskStore.gestureTrailOpacity(AutomationAccessibilityService.this) * 255 / 100);
-            linePaint.setStyle(Paint.Style.STROKE); linePaint.setStrokeWidth(dp(Math.max(1, TaskStore.pointSizeDp(AutomationAccessibilityService.this) - 1))); linePaint.setStrokeCap(Paint.Cap.ROUND); linePaint.setStrokeJoin(Paint.Join.ROUND);
-            pointPaint.setColor(Color.WHITE); pointPaint.setAlpha(TaskStore.gestureTrailOpacity(AutomationAccessibilityService.this) * 255 / 100); pointPaint.setStyle(Paint.Style.FILL);
-        }
-        void addLine(float sx, float sy, float ex, float ey, boolean reset) {
-            if (reset) { trail.reset(); markers.clear(); }
-            trail.moveTo(sx, sy); trail.lineTo(ex, ey);
-            markers.add(new float[]{sx, sy}); markers.add(new float[]{ex, ey});
-            invalidate();
-        }
-        @Override protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas); canvas.drawPath(trail, linePaint);
-            float radius = dp(TaskStore.pointSizeDp(AutomationAccessibilityService.this));
-            for (float[] point : markers) canvas.drawCircle(point[0], point[1], radius, pointPaint);
+            if (flutterGestureTrailOverlayHost != null) {
+                flutterGestureTrailOverlayHost.destroy();
+                flutterGestureTrailOverlayHost = null;
+            }
+            gestureTrailLines.clear();
         }
     }
 
@@ -3935,6 +3904,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private void toast(String message) { handler.post(() -> Toast.makeText(this, message, Toast.LENGTH_SHORT).show()); }
 
     @Override public void onDestroy() {
+        if (hideTrailRunnable != null) handler.removeCallbacks(hideTrailRunnable);
+        if (flutterGestureTrailOverlayHost != null) { flutterGestureTrailOverlayHost.destroy(); flutterGestureTrailOverlayHost = null; }
+        gestureTrailLines.clear();
+
         dismissFlutterSelectionOverlay();
         if (flutterRecordingOverlayHost != null) { flutterRecordingOverlayHost.destroy(); flutterRecordingOverlayHost = null; }
         if (flutterOverlayHost != null) { flutterOverlayHost.destroy(); flutterOverlayHost = null; }
