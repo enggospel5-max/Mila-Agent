@@ -23,18 +23,28 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   Map<String, dynamic> _state = <String, dynamic>{'mode': 'bubble'};
   Timer? _clockTimer;
   DateTime _now = DateTime.now();
+  DateTime _recordingElapsedAnchor = DateTime.now();
+  int _recordingElapsedBaseSeconds = 0;
 
   @override
   void initState() {
     super.initState();
     _milaOverlayChannel.setMethodCallHandler((call) async {
       if (call.method == 'updateState' && call.arguments is Map && mounted) {
-        setState(() => _state = Map<String, dynamic>.from(call.arguments as Map));
+        final next = Map<String, dynamic>.from(call.arguments as Map);
+        final elapsed = next['elapsedSeconds'];
+        if (elapsed is num) {
+          _recordingElapsedBaseSeconds = elapsed.toInt();
+          _recordingElapsedAnchor = DateTime.now();
+        }
+        setState(() => _state = next);
       }
     });
     _milaOverlayChannel.invokeMethod<void>('ready');
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && (_state['mode'] == 'clock' || _state['mode'] == 'recording')) setState(() => _now = DateTime.now());
+      if (mounted && (_state['mode'] == 'clock' || _state['mode'] == 'recording')) {
+        setState(() => _now = DateTime.now());
+      }
     });
   }
 
@@ -549,9 +559,8 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     final paused = _state['paused'] == true;
     final captureEnabled = _state['captureEnabled'] != false;
     final count = (_state['count'] ?? 0).toString();
-    final startedAt = _state['elapsedSeconds'];
-    final elapsed = startedAt is num ? startedAt.toInt() : 0;
-    final currentSeconds = elapsed + (DateTime.now().difference(_now).inSeconds).abs();
+    final currentSeconds = _recordingElapsedBaseSeconds
+        + DateTime.now().difference(_recordingElapsedAnchor).inSeconds.clamp(0, 86400);
     final hours = (currentSeconds ~/ 3600).toString().padLeft(2, '0');
     final minutes = ((currentSeconds ~/ 60) % 60).toString().padLeft(2, '0');
     final seconds = (currentSeconds % 60).toString().padLeft(2, '0');

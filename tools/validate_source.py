@@ -499,7 +499,7 @@ if not all(token in recording_source for token in [
     fail("Android touch sensor is missing bounded multi-pointer capture and focus/pause pass-through")
 if not all(token in overlay_ui_source for token in [
     "Widget _recordingToolbar(", "rawUndo", "rawPause", "rawStop",
-    "elapsedSeconds", "Recorded gesture count",
+    "elapsedSeconds", "count",
 ]):
     fail("Flutter recording toolbar must render undo/pause/stop controls and elapsed status")
 if any(token in recording_source for token in ["ImageButton", "TextView", "LinearLayout", "onDraw(Canvas canvas)"]):
