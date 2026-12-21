@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.10.14
+# Reference coverage — Mila Agent v2.10.15
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -251,3 +251,8 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 
 - The history page renders up to 50 matching runs at once and provides Load more for subsequent matches. It counts the total matched records without adding all of their row views to the screen.
 - Search submissions and outcome selection reset to the first page; run detail and screenshot controls remain available on each rendered row.
+
+
+## v2.10.15 history callback fix
+
+- The history renderer reference is initialized before the initial render and before a Load more control can be tapped. Paging and filter behavior are unchanged.

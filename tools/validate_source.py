@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "57" or version_name_match.group(1) != "2.10.14":
-    fail("Version metadata was not advanced to 2.10.14 / versionCode 57")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "58" or version_name_match.group(1) != "2.10.15":
+    fail("Version metadata was not advanced to 2.10.15 / versionCode 58")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -355,7 +355,8 @@ history_end = main_source.index("private boolean historyMatches(", history_start
 history_view = main_source[history_start:history_end]
 if not all(token in history_view for token in [
     "HistoryPagePolicy.PAGE_SIZE", "visibleLimit[0]", "HistoryPagePolicy.nextLimit",
-    "HistoryPagePolicy.hasMore", "Load more", "Showing "
+    "HistoryPagePolicy.hasMore", "Load more", "Showing ", "renderRef[0] = render",
+    "if (renderRef[0] != null) renderRef[0].run()"
 ]):
     fail("Run history must render incremental pages and expose a load-more control")
 if not all(token in history_policy for token in [

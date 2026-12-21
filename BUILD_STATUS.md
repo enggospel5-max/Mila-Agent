@@ -1,6 +1,6 @@
-# Mila Agent 2.10.14 build status — full-feature, compact ABI APKs
+# Mila Agent 2.10.15 build status — full-feature, compact ABI APKs
 
-- Current source version: v2.10.14 (versionCode 57)
+- Current source version: v2.10.15 (versionCode 58)
 - Android package: com.mila.agent
 - Minimum Android: API 24 (Android 7.0)
 - Compile SDK / target SDK: 35 / 35
@@ -13,7 +13,7 @@
 - Preview uses the ephemeral CI debug identity; release APKs remain unsigned for owner signing. No AAB or private signing key is generated or uploaded.
 - The workflow checks every ABI output, tests the minified preview on Android 15/API 35 x86_64 and Android 7/API 24 x86, and reports the measured size of each APK without an arbitrary size cap.
 
-## v2.10.14 validation status
+## v2.10.15 validation status
 
 - Added CMmBK `inputViewIndex` import/runner handling and regression checks.
 - Added support for multiple imported paste items only when the source explicitly sets `isRandom=true`, with a pure-Java policy and nine host regression checks.
@@ -80,3 +80,8 @@
 ## v2.10.14 history boundary
 
 - This is a rendering/paging optimization only. It does not prune stored history, delete entries, change the 500-entry storage bound, or reset lifetime counters.
+
+
+## v2.10.15 history callback boundary
+
+- The paging callback uses an initialized reference and does not invoke the history render until the initial callback is set. The build still must compile and pass both emulator checks before release.

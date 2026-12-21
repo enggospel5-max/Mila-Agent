@@ -2990,6 +2990,7 @@ public class MainActivity extends Activity {
                 .setNegativeButton("Cancel", null).setPositiveButton("Clear", (d, w) -> { TaskStore.clearHistory(this); showHistory(); }).show());
         LinearLayout results = new LinearLayout(this); results.setOrientation(LinearLayout.VERTICAL); c.addView(results);
         final int[] visibleLimit = {HistoryPagePolicy.PAGE_SIZE};
+        final Runnable[] renderRef = new Runnable[1];
         Runnable render = () -> {
             results.removeAllViews();
             String q = query.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
@@ -3024,11 +3025,12 @@ public class MainActivity extends Activity {
                     final int totalMatches = matching;
                     more.setOnClickListener(v -> {
                         visibleLimit[0] = HistoryPagePolicy.nextLimit(visibleLimit[0], totalMatches);
-                        render.run();
+                        if (renderRef[0] != null) renderRef[0].run();
                     });
                 }
             }
         };
+        renderRef[0] = render;
         searchButton.setOnClickListener(v -> { visibleLimit[0] = HistoryPagePolicy.PAGE_SIZE; render.run(); });
         outcomeFilter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {

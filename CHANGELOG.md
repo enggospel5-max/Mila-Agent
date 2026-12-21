@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.15 — history paging callback initialization
+- Fixed the Load more callback to use an initialized render reference, avoiding Java's definite-assignment error for a lambda that referenced itself during initialization.
+- The 50-record page size, query/outcome resets and history data remain unchanged.
+
 ## 2.10.14 — incremental run-history paging
 - Run history now renders at most 50 matching entries at a time instead of creating every matching row in one pass.
 - Search and outcome filters return to the first page; Load more reveals the next 50 matches and reports how many remain.
