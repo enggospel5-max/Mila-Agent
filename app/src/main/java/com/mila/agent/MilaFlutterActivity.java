@@ -128,6 +128,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
             pendingCmmbkPicker.error("CANCELLED", "CMmBK import activity closed", null);
             pendingCmmbkPicker = null;
         }
+        pendingCmmbkReports.clear();
         importExecutor.shutdownNow();
         super.onDestroy();
     }
@@ -342,7 +343,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
                                 .put("asset_groups", TaskStore.assetGroupsForAssets(this, assets));
                         result.success(mapOf("encrypted", SecureTaskShare.encrypt(share.toString(), password)));
                     } finally {
-                        Arrays.fill(password, '\\0');
+                        Arrays.fill(password, (char) 0);
                     }
                     return;
                 }
@@ -352,7 +353,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
                     if (SecureTaskShare.isEncrypted(raw)) {
                         char[] password = passwordText.toCharArray();
                         try { raw = SecureTaskShare.decrypt(raw, password); }
-                        finally { Arrays.fill(password, '\\0'); }
+                        finally { Arrays.fill(password, (char) 0); }
                     }
                     JSONObject share = new JSONObject(raw);
                     if (!"mila-task".equals(share.optString("format")))
