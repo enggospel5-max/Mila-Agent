@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.10.13
+# Reference coverage — Mila Agent v2.10.14
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -245,3 +245,9 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 
 - The preview banner differentiates screen recognition, accessibility text/button matching and accessibility-node operations, consistent with the search-region overlay label.
 - Online image recognition is explicitly included in visual-recognition preview details rather than falling through the former image/color/OCR name check.
+
+
+## v2.10.14 history paging
+
+- The history page renders up to 50 matching runs at once and provides Load more for subsequent matches. It counts the total matched records without adding all of their row views to the screen.
+- Search submissions and outcome selection reset to the first page; run detail and screenshot controls remain available on each rendered row.

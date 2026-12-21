@@ -2989,15 +2989,20 @@ public class MainActivity extends Activity {
                 .setMessage("This clears history entries only. Your lifetime execution and time counters will remain.")
                 .setNegativeButton("Cancel", null).setPositiveButton("Clear", (d, w) -> { TaskStore.clearHistory(this); showHistory(); }).show());
         LinearLayout results = new LinearLayout(this); results.setOrientation(LinearLayout.VERTICAL); c.addView(results);
+        final int[] visibleLimit = {HistoryPagePolicy.PAGE_SIZE};
         Runnable render = () -> {
             results.removeAllViews();
             String q = query.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
-            int shown = 0;
+            String selectedOutcome = outcomeValues[outcomeFilter.getSelectedItemPosition()];
+            int matching = 0;
+            int rendered = 0;
             JSONArray latest = TaskStore.history(this);
             for (int i = 0; i < latest.length(); i++) {
-                String selectedOutcome = outcomeValues[outcomeFilter.getSelectedItemPosition()];
-                JSONObject item = latest.optJSONObject(i); if (item == null || !historyMatches(item, q, selectedOutcome)) continue;
-                shown++;
+                JSONObject item = latest.optJSONObject(i);
+                if (item == null || !historyMatches(item, q, selectedOutcome)) continue;
+                matching++;
+                if (rendered >= visibleLimit[0]) continue;
+                rendered++;
                 LinearLayout row = card(results); String status = item.optString("status", "info");
                 String title = item.optString("task_name", item.optString("message", "Automation run"));
                 addText(row, status.toUpperCase(java.util.Locale.ROOT) + "  ·  " + title, 14, INK, true, 0, 0, 0, 4);
@@ -3008,15 +3013,35 @@ public class MainActivity extends Activity {
                 String screenshotPath = item.optString("screenshot_path", "");
                 if (!screenshotPath.isEmpty()) { Button viewShot = smallButton("View screenshot", false); row.addView(viewShot); viewShot.setOnClickListener(v -> showAutomationScreenshot(screenshotPath)); }
             }
-            if (shown == 0) addText(results, q.isEmpty() ? "Completed, stopped and failed runs will appear here." : "No history entries match this search.", 13, MUTED, false, 0, 0, 0, 8);
-            else addText(results, shown + " matching run(s)", 11, MUTED, false, 0, 0, 0, 8);
+            if (matching == 0) {
+                addText(results, q.isEmpty() ? "Completed, stopped and failed runs will appear here." : "No history entries match this search.", 13, MUTED, false, 0, 0, 0, 8);
+            } else {
+                addText(results, "Showing " + rendered + " of " + matching + " matching run(s)", 11, MUTED, false, 0, 0, 0, 8);
+                if (HistoryPagePolicy.hasMore(matching, rendered)) {
+                    int remaining = matching - rendered;
+                    Button more = smallButton("Load more (" + remaining + " remaining)", false);
+                    results.addView(more);
+                    final int totalMatches = matching;
+                    more.setOnClickListener(v -> {
+                        visibleLimit[0] = HistoryPagePolicy.nextLimit(visibleLimit[0], totalMatches);
+                        render.run();
+                    });
+                }
+            }
         };
-        searchButton.setOnClickListener(v -> render.run());
+        searchButton.setOnClickListener(v -> { visibleLimit[0] = HistoryPagePolicy.PAGE_SIZE; render.run(); });
         outcomeFilter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) { render.run(); }
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                visibleLimit[0] = HistoryPagePolicy.PAGE_SIZE;
+                render.run();
+            }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
         });
-        query.setOnEditorActionListener((v, actionId, event) -> { render.run(); return false; });
+        query.setOnEditorActionListener((v, actionId, event) -> {
+            visibleLimit[0] = HistoryPagePolicy.PAGE_SIZE;
+            render.run();
+            return false;
+        });
         Button top = smallButton("Back to top", false); c.addView(top); top.setOnClickListener(v -> scroll.smoothScrollTo(0, 0));
         render.run();
         Button back = button("Back to home", true); c.addView(back); back.setOnClickListener(v -> showHome());

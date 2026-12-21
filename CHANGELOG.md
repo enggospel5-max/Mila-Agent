@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.14 — incremental run-history paging
+- Run history now renders at most 50 matching entries at a time instead of creating every matching row in one pass.
+- Search and outcome filters return to the first page; Load more reveals the next 50 matches and reports how many remain.
+- Existing run details, screenshot viewing, clear-history behavior, summaries and lifetime counters are unchanged.
+- Added 16 pure-Java paging-policy checks to CI.
+
 ## 2.10.13 — precise recognition preview labels and bounded CI
 - Visual preview banners now distinguish accessibility-node targets, text/accessibility matches and image/color/OCR recognition; selected/full-screen region overlays keep the matching label.
 - Online image recognition now displays its precision, repeat, image, color and OCR fields in the preview details like other visual-recognition actions.

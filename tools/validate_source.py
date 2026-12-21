@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "56" or version_name_match.group(1) != "2.10.13":
-    fail("Version metadata was not advanced to 2.10.13 / versionCode 56")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "57" or version_name_match.group(1) != "2.10.14":
+    fail("Version metadata was not advanced to 2.10.14 / versionCode 57")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -347,6 +347,26 @@ if not all(token in main_source for token in [
 ]):
     fail("History cannot filter and display per-action execution outcomes")
 print("PASS: per-action result/duration history and status filtering")
+# Bound history row rendering to incremental pages without changing the filters or details.
+history_policy = (ROOT / "app/src/main/java/com/mila/agent/HistoryPagePolicy.java").read_text(encoding="utf-8")
+history_test = ROOT / "tools/java/com/mila/agent/HistoryPagePolicyHostTest.java"
+history_start = main_source.index("private void showHistory()")
+history_end = main_source.index("private boolean historyMatches(", history_start)
+history_view = main_source[history_start:history_end]
+if not all(token in history_view for token in [
+    "HistoryPagePolicy.PAGE_SIZE", "visibleLimit[0]", "HistoryPagePolicy.nextLimit",
+    "HistoryPagePolicy.hasMore", "Load more", "Showing "
+]):
+    fail("Run history must render incremental pages and expose a load-more control")
+if not all(token in history_policy for token in [
+    "static final int PAGE_SIZE = 50", "static int visibleCount(",
+    "static int nextLimit(", "static boolean hasMore("
+]) or not history_test.exists():
+    fail("History paging policy or its host regression tests are missing")
+if history_view.count("visibleLimit[0] = HistoryPagePolicy.PAGE_SIZE") < 3:
+    fail("History search and outcome filters must reset paging to the first page")
+print("PASS: run history renders 50-item pages and preserves query/outcome filtering")
+
 
 # Deferred action traces must close when asynchronous/compound actions finish.
 search_case = service_source[service_source.index('case "search_web":'):service_source.index('case "read_page_text":')]
