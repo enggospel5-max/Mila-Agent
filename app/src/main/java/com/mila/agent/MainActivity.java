@@ -5,8 +5,8 @@ import android.content.Intent;
 import android.os.Bundle;
 
 /**
- * Compatibility entry point for older shortcuts, task links and exported intents.
- * All user-visible Mila screens are rendered by MilaFlutterActivity.
+ * Compatibility-only exported entry point.
+ * Every Mila-owned screen and prompt is rendered by MilaFlutterActivity.
  */
 public final class MainActivity extends Activity {
     static final String ACTION_SHORTCUT = "com.mila.agent.RUN_SHORTCUT";
@@ -25,81 +25,6 @@ public final class MainActivity extends Activity {
     static final String EXTRA_PROMPT_VARIABLE = "prompt_variable";
     static final String EXTRA_PROMPT_DEFAULT = "prompt_default";
     static final String EXTRA_PROMPT_TIMEOUT_SECONDS = "prompt_timeout_seconds";
-
-    private LinearLayout root;
-    private JSONArray draftSteps = new JSONArray();
-    private JSONArray draftTriggers = new JSONArray();
-    private final Set<String> selectedStepIds = new LinkedHashSet<>();
-    private EditText taskName, repeat, folder, x1, y1, x2, y2, target, delay, duration, min, max, count,
-            variableName, variableValue, color, tolerance, imageUri, width, height, x3, y3, x4, y4,
-            actionGroup, successCheckVariable, successCheckValue, broadcastPackage, targetPackage, targetClass;
-    private Spinner actionType;
-    private LinearLayout stepsSummary;
-    private TextView triggerSummaryView;
-    private Spinner matchModeSelect, operatorSelect, failureModeSelect, valueTypeSelect;
-    private EditText viewId, description, matchIndex, successSkip, failSkip, jumpTarget, successTarget, failTarget, retryCount, retryDelay, randomOffset, tapInterval, threshold, timeoutMs, pointsCsv, fingersCsv, notificationTitle, timerSeconds;
-    private EditText choiceSourceVariable;
-    private String editingId;
-    private JSONObject pendingRunTask;
-    private int pendingImageIndex = -1;
-    private EditText pendingPickTarget, pendingPickViewId, pendingPickDescription, pendingPickPackage, pendingPickClass, pendingPickX, pendingPickY;
-    private EditText pendingAreaLeft, pendingAreaTop, pendingAreaRight, pendingAreaBottom;
-    private EditText pendingRecognitionLeft, pendingRecognitionTop, pendingRecognitionRight, pendingRecognitionBottom;
-    private EditText recognitionRegionLeft, recognitionRegionTop, recognitionRegionRight, recognitionRegionBottom;
-    private final android.content.BroadcastReceiver nodePickReceiver = new android.content.BroadcastReceiver() {
-        @Override public void onReceive(android.content.Context context, Intent intent) {
-            if (AutomationAccessibilityService.ACTION_AREA_PICKED.equals(intent.getAction())) {
-                int left=intent.getIntExtra("area_left",0), top=intent.getIntExtra("area_top",0), right=intent.getIntExtra("area_right",left), bottom=intent.getIntExtra("area_bottom",top);
-                if (pendingAreaLeft != null) pendingAreaLeft.setText(String.valueOf(left));
-                if (pendingAreaTop != null) pendingAreaTop.setText(String.valueOf(top));
-                if (pendingAreaRight != null) pendingAreaRight.setText(String.valueOf(right));
-                if (pendingAreaBottom != null) pendingAreaBottom.setText(String.valueOf(bottom));
-                if (pendingRecognitionLeft != null) pendingRecognitionLeft.setText(String.valueOf(left));
-                if (pendingRecognitionTop != null) pendingRecognitionTop.setText(String.valueOf(top));
-                if (pendingRecognitionRight != null) pendingRecognitionRight.setText(String.valueOf(right));
-                if (pendingRecognitionBottom != null) pendingRecognitionBottom.setText(String.valueOf(bottom));
-                pendingAreaLeft=pendingAreaTop=pendingAreaRight=pendingAreaBottom=null;
-                pendingRecognitionLeft=pendingRecognitionTop=pendingRecognitionRight=pendingRecognitionBottom=null;
-                toast("Screen region captured · review bounds before saving");
-                return;
-            }
-            if (!AutomationAccessibilityService.ACTION_NODE_PICKED.equals(intent.getAction())) return;
-            String label = intent.getStringExtra("node_label");
-            String resourceId = intent.getStringExtra("node_view_id");
-            String nodeDescription = intent.getStringExtra("node_description");
-            String nodePackage = intent.getStringExtra("node_package");
-            String nodeClass = intent.getStringExtra("node_class");
-            int left = intent.getIntExtra("node_left", 0), top = intent.getIntExtra("node_top", 0);
-            int right = intent.getIntExtra("node_right", left), bottom = intent.getIntExtra("node_bottom", top);
-            if (pendingPickTarget != null) pendingPickTarget.setText(label == null ? "" : label);
-            if (pendingPickViewId != null) pendingPickViewId.setText(resourceId == null ? "" : resourceId);
-            if (pendingPickDescription != null) pendingPickDescription.setText(nodeDescription == null ? "" : nodeDescription);
-            if (pendingPickPackage != null) pendingPickPackage.setText(nodePackage == null ? "" : nodePackage);
-            if (pendingPickClass != null) pendingPickClass.setText(nodeClass == null ? "" : nodeClass);
-            if (pendingPickX != null) pendingPickX.setText(String.valueOf((left + right) / 2));
-            if (pendingPickY != null) pendingPickY.setText(String.valueOf((top + bottom) / 2));
-            pendingPickTarget = pendingPickViewId = pendingPickDescription = pendingPickPackage = pendingPickClass = pendingPickX = pendingPickY = null;
-            toast("Control selected · package, class, label, ID and bounds filled for review");
-        }
-    };
-    private boolean exporting;
-    private boolean pendingColorPicker;
-    private boolean homeVisible;
-    private CheckBox allowNetworkRequest;
-    private CheckBox allowBroadcastAction;
-    private CheckBox allowIntentUriAction;
-    private CheckBox persistentVariableAction;
-    private Spinner recognitionRepeatModeSelect, recognitionPrecisionSelect, recognitionScriptSelect, requestMethodSelect;
-    private EditText recognitionRepeatCount, requestHeaders, statusVariableName, microtaskStepsJson;
-    private EditText beforeDelay, matchedOffsetX, matchedOffsetY, followSuccess, followFailure, retryActionsJson;
-    private CheckBox notificationSound, notificationVibrate, useVariableOptions;
-    private CheckBox previewOnlyAction;
-    private Spinner builtInVariableSelect;
-    private Spinner counterOperationSelect, counterScopeSelect, counterUnitSelect;
-    private EditText counterKey, counterAmountValue;
-    private EditText branchGroupsJson, branchElseActionsJson;
-    private EditText actionRepeatCount;
-    private EditText promptTimeoutSeconds;
 
     private static final String[] ACTION_LABELS = {
             "Tap coordinates", "Double tap", "Multi-touch tap", "Long press", "Swipe", "Two-finger / multi-finger swipe",
@@ -141,7 +66,6 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < ACTION_TYPES.length; i++) if (ACTION_TYPES[i].equals(type)) return ACTION_LABELS[i];
         return type.replace('_', ' ');
     }
-
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);

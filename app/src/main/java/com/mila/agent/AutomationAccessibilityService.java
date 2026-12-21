@@ -514,10 +514,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
         pendingNodePickResult = null;
         if (nodePickTimeout != null) handler.removeCallbacks(nodePickTimeout);
         nodePickTimeout = null;
-        if (nodePickOverlay != null) {
-            nodePickOverlay.dismiss();
-            nodePickOverlay = null;
-        }
         dismissFlutterSelectionOverlay();
     }
 
@@ -3205,6 +3201,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
             JSONObject step = recordedSteps.optJSONObject(i);
             if (step != null && step.optBoolean("raw_touch_recording", false)) {
                 recordedSteps.remove(i);
+                refreshRawTouchCaptureAvailability();
                 toast("Removed the last recorded touch gesture");
                 return;
             }
@@ -3579,6 +3576,37 @@ public class AutomationAccessibilityService extends AccessibilityService {
         handler.postDelayed(overlayStatusUpdater, 1000L);
     }
 
+    private int countConfiguredActions(JSONArray steps) {
+        return countConfiguredActions(steps, 0);
+    }
+
+    private int countConfiguredActions(JSONArray steps, int depth) {
+        if (steps == null || depth > 8) return 0;
+        int total = 0;
+        String[] nestedArrays = new String[]{
+                "microtask_steps", "retry_actions", "on_success_actions",
+                "on_failure_actions", "else_actions"
+        };
+        for (int i = 0; i < steps.length(); i++) {
+            JSONObject step = steps.optJSONObject(i);
+            if (step == null) continue;
+            total++;
+            for (String key : nestedArrays) {
+                total += countConfiguredActions(step.optJSONArray(key), depth + 1);
+            }
+            JSONArray branches = step.optJSONArray("branches");
+            if (branches != null && depth < 8) {
+                for (int j = 0; j < branches.length(); j++) {
+                    JSONObject branch = branches.optJSONObject(j);
+                    if (branch == null) continue;
+                    total += countConfiguredActions(branch.optJSONArray("steps"), depth + 1);
+                    total += countConfiguredActions(branch.optJSONArray("actions"), depth + 1);
+                }
+            }
+        }
+        return total;
+    }
+
     private Map<String, Object> floatingOverlayState() {
         Map<String, Object> state = new HashMap<>();
         state.put("recording", recording);
@@ -3936,31 +3964,42 @@ public class AutomationAccessibilityService extends AccessibilityService {
 
     @Override public void onDestroy() {
         if (hideTrailRunnable != null) handler.removeCallbacks(hideTrailRunnable);
-        if (flutterGestureTrailOverlayHost != null) { flutterGestureTrailOverlayHost.destroy(); flutterGestureTrailOverlayHost = null; }
+        if (flutterGestureTrailOverlayHost != null) {
+            flutterGestureTrailOverlayHost.destroy();
+            flutterGestureTrailOverlayHost = null;
+        }
         gestureTrailLines.clear();
+
         if (hideNoticeRunnable != null) handler.removeCallbacks(hideNoticeRunnable);
-        if (flutterNoticeOverlayHost != null) { flutterNoticeOverlayHost.destroy(); flutterNoticeOverlayHost = null; }
+        if (flutterNoticeOverlayHost != null) {
+            flutterNoticeOverlayHost.destroy();
+            flutterNoticeOverlayHost = null;
+        }
         noticeSequence++;
 
+        if (flutterRecordingOverlayHost != null) {
+            flutterRecordingOverlayHost.destroy();
+            flutterRecordingOverlayHost = null;
+        }
+        if (rawTouchOverlay != null) {
+            rawTouchOverlay.dismiss();
+            rawTouchOverlay = null;
+        }
         dismissFlutterSelectionOverlay();
-        if (flutterRecordingOverlayHost != null) { flutterRecordingOverlayHost.destroy(); flutterRecordingOverlayHost = null; }
-        if (flutterOverlayHost != null) { flutterOverlayHost.destroy(); flutterOverlayHost = null; }
-        if (flutterClockOverlayHost != null) { flutterClockOverlayHost.destroy(); flutterClockOverlayHost = null; }
-
-        if (rawTouchOverlay != null) { rawTouchOverlay.dismiss(); rawTouchOverlay = null; }
-        clearNodePickMode();
-        if (flutterClockOverlayHost != null) { flutterClockOverlayHost.destroy(); flutterClockOverlayHost = null; }
-        if (flutterOverlayHost != null) { flutterOverlayHost.destroy(); flutterOverlayHost = null; }
-        recording = false; rawTouchRecording = false;
+        removeOverlay();
+        if (flutterClockOverlayHost != null) {
+            flutterClockOverlayHost.destroy();
+            flutterClockOverlayHost = null;
+        }
+        recording = false;
+        rawTouchRecording = false;
         if (runningSteps != null && !stopped) stopTask("Automation service stopped", "interrupted");
         else stopTask(null, "info");
-        removeOverlay();
-        if (areaSelectionOverlay != null) { areaSelectionOverlay.dismiss(); areaSelectionOverlay = null; }
-        if (hideTrailRunnable != null) handler.removeCallbacks(hideTrailRunnable);
-        clearNodePickMode();
-        if (trailView != null && windowManager != null) try { windowManager.removeView(trailView); } catch (Exception ignored) { }
-        trailView = null; trailParams = null; hideTrailRunnable = null;
-        if (commands != null) try { unregisterReceiver(commands); } catch (Exception ignored) { }
-        recognitionExecutor.shutdownNow(); networkExecutor.shutdownNow(); super.onDestroy();
-    }
-}
+        if (commands != null) {
+            try { unregisterReceiver(commands); } catch (Exception ignored) { }
+            commands = null;
+        }
+        recognitionExecutor.shutdownNow();
+        networkExecutor.shutdownNow();
+        super.onDestroy();
+    }}
