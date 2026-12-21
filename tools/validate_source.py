@@ -169,9 +169,8 @@ if not all(token in overlay_host_source for token in [
     "overlayAction", "updateState",
 ]):
     fail("Flutter overlay host is not connected to the Android window service")
-print("PASS: Flutter-owned floating controls, status, menu, automation/app pickers and clock
-
-print("PASS: recursive follow-up editor, nested branch import safety/dependency checks, and live overlay status indicators")
+print("PASS: Flutter-owned floating controls, status, menu, automation/app pickers and clock")
+print("PASS: recursive follow-up editor and nested branch import safety/dependency checks")
 
 if not all(token in service_source for token in ["ACTION_PICK_NODE", "ACTION_NODE_PICKED", "capturePickedNode", "nearestEditableParent", "nearestClickableParent"]):
     fail("Accessibility event-based button/input picker is missing from the service")
