@@ -484,7 +484,8 @@ print("PASS: floating running/current-action progress, recorder timer/icon contr
 
 # CMmBK source settings that cannot yet be mapped are visible from the task card.
 if not all(token in main_source for token in [
-    "reference_stop_info", "Original stopInfo preserved", "Review preserved AutoClicker source data",
+    "reference_stop_info", "source.put(\"source_stop_info\", task.opt(\"reference_stop_info\"))",
+    "Review preserved AutoClicker source data", "Original stopInfo, schedules, variables, folders",
     "showReferenceSourceData", "reference_source_task", "archive_manifest",
 ]):
     fail("Preserved AutoClicker task stop/schedule/source records are not visible for review")
