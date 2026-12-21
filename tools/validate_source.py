@@ -709,9 +709,11 @@ screen_source = SCREEN_RECOGNITION.read_text(encoding="utf-8")
 if "minSdk 24" not in build_source or "targetSdk 35" not in build_source:
     fail("Android minimum/target SDK support declaration changed unexpectedly")
 if not all(token in build_source for token in [
-    "'armeabi-v7a'", "'arm64-v8a'", "'x86'", "'x86_64'", "universalApk false",
+    "'armeabi-v7a'", "'arm64-v8a'", "'x86_64'", "universalApk false",
 ]):
-    fail("Per-device APKs must cover ARMv7, ARM64, x86 and x86_64 with no universal APK")
+    fail("Flutter Android APKs must cover ARMv7, ARM64 and x86_64 with no universal APK")
+if "'x86'" in build_source and "'x86_64'" not in build_source:
+    fail("Flutter x86 builds require the x86_64 ABI, not 32-bit x86")
 if not all(token in build_source for token in [
     "minifyEnabled true", "shrinkResources true", "initWith release",
     "signingConfig signingConfigs.debug",
@@ -811,7 +813,7 @@ for token in [
 print("PASS: Android 11/API30, Android 12L/API32, Android 15/API35 and Android 17/API37 emulator matrix; API24 minimum; UI creation/persistence/history/settings flow")
 
 
-print("PASS: Android 7+ packaging, four ABI-specific APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")
+print("PASS: Android 7+ packaging, Flutter-supported ARMv7/ARM64/x86_64 APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")
 
 # v2.10.19 reference-based home and stateful floating panel guards.
 main_source = (ROOT / "app/src/main/java/com/mila/agent/MainActivity.java").read_text(encoding="utf-8")
