@@ -833,7 +833,7 @@ class _AreaSelectionPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final layer = canvas.saveLayer(Offset.zero & size, Paint());
+    canvas.saveLayer(Offset.zero & size, Paint());
     canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0x77000000));
     final selection = rect;
     if (selection != null) {
@@ -861,7 +861,7 @@ class _AreaSelectionPainter extends CustomPainter {
       )..layout();
       text.paint(canvas, Offset(math.max(8, selection.left), math.max(56, selection.top - 22)));
     }
-    canvas.restoreToCount(layer);
+    canvas.restore();
   }
 
   @override
