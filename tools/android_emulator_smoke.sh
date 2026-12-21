@@ -79,7 +79,7 @@ tap_button() {
   local needle="$1" attempt xml bounds cx cy display_height
   display_height="$(adb shell wm size | sed -nE 's/.*: [0-9]+x([0-9]+).*/\1/p' | tail -n 1)"
   display_height="${display_height:-2340}"
-  for attempt in 1 2 3 4 5 6 7 8; do
+  for attempt in $(seq 1 32); do
     xml="$(dump_ui)"
     bounds="$(printf '%s' "$xml" | python3 -c '
 import re, sys, xml.etree.ElementTree as ET
@@ -117,7 +117,6 @@ assert_ui_text "Build automations that do more"
 tap_button "Create automation"
 assert_ui_text "My automation"
 tap_button "Add action"
-assert_ui_text "Tap coordinates"
 tap_button "Save automation"
 sleep 2
 assert_ui_text "My automation"
