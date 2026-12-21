@@ -128,6 +128,14 @@ public final class MilaFlutterActivity extends FlutterActivity {
                     TaskStore.deleteTextGroup(this, stringArgument(call, "id"));
                     result.success(null);
                     return;
+                case "saveActionGroupTemplate":
+                    TaskStore.saveActionGroupTemplate(this, stringArgument(call, "name"), arrayArgument(call, "steps"));
+                    result.success(null);
+                    return;
+                case "deleteActionGroupTemplate":
+                    TaskStore.deleteActionGroupTemplate(this, stringArgument(call, "id"));
+                    result.success(null);
+                    return;
                 case "saveAssetGroup":
                     TaskStore.saveAssetGroup(this, stringArgument(call, "name"));
                     result.success(null);
@@ -292,6 +300,10 @@ public final class MilaFlutterActivity extends FlutterActivity {
         response.put("notificationListenerEnabled", isNotificationListenerEnabled());
         response.put("screenCaptureRunning", ScreenCaptureService.isRunning());
         response.put("actionCatalog", actionCatalog());
+        response.put("taskSortMode", TaskStore.taskSortMode(this));
+        response.put("recognitionPrecision", TaskStore.recognitionPrecision(this));
+        response.put("dailyPersistentResetEnabled", TaskStore.dailyPersistentResetEnabled(this));
+        response.put("gestureTrailsEnabled", TaskStore.gestureTrailsEnabled(this));
         response.put("recordingSupported", true);
         response.put("floatingControlsSupported", true);
         return response;
