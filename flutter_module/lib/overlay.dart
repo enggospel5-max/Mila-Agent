@@ -128,9 +128,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
         button: true,
         label: 'Expand floating controls',
         onTap: () => _action('expand'),
-        customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
-          CustomSemanticsAction(label: 'Stop automation'): () => _action('stop'),
-        },
+        onLongPress: () => _action('stop'),
         child: ExcludeSemantics(
           child: GestureDetector(
             onTap: () => _action('expand'),
