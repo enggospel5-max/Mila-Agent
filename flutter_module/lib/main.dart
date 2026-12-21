@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -627,6 +628,11 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
 
 class MilaNative {
   static const MethodChannel _channel = MethodChannel('mila.agent/native');
+  static const EventChannel _events = EventChannel('mila.agent/events');
+  static Stream<Map<dynamic, dynamic>> get selections => _events
+      .receiveBroadcastStream()
+      .where((value) => value is Map)
+      .map((value) => Map<dynamic, dynamic>.from(value as Map));
 
   static Future<Map<String, dynamic>> dashboard() async {
     final result = await _channel.invokeMapMethod<String, dynamic>('getDashboard');
@@ -1577,6 +1583,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
   final Map<String, TextEditingController> _controllers = <String, TextEditingController>{};
   final Map<String, bool> _switches = <String, bool>{};
   String? _error;
+  StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
 
   static const Map<String, String> _fieldLabels = <String, String>{
     'target': 'Target · text · URL · package · task ID',
@@ -1707,6 +1714,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     for (final key in _boolKeys) {
       _switches[key] = _bool(_step[key], key == 'enabled' || key == 'variable_persistent');
     }
+    _selectionSubscription = MilaNative.selections.listen(_handleSelection);
     final extra = <String, dynamic>{};
     for (final entry in _step.entries) {
       if (!_fieldKeys.contains(entry.key) && !_boolKeys.contains(entry.key) && entry.key != 'id' && entry.key != 'type') {
@@ -1716,8 +1724,38 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     _extras = TextEditingController(text: _pretty(extra));
   }
 
+  void _handleSelection(Map<dynamic, dynamic> event) {
+    final name = _text(event['event']);
+    if (name == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED') {
+      final mappings = <String, String>{
+        'node_text': 'target',
+        'node_view_id': 'view_id',
+        'node_description': 'description',
+        'node_package': 'target_package',
+        'node_class': 'target_class',
+        'node_left': 'x',
+        'node_top': 'y',
+      };
+      for (final entry in mappings.entries) {
+        final value = event[entry.key];
+        if (value != null) _controllers[entry.value]?.text = value.toString();
+      }
+      if (mounted) setState(() => _error = null);
+    } else if (name == 'com.mila.agent.SCREEN_AREA_PICKED') {
+      final region = <String, dynamic>{
+        'left': _int(event['area_left']),
+        'top': _int(event['area_top']),
+        'right': _int(event['area_right']),
+        'bottom': _int(event['area_bottom']),
+      };
+      _controllers['recognition_region']?.text = _pretty(region);
+      if (mounted) setState(() => _error = null);
+    }
+  }
+
   @override
   void dispose() {
+    _selectionSubscription?.cancel();
     for (final controller in _controllers.values) {
       controller.dispose();
     }
@@ -1866,6 +1904,36 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
               ]),
               ExpansionTile(title: const Text('Button, image, color and OCR matching'), children: [
                 ..._fields(recognition),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        try {
+                          await MilaNative.pickAccessibilityNode();
+                          if (mounted) _showMessage(context, 'Select a control on the screen');
+                        } catch (_) {
+                          if (mounted) _showMessage(context, 'Enable Mila accessibility access first');
+                        }
+                      },
+                      icon: const Icon(Icons.touch_app_rounded),
+                      label: const Text('Pick button or input'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        try {
+                          await MilaNative.pickScreenArea();
+                          if (mounted) _showMessage(context, 'Draw the recognition area on the screen');
+                        } catch (_) {
+                          if (mounted) _showMessage(context, 'Enable Mila accessibility access first');
+                        }
+                      },
+                      icon: const Icon(Icons.crop_free_rounded),
+                      label: const Text('Pick recognition area'),
+                    ),
+                  ],
+                ),
                 _switches(['preview_only']),
               ]),
               ExpansionTile(title: const Text('Conditions and retries'), children: _fields(logic)),
