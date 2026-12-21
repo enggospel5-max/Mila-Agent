@@ -39,7 +39,6 @@ adb install -r "$APK"
 adb shell am force-stop com.mila.agent
 adb shell am start -W -n com.mila.agent/.MainActivity
 sleep 5
-dismiss_known_emulator_system_dialog
 
 PID="$(adb shell pidof com.mila.agent | tr -d '\r')"
 if [[ -z "$PID" ]]; then
@@ -90,6 +89,8 @@ raise SystemExit(1)
     fi
   fi
 }
+
+dismiss_known_emulator_system_dialog
 
 assert_ui_text() {
   local needle="$1"
