@@ -44,6 +44,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
             java.util.concurrent.Executors.newSingleThreadExecutor();
     private EventChannel.EventSink eventSink;
     private BroadcastReceiver selectionReceiver;
+    private final List<Map<String, Object>> pendingLaunchEvents = new ArrayList<>();
 
     @Override
     protected void onCreate(android.os.Bundle savedInstanceState) {
@@ -65,21 +66,161 @@ public final class MilaFlutterActivity extends FlutterActivity {
     }
 
     private void handleLaunchIntent(Intent intent) {
-        if (intent == null || !MainActivity.ACTION_SHORTCUT.equals(intent.getAction())) return;
-        String raw = intent.getStringExtra(AutomationAccessibilityService.EXTRA_TASK);
-        if (raw == null) {
-            String encoded = intent.getStringExtra("task_json_base64");
-            if (encoded != null) try {
-                raw = new String(android.util.Base64.decode(encoded, android.util.Base64.DEFAULT), java.nio.charset.StandardCharsets.UTF_8);
-            } catch (Exception ignored) { raw = null; }
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (MainActivity.ACTION_SHORTCUT.equals(action)) {
+            String raw = intent.getStringExtra(AutomationAccessibilityService.EXTRA_TASK);
+            if (raw == null) {
+                String encoded = intent.getStringExtra("task_json_base64");
+                if (encoded != null) try {
+                    raw = new String(android.util.Base64.decode(encoded, android.util.Base64.DEFAULT),
+                            java.nio.charset.StandardCharsets.UTF_8);
+                } catch (Exception ignored) { raw = null; }
+            }
+            if (raw != null) {
+                Intent run = new Intent(AutomationAccessibilityService.ACTION_RUN_TASK).setPackage(getPackageName());
+                run.putExtra(AutomationAccessibilityService.EXTRA_TASK, raw);
+                sendBroadcast(run);
+            }
+            clearOneShotLaunchIntent();
+            return;
         }
-        if (raw != null) {
-            Intent run = new Intent(AutomationAccessibilityService.ACTION_RUN_TASK).setPackage(getPackageName());
-            run.putExtra(AutomationAccessibilityService.EXTRA_TASK, raw);
-            sendBroadcast(run);
+        if (MainActivity.ACTION_PROMPT_INPUT.equals(action)) {
+            Map<String, Object> event = new HashMap<>();
+            event.put("event", "promptInput");
+            event.put("prompt", intent.getStringExtra(MainActivity.EXTRA_PROMPT_TEXT));
+            event.put("variable", intent.getStringExtra(MainActivity.EXTRA_PROMPT_VARIABLE));
+            event.put("defaultValue", intent.getStringExtra(MainActivity.EXTRA_PROMPT_DEFAULT));
+            event.put("timeoutSeconds", intent.getIntExtra(MainActivity.EXTRA_PROMPT_TIMEOUT_SECONDS, 30));
+            postLaunchEvent(event);
+            clearOneShotLaunchIntent();
+            return;
         }
+        if (MainActivity.ACTION_PROMPT_CHOICE.equals(action)) {
+            Map<String, Object> event = new HashMap<>();
+            event.put("event", "promptChoice");
+            event.put("prompt", intent.getStringExtra(MainActivity.EXTRA_PROMPT_TEXT));
+            event.put("variable", intent.getStringExtra(MainActivity.EXTRA_PROMPT_VARIABLE));
+            event.put("choicesJson", intent.getStringExtra(MainActivity.EXTRA_CHOICE_ITEMS));
+            event.put("timeoutSeconds", intent.getIntExtra(MainActivity.EXTRA_PROMPT_TIMEOUT_SECONDS, 30));
+            postLaunchEvent(event);
+            clearOneShotLaunchIntent();
+            return;
+        }
+        if (MainActivity.ACTION_OPEN_PANEL.equals(action) || Intent.ACTION_MAIN.equals(action)) {
+            clearOneShotLaunchIntent();
+            return;
+        }
+        if (MainActivity.ACTION_OPEN_SETTINGS.equals(action)) {
+            postRouteEvent("settings", null);
+            clearOneShotLaunchIntent();
+            return;
+        }
+        if (MainActivity.ACTION_OPEN_BUTTON_PICKER.equals(action)) {
+            postRouteEvent("buttonPicker", "tap_button");
+            clearOneShotLaunchIntent();
+            return;
+        }
+        if (MainActivity.ACTION_OPEN_IMAGE_RECOGNITION.equals(action)) {
+            postRouteEvent("imageRecognition", "if_image");
+            clearOneShotLaunchIntent();
+            return;
+        }
+        if (MainActivity.ACTION_OPEN_TEXT_RECOGNITION.equals(action)) {
+            postRouteEvent("textRecognition", "if_ocr_text");
+            clearOneShotLaunchIntent();
+            return;
+        }
+        if (MainActivity.ACTION_OPEN_COLOR_RECOGNITION.equals(action)) {
+            postRouteEvent("colorRecognition", "if_color");
+            clearOneShotLaunchIntent();
+            return;
+        }
+        if (MainActivity.ACTION_FLUTTER_ROUTE.equals(action)) {
+            postRouteEvent(intent.getStringExtra("flutter_route"), intent.getStringExtra("task_id"));
+            clearOneShotLaunchIntent();
+            return;
+        }
+        if (MainActivity.ACTION_EXTERNAL_RUN_TASK.equals(action)) {
+            String id = intent.getStringExtra("task_id");
+            org.json.JSONObject task = TaskStore.task(this, id);
+            if (task != null && task.optBoolean("enabled", true) && task.optBoolean("external_run_enabled", false)) {
+                TaskStore.setLastManuallyRunTask(this, id);
+                TaskScheduler.runOrQueue(this, task, true);
+            }
+            clearOneShotLaunchIntent();
+            return;
+        }
+        if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) {
+            Uri data = intent.getData();
+            if ("cmm".equalsIgnoreCase(data.getScheme()) && "action".equalsIgnoreCase(data.getHost())
+                    && "/task".equals(data.getPath())) {
+                String sourceKey = data.getQueryParameter("key");
+                org.json.JSONObject task = TaskStore.taskByReferenceKey(this, sourceKey);
+                if (task != null && task.optBoolean("external_run_enabled", false)
+                        && task.optBoolean("enabled", true)) {
+                    TaskStore.setLastManuallyRunTask(this, task.optString("id", ""));
+                    TaskScheduler.runOrQueue(this, task, true);
+                }
+                clearOneShotLaunchIntent();
+                return;
+            }
+            String segment = data.getLastPathSegment();
+            if (segment != null && segment.toLowerCase(java.util.Locale.ROOT).endsWith(".cmmbk")) {
+                Map<String, Object> event = new HashMap<>();
+                event.put("event", "incomingCmmbk");
+                event.put("uri", data.toString());
+                postLaunchEvent(event);
+                clearOneShotLaunchIntent();
+                return;
+            }
+        }
+        if (Intent.ACTION_SEND.equals(action)) {
+            String shared = intent.getStringExtra(Intent.EXTRA_TEXT);
+            if (shared == null && intent.getCharSequenceExtra(Intent.EXTRA_TEXT) != null)
+                shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT).toString();
+            if (shared != null && (shared.trim().startsWith("{") || SecureTaskShare.isEncrypted(shared))) {
+                Map<String, Object> event = new HashMap<>();
+                event.put("event", "sharedTask");
+                event.put("content", shared.trim());
+                postLaunchEvent(event);
+                clearOneShotLaunchIntent();
+                return;
+            }
+        }
+        clearOneShotLaunchIntent();
+    }
+
+    private void clearOneShotLaunchIntent() {
         setIntent(new Intent(this, MilaFlutterActivity.class));
     }
+
+    private void postRouteEvent(String route, String detail) {
+        Map<String, Object> event = new HashMap<>();
+        event.put("event", "openRoute");
+        event.put("route", route == null ? "home" : route);
+        if (detail != null) event.put("detail", detail);
+        postLaunchEvent(event);
+    }
+
+    private void postLaunchEvent(Map<String, Object> event) {
+        if (eventSink != null) {
+            runOnUiThread(() -> {
+                if (eventSink != null) eventSink.success(event);
+                else pendingLaunchEvents.add(event);
+            });
+        } else {
+            pendingLaunchEvents.add(event);
+        }
+    }
+
+    private void flushPendingLaunchEvents() {
+        if (eventSink == null || pendingLaunchEvents.isEmpty()) return;
+        List<Map<String, Object>> queued = new ArrayList<>(pendingLaunchEvents);
+        pendingLaunchEvents.clear();
+        for (Map<String, Object> event : queued) eventSink.success(event);
+    }
+
 
     @Override
     public void configureFlutterEngine(FlutterEngine flutterEngine) {
@@ -91,6 +232,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
                     @Override public void onListen(Object arguments, EventChannel.EventSink sink) {
                         eventSink = sink;
                         registerSelectionReceiver();
+                        flushPendingLaunchEvents();
                     }
                     @Override public void onCancel(Object arguments) {
                         eventSink = null;
@@ -148,6 +290,17 @@ public final class MilaFlutterActivity extends FlutterActivity {
     private void handleMethodCall(MethodCall call, MethodChannel.Result result) {
         try {
             switch (call.method) {
+                case "submitPromptResult": {
+                    String variable = stringArgument(call, "variable");
+                    String value = stringArgument(call, "value");
+                    Intent response = new Intent(AutomationAccessibilityService.ACTION_INPUT_RESULT)
+                            .setPackage(getPackageName())
+                            .putExtra(AutomationAccessibilityService.EXTRA_INPUT_VARIABLE, variable)
+                            .putExtra(AutomationAccessibilityService.EXTRA_INPUT_VALUE, value);
+                    sendBroadcast(response);
+                    result.success(null);
+                    return;
+                }
                 case "getDashboard":
                     result.success(dashboard());
                     return;
