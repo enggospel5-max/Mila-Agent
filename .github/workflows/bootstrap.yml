@@ -61,6 +61,17 @@ jobs:
       - name: Install Android platform and build tools
         run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Package Android APK signing tools for private local signing
+        run: |
+          set -euo pipefail
+          mkdir -p app/build/signing-tools
+          cp "$ANDROID_HOME/build-tools/35.0.0/apksigner" app/build/signing-tools/apksigner
+          cp "$ANDROID_HOME/build-tools/35.0.0/zipalign" app/build/signing-tools/zipalign
+          cp -a "$ANDROID_HOME/build-tools/35.0.0/lib" app/build/signing-tools/lib
+          chmod +x app/build/signing-tools/apksigner app/build/signing-tools/zipalign
+          app/build/signing-tools/apksigner version
+          tar -czf app/build/mila-apk-signing-tools.tar.gz -C app/build/signing-tools .
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -136,6 +147,14 @@ jobs:
           path: |
             app/build/outputs/apk/preview/*.apk
             app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Android signing utilities (no private keys)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mila-android-signing-tools-35.0.0
+          path: app/build/mila-apk-signing-tools.tar.gz
           if-no-files-found: error
           retention-days: 14
 
