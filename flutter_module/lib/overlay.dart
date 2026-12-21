@@ -112,6 +112,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       case 'recording': return _recordingToolbar(accent, panel, ink);
       case 'areaPicker': return _areaPicker(accent);
       case 'gestureTrail': return _gestureTrail();
+      case 'notice': return _notice(accent, panel, ink);
 
       default: return const SizedBox.shrink();
     }
@@ -619,6 +620,42 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   }
 
   int _intValue(dynamic value) => value is num ? value.toInt() : int.tryParse(value?.toString() ?? '') ?? 0;
+
+  Widget _notice(Color accent, Color panel, Color ink) {
+    final message = (_state['message'] ?? '').toString();
+    return IgnorePointer(
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Material(
+            color: panel,
+            elevation: 16,
+            borderRadius: BorderRadius.circular(15),
+            child: SizedBox.expand(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline_rounded, color: accent, size: 19),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        message,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _gestureTrail() {
     final lines = (_state['lines'] is List ? _state['lines'] as List : const [])

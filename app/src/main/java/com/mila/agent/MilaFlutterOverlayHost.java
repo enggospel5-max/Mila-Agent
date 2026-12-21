@@ -68,7 +68,8 @@ final class MilaFlutterOverlayHost {
                     || "nodeDetails".equals(mode) || "recording".equals(mode) ? 0 : dp(Math.max(0, xDp));
             params.y = "nodeDetails".equals(mode) ? dp(14)
                     : ("nodePicker".equals(mode) || "recording".equals(mode) ? dp(18)
-                    : ("areaPicker".equals(mode) ? 0 : dp(Math.max(0, yDp))));
+                    : ("notice".equals(mode) ? dp(24)
+                    : ("areaPicker".equals(mode) ? 0 : dp(Math.max(0, yDp)))));
         } else {
             params.width = width;
             params.height = height;
@@ -83,7 +84,7 @@ final class MilaFlutterOverlayHost {
             params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                     | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
-        } else if ("gestureTrail".equals(mode)) {
+        } else if ("gestureTrail".equals(mode) || "notice".equals(mode)) {
             params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                     | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -187,7 +188,7 @@ final class MilaFlutterOverlayHost {
 
     private int gravityForMode(String mode) {
         if ("areaPicker".equals(mode)) return Gravity.TOP | Gravity.START;
-        if ("nodeDetails".equals(mode)) return Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        if ("nodeDetails".equals(mode) || "notice".equals(mode)) return Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         if ("nodePicker".equals(mode) || "recording".equals(mode)) return Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         return Gravity.TOP | Gravity.END;
     }

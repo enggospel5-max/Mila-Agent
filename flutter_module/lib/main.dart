@@ -492,6 +492,18 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     confirm.dispose();
   }
 
+  Future<void> _duplicateTask(Map<String, dynamic> task) async {
+    try {
+      final response = await MilaNative.duplicateTask(_text(task['id']));
+      await _refresh();
+      if (mounted && _text(response['id']).isNotEmpty) {
+        _showMessage(context, 'Automation duplicated');
+      }
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not duplicate automation: ' + error.toString());
+    }
+  }
+
   Future<void> _deleteTask(Map<String, dynamic> task) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -696,6 +708,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                   onToggle: (value) => _setTaskEnabled(task, value),
                   onDelete: () => _deleteTask(task),
                   onShare: () => _shareTask(task),
+                  onDuplicate: () => _duplicateTask(task),
                 ),
               ),
             ),
@@ -783,6 +796,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                   onToggle: (value) => _setTaskEnabled(task, value),
                   onDelete: () => _deleteTask(task),
                   onShare: () => _shareTask(task),
+                  onDuplicate: () => _duplicateTask(task),
                 ),
               ),
             ),
@@ -981,6 +995,14 @@ class MilaNative {
 
   static Future<void> deleteTask(String id) {
     return _channel.invokeMethod<void>('deleteTask', <String, dynamic>{'taskId': id});
+  }
+
+  static Future<Map<String, dynamic>> duplicateTask(String id) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'duplicateTask',
+      <String, dynamic>{'taskId': id},
+    );
+    return result ?? <String, dynamic>{};
   }
 
   static Future<void> saveTask(Map<String, dynamic> task) {
@@ -4228,6 +4250,7 @@ class _TaskCard extends StatelessWidget {
     required this.onToggle,
     required this.onDelete,
     required this.onShare,
+    required this.onDuplicate,
   });
 
   final Map<String, dynamic> task;
@@ -4236,6 +4259,7 @@ class _TaskCard extends StatelessWidget {
   final ValueChanged<bool> onToggle;
   final VoidCallback onDelete;
   final VoidCallback onShare;
+  final VoidCallback onDuplicate;
 
   @override
   Widget build(BuildContext context) {
@@ -4275,9 +4299,11 @@ class _TaskCard extends StatelessWidget {
                     if (value == 'edit') onEdit();
                     if (value == 'delete') onDelete();
                     if (value == 'share') onShare();
+                    if (value == 'duplicate') onDuplicate();
                   },
                   itemBuilder: (_) => const [
                     PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
                     PopupMenuItem(value: 'share', child: Text('Share encrypted copy')),
                     PopupMenuItem(value: 'delete', child: Text('Delete')),
                   ],

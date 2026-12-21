@@ -34,7 +34,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -191,8 +190,11 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private ImageView overlayPauseIcon, overlayRecordIcon, overlayMoveIcon, overlayCurrentActionIcon;
     private boolean overlayDragLocked;
     private MilaFlutterOverlayHost flutterGestureTrailOverlayHost;
+    private MilaFlutterOverlayHost flutterNoticeOverlayHost;
     private final ArrayList<Map<String, Object>> gestureTrailLines = new ArrayList<>();
     private Runnable hideTrailRunnable;
+    private Runnable hideNoticeRunnable;
+    private long noticeSequence;
 
     @Override public void onServiceConnected() {
         super.onServiceConnected();
@@ -3901,12 +3903,44 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private String trimNumber(double d) { if (d == Math.rint(d)) return String.valueOf((long)d); return String.valueOf(d); }
     private int clamp(int v, int min, int max) { return Math.max(min, Math.min(max, v)); }
     private int dp(int v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
-    private void toast(String message) { handler.post(() -> Toast.makeText(this, message, Toast.LENGTH_SHORT).show()); }
+    private void toast(String message) {
+        if (message == null || message.trim().isEmpty()) return;
+        handler.post(() -> {
+            try {
+                if (flutterNoticeOverlayHost == null) {
+                    flutterNoticeOverlayHost = new MilaFlutterOverlayHost(this, (action, arguments) -> { });
+                }
+                Map<String, Object> state = new HashMap<>();
+                state.put("message", message);
+                MilaTheme.Palette palette = MilaTheme.load(this);
+                state.put("accent", palette.accent);
+                state.put("panel", palette.panel);
+                state.put("panelInk", palette.panelInk);
+                flutterNoticeOverlayHost.show("notice", state, 320, 62, 0, 24);
+                if (hideNoticeRunnable != null) handler.removeCallbacks(hideNoticeRunnable);
+                long sequence = ++noticeSequence;
+                hideNoticeRunnable = () -> {
+                    if (sequence != noticeSequence) return;
+                    if (flutterNoticeOverlayHost != null) {
+                        flutterNoticeOverlayHost.destroy();
+                        flutterNoticeOverlayHost = null;
+                    }
+                    hideNoticeRunnable = null;
+                };
+                handler.postDelayed(hideNoticeRunnable, 2600L);
+            } catch (Exception ignored) {
+                // A transient app notice must never fall back to Android-rendered UI.
+            }
+        });
+    }
 
     @Override public void onDestroy() {
         if (hideTrailRunnable != null) handler.removeCallbacks(hideTrailRunnable);
         if (flutterGestureTrailOverlayHost != null) { flutterGestureTrailOverlayHost.destroy(); flutterGestureTrailOverlayHost = null; }
         gestureTrailLines.clear();
+        if (hideNoticeRunnable != null) handler.removeCallbacks(hideNoticeRunnable);
+        if (flutterNoticeOverlayHost != null) { flutterNoticeOverlayHost.destroy(); flutterNoticeOverlayHost = null; }
+        noticeSequence++;
 
         dismissFlutterSelectionOverlay();
         if (flutterRecordingOverlayHost != null) { flutterRecordingOverlayHost.destroy(); flutterRecordingOverlayHost = null; }
