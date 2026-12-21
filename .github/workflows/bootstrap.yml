@@ -187,7 +187,7 @@ jobs:
             android_release: "7.0 minimum"
             system_image_api_level: "24"
             abi: x86_64
-            profile: pixel_5
+            profile: pixel
           - api_level: 30
             android_release: "11"
             system_image_api_level: "30"

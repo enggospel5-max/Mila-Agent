@@ -44,7 +44,7 @@ adb logcat -c
 echo "Installing $APK"
 adb install -r "$APK"
 adb shell am force-stop com.mila.agent
-adb shell am start -W -n com.mila.agent/.MainActivity
+adb shell am start -W -n com.mila.agent/.MilaFlutterActivity
 sleep 5
 
 PID="$(adb shell pidof com.mila.agent | tr -d '\r')"
@@ -117,7 +117,7 @@ raise SystemExit(1)
     return 1
   fi
   adb shell am force-stop com.mila.agent
-  adb shell am start -W -n com.mila.agent/.MainActivity
+  adb shell am start -W -n com.mila.agent/.MilaFlutterActivity
   sleep 5
 }
 
@@ -255,7 +255,7 @@ sleep 2
 # Verify the saved automation survives process death / relaunch. The task list is below the
 # service cards, so scroll the real Android home screen until its task card is visible.
 adb shell am force-stop com.mila.agent
-adb shell am start -W -n com.mila.agent/.MainActivity
+adb shell am start -W -n com.mila.agent/.MilaFlutterActivity
 sleep 4
 assert_ui_text_scrolling "My automation"
 capture_screen "05-home-persisted"
