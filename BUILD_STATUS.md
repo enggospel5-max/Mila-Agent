@@ -1,6 +1,6 @@
-# Mila Agent 2.10.12 build status — full-feature, compact ABI APKs
+# Mila Agent 2.10.13 build status — full-feature, compact ABI APKs
 
-- Current source version: v2.10.12 (versionCode 55)
+- Current source version: v2.10.13 (versionCode 56)
 - Android package: com.mila.agent
 - Minimum Android: API 24 (Android 7.0)
 - Compile SDK / target SDK: 35 / 35
@@ -13,14 +13,14 @@
 - Preview uses the ephemeral CI debug identity; release APKs remain unsigned for owner signing. No AAB or private signing key is generated or uploaded.
 - The workflow checks every ABI output, tests the minified preview on Android 15/API 35 x86_64 and Android 7/API 24 x86, and reports the measured size of each APK without an arbitrary size cap.
 
-## v2.10.12 validation status
+## v2.10.13 validation status
 
 - Added CMmBK `inputViewIndex` import/runner handling and regression checks.
 - Added support for multiple imported paste items only when the source explicitly sets `isRandom=true`, with a pure-Java policy and nine host regression checks.
 - Added scoped CMmBK jump resolution for UUID destinations when a unique target exists in the same contiguous task/folder sequence; ten host regression checks cover safe rejection. Numeric `toIndex` fields remain preserved but uninterpreted.
 - Raw recorder classifies stationary one-pointer input as native tap/long-press and stationary multi-pointer input as native multi-tap with per-finger timing; moving input and longer multi-finger holds remain multi-swipe paths. Thirteen host checks cover the policy.
 - Shared-task recognition-resource group names are trimmed, de-duplicated case-insensitively and mapped to a canonical stored spelling, with thirteen host tests.
-- The action builder now classifies all 108 action types for visual previews. Accessibility-node and text match actions get target regions; non-touch actions show their functional category.
+- The action builder classifies all 108 action types for visual previews. Accessibility-node and text match actions get target regions; non-touch actions show their functional category. Recognition banner labels are distinct and online recognition settings are included.
 - Added host-side click-type, text-group, scoped jump and raw recorder gesture policy checks to the required GitHub Actions source-validation job. v2.10.8 previously passed both emulator smoke tests, all four ABI package checks and APK release; v2.10.9 is pending.
 - The v2.10.8 build passed, including Android 15/API 35 x86_64 and Android 7/API 24 x86 install/launch smoke tests, four ABI package checks and all APK uploads.
 - All five bundled ML Kit dependencies have been restored, so optional-language OCR is not dependent on Google Play services.
@@ -69,3 +69,8 @@
 ## v2.10.12 preview boundary
 
 - Every current action receives a semantic preview category. This is a configuration illustration and does not promise runtime success for preserved unsupported operations; it never dispatches gestures or external actions.
+
+
+## v2.10.13 CI boundary
+
+- The GitHub Actions Android job has a 30-minute timeout. A timeout is a failed verification, not a release pass; APK publication remains gated behind build, both emulator smoke checks and all ABI package checks.

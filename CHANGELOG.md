@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.13 — precise recognition preview labels and bounded CI
+- Visual preview banners now distinguish accessibility-node targets, text/accessibility matches and image/color/OCR recognition; selected/full-screen region overlays keep the matching label.
+- Online image recognition now displays its precision, repeat, image, color and OCR fields in the preview details like other visual-recognition actions.
+- The Android build job has a 30-minute timeout to prevent a stuck Gradle runner from remaining active indefinitely. The source validator enforces this limit.
+- Added four host assertions for the distinct category labels.
+
 ## 2.10.12 — exhaustive action preview categories
 - Added an explicit preview category for every one of the 108 action types exposed by the editor. The source validator compares the policy against the live action catalogue and fails on missing or duplicate mappings.
 - Accessibility-node operations now show a node-target region, distinct from visual image/color/OCR recognition and text/button matching.

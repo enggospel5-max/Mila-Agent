@@ -202,8 +202,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "55" or version_name_match.group(1) != "2.10.12":
-    fail("Version metadata was not advanced to 2.10.12 / versionCode 55")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "56" or version_name_match.group(1) != "2.10.13":
+    fail("Version metadata was not advanced to 2.10.13 / versionCode 56")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -762,6 +762,16 @@ if not all(token in preview_policy for token in [
     fail("Exhaustive action preview categories or host regression tests are missing")
 if "ActionPreviewPolicy.requiresScreenRegion(type)" not in preview_method:
     fail("Action-builder preview must show search regions for recognition, accessibility-match and node actions")
+workflow_source = (ROOT / ".github/workflows/bootstrap.yml").read_text(encoding="utf-8")
+if not all(token in preview_view for token in [
+    "Accessibility node action", "Text / accessibility match", "Image / color / OCR recognition"
+]):
+    fail("Recognition preview banner must distinguish accessibility nodes, text matches and visual recognition")
+if 'if ("SCREEN_RECOGNITION".equals(ActionPreviewPolicy.category(type)))' not in preview_method:
+    fail("Online and local visual recognition actions must show their recognition settings in preview")
+if "timeout-minutes: 30" not in workflow_source:
+    fail("Android build job must have a 30-minute timeout so stuck runner jobs terminate")
+
 print("PASS: action-builder preview renders gesture coordinates and recognition regions without executing the task")
 
 print("PASS: Android 7+ packaging, four ABI-specific APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")

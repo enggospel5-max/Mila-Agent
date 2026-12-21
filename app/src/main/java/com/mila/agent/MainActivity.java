@@ -1268,7 +1268,7 @@ public class MainActivity extends Activity {
             details.append("\nTarget package: ").append(targetPackage == null ? "" : targetPackage.getText().toString());
             details.append("\nTarget class: ").append(targetClass == null ? "" : targetClass.getText().toString());
         }
-        if (type.contains("image") || type.contains("color") || type.contains("ocr")) {
+        if ("SCREEN_RECOGNITION".equals(ActionPreviewPolicy.category(type))) {
             details.append("\nRecognition: ").append(recognitionPrecisionSelect.getSelectedItem());
             details.append("\nRepeat mode: ").append(recognitionRepeatModeSelect.getSelectedItem());
             details.append("\nImage template: ").append(imageUri == null ? "" : imageUri.getText().toString());
@@ -2133,8 +2133,13 @@ public class MainActivity extends Activity {
                         step.optInt("x2"), step.optInt("y2"));
             } else if (ActionPreviewPolicy.isRecognitionAction(type)) {
                 paint.setColor(0xff655bd2);
-                paint.setTextSize(dp(11));
-                canvas.drawText("Recognition search", left + dp(10), top + dp(20), paint);
+                paint.setTextSize(dp(10));
+                String targetLabel;
+                String category = ActionPreviewPolicy.category(type);
+                if ("ACCESSIBILITY_NODE".equals(category)) targetLabel = "Accessibility node action";
+                else if ("ACCESSIBILITY_MATCH".equals(category)) targetLabel = "Text / accessibility match";
+                else targetLabel = "Image / color / OCR recognition";
+                canvas.drawText(targetLabel, left + dp(8), top + dp(18), paint);
             } else if (ActionPreviewPolicy.isGestureAction(type)) {
                 dot(canvas, left, top, scale, step.optInt("x"), step.optInt("y"), palette[0]);
                 if ("double_tap".equals(type)) dot(canvas, left, top, scale, step.optInt("x") + 12, step.optInt("y") + 12, palette[1]);

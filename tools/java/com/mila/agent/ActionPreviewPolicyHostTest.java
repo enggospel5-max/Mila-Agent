@@ -147,6 +147,10 @@ public final class ActionPreviewPolicyHostTest {
         check("NETWORK".equals(ActionPreviewPolicy.category("request_get")), true, "network actions have their own category");
         check("REVIEW_REQUIRED".equals(ActionPreviewPolicy.category("reference_unsupported")), true, "unsupported imported records remain marked for review");
         check("UNCLASSIFIED".equals(ActionPreviewPolicy.category(null)), true, "null type remains unclassified");
-        System.out.println("PASS: exhaustive 108-action preview categorization and 21 behavior checks");
+        check("Accessibility node action".equals(ActionPreviewPolicy.categoryLabel("set_node_checked")), true, "node banner label is distinct");
+        check("Text and accessibility matching".equals(ActionPreviewPolicy.categoryLabel("tap_button")), true, "button banner label is distinct");
+        check("Image / color / OCR recognition".equals(ActionPreviewPolicy.categoryLabel("online_recognition")), true, "online visual-recognition banner label is distinct");
+        check("Android system control".equals(ActionPreviewPolicy.categoryLabel("quick_settings")), true, "system-control banner label is distinct");
+        System.out.println("PASS: exhaustive 108-action preview categorization and 25 behavior checks");
     }
 }

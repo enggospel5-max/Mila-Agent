@@ -1,4 +1,4 @@
-# Reference coverage — Mila Agent v2.10.12
+# Reference coverage — Mila Agent v2.10.13
 
 The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout reference. Extracted strings/layout XMLs show exposed labels, dimensions and some native overlay structures; they do not reveal the full Flutter widget tree, private service implementations or every execution algorithm.
 
@@ -239,3 +239,9 @@ These are Mila-native equivalents based on explicit settings semantics and conne
 - Every builder action type receives exactly one preview category, and the source validator extracts the actual type list and compares it with the category switch.
 - Accessibility-node actions (focus, selection, scrolling, expansion/collapse, show, progress, long-click, text/check state and node conditions) show a node-target region. Text/button/page-input lookup has a separate accessibility-match category.
 - Non-touch actions show category cards for system controls, app navigation, logic, variables, text/clipboard, user interaction, timing, notifications, network and review-required records.
+
+
+## v2.10.13 recognition preview distinctions
+
+- The preview banner differentiates screen recognition, accessibility text/button matching and accessibility-node operations, consistent with the search-region overlay label.
+- Online image recognition is explicitly included in visual-recognition preview details rather than falling through the former image/color/OCR name check.
