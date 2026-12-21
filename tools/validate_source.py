@@ -802,7 +802,7 @@ if not all(token in workflow_source for token in [
     fail("Android emulator matrix must cover API 30, 32, 35 and 37 after the APK build")
 smoke_source = (ROOT / "tools/android_emulator_smoke.sh").read_text(encoding="utf-8")
 for token in [
-    "getprop ro.build.version.sdk", "uiautomator dump", "Create automation",
+    "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Close app", "Create automation",
     "Add action", "Save automation", "My automation", "Execution history", "Appearance and panel style",
 ]:
     if token not in smoke_source:

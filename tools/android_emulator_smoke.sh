@@ -39,6 +39,7 @@ adb install -r "$APK"
 adb shell am force-stop com.mila.agent
 adb shell am start -W -n com.mila.agent/.MainActivity
 sleep 5
+dismiss_known_emulator_system_dialog
 
 PID="$(adb shell pidof com.mila.agent | tr -d '\r')"
 if [[ -z "$PID" ]]; then
@@ -56,6 +57,38 @@ fi
 dump_ui() {
   adb shell uiautomator dump /sdcard/mila-window.xml >/dev/null 2>&1
   adb exec-out cat /sdcard/mila-window.xml
+}
+
+
+dismiss_known_emulator_system_dialog() {
+  local xml bounds
+  xml="$(dump_ui)"
+  if grep -qi 'Messenger has stopped' <<<"$xml"; then
+    echo "Dismissing unrelated Android emulator Messenger system dialog"
+    bounds="$(printf '%s' "$xml" | python3 -c '
+import re, sys, xml.etree.ElementTree as ET
+root=ET.fromstring(sys.stdin.read())
+for node in root.iter():
+    if node.attrib.get("text","").strip().lower()=="close app" and node.attrib.get("clickable")=="true":
+        m=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",node.attrib.get("bounds",""))
+        if m:
+            x1,y1,x2,y2=map(int,m.groups())
+            print((x1+x2)//2, (y1+y2)//2)
+            raise SystemExit(0)
+raise SystemExit(1)
+' 2>/dev/null || true)"
+    if [[ -n "$bounds" ]]; then
+      read -r cx cy <<<"$bounds"
+      adb shell input tap "$cx" "$cy"
+      sleep 2
+      adb shell am force-stop com.mila.agent
+      adb shell am start -W -n com.mila.agent/.MainActivity
+      sleep 5
+    else
+      echo "Could not locate Close app on the Android system crash dialog" >&2
+      exit 1
+    fi
+  fi
 }
 
 assert_ui_text() {
