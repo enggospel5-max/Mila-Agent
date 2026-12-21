@@ -55,8 +55,8 @@ jobs:
           for path in root.rglob("*.gradle"):
               text = path.read_text(encoding="utf-8")
               text = re.sub(
-                  r"\\bmavenCentral\\(\\)",
-                  "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }\\n"
+                  r"\bmavenCentral\(\)",
+                  "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }\n"
                   "        maven { url 'https://maven.aliyun.com/repository/central/' }",
                   text,
               )
