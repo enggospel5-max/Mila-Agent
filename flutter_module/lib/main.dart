@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 void main() {
@@ -393,6 +393,26 @@ class _MilaAppState extends State<MilaApp> with WidgetsBindingObserver {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _quick(
+    IconData icon,
+    String title,
+    String subtitle,
+    Color color,
+    Color iconColor,
+    VoidCallback onTap, {
+    bool horizontal = false,
+  }) {
+    return _QuickAction(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      color: color,
+      iconColor: iconColor,
+      onTap: onTap,
+      horizontal: horizontal,
     );
   }
 
