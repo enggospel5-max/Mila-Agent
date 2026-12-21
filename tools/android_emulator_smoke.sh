@@ -115,7 +115,7 @@ raise SystemExit(1)
 # Exercise actual Android UI routes and TaskStore persistence, not just process startup.
 assert_ui_text "Build automations that do more"
 tap_button "Create automation"
-assert_ui_text "Automation name"
+assert_ui_text "My automation"
 tap_button "Add action"
 assert_ui_text "Tap coordinates"
 tap_button "Save automation"

@@ -168,6 +168,7 @@ jobs:
             abi: x86_64
             profile: pixel_5
           - api_level: 37
+            runner_api_level: 36
             android_release: "17"
             system_image_api_level: "37.2"
             abi: x86_64
@@ -199,7 +200,7 @@ jobs:
       - name: Install, exercise and inspect Mila on Android ${{ matrix.android_release }} (API ${{ matrix.api_level }})
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: ${{ matrix.api_level }}
+          api-level: ${{ matrix.runner_api_level || matrix.api_level }}
           system-image-api-level: ${{ matrix.system_image_api_level }}
           target: google_apis
           arch: ${{ matrix.abi }}
