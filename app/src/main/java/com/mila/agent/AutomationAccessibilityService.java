@@ -3479,7 +3479,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
         overlayDragLocked = MilaTheme.panelDragLocked(this);
         LinearLayout shell = (LinearLayout) android.view.LayoutInflater.from(this).inflate(R.layout.floating_control_panel, null);
         android.graphics.drawable.GradientDrawable shellBg = new android.graphics.drawable.GradientDrawable();
-        shellBg.setColor(palette.panel); shellBg.setCornerRadius(dp(15)); shell.setBackground(shellBg); shell.setElevation(dp(8));
+        shellBg.setColor(palette.panel);
+        shellBg.setCornerRadius(dp(18));
+        shell.setBackground(shellBg);
+        shell.setElevation(dp(10));
 
         overlayStatusText = shell.findViewById(R.id.floating_panel_state);
         overlayTimerText = shell.findViewById(R.id.floating_panel_timer);
@@ -3494,6 +3497,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         overlayCurrentActionText.setTextColor(palette.panelInk);
         overlayProgressText.setTextColor(palette.panelInk);
         updateExpandedOverlayControls();
+
         if (overlayStatusUpdater != null) handler.removeCallbacks(overlayStatusUpdater);
         overlayStatusUpdater = new Runnable() {
             @Override public void run() {
@@ -3509,113 +3513,82 @@ public class AutomationAccessibilityService extends AccessibilityService {
         android.view.View verticalScroll = shell.findViewById(R.id.floating_panel_vertical_scroll);
         LinearLayout controls;
         if (verticalPanel) {
-            horizontalScroll.setVisibility(View.GONE); verticalScroll.setVisibility(View.VISIBLE);
+            horizontalScroll.setVisibility(View.GONE);
+            verticalScroll.setVisibility(View.VISIBLE);
             controls = shell.findViewById(R.id.floating_panel_controls_vertical);
+            controls.setOrientation(LinearLayout.VERTICAL);
         } else {
-            verticalScroll.setVisibility(View.GONE); horizontalScroll.setVisibility(View.VISIBLE);
+            verticalScroll.setVisibility(View.GONE);
+            horizontalScroll.setVisibility(View.VISIBLE);
             controls = shell.findViewById(R.id.floating_panel_controls_horizontal);
+            controls.setOrientation(LinearLayout.HORIZONTAL);
         }
+        controls.setGravity(Gravity.CENTER);
         int panelIcon = "small".equals(MilaTheme.panelSize(this)) ? 24 : ("large".equals(MilaTheme.panelSize(this)) ? 32 : 28);
-        int panelItem = "small".equals(MilaTheme.panelSize(this)) ? 44 : ("large".equals(MilaTheme.panelSize(this)) ? 56 : 48);
-        controls.setOrientation(LinearLayout.VERTICAL);
-        controls.setGravity(Gravity.CENTER_HORIZONTAL);
-        overlayIconSize = panelIcon; overlayItemSize = panelItem;
+        int panelItem = "small".equals(MilaTheme.panelSize(this)) ? 46 : ("large".equals(MilaTheme.panelSize(this)) ? 58 : 52);
+        overlayIconSize = panelIcon;
+        overlayItemSize = panelItem;
 
-        LinearLayout[] rows;
-        if (verticalPanel) {
-            rows = new LinearLayout[] { controls, controls, controls, controls };
+        // Reference-derived compact states: normal, running and recording.
+        if (recording) {
+            if (rawTouchRecording) addOverlayIcon(controls, "undo", "Undo", this::undoLastRecordedTouchGesture, false, palette);
+            LinearLayout saveItem = addOverlayIcon(controls, "stop", "Save", this::stopRecording, true, palette);
+            overlayRecordIcon = saveItem.findViewById(R.id.floating_panel_action_icon);
+            overlayRecordLabel = saveItem.findViewById(R.id.floating_panel_action_label);
+            addOverlayIcon(controls, "more", "More", this::showFloatingMoreMenu, false, palette);
+            addOverlayIcon(controls, "mini", "Mini", () -> { removeOverlay(); showOverlay(); }, false, palette);
+            addOverlayIcon(controls, "close", "Close", this::removeOverlay, false, palette);
+        } else if (!stopped) {
+            LinearLayout pauseItem = addOverlayIcon(controls, paused ? "play" : "pause",
+                    paused ? "Resume" : "Pause", () -> {
+                        if (paused) resumeTask();
+                        else if (!stopped) { paused = true; toast(TaskStore.pauseMessage(this)); }
+                        updateExpandedOverlayControls();
+                    }, true, palette);
+            overlayPauseIcon = pauseItem.findViewById(R.id.floating_panel_action_icon);
+            overlayPauseLabel = pauseItem.findViewById(R.id.floating_panel_action_label);
+            addOverlayIcon(controls, "stop", "Stop", () -> {
+                stopTask("Stopped from floating control", "stopped");
+                updateExpandedOverlayControls();
+            }, false, palette);
+            addOverlayIcon(controls, "more", "More", this::showFloatingMoreMenu, false, palette);
+            addOverlayIcon(controls, "mini", "Mini", () -> { removeOverlay(); showOverlay(); }, false, palette);
+            addOverlayIcon(controls, "close", "Close", this::removeOverlay, false, palette);
         } else {
-            rows = new LinearLayout[4];
-            for (int rowIndex = 0; rowIndex < rows.length; rowIndex++) {
-                rows[rowIndex] = new LinearLayout(this);
-                rows[rowIndex].setOrientation(LinearLayout.HORIZONTAL);
-                rows[rowIndex].setGravity(Gravity.CENTER);
-                controls.addView(rows[rowIndex], new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, dp(panelItem + 4)));
-            }
+            addOverlayIcon(controls, "close", "Close", this::removeOverlay, false, palette);
+            addOverlayIcon(controls, "mini", "Mini", () -> { removeOverlay(); showOverlay(); }, false, palette);
+            LinearLayout runItem = addOverlayIcon(controls, "play", "Run", () -> {
+                JSONObject last = TaskStore.lastManuallyRunTask(this);
+                if (last == null) { showFloatingTaskPicker(); return; }
+                removeOverlay();
+                startTask(last);
+            }, true, palette);
+            runItem.setOnLongClickListener(v -> { showFloatingTaskPicker(); return true; });
+            LinearLayout recordItem = addOverlayIcon(controls, "record", "Record", this::startRecording, false, palette);
+            overlayRecordIcon = recordItem.findViewById(R.id.floating_panel_action_icon);
+            overlayRecordLabel = recordItem.findViewById(R.id.floating_panel_action_label);
+            LinearLayout settingsItem = addOverlayIcon(controls, "settings", "Settings",
+                    () -> openFloatingActivity(MainActivity.ACTION_OPEN_SETTINGS), false, palette);
+            settingsItem.setOnLongClickListener(v -> { showFloatingMoreMenu(); return true; });
         }
 
-        LinearLayout runItem = addOverlayIcon(rows[0], "play", "Run", () -> {
-            JSONObject last = TaskStore.lastManuallyRunTask(this);
-            if (last == null) {
-                JSONArray tasks = TaskStore.tasks(this);
-                if (tasks.length() > 0) last = tasks.optJSONObject(tasks.length() - 1);
-            }
-            if (last == null) { showFloatingTaskPicker(); return; }
-            removeOverlay();
-            startTask(last); // startTask restores the mini bubble so Pause/Stop remain reachable.
-        }, true, palette);
-        runItem.setOnLongClickListener(v -> { showFloatingTaskPicker(); return true; });
-
-        LinearLayout pauseItem = addOverlayIcon(rows[0], paused ? "play" : "pause", paused ? "Resume" : "Pause", () -> {
-            if (paused) resumeTask();
-            else if (!stopped) { paused = true; toast(TaskStore.pauseMessage(this)); }
-            else toast("No automation is running");
-            updateExpandedOverlayControls();
-        }, false, palette);
-        overlayPauseIcon = pauseItem.findViewById(R.id.floating_panel_action_icon);
-        overlayPauseLabel = pauseItem.findViewById(R.id.floating_panel_action_label);
-
-        addOverlayIcon(rows[0], "stop", "Stop", () -> {
-            if (!stopped) stopTask("Stopped from floating control", "stopped");
-            if (recording) stopRecording();
-            updateExpandedOverlayControls();
-        }, false, palette);
-
-        LinearLayout recordItem = addOverlayIcon(rows[0], recording ? "stop" : "record", recording ? "Save" : "Record", () -> {
-            if (recording) stopRecording(); else startRecording();
-            updateExpandedOverlayControls();
-        }, false, palette);
-        overlayRecordIcon = recordItem.findViewById(R.id.floating_panel_action_icon);
-        overlayRecordLabel = recordItem.findViewById(R.id.floating_panel_action_label);
-
-        addOverlayIcon(rows[1], "home", "Home", () -> runFloatingGlobalAction(GLOBAL_ACTION_HOME, "Android did not accept Home"), false, palette);
-        addOverlayIcon(rows[1], "back", "Back", () -> runFloatingGlobalAction(GLOBAL_ACTION_BACK, "Android did not accept Back"), false, palette);
-        addOverlayIcon(rows[1], "recent", "Recents", () -> runFloatingGlobalAction(GLOBAL_ACTION_RECENTS, "Android did not accept Recents"), false, palette);
-        addOverlayIcon(rows[1], "launch", "Launch app", () -> {
-            removeOverlay();
-            showOverlay();
-            showLaunchAppPicker();
-        }, false, palette);
-
-        addOverlayIcon(rows[2], "button", "Button", () -> openFloatingActivity(MainActivity.ACTION_OPEN_BUTTON_PICKER), false, palette);
-        addOverlayIcon(rows[2], "image", "Image", () -> openFloatingActivity(MainActivity.ACTION_OPEN_IMAGE_RECOGNITION), false, palette);
-        addOverlayIcon(rows[2], "settings", "Settings", () -> openFloatingActivity(MainActivity.ACTION_OPEN_SETTINGS), false, palette);
-        addOverlayIcon(rows[2], "clock", "Clock", this::toggleFloatingClock, false, palette);
-
-        LinearLayout moveItem = addOverlayIcon(rows[3], "move", overlayDragLocked ? "Unlock" : "Move", () -> {
-            overlayDragLocked = !overlayDragLocked;
-            MilaTheme.savePanelDragLocked(this, overlayDragLocked);
-            updateExpandedOverlayControls();
-            toast(overlayDragLocked ? "Floating panel position locked" : "Drag the floating panel to move it");
-        }, false, palette);
-        overlayMoveIcon = moveItem.findViewById(R.id.floating_panel_action_icon);
-        overlayMoveLabel = moveItem.findViewById(R.id.floating_panel_action_label);
-
-        addOverlayIcon(rows[3], "mini", "Mini", () -> {
-            removeOverlay();
-            showOverlay();
-        }, false, palette);
-        addOverlayIcon(rows[3], "close", "Close", this::removeOverlay, false, palette);
-        addOverlayIcon(rows[3], "mila", "Mila", () -> openFloatingActivity(MainActivity.ACTION_OPEN_PANEL), false, palette);
-
-        shell.findViewById(R.id.floating_panel_status_row).setOnClickListener(v -> showFloatingTaskPicker());
-        shell.findViewById(R.id.floating_panel_status_row).setContentDescription("Choose automation. Tap to select the automation used by Run.");
+        View header = shell.findViewById(R.id.floating_panel_status_row);
+        header.setOnClickListener(v -> showFloatingTaskPicker());
+        header.setOnLongClickListener(v -> { showFloatingMoreMenu(); return true; });
+        header.setContentDescription("Tap to choose automation. Long press for more controls.");
+        attachOverlayDrag(header);
 
         int screenWidth = getResources().getDisplayMetrics().widthPixels;
-        int compactPanelWidth = Math.min(dp((panelItem + 12) * 4 + 16), Math.max(dp(180), screenWidth - dp(12)));
-        overlayParams = new WindowManager.LayoutParams(
-                verticalPanel ? dp(panelItem + 20) : compactPanelWidth,
-                WindowManager.LayoutParams.WRAP_CONTENT,
+        int panelWidth = verticalPanel ? dp(panelItem + 24) :
+                Math.min(dp((panelItem + 12) * 5 + 28), Math.max(dp(180), screenWidth - dp(12)));
+        overlayParams = new WindowManager.LayoutParams(panelWidth, WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         overlayParams.gravity = Gravity.TOP | Gravity.END;
         restoreOverlayPosition(overlayParams);
-        View dragHandle = shell.findViewById(R.id.floating_panel_status_row);
-        dragHandle.setContentDescription("Drag to move floating control panel");
-        attachOverlayDrag(dragHandle);
-        overlay = shell; overlayExpanded = true;
+        overlay = shell;
+        overlayExpanded = true;
         try { windowManager.addView(overlay, overlayParams); }
         catch (Exception ex) { overlay = null; overlayExpanded = false; }
     }
@@ -3661,6 +3634,38 @@ public class AutomationAccessibilityService extends AccessibilityService {
         boolean ok = false;
         try { ok = performGlobalAction(action); } catch (Exception ignored) { }
         if (!ok) toast(failureMessage);
+    }
+
+    private void showFloatingMoreMenu() {
+        final String[] items = {
+                "Android Home", "Back", "Recent apps", "Launch app",
+                "Button recognition", "Image recognition", "Clock",
+                overlayDragLocked ? "Unlock panel position" : "Lock panel position",
+                "Open Mila"
+        };
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("More controls")
+                .setItems(items, (d, which) -> {
+                    switch (which) {
+                        case 0: runFloatingGlobalAction(GLOBAL_ACTION_HOME, "Android did not accept Home"); break;
+                        case 1: runFloatingGlobalAction(GLOBAL_ACTION_BACK, "Android did not accept Back"); break;
+                        case 2: runFloatingGlobalAction(GLOBAL_ACTION_RECENTS, "Android did not accept Recents"); break;
+                        case 3: removeOverlay(); showOverlay(); showLaunchAppPicker(); break;
+                        case 4: openFloatingActivity(MainActivity.ACTION_OPEN_BUTTON_PICKER); break;
+                        case 5: openFloatingActivity(MainActivity.ACTION_OPEN_IMAGE_RECOGNITION); break;
+                        case 6: toggleFloatingClock(); break;
+                        case 7:
+                            overlayDragLocked = !overlayDragLocked;
+                            MilaTheme.savePanelDragLocked(this, overlayDragLocked);
+                            if (overlayExpanded) { removeOverlay(); expandOverlay(); }
+                            break;
+                        case 8: openFloatingActivity(MainActivity.ACTION_OPEN_PANEL); break;
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .create();
+        if (dialog.getWindow() != null) dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
+        dialog.show();
     }
 
     private void showFloatingTaskPicker() {
@@ -3746,6 +3751,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
             case "pause": return R.drawable.ic_mila_pause;
             case "stop": return R.drawable.ic_mila_stop;
             case "record": return R.drawable.ic_mila_record;
+            case "undo": return R.drawable.ic_mila_undo;
+            case "more": return R.drawable.ic_mila_settings;
             case "home": return R.drawable.ic_mila_home;
             case "mila": return R.drawable.ic_mila_home;
             case "clock": return R.drawable.ic_mila_clock;
