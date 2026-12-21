@@ -143,6 +143,7 @@ raise SystemExit(0 if any(needle in (n.attrib.get("text","")+" "+n.attrib.get("c
 
 assert_ui_text_scrolling() {
   local needle="$1" attempt xml
+  scroll_home_to_top
   for attempt in $(seq 1 12); do
     xml="$(dump_ui)"
     if printf '%s' "$xml" | python3 -c '
@@ -301,7 +302,7 @@ task = {
 print(json.dumps(task,separators=(",",":")))
 PY
 )"
-TASK_JSON_B64="$(printf '%s' "$TASK_JSON" | base64 | tr -d '\\n')"
+TASK_JSON_B64="$(printf '%s' "$TASK_JSON" | base64 -w0)"
 if [[ -z "$TASK_JSON_B64" ]]; then
   echo "Could not encode the local CI test automation payload" >&2
   exit 1
