@@ -34,7 +34,12 @@ jobs:
       - name: Resolve and test Flutter module
         working-directory: flutter_module
         run: |
+          set -euo pipefail
           flutter --version
+          bootstrap_dir="$(mktemp -d)"
+          flutter create --template=module --org com.mila.flutter --project-name mila_flutter_module --no-pub "$bootstrap_dir/mila_flutter_module"
+          cp -a "$bootstrap_dir/mila_flutter_module/.android" .android
+          cp "$bootstrap_dir/mila_flutter_module/.metadata" .metadata
           flutter pub get
           flutter analyze
           flutter test
