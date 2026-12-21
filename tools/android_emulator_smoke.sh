@@ -242,7 +242,9 @@ raise SystemExit(1)
 # Exercise actual Android UI routes and TaskStore persistence, not just process startup.
 assert_ui_text "New automation"
 capture_screen "01-home"
-tap_button "New automation"
+# Tap the explicit empty-state button; the quick-action card exposes a combined
+# title/subtitle semantic label and is not an exact-match button node on API 30.
+tap_button "Create automation"
 assert_ui_text "My automation"
 capture_screen "02-builder"
 tap_button "Add action"
