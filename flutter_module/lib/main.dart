@@ -1,3 +1,4 @@
+import 'overlay.dart' show milaOverlayMain;
 import 'dart:async';
 import 'dart:convert';
 
@@ -6,7 +7,11 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const MilaApp());
+  if (const bool.fromEnvironment('mila.overlayEntrypoint')) {
+    milaOverlayMain();
+  } else {
+    runApp(const MilaApp());
+  }
 }
 
 Map<String, dynamic> _copyMap(Map<String, dynamic> value) {

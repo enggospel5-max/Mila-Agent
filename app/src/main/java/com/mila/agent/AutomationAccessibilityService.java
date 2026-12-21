@@ -182,10 +182,11 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private boolean taskEndActionsInserted;
     private WindowManager windowManager;
     private View overlay;
+    private MilaFlutterOverlayHost flutterOverlayHost;
+    private MilaFlutterOverlayHost flutterClockOverlayHost;
     private AreaSelectionOverlay areaSelectionOverlay;
     private boolean overlayExpanded;
     private WindowManager.LayoutParams overlayParams;
-    private FloatingClockOverlay floatingClockOverlay;
     private TextView overlayStatusText, overlayTimerText, overlayCountText, overlayPauseLabel, overlayRecordLabel, overlayMoveLabel;
     private TextView overlayCurrentActionText, overlayProgressText, overlayStopCountdownText;
     private ImageView overlayPauseIcon, overlayRecordIcon, overlayMoveIcon, overlayCurrentActionIcon;
@@ -233,7 +234,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
                 }
                 else if (ACTION_REFRESH_OVERLAY.equals(action)) {
                     overlayDragLocked = MilaTheme.panelDragLocked(AutomationAccessibilityService.this);
-                    boolean wasVisible = overlay != null;
+                    boolean wasVisible = isFloatingOverlayShown();
                     boolean wasExpanded = overlayExpanded;
                     if (wasVisible) {
                         removeOverlay();
@@ -276,7 +277,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
                 if (rawTouchRecording) {
                     rawRecordingHasEditableFocus = pkg.equals(getPackageName());
                     refreshRawTouchCaptureAvailability();
-                    if (launchableApp && !pkg.equals(getPackageName()) && overlay == null) showOverlay();
+                    if (launchableApp && !pkg.equals(getPackageName()) && !isFloatingOverlayShown()) showOverlay();
                 }
                 CharSequence cls = event.getClassName();
                 lastForegroundPackage = pkg;
@@ -604,7 +605,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         recognitionRepeatStep = -1; recognitionRepeatAttempts = 0; recognitionRepeatAnyMatched = false; recognitionRepeatEveryMatched = true; recognitionRepeatStartedAt = 0L;
         waitAppStep = -1; waitAppStartedAt = 0L; waitUnlockStep = -1; waitUnlockStartedAt = 0L;
         waitNotificationStep = -1; waitNotificationStartedAt = 0L; waitNotificationStartedElapsedAt = 0L;
-        if (overlay == null) showOverlay();
+        if (!isFloatingOverlayShown()) showOverlay();
         TaskStore.addHistory(this, "Started · " + runningName, runningId, "started");
         runNextStep();
     }
@@ -3027,7 +3028,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
             showOverlay();
             toast("Touch recording is active · gestures replay into the app · text and password contents are not stored");
         } else {
-            if (overlay == null) showOverlay();
+            if (!isFloatingOverlayShown()) showOverlay();
             toast("Recording accessible clicks, long presses, scrolls and safe text prompts · no password values");
         }
     }
@@ -3048,7 +3049,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
                 toast("Saved " + recordedSteps.length() + " recorded actions");
             } else toast("No accessible actions were captured");
         } catch (Exception ignored) { toast("Could not save recording"); }
-        if (overlay == null && windowManager != null) showOverlay();
+        if (!isFloatingOverlayShown() && windowManager != null) showOverlay();
     }
 
     private void showRawTouchCaptureOverlay() {
@@ -3398,426 +3399,140 @@ public class AutomationAccessibilityService extends AccessibilityService {
         }
     }
 
-    private void toggleOverlay() { if (overlay == null) showOverlay(); else if (overlayExpanded) removeOverlay(); else expandOverlay(); }
+    private void toggleOverlay() {
+        if (!isFloatingOverlayShown()) showOverlay();
+        else if (overlayExpanded) removeOverlay();
+        else expandOverlay();
+    }
 
-    private void toggleFloatingClock() {
-        if (floatingClockOverlay != null) {
-            floatingClockOverlay.dismiss();
-            floatingClockOverlay = null;
-            toast("Clock panel hidden");
+    private boolean isFloatingOverlayShown() {
+        return flutterOverlayHost != null && flutterOverlayHost.isShown();
+    }
+
+    private void ensureFloatingOverlayHost() {
+        if (flutterOverlayHost != null) return;
+        flutterOverlayHost = new MilaFlutterOverlayHost(this,
+                (action, arguments) -> handleFlutterOverlayAction(action, arguments, false));
+    }
+
+    private void ensureClockOverlayHost() {
+        if (flutterClockOverlayHost != null) return;
+        flutterClockOverlayHost = new MilaFlutterOverlayHost(this,
+                (action, arguments) -> handleFlutterOverlayAction(action, arguments, true));
+    }
+
+    private void showOverlayMode(String mode, int widthDp, int heightDp) {
+        showOverlayModeWithState(mode, widthDp, heightDp, floatingOverlayState());
+    }
+
+    private void showOverlayModeWithState(String mode, int widthDp, int heightDp, Map<String, Object> state) {
+        if (windowManager == null) return;
+        ensureFloatingOverlayHost();
+        overlayExpanded = !"bubble".equals(mode);
+        try {
+            flutterOverlayHost.show(mode, state, widthDp, heightDp,
+                    MilaTheme.panelX(this), MilaTheme.panelY(this));
+            overlay = flutterOverlayHost.getView();
+            overlayParams = flutterOverlayHost.getLayoutParams();
+        } catch (Exception error) {
+            overlay = null;
+            overlayParams = null;
+            overlayExpanded = false;
+            toast("Could not open the Flutter floating controls");
             return;
         }
-        floatingClockOverlay = new FloatingClockOverlay(this, windowManager,
-                MilaTheme.clockPanelX(this), MilaTheme.clockPanelY(this), () -> floatingClockOverlay = null);
-        floatingClockOverlay.show();
-        if (!floatingClockOverlay.isShown()) {
-            floatingClockOverlay = null;
-            toast("Could not open the clock panel");
-        }
+        startOverlayStateTicker();
     }
 
     private void showOverlay() {
-        if (windowManager == null || overlay != null) return;
-        MilaTheme.Palette palette = MilaTheme.load(this);
-        ImageView bubble = (ImageView) android.view.LayoutInflater.from(this).inflate(R.layout.floating_panel_bubble, null);
-        updateMiniBubble(bubble);
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(palette.accent); bg.setCornerRadius(dp(22)); bubble.setBackground(bg); bubble.setElevation(dp(10)); bubble.setAlpha(0.96f);
-        overlayParams = new WindowManager.LayoutParams(dp(48), dp(56), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
-        overlayParams.gravity = Gravity.TOP | Gravity.END;
-        restoreOverlayPosition(overlayParams);
-        bubble.setOnClickListener(v -> expandOverlay());
-        bubble.setOnLongClickListener(v -> {
-            if (!stopped) stopTask("Stopped from floating control", "stopped");
-            if (recording) stopRecording();
-            updateMiniBubble(bubble);
-            toast("Floating control stopped the current activity");
-            return true;
-        });
-        attachOverlayDrag(bubble);
-        overlay = bubble;
-        try { windowManager.addView(overlay, overlayParams); }
-        catch (Exception ex) { overlay = null; return; }
-        if (overlayStatusUpdater != null) handler.removeCallbacks(overlayStatusUpdater);
-        overlayStatusUpdater = new Runnable() {
-            @Override public void run() {
-                if (overlay != bubble) return;
-                updateMiniBubble(bubble);
-                handler.postDelayed(this, 1000L);
-            }
-        };
-        handler.postDelayed(overlayStatusUpdater, 1000L);
-    }
-
-    private void updateMiniBubble(ImageView bubble) {
-        if (bubble == null) return;
-        int icon = recording ? R.drawable.ic_mila_record
-                : (paused ? R.drawable.ic_mila_pause : (!stopped ? R.drawable.ic_mila_play : R.drawable.ic_mila_home));
-        bubble.setImageResource(icon);
-        bubble.setColorFilter(0xffffffff);
-        bubble.setContentDescription(recording ? "Mila recording · tap for controls" :
-                (paused ? "Mila paused · tap for controls" :
-                        (!stopped ? "Mila automation running · tap for controls" : "Mila ready · tap for controls")));
-    }
-
-    private void restoreOverlayPosition(WindowManager.LayoutParams params) {
-        params.x = dp(MilaTheme.panelX(this));
-        params.y = dp(MilaTheme.panelY(this));
-    }
-
-    private void saveOverlayPosition() {
-        if (overlayParams == null) return;
-        float density = getResources().getDisplayMetrics().density;
-        MilaTheme.savePanelPosition(this,
-                Math.max(0, Math.round(overlayParams.x / density)),
-                Math.max(0, Math.round(overlayParams.y / density)));
+        if (windowManager == null || isFloatingOverlayShown()) return;
+        overlayDragLocked = MilaTheme.panelDragLocked(this);
+        showOverlayMode("bubble", 60, 64);
     }
 
     private void expandOverlay() {
-        removeOverlay();
-        MilaTheme.Palette palette = MilaTheme.load(this);
+        if (isFloatingOverlayShown()) removeOverlay();
         overlayDragLocked = MilaTheme.panelDragLocked(this);
-        LinearLayout shell = (LinearLayout) android.view.LayoutInflater.from(this).inflate(R.layout.floating_control_panel, null);
-        android.graphics.drawable.GradientDrawable shellBg = new android.graphics.drawable.GradientDrawable();
-        shellBg.setColor(palette.panel);
-        shellBg.setCornerRadius(dp(18));
-        shell.setBackground(shellBg);
-        shell.setElevation(dp(10));
+        boolean vertical = "vertical".equals(MilaTheme.panelOrientation(this));
+        String size = MilaTheme.panelSize(this);
+        int width = vertical ? 190 : ("large".equals(size) ? 390 : ("medium".equals(size) ? 360 : 330));
+        int height = vertical ? 430 : ("large".equals(size) ? 214 : 198);
+        showOverlayMode("panel", width, height);
+    }
 
-        overlayStatusText = shell.findViewById(R.id.floating_panel_state);
-        overlayTimerText = shell.findViewById(R.id.floating_panel_timer);
-        overlayCountText = shell.findViewById(R.id.floating_panel_count);
-        overlayCurrentActionText = shell.findViewById(R.id.floating_panel_current_action);
-        overlayProgressText = shell.findViewById(R.id.floating_panel_progress);
-        overlayStopCountdownText = shell.findViewById(R.id.floating_panel_stop_countdown);
-        overlayCurrentActionIcon = shell.findViewById(R.id.floating_panel_current_icon);
-        overlayStatusText.setTextColor(palette.panelInk);
-        overlayTimerText.setTextColor(palette.panelInk);
-        overlayCountText.setTextColor(palette.panelInk);
-        overlayCurrentActionText.setTextColor(palette.panelInk);
-        overlayProgressText.setTextColor(palette.panelInk);
-        updateExpandedOverlayControls();
-
+    private void startOverlayStateTicker() {
         if (overlayStatusUpdater != null) handler.removeCallbacks(overlayStatusUpdater);
         overlayStatusUpdater = new Runnable() {
             @Override public void run() {
-                if (overlay != shell || !overlayExpanded) return;
-                updateExpandedOverlayControls();
+                if (!isFloatingOverlayShown()) return;
+                if (flutterOverlayHost != null) flutterOverlayHost.update(floatingOverlayState());
                 handler.postDelayed(this, 1000L);
             }
         };
         handler.postDelayed(overlayStatusUpdater, 1000L);
+    }
 
-        boolean verticalPanel = "vertical".equals(MilaTheme.panelOrientation(this));
-        android.view.View horizontalScroll = shell.findViewById(R.id.floating_panel_horizontal_scroll);
-        android.view.View verticalScroll = shell.findViewById(R.id.floating_panel_vertical_scroll);
-        LinearLayout controls;
-        if (verticalPanel) {
-            horizontalScroll.setVisibility(View.GONE);
-            verticalScroll.setVisibility(View.VISIBLE);
-            controls = shell.findViewById(R.id.floating_panel_controls_vertical);
-            controls.setOrientation(LinearLayout.VERTICAL);
-        } else {
-            verticalScroll.setVisibility(View.GONE);
-            horizontalScroll.setVisibility(View.VISIBLE);
-            controls = shell.findViewById(R.id.floating_panel_controls_horizontal);
-            controls.setOrientation(LinearLayout.HORIZONTAL);
-        }
-        controls.setGravity(Gravity.CENTER);
-        int panelIcon = "small".equals(MilaTheme.panelSize(this)) ? 24 : ("large".equals(MilaTheme.panelSize(this)) ? 32 : 28);
-        int panelItem = "small".equals(MilaTheme.panelSize(this)) ? 46 : ("large".equals(MilaTheme.panelSize(this)) ? 58 : 52);
-        overlayIconSize = panelIcon;
-        overlayItemSize = panelItem;
-
-        // Reference-derived compact states: normal, running and recording.
+    private Map<String, Object> floatingOverlayState() {
+        Map<String, Object> state = new HashMap<>();
+        state.put("recording", recording);
+        state.put("paused", paused);
+        state.put("running", !stopped && !recording);
+        state.put("taskName", runningName == null ? "" : runningName);
+        state.put("status", recording ? "RECORDING" : (paused ? "PAUSED" : (stopped ? "READY" : runningName.toUpperCase(Locale.ROOT))));
+        state.put("currentAction", currentFloatingActionText());
+        state.put("orientation", MilaTheme.panelOrientation(this));
+        state.put("panelSize", MilaTheme.panelSize(this));
+        state.put("dragLocked", overlayDragLocked);
+        state.put("showPerformance", TaskStore.showPerformance(this));
+        state.put("count", String.valueOf(recording ? recordedSteps.length() : actionExecutions));
+        int total = countConfiguredActions(runningSteps);
+        state.put("progress", recording ? "REC" : (total > 0 ? actionExecutions + "/" + total : ""));
+        long elapsed = recording && recordingStartedElapsedAtMs > 0L
+                ? Math.max(0L, SystemClock.elapsedRealtime() - recordingStartedElapsedAtMs)
+                : activeRunElapsedMs();
+        long totalSeconds = elapsed / 1000L;
+        state.put("elapsed", String.format(Locale.ROOT, "%02d:%02d:%02d",
+                totalSeconds / 3600L, (totalSeconds / 60L) % 60L, totalSeconds % 60L));
+        long remaining = maxRuntimeMs > 0L && taskStartedElapsedAtMs > 0L
+                ? Math.max(0L, maxRuntimeMs - (SystemClock.elapsedRealtime() - taskStartedElapsedAtMs)) : 0L;
+        state.put("stopCountdown", maxRuntimeMs > 0L && taskStartedElapsedAtMs > 0L && !stopped && !recording
+                ? String.format(Locale.ROOT, "STOP %02d:%02d", (remaining + 999L) / 60000L, ((remaining + 999L) / 1000L) % 60L)
+                : "");
+        MilaTheme.Palette palette = MilaTheme.load(this);
+        state.put("accent", palette.accent);
+        state.put("panel", palette.panel);
+        state.put("panelInk", palette.panelInk);
+        java.util.ArrayList<Map<String, Object>> controls = new java.util.ArrayList<>();
         if (recording) {
-            if (rawTouchRecording) addOverlayIcon(controls, "undo", "Undo", this::undoLastRecordedTouchGesture, false, palette);
-            LinearLayout saveItem = addOverlayIcon(controls, "stop", "Save", this::stopRecording, true, palette);
-            overlayRecordIcon = saveItem.findViewById(R.id.floating_panel_action_icon);
-            overlayRecordLabel = saveItem.findViewById(R.id.floating_panel_action_label);
-            addOverlayIcon(controls, "more", "More", this::showFloatingMoreMenu, false, palette);
-            addOverlayIcon(controls, "mini", "Mini", () -> { removeOverlay(); showOverlay(); }, false, palette);
-            addOverlayIcon(controls, "close", "Close", this::removeOverlay, false, palette);
+            if (rawTouchRecording) controls.add(overlayControl("undo", "Undo", "undo", false));
+            controls.add(overlayControl("save", "Save", "save", true));
+            controls.add(overlayControl("more", "More", "more", false));
+            controls.add(overlayControl("mini", "Mini", "mini", false));
+            controls.add(overlayControl("close", "Close", "close", false));
         } else if (!stopped) {
-            LinearLayout pauseItem = addOverlayIcon(controls, paused ? "play" : "pause",
-                    paused ? "Resume" : "Pause", () -> {
-                        if (paused) resumeTask();
-                        else if (!stopped) { paused = true; toast(TaskStore.pauseMessage(this)); }
-                        updateExpandedOverlayControls();
-                    }, true, palette);
-            overlayPauseIcon = pauseItem.findViewById(R.id.floating_panel_action_icon);
-            overlayPauseLabel = pauseItem.findViewById(R.id.floating_panel_action_label);
-            addOverlayIcon(controls, "stop", "Stop", () -> {
-                stopTask("Stopped from floating control", "stopped");
-                updateExpandedOverlayControls();
-            }, false, palette);
-            addOverlayIcon(controls, "more", "More", this::showFloatingMoreMenu, false, palette);
-            addOverlayIcon(controls, "mini", "Mini", () -> { removeOverlay(); showOverlay(); }, false, palette);
-            addOverlayIcon(controls, "close", "Close", this::removeOverlay, false, palette);
+            controls.add(overlayControl("pauseResume", paused ? "Resume" : "Pause", paused ? "play" : "pause", true));
+            controls.add(overlayControl("stop", "Stop", "stop", false));
+            controls.add(overlayControl("more", "More", "more", false));
+            controls.add(overlayControl("mini", "Mini", "mini", false));
+            controls.add(overlayControl("close", "Close", "close", false));
         } else {
-            addOverlayIcon(controls, "close", "Close", this::removeOverlay, false, palette);
-            addOverlayIcon(controls, "mini", "Mini", () -> { removeOverlay(); showOverlay(); }, false, palette);
-            LinearLayout runItem = addOverlayIcon(controls, "play", "Run", () -> {
-                JSONObject last = TaskStore.lastManuallyRunTask(this);
-                if (last == null) { showFloatingTaskPicker(); return; }
-                removeOverlay();
-                startTask(last);
-            }, true, palette);
-            runItem.setOnLongClickListener(v -> { showFloatingTaskPicker(); return true; });
-            LinearLayout recordItem = addOverlayIcon(controls, "record", "Record", this::startRecording, false, palette);
-            overlayRecordIcon = recordItem.findViewById(R.id.floating_panel_action_icon);
-            overlayRecordLabel = recordItem.findViewById(R.id.floating_panel_action_label);
-            LinearLayout settingsItem = addOverlayIcon(controls, "settings", "Settings",
-                    () -> openFloatingActivity(MainActivity.ACTION_OPEN_SETTINGS), false, palette);
-            settingsItem.setOnLongClickListener(v -> { showFloatingMoreMenu(); return true; });
+            controls.add(overlayControl("close", "Close", "close", false));
+            controls.add(overlayControl("mini", "Mini", "mini", false));
+            controls.add(overlayControl("runLast", "Run", "play", true));
+            controls.add(overlayControl("record", "Record", "record", false));
+            controls.add(overlayControl("settings", "Settings", "settings", false));
         }
-
-        View header = shell.findViewById(R.id.floating_panel_status_row);
-        header.setOnClickListener(v -> showFloatingTaskPicker());
-        header.setOnLongClickListener(v -> { showFloatingMoreMenu(); return true; });
-        header.setContentDescription("Tap to choose automation. Long press for more controls.");
-        attachOverlayDrag(header);
-
-        int screenWidth = getResources().getDisplayMetrics().widthPixels;
-        int panelWidth = verticalPanel ? dp(panelItem + 24) :
-                Math.min(dp((panelItem + 12) * 5 + 28), Math.max(dp(180), screenWidth - dp(12)));
-        overlayParams = new WindowManager.LayoutParams(panelWidth, WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT);
-        overlayParams.gravity = Gravity.TOP | Gravity.END;
-        restoreOverlayPosition(overlayParams);
-        overlay = shell;
-        overlayExpanded = true;
-        try { windowManager.addView(overlay, overlayParams); }
-        catch (Exception ex) { overlay = null; overlayExpanded = false; }
+        state.put("controls", controls);
+        return state;
     }
 
-    private void updateExpandedOverlayControls() {
-        if (overlayStatusText != null && overlayTimerText != null && overlayCountText != null)
-            updateOverlayStatus(overlayStatusText, overlayTimerText, overlayCountText);
-        if (overlayPauseIcon != null) {
-            boolean showResume = paused;
-            overlayPauseIcon.setImageResource(showResume ? R.drawable.ic_mila_play : R.drawable.ic_mila_pause);
-            overlayPauseLabel.setText(showResume ? "Resume" : "Pause");
-            overlayPauseLabel.setContentDescription(showResume ? "Resume automation" : "Pause automation");
-            overlayPauseIcon.setContentDescription(showResume ? "Resume automation" : "Pause automation");
-        }
-        if (overlayRecordIcon != null) {
-            overlayRecordIcon.setImageResource(recording ? R.drawable.ic_mila_stop : R.drawable.ic_mila_record);
-            overlayRecordLabel.setText(recording ? "Save" : "Record");
-            overlayRecordLabel.setContentDescription(recording ? "Save recording" : "Start recording");
-            overlayRecordIcon.setContentDescription(recording ? "Save recording" : "Start recording");
-        }
-        if (overlayMoveIcon != null) {
-            overlayMoveIcon.setImageResource(R.drawable.ic_mila_move);
-            overlayMoveLabel.setText(overlayDragLocked ? "Unlock" : "Move");
-            overlayMoveLabel.setContentDescription(overlayDragLocked ? "Unlock floating panel movement" : "Lock or move floating panel");
-            overlayMoveIcon.setAlpha(overlayDragLocked ? 0.55f : 1f);
-        }
-    }
-
-    private void openFloatingActivity(String action) {
-        removeOverlay();
-        if (rawTouchRecording) {
-            rawRecordingHasEditableFocus = true;
-            refreshRawTouchCaptureAvailability();
-        }
-        try {
-            Intent open = new Intent(this, MainActivity.class).setAction(action);
-            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            startActivity(open);
-        } catch (Exception ignored) { toast("Could not open Mila"); }
-    }
-
-    private void runFloatingGlobalAction(int action, String failureMessage) {
-        boolean ok = false;
-        try { ok = performGlobalAction(action); } catch (Exception ignored) { }
-        if (!ok) toast(failureMessage);
-    }
-
-    private void showFloatingMoreMenu() {
-        final String[] items = {
-                "Android Home", "Back", "Recent apps", "Launch app",
-                "Button recognition", "Image recognition", "Text recognition",
-                "Color recognition", "Clock",
-                overlayDragLocked ? "Unlock panel position" : "Lock panel position",
-                "Open Mila"
-        };
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("More controls")
-                .setItems(items, (d, which) -> {
-                    switch (which) {
-                        case 0: runFloatingGlobalAction(GLOBAL_ACTION_HOME, "Android did not accept Home"); break;
-                        case 1: runFloatingGlobalAction(GLOBAL_ACTION_BACK, "Android did not accept Back"); break;
-                        case 2: runFloatingGlobalAction(GLOBAL_ACTION_RECENTS, "Android did not accept Recents"); break;
-                        case 3: removeOverlay(); showOverlay(); showLaunchAppPicker(); break;
-                        case 4: openFloatingActivity(MainActivity.ACTION_OPEN_BUTTON_PICKER); break;
-                        case 5: openFloatingActivity(MainActivity.ACTION_OPEN_IMAGE_RECOGNITION); break;
-                        case 6: openFloatingActivity(MainActivity.ACTION_OPEN_TEXT_RECOGNITION); break;
-                        case 7: openFloatingActivity(MainActivity.ACTION_OPEN_COLOR_RECOGNITION); break;
-                        case 8: toggleFloatingClock(); break;
-                        case 9:
-                            overlayDragLocked = !overlayDragLocked;
-                            MilaTheme.savePanelDragLocked(this, overlayDragLocked);
-                            if (overlayExpanded) { removeOverlay(); expandOverlay(); }
-                            break;
-                        case 10: openFloatingActivity(MainActivity.ACTION_OPEN_PANEL); break;
-                    }
-                })
-                .setNegativeButton("Close", null)
-                .create();
-        if (dialog.getWindow() != null) dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
-        dialog.show();
-    }
-
-    private void showFloatingTaskPicker() {
-        JSONArray tasks = TaskStore.tasks(this);
-        java.util.ArrayList<JSONObject> choices = new java.util.ArrayList<>();
-        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
-        for (int i = 0; i < tasks.length(); i++) {
-            JSONObject task = tasks.optJSONObject(i);
-            if (task == null || !task.optBoolean("enabled", true)) continue;
-            choices.add(task);
-            JSONArray steps = task.optJSONArray("steps");
-            int count = steps == null ? 0 : steps.length();
-            labels.add(task.optString("name", "Untitled automation") + "  ·  " + count + " actions");
-        }
-        if (choices.isEmpty()) { toast("Create or enable an automation first"); return; }
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
-                .setTitle("Choose automation")
-                .setItems(labels.toArray(new String[0]), (d, which) -> {
-                    if (which < 0 || which >= choices.size()) return;
-                    JSONObject selected = choices.get(which);
-                    removeOverlay();
-                    startTask(selected);
-                })
-                .setNegativeButton("Cancel", null).create();
-        if (dialog.getWindow() != null) dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
-        dialog.show();
-    }
-
-    private void showLaunchAppPicker() {
-        Intent query = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        java.util.List<android.content.pm.ResolveInfo> apps;
-        try { apps = getPackageManager().queryIntentActivities(query, 0); }
-        catch (Exception ignored) { apps = new java.util.ArrayList<>(); }
-        java.util.Collections.sort(apps, (a, b) -> String.CASE_INSENSITIVE_ORDER.compare(
-                String.valueOf(a.loadLabel(getPackageManager())), String.valueOf(b.loadLabel(getPackageManager()))));
-        java.util.ArrayList<android.content.pm.ResolveInfo> launchable = new java.util.ArrayList<>();
-        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
-        java.util.HashSet<String> seenPackages = new java.util.HashSet<>();
-        for (android.content.pm.ResolveInfo info : apps) {
-            if (info == null || info.activityInfo == null) continue;
-            String packageName = info.activityInfo.packageName;
-            if (packageName == null || packageName.isEmpty() || packageName.equals(getPackageName()) || !seenPackages.add(packageName)) continue;
-            launchable.add(info);
-            labels.add(String.valueOf(info.loadLabel(getPackageManager())));
-        }
-        if (launchable.isEmpty()) { toast("No launchable apps were found"); return; }
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
-                .setTitle("Launch app")
-                .setItems(labels.toArray(new String[0]), (d, which) -> {
-                    if (which < 0 || which >= launchable.size()) return;
-                    String packageName = launchable.get(which).activityInfo.packageName;
-                    try {
-                        Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
-                        if (launch == null) { toast("That app has no launch activity"); return; }
-                        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-                        startActivity(launch);
-                    } catch (Exception ignored) { toast("Could not launch that app"); }
-                })
-                .setNegativeButton("Cancel", null).create();
-        if (dialog.getWindow() != null) dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
-        dialog.show();
-    }
-
-    private LinearLayout addOverlayIcon(LinearLayout parent, String iconKey, String label, Runnable action, boolean primary, MilaTheme.Palette palette) {
-        LinearLayout item = (LinearLayout) android.view.LayoutInflater.from(this).inflate(R.layout.floating_panel_action, parent, false);
-        ImageView icon = item.findViewById(R.id.floating_panel_action_icon);
-        icon.setImageResource(overlayIconResource(iconKey));
-        icon.setColorFilter(primary ? 0xffffffff : palette.panelInk);
-        android.graphics.drawable.GradientDrawable iconBg = new android.graphics.drawable.GradientDrawable();
-        iconBg.setColor(primary ? palette.accent : palette.secondary); iconBg.setCornerRadius(dp(9)); icon.setBackground(iconBg);
-        icon.getLayoutParams().width = dp(overlayIconSize); icon.getLayoutParams().height = dp(overlayIconSize);
-        TextView caption = item.findViewById(R.id.floating_panel_action_label); caption.setText(label); caption.setTextColor(palette.panelInk);
-        caption.setVisibility(TaskStore.showPanelText(this) ? View.VISIBLE : View.GONE);
-        item.setContentDescription(label); icon.setContentDescription(label);
-        item.setOnClickListener(v -> action.run());
-        controlsLayoutParams(parent, item);
+    private Map<String, Object> overlayControl(String action, String label, String icon, boolean primary) {
+        Map<String, Object> item = new HashMap<>();
+        item.put("action", action);
+        item.put("label", label);
+        item.put("icon", icon);
+        item.put("primary", primary);
         return item;
-    }
-
-    private int overlayIconResource(String key) {
-        switch (key) {
-            case "play": return R.drawable.ic_mila_play;
-            case "pause": return R.drawable.ic_mila_pause;
-            case "stop": return R.drawable.ic_mila_stop;
-            case "record": return R.drawable.ic_mila_record;
-            case "undo": return R.drawable.ic_mila_undo;
-            case "more": return R.drawable.ic_mila_settings;
-            case "home": return R.drawable.ic_mila_home;
-            case "mila": return R.drawable.ic_mila_home;
-            case "clock": return R.drawable.ic_mila_clock;
-            case "mini": return R.drawable.ic_mila_minimize;
-            case "back": return R.drawable.ic_mila_back;
-            case "recent": return R.drawable.ic_mila_recent;
-            case "settings": return R.drawable.ic_mila_settings;
-            case "launch": return R.drawable.ic_mila_launch;
-            case "image": return R.drawable.ic_mila_image_recognition;
-            case "button": return R.drawable.ic_mila_button_recognition;
-            case "move": return R.drawable.ic_mila_move;
-            default: return R.drawable.ic_mila_close;
-        }
-    }
-
-    private void controlsLayoutParams(LinearLayout parent, View child) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(overlayItemSize + 4), dp(overlayItemSize + 4));
-        lp.leftMargin = dp(4); lp.rightMargin = dp(4);
-        lp.topMargin = dp(2); lp.bottomMargin = dp(2);
-        parent.addView(child, lp);
-    }
-
-    private void attachOverlayDrag(View handle) {
-        handle.setClickable(true);
-        handle.setOnTouchListener(new View.OnTouchListener() {
-            private int downX, downY, startX, startY; private boolean moved;
-            @Override public boolean onTouch(View v, MotionEvent e) {
-                if (overlayDragLocked || overlayParams == null || overlay == null) return false;
-                if (e.getAction() == MotionEvent.ACTION_DOWN) {
-                    downX = (int)e.getRawX(); downY = (int)e.getRawY(); startX = overlayParams.x; startY = overlayParams.y; moved = false; return false;
-                }
-                if (e.getAction() == MotionEvent.ACTION_MOVE) {
-                    int dx = downX - (int)e.getRawX(), dy = (int)e.getRawY() - downY;
-                    if (Math.abs(dx) + Math.abs(dy) > dp(10)) {
-                        moved = true;
-                        int maxX = Math.max(0, getResources().getDisplayMetrics().widthPixels - dp(90));
-                        int maxY = Math.max(0, getResources().getDisplayMetrics().heightPixels - dp(70));
-                        overlayParams.x = Math.max(0, Math.min(maxX, startX + dx));
-                        overlayParams.y = Math.max(0, Math.min(maxY, startY + dy));
-                        try { windowManager.updateViewLayout(overlay, overlayParams); } catch (Exception ignored) { }
-                        return true;
-                    }
-                }
-                if ((e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL) && moved)
-                    saveOverlayPosition();
-                return moved;
-            }
-        });
-    }
-
-    private int countConfiguredActions(JSONArray steps) {
-        if (steps == null) return 0;
-        int total = 0;
-        for (int i = 0; i < steps.length(); i++) {
-            JSONObject item = steps.optJSONObject(i);
-            if (item == null || !item.optBoolean("enabled", true)) continue;
-            String type = item.optString("type", "");
-            if (type.isEmpty() || type.startsWith("__mila_")) continue;
-            total++;
-        }
-        return total;
     }
 
     private String currentFloatingActionText() {
@@ -3835,60 +3550,220 @@ public class AutomationAccessibilityService extends AccessibilityService {
         return label + " · " + target.trim();
     }
 
-    private void updateOverlayStatus(TextView status, TextView timer, TextView count) {
-        String state = recording ? "RECORDING" : (paused ? "PAUSED" : (stopped ? "READY" : runningName.toUpperCase(java.util.Locale.ROOT)));
-        status.setText(state);
-        long elapsed = recording && recordingStartedElapsedAtMs > 0L
-                ? Math.max(0L, SystemClock.elapsedRealtime() - recordingStartedElapsedAtMs)
-                : activeRunElapsedMs();
-        long totalSeconds = elapsed / 1000L;
-        long hours = totalSeconds / 3600L;
-        long minutes = (totalSeconds / 60L) % 60L;
-        long seconds = totalSeconds % 60L;
-        timer.setText(String.format(java.util.Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds));
-        count.setText(String.valueOf(recording ? recordedSteps.length() : actionExecutions));
-        timer.setVisibility(TaskStore.showPerformance(this) ? View.VISIBLE : View.GONE);
-        count.setVisibility(TaskStore.showPerformance(this) ? View.VISIBLE : View.GONE);
-        if (overlayCurrentActionText != null) {
-            overlayCurrentActionText.setText(currentFloatingActionText());
-            overlayCurrentActionText.setContentDescription("Current status: " + currentFloatingActionText());
-            overlayCurrentActionText.setVisibility(recording || !stopped || paused ? View.VISIBLE : View.GONE);
+    private void updateExpandedOverlayControls() {
+        if (flutterOverlayHost != null && flutterOverlayHost.isShown())
+            flutterOverlayHost.update(floatingOverlayState());
+    }
+
+    private void saveOverlayPosition() {
+        if (overlayParams == null) return;
+        float density = getResources().getDisplayMetrics().density;
+        MilaTheme.savePanelPosition(this,
+                Math.max(0, Math.round(overlayParams.x / density)),
+                Math.max(0, Math.round(overlayParams.y / density)));
+    }
+
+    private void toggleFloatingClock() {
+        if (flutterClockOverlayHost != null && flutterClockOverlayHost.isShown()) {
+            flutterClockOverlayHost.destroy();
+            flutterClockOverlayHost = null;
+            return;
         }
-        if (overlayProgressText != null) {
-            int total = countConfiguredActions(runningSteps);
-            overlayProgressText.setText(recording ? "REC" : (total > 0 ? actionExecutions + "/" + total : ""));
-            overlayProgressText.setContentDescription(recording
-                    ? "Recorded actions " + recordedSteps.length()
-                    : "Executed actions " + actionExecutions + " of " + total);
-            overlayProgressText.setVisibility(TaskStore.showPerformance(this) && (recording || runningSteps != null) ? View.VISIBLE : View.GONE);
-        }
-        if (overlayCurrentActionIcon != null) {
-            overlayCurrentActionIcon.setImageResource(recording ? R.drawable.ic_mila_record
-                    : (paused ? R.drawable.ic_mila_pause : R.drawable.ic_mila_play));
-            overlayCurrentActionIcon.setContentDescription(recording ? "Recording" : (paused ? "Paused" : "Running"));
-        }
-        if (overlayStopCountdownText != null) {
-            long remaining = maxRuntimeMs > 0L && taskStartedElapsedAtMs > 0L
-                    ? Math.max(0L, maxRuntimeMs - (SystemClock.elapsedRealtime() - taskStartedElapsedAtMs)) : 0L;
-            if (maxRuntimeMs > 0L && taskStartedElapsedAtMs > 0L && !stopped && !recording) {
-                long stopSeconds = (remaining + 999L) / 1000L;
-                overlayStopCountdownText.setText(String.format(java.util.Locale.ROOT,
-                        "STOP %02d:%02d", stopSeconds / 60L, stopSeconds % 60L));
-                overlayStopCountdownText.setVisibility(TaskStore.showPerformance(this) ? View.VISIBLE : View.GONE);
-                overlayStopCountdownText.setContentDescription("Automatic task stop countdown, " + stopSeconds + " seconds remaining");
-            } else overlayStopCountdownText.setVisibility(View.GONE);
+        ensureClockOverlayHost();
+        try {
+            flutterClockOverlayHost.show("clock", floatingOverlayState(), 192, 58,
+                    MilaTheme.clockPanelX(this), MilaTheme.clockPanelY(this));
+        } catch (Exception error) {
+            flutterClockOverlayHost.destroy();
+            flutterClockOverlayHost = null;
+            toast("Could not open the Flutter clock");
         }
     }
 
-    private int overlayIconSize = 30, overlayItemSize = 42;
+    private void showFloatingMoreMenu() {
+        showOverlayMode("more", 320, 430);
+    }
+
+    private void showFloatingTaskPicker() {
+        JSONArray tasks = TaskStore.tasks(this);
+        java.util.ArrayList<Map<String, Object>> choices = new java.util.ArrayList<>();
+        for (int i = 0; i < tasks.length(); i++) {
+            JSONObject task = tasks.optJSONObject(i);
+            if (task == null || !task.optBoolean("enabled", true)) continue;
+            Map<String, Object> item = new HashMap<>();
+            item.put("id", task.optString("id", ""));
+            item.put("name", task.optString("name", "Untitled automation"));
+            JSONArray steps = task.optJSONArray("steps");
+            item.put("actions", steps == null ? 0 : countConfiguredActions(steps));
+            choices.add(item);
+        }
+        Map<String, Object> state = floatingOverlayState();
+        state.put("tasks", choices);
+        showOverlayModeWithState("tasks", 320, 430, state);
+    }
+
+    private void showLaunchAppPicker() {
+        Intent query = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        java.util.List<android.content.pm.ResolveInfo> apps;
+        try { apps = getPackageManager().queryIntentActivities(query, 0); }
+        catch (Exception ignored) { apps = new java.util.ArrayList<>(); }
+        java.util.Collections.sort(apps, (a, b) -> String.CASE_INSENSITIVE_ORDER.compare(
+                String.valueOf(a.loadLabel(getPackageManager())), String.valueOf(b.loadLabel(getPackageManager()))));
+        java.util.ArrayList<Map<String, Object>> launchable = new java.util.ArrayList<>();
+        java.util.HashSet<String> seenPackages = new java.util.HashSet<>();
+        for (android.content.pm.ResolveInfo info : apps) {
+            if (info == null || info.activityInfo == null) continue;
+            String packageName = info.activityInfo.packageName;
+            if (packageName == null || packageName.isEmpty() || packageName.equals(getPackageName()) || !seenPackages.add(packageName)) continue;
+            Map<String, Object> item = new HashMap<>();
+            item.put("package", packageName);
+            item.put("label", String.valueOf(info.loadLabel(getPackageManager())));
+            launchable.add(item);
+        }
+        Map<String, Object> state = floatingOverlayState();
+        state.put("apps", launchable);
+        showOverlayModeWithState("apps", 320, 430, state);
+    }
+
+    private void handleFlutterOverlayAction(String action, Map<String, Object> arguments, boolean clock) {
+        if ("move".equals(action)) {
+            float dx = numberArgument(arguments, "dx", 0f);
+            float dy = numberArgument(arguments, "dy", 0f);
+            MilaFlutterOverlayHost host = clock ? flutterClockOverlayHost : flutterOverlayHost;
+            if (host != null) host.moveBy(dx, dy);
+            if (!clock && host != null) overlayParams = host.getLayoutParams();
+            return;
+        }
+        if ("moveEnd".equals(action)) {
+            WindowManager.LayoutParams position = clock && flutterClockOverlayHost != null
+                    ? flutterClockOverlayHost.getLayoutParams() : overlayParams;
+            if (position != null) {
+                float density = getResources().getDisplayMetrics().density;
+                int x = Math.max(0, Math.round(position.x / density));
+                int y = Math.max(0, Math.round(position.y / density));
+                if (clock) MilaTheme.saveClockPanelPosition(this, x, y);
+                else MilaTheme.savePanelPosition(this, x, y);
+            }
+            return;
+        }
+        if (clock) {
+            if ("clockClose".equals(action) || "closeMenu".equals(action)) {
+                if (flutterClockOverlayHost != null) {
+                    flutterClockOverlayHost.destroy();
+                    flutterClockOverlayHost = null;
+                }
+            }
+            return;
+        }
+        switch (action) {
+            case "expand": expandOverlay(); break;
+            case "mini": removeOverlay(); showOverlay(); break;
+            case "close":
+            case "closeMenu": removeOverlay(); break;
+            case "stop":
+                if (!stopped) stopTask("Stopped from floating control", "stopped");
+                if (recording) stopRecording();
+                updateExpandedOverlayControls();
+                break;
+            case "pauseResume":
+                if (paused) resumeTask();
+                else if (!stopped) { paused = true; toast(TaskStore.pauseMessage(this)); }
+                updateExpandedOverlayControls();
+                break;
+            case "record": startRecording(); updateExpandedOverlayControls(); break;
+            case "save": stopRecording(); updateExpandedOverlayControls(); break;
+            case "undo": undoLastRecordedTouchGesture(); updateExpandedOverlayControls(); break;
+            case "more": showFloatingMoreMenu(); break;
+            case "tasks": showFloatingTaskPicker(); break;
+            case "selectTask": {
+                String id = String.valueOf(arguments.getOrDefault("id", ""));
+                JSONObject selected = TaskStore.task(this, id);
+                if (selected == null || !selected.optBoolean("enabled", true)) {
+                    toast("That automation is no longer available");
+                    showFloatingTaskPicker();
+                } else {
+                    removeOverlay();
+                    startTask(selected);
+                }
+                break;
+            }
+            case "runLast": {
+                JSONObject last = TaskStore.lastManuallyRunTask(this);
+                if (last == null) showFloatingTaskPicker();
+                else { removeOverlay(); startTask(last); }
+                break;
+            }
+            case "apps": showLaunchAppPicker(); break;
+            case "launchApp": launchFloatingApp(String.valueOf(arguments.getOrDefault("package", ""))); break;
+            case "home": runFloatingGlobalAction(GLOBAL_ACTION_HOME, "Android did not accept Home"); break;
+            case "back": runFloatingGlobalAction(GLOBAL_ACTION_BACK, "Android did not accept Back"); break;
+            case "recents": runFloatingGlobalAction(GLOBAL_ACTION_RECENTS, "Android did not accept Recents"); break;
+            case "buttonPicker": openFloatingActivity(MainActivity.ACTION_OPEN_BUTTON_PICKER); break;
+            case "imagePicker": openFloatingActivity(MainActivity.ACTION_OPEN_IMAGE_RECOGNITION); break;
+            case "textPicker": openFloatingActivity(MainActivity.ACTION_OPEN_TEXT_RECOGNITION); break;
+            case "colorPicker": openFloatingActivity(MainActivity.ACTION_OPEN_COLOR_RECOGNITION); break;
+            case "clock": toggleFloatingClock(); break;
+            case "toggleLock":
+                overlayDragLocked = !overlayDragLocked;
+                MilaTheme.savePanelDragLocked(this, overlayDragLocked);
+                updateExpandedOverlayControls();
+                break;
+            case "settings": openFloatingActivity(MainActivity.ACTION_OPEN_SETTINGS); break;
+            case "openMila": openFloatingActivity(MainActivity.ACTION_OPEN_PANEL); break;
+            default: break;
+        }
+    }
+
+    private float numberArgument(Map<String, Object> arguments, String key, float fallback) {
+        Object value = arguments.get(key);
+        return value instanceof Number ? ((Number) value).floatValue() : fallback;
+    }
+
+    private void launchFloatingApp(String packageName) {
+        if (packageName == null || packageName.trim().isEmpty()) return;
+        try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
+            if (launch == null) { toast("That app has no launch activity"); return; }
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            startActivity(launch);
+        } catch (Exception ignored) { toast("Could not launch that app"); }
+    }
+
+    private void openFloatingActivity(String action) {
+        removeOverlay();
+        if (rawTouchRecording) {
+            rawRecordingHasEditableFocus = true;
+            refreshRawTouchCaptureAvailability();
+        }
+        String route = "home";
+        if (MainActivity.ACTION_OPEN_SETTINGS.equals(action)) route = "settings";
+        else if (MainActivity.ACTION_OPEN_BUTTON_PICKER.equals(action)) route = "buttonPicker";
+        else if (MainActivity.ACTION_OPEN_IMAGE_RECOGNITION.equals(action)) route = "imageRecognition";
+        else if (MainActivity.ACTION_OPEN_TEXT_RECOGNITION.equals(action)) route = "textRecognition";
+        else if (MainActivity.ACTION_OPEN_COLOR_RECOGNITION.equals(action)) route = "colorRecognition";
+        try {
+            Intent open = new Intent(this, MilaFlutterActivity.class)
+                    .putExtra("mila_flutter_route", route)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            startActivity(open);
+        } catch (Exception ignored) { toast("Could not open Mila"); }
+    }
+
+    private void runFloatingGlobalAction(int action, String failureMessage) {
+        boolean ok = false;
+        try { ok = performGlobalAction(action); } catch (Exception ignored) { }
+        if (!ok) toast(failureMessage);
+    }
 
     private void removeOverlay() {
-        if (overlayStatusUpdater != null) { handler.removeCallbacks(overlayStatusUpdater); overlayStatusUpdater = null; }
-        if (overlay != null && windowManager != null) try { windowManager.removeView(overlay); } catch (Exception ignored) { }
-        overlay = null; overlayExpanded = false;
-        overlayStatusText = overlayTimerText = overlayCountText = overlayPauseLabel = overlayRecordLabel = overlayMoveLabel = null;
-        overlayCurrentActionText = overlayProgressText = overlayStopCountdownText = null;
-        overlayPauseIcon = overlayRecordIcon = overlayMoveIcon = overlayCurrentActionIcon = null;
+        if (overlayStatusUpdater != null) {
+            handler.removeCallbacks(overlayStatusUpdater);
+            overlayStatusUpdater = null;
+        }
+        if (flutterOverlayHost != null) flutterOverlayHost.hide();
+        overlay = null;
+        overlayParams = null;
+        overlayExpanded = false;
     }
 
     private boolean matches(String value, String target, String mode) {
@@ -3926,7 +3801,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
     @Override public void onDestroy() {
         if (rawTouchOverlay != null) { rawTouchOverlay.dismiss(); rawTouchOverlay = null; }
         clearNodePickMode();
-        if (floatingClockOverlay != null) { floatingClockOverlay.dismiss(); floatingClockOverlay = null; }
+        if (flutterClockOverlayHost != null) { flutterClockOverlayHost.destroy(); flutterClockOverlayHost = null; }
+        if (flutterOverlayHost != null) { flutterOverlayHost.destroy(); flutterOverlayHost = null; }
         recording = false; rawTouchRecording = false;
         if (runningSteps != null && !stopped) stopTask("Automation service stopped", "interrupted");
         else stopTask(null, "info");
