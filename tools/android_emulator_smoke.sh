@@ -55,7 +55,7 @@ dump_ui() {
 
 
 dismiss_known_emulator_system_dialog() {
-  local xml bounds title attempt
+  local xml bounds title attempt screen_w screen_h
   for attempt in 1 2 3; do
     xml="$(dump_ui)"
     title="$(printf '%s' "$xml" | python3 -c '
@@ -73,40 +73,40 @@ for node in root.iter():
     bounds="$(printf '%s' "$xml" | python3 -c '
 import re, sys, xml.etree.ElementTree as ET
 root=ET.fromstring(sys.stdin.read())
+candidates=[]
 for node in root.iter():
-    if node.attrib.get("resource-id")=="android:id/aerr_close" and node.attrib.get("clickable")=="true":
+    text=node.attrib.get("text","").strip().lower()
+    if text in ("close app","wait","close"):
         m=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",node.attrib.get("bounds",""))
         if m:
             x1,y1,x2,y2=map(int,m.groups())
-            print((x1+x2)//2, (y1+y2)//2)
-            raise SystemExit(0)
+            priority=0 if text in ("close app","close") else 1
+            candidates.append((priority,(x1+x2)//2,(y1+y2)//2))
+if candidates:
+    candidates.sort()
+    print(candidates[0][1], candidates[0][2])
+    raise SystemExit(0)
 raise SystemExit(1)
 ' 2>/dev/null || true)"
-    if [[ -z "$bounds" ]]; then
-      bounds="$(printf '%s' "$xml" | python3 -c '
-import re, sys, xml.etree.ElementTree as ET
-root=ET.fromstring(sys.stdin.read())
-for node in root.iter():
-    if node.attrib.get("resource-id")=="android:id/aerr_wait" and node.attrib.get("clickable")=="true":
-        m=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",node.attrib.get("bounds",""))
-        if m:
-            x1,y1,x2,y2=map(int,m.groups())
-            print((x1+x2)//2, (y1+y2)//2)
-            raise SystemExit(0)
-raise SystemExit(1)
-' 2>/dev/null || true)"
-      if [[ -z "$bounds" ]]; then
-        echo "Could not locate Android system error dialog action buttons" >&2
-        return 1
-      fi
+    if [[ -n "$bounds" ]]; then
+      read -r cx cy <<<"$bounds"
+      adb shell input tap "$cx" "$cy"
+    else
+      # Last resort for known system ANR dialogs: Back, then tap the dialog's primary
+      # lower action in the display center. Re-launch Mila immediately afterwards.
+      adb shell input keyevent 4
+      sleep 1
+      read -r screen_w screen_h <<<"$(adb shell wm size | awk -F '[: x]+' '{print $(NF-1), $NF}' | tail -n 1)"
+      screen_w="${screen_w:-1080}"
+      screen_h="${screen_h:-2340}"
+      adb shell input tap "$((screen_w / 2))" "$((screen_h * 52 / 100))"
     fi
-    read -r cx cy <<<"$bounds"
-    adb shell input tap "$cx" "$cy"
     sleep 3
   done
   xml="$(dump_ui)"
   if grep -Eqi 'Messenger has stopped|Pixel Launcher' <<<"$xml"; then
     echo "Android emulator system dialog remained after dismissal attempts" >&2
+    printf '%s\\n' "$xml" >&2
     return 1
   fi
   adb shell am force-stop com.mila.agent
