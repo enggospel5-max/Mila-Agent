@@ -99,7 +99,7 @@ The Flutter path inventory includes the home, automation, configuration and sett
 
 The decoded panel icon family includes play, pause, stop, record, close, mini, move, settings, Back, Home, Recents, launch-app, button recognition and image recognition. The AOT panel-state strings include normal close/mini/play/record/settings and recording Back/Home/Recents/launch-app/button/text/image recognition/color-recognition shortcuts.
 
-Mila keeps these roles reachable through its normal, running, recording and More controls. Secondary helpers do not belong on the idle panel as a crowded multi-row dashboard.
+Mila keeps these roles reachable through its normal, running, recording and More controls. More now opens the app’s Button, Image, Text/OCR and Color recognition flows, as well as Android navigation, app launch, clock, position locking and the Mila app entry. Secondary helpers do not belong on the idle panel as a crowded multi-row dashboard.
 
 ## Behavior that must not be guessed
 
