@@ -22,6 +22,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.app.AlertDialog;
 import android.app.KeyguardManager;
 import android.provider.AlarmClock;
 import android.view.Gravity;
