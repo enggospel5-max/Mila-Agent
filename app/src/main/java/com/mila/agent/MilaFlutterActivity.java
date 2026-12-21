@@ -35,6 +35,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
     private static final int REQUEST_CMMBK_IMPORT = 7161;
     private String pendingTaskId;
     private MethodChannel.Result pendingCmmbkPicker;
+    private final Map<String, JSONObject> pendingCmmbkReports = new HashMap<>();
     private final java.util.concurrent.ExecutorService importExecutor =
             java.util.concurrent.Executors.newSingleThreadExecutor();
     private EventChannel.EventSink eventSink;
@@ -307,11 +308,20 @@ public final class MilaFlutterActivity extends FlutterActivity {
                     }
                     return;
                 case "importCmmbkReport": {
-                    JSONObject report = objectArgument(call, "report");
-                    if (report == null) throw new JSONException("Reference archive report is missing");
+                    String token = stringArgument(call, "token");
+                    JSONObject report = pendingCmmbkReports.remove(token);
+                    if (report == null) throw new JSONException("The reference archive preview expired; select it again");
                     int added = TaskStore.appendCmmbkImport(this, report);
                     TaskScheduler.refreshAll(this);
                     result.success(mapOf("added", added));
+                    return;
+                }
+                case "shareText": {
+                    String text = stringArgument(call, "text");
+                    if (text.isEmpty()) throw new IllegalArgumentException("Nothing to share");
+                    Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+                    startActivity(Intent.createChooser(send, "Share encrypted Mila task"));
+                    result.success(null);
                     return;
                 }
                 case "createTaskShare": {
@@ -594,8 +604,21 @@ public final class MilaFlutterActivity extends FlutterActivity {
                 runOnUiThread(() -> {
                     if (finalFailure != null) response.error("CM​​MBK_IMPORT_FAILED",
                             finalFailure.getMessage() == null ? "Could not read reference archive" : finalFailure.getMessage(), null);
-                    else try { response.success(jsonValue(finalReport)); }
-                    catch (Exception error) { response.error("CM​​MBK_IMPORT_FAILED", "Could not prepare archive preview", null); }
+                    else try {
+                        String token = "cmmbk-" + System.currentTimeMillis();
+                        pendingCmmbkReports.put(token, finalReport);
+                        JSONObject sourceCounts = finalReport.optJSONObject("source_counts");
+                        JSONObject conversionCounts = finalReport.optJSONObject("conversion_counts");
+                        JSONArray incomingTasks = finalReport.optJSONArray("tasks");
+                        response.success(mapOf(
+                                "token", token,
+                                "taskCount", incomingTasks == null ? 0 : incomingTasks.length(),
+                                "archiveSize", finalReport.optLong("archive_size", 0L),
+                                "sourceCounts", jsonValue(sourceCounts),
+                                "conversionCounts", jsonValue(conversionCounts),
+                                "warnings", jsonValue(finalReport.optJSONArray("warnings"))
+                        ));
+                    } catch (Exception error) { response.error("CMMBK_IMPORT_FAILED", "Could not prepare archive preview", null); }
                 });
             });
             return;

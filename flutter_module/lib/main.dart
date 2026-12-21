@@ -183,6 +183,58 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     }
   }
 
+  Future<void> _shareTask(Map<String, dynamic> task) async {
+    final password = TextEditingController();
+    final confirm = TextEditingController();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Password-protect task'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('The recipient needs this password to unlock the task. Mila will not store it.'),
+              const SizedBox(height: 10),
+              TextField(
+                controller: password,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Password · at least 8 characters'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: confirm,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Confirm password'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Encrypt and share')),
+        ],
+      ),
+    );
+    if (accepted == true) {
+      if (password.text.length < 8 || password.text != confirm.text) {
+        _showMessage(context, 'Passwords must match and contain at least 8 characters');
+      } else {
+        try {
+          final encrypted = await MilaNative.createTaskShare(_text(task['id']), password.text);
+          await MilaNative.shareText(encrypted);
+        } catch (error) {
+          _showMessage(context, 'Could not encrypt this task: ' + error.toString());
+        }
+      }
+    }
+    password.clear();
+    confirm.clear();
+    password.dispose();
+    confirm.dispose();
+  }
+
   Future<void> _deleteTask(Map<String, dynamic> task) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -386,6 +438,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                   onEdit: () => _openBuilder(task),
                   onToggle: (value) => _setTaskEnabled(task, value),
                   onDelete: () => _deleteTask(task),
+                  onShare: () => _shareTask(task),
                 ),
               ),
             ),
@@ -472,6 +525,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                   onEdit: () => _openBuilder(task),
                   onToggle: (value) => _setTaskEnabled(task, value),
                   onDelete: () => _deleteTask(task),
+                  onShare: () => _shareTask(task),
                 ),
               ),
             ),
@@ -735,6 +789,50 @@ class MilaNative {
 
   static Future<void> resetCounters() {
     return _channel.invokeMethod<void>('resetCounters');
+  }
+
+  static Future<String> createTaskShare(String taskId, String password) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'createTaskShare',
+      <String, dynamic>{'taskId': taskId, 'password': password},
+    );
+    return _text(result?['encrypted']);
+  }
+
+  static Future<void> shareText(String text) {
+    return _channel.invokeMethod<void>('shareText', <String, dynamic>{'text': text});
+  }
+
+  static Future<Map<String, dynamic>> previewSharedTask(String content, String password) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'previewSharedTask',
+      <String, dynamic>{'content': content, 'password': password},
+    );
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<void> importSharedTask(
+    Map<String, dynamic> task,
+    List<Map<String, dynamic>> assets,
+    List<String> groups,
+  ) {
+    return _channel.invokeMethod<void>('importSharedTask', <String, dynamic>{
+      'task': task,
+      'recognitionAssets': assets,
+      'assetGroups': groups,
+    });
+  }
+
+  static Future<Map<String, dynamic>?> pickCmmbkArchive() {
+    return _channel.invokeMapMethod<String, dynamic>('pickCmmbkArchive');
+  }
+
+  static Future<Map<String, dynamic>> importCmmbkReport(String token) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'importCmmbkReport',
+      <String, dynamic>{'token': token},
+    );
+    return result ?? <String, dynamic>{};
   }
 
   static Future<String> exportBackup() async {
@@ -2147,7 +2245,8 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
   bool _loading = true;
   Map<String, dynamic> _data = <String, dynamic>{};
   final TextEditingController _backup = TextEditingController();
-  final TextEditingController _assetGroup = TextEditingController();
+  final TextEditingController _sharedTask = TextEditingController();
+  final TextEditingController _sharePassword = TextEditingController();
 
   @override
   void initState() {
@@ -2158,7 +2257,8 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
   @override
   void dispose() {
     _backup.dispose();
-    _assetGroup.dispose();
+    _sharedTask.dispose();
+    _sharePassword.dispose();
     super.dispose();
   }
 
@@ -2379,6 +2479,93 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
       _showMessage(context, 'Backup imported');
     } catch (error) {
       _showMessage(context, 'Import failed: ' + error.toString());
+    }
+  }
+
+  Future<void> _importSharedTask() async {
+    try {
+      final preview = await MilaNative.previewSharedTask(_sharedTask.text.trim(), _sharePassword.text);
+      final task = Map<String, dynamic>.from(preview['task'] as Map);
+      final assets = _mapList(preview['recognitionAssets']);
+      final groups = preview['assetGroups'] is List
+          ? (preview['assetGroups'] as List).map((e) => _text(e)).toList()
+          : <String>[];
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Review shared automation'),
+          content: Text(
+            'Task: ' + _text(task['name']) + '\nActions: ' + _mapList(task['steps']).length.toString()
+            + '\nExternal actions requiring approval: ' + _text(preview['disabledExternalActions'], '0')
+            + '\nRecognition resources: ' + assets.length.toString()
+            + '\n\nThe imported task will be disabled until you review it.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Import safely')),
+          ],
+        ),
+      );
+      if (accepted != true) return;
+      await MilaNative.importSharedTask(task, assets, groups);
+      _sharedTask.clear();
+      _sharePassword.clear();
+      await _load();
+      _showMessage(context, 'Shared automation imported disabled for review');
+    } catch (error) {
+      _showMessage(context, 'Shared task import failed: ' + error.toString());
+    }
+  }
+
+  Future<void> _importCmmbk() async {
+    try {
+      final report = await MilaNative.pickCmmbkArchive();
+      if (report == null) return;
+      final source = Map<String, dynamic>.from(report['sourceCounts'] as Map? ?? <String, dynamic>{});
+      final converted = Map<String, dynamic>.from(report['conversionCounts'] as Map? ?? <String, dynamic>{});
+      final warnings = report['warnings'] is List ? (report['warnings'] as List).map((e) => _text(e)).toList() : <String>[];
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Review reference archive'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Tasks found: ' + _text(report['taskCount'], '0')),
+                  Text('Source actions: ' + _text(source['actions'], '0')),
+                  Text('Converted actions: ' + _text(converted['converted_actions'], '0')),
+                  Text('Preserved unsupported actions: ' + _text(converted['preserved_unsupported_actions'], '0')),
+                  Text('Embedded image assets: ' + _text(converted['embedded_image_assets'], '0')),
+                  const SizedBox(height: 8),
+                  const Text('Imported tasks stay disabled until reviewed.'),
+                  if (warnings.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    const Text('Warnings', style: TextStyle(fontWeight: FontWeight.w800)),
+                    ...warnings.take(20).map((warning) => Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('• ' + warning, style: const TextStyle(fontSize: 11)),
+                    )),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Import for review')),
+          ],
+        ),
+      );
+      if (accepted != true) return;
+      final imported = await MilaNative.importCmmbkReport(_text(report['token']));
+      await _load();
+      _showMessage(context, _text(imported['added'], '0') + ' reference tasks added for review');
+    } catch (error) {
+      _showMessage(context, 'Reference archive import failed: ' + error.toString());
     }
   }
 
@@ -3199,6 +3386,7 @@ class _TaskCard extends StatelessWidget {
     required this.onEdit,
     required this.onToggle,
     required this.onDelete,
+    required this.onShare,
   });
 
   final Map<String, dynamic> task;
@@ -3206,6 +3394,7 @@ class _TaskCard extends StatelessWidget {
   final VoidCallback onEdit;
   final ValueChanged<bool> onToggle;
   final VoidCallback onDelete;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -3244,9 +3433,11 @@ class _TaskCard extends StatelessWidget {
                   onSelected: (value) {
                     if (value == 'edit') onEdit();
                     if (value == 'delete') onDelete();
+                    if (value == 'share') onShare();
                   },
                   itemBuilder: (_) => const [
                     PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'share', child: Text('Share encrypted copy')),
                     PopupMenuItem(value: 'delete', child: Text('Delete')),
                   ],
                 ),
