@@ -1,3 +1,15 @@
 plugins {
     id 'com.android.application' version '9.1.1' apply false
 }
+
+ 
+// Flutter's embedded engine plugin adds a Flutter-hosted Maven repository.
+// Keep AndroidX and the remaining transitive artifacts available from Google
+// Maven and the configured Maven Central mirror for every Android subproject.
+allprojects {
+    repositories {
+        google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        mavenCentral()
+    }
+}
