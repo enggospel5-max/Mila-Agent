@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
     private EditText actionRepeatCount;
     private EditText promptTimeoutSeconds;
 
-    private static final String[] ACTION_LABELS = {
+    static final String[] ACTION_LABELS = {
             "Tap coordinates", "Double tap", "Multi-touch tap", "Long press", "Swipe", "Two-finger / multi-finger swipe",
             "Random tap in area", "Repeat clicks", "Scroll", "Wait", "Random wait", "Tap text",
             "Tap button (text / ID / description)", "If text exists", "If button exists", "If app is foreground",
@@ -169,7 +169,7 @@ public class MainActivity extends Activity {
             "Execution Counter", "Task Counter", "Time Counter", "Conditional Branch Group · first matching rule",
             "Open Android Intent URI · explicit approval", "Preserved reference action · review required", "Area click · repeated random taps inside rectangle", "Open contacts"
     };
-    private static final String[] ACTION_TYPES = {
+    static final String[] ACTION_TYPES = {
             "tap", "double_tap", "multi_tap", "long_press", "swipe", "multi_swipe", "random_tap", "repeat_click", "scroll",
             "wait", "random_wait", "tap_text", "tap_button", "if_text", "if_button", "if_app", "if_color",
             "tap_color", "if_image", "tap_image", "if_ocr_text", "tap_ocr_text", "wait_text", "wait_button", "set_text", "paste_text",

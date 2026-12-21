@@ -1,6 +1,9 @@
 package com.mila.agent;
 
 import android.content.Intent;
+import android.media.projection.MediaProjectionManager;
+import android.net.Uri;
+import android.os.Build;
 import android.provider.Settings;
 import android.text.TextUtils;
 
@@ -19,17 +22,17 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-/** Native boundary between the Flutter shell and Mila's existing Android engine. */
+/** Flutter UI host and platform boundary for Mila's native automation services. */
 public final class MilaFlutterActivity extends FlutterActivity {
     private static final String CHANNEL = "mila.agent/native";
+    private static final int REQUEST_SCREEN_CAPTURE = 7160;
+    private String pendingTaskId;
 
     @Override
     public void configureFlutterEngine(FlutterEngine flutterEngine) {
         super.configureFlutterEngine(flutterEngine);
-        new MethodChannel(
-                flutterEngine.getDartExecutor().getBinaryMessenger(),
-                CHANNEL
-        ).setMethodCallHandler(this::handleMethodCall);
+        new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL)
+                .setMethodCallHandler(this::handleMethodCall);
     }
 
     private void handleMethodCall(MethodCall call, MethodChannel.Result result) {
@@ -38,91 +41,235 @@ public final class MilaFlutterActivity extends FlutterActivity {
                 case "getDashboard":
                     result.success(dashboard());
                     return;
+                case "saveTask": {
+                    JSONObject task = objectArgument(call, "task");
+                    if (task == null) throw new JSONException("Task payload is missing");
+                    TaskStore.saveTask(this, task);
+                    TaskScheduler.refresh(this, task);
+                    result.success(mapOf("saved", true, "id", task.optString("id", "")));
+                    return;
+                }
                 case "runTask": {
-                    String id = argument(call, "taskId");
+                    String id = stringArgument(call, "taskId");
                     JSONObject task = TaskStore.task(this, id);
-                    if (task == null) {
-                        result.success(response("message", "Automation not found"));
+                    if (task == null || !task.optBoolean("enabled", true)) {
+                        result.success(mapOf("started", false, "message",
+                                task == null ? "Automation not found" : "This automation is disabled"));
                         return;
                     }
-                    if (!task.optBoolean("enabled", true)) {
-                        result.success(response("message", "This automation is disabled"));
+                    if (requiresScreenCapture(task, new java.util.HashSet<>(), 0) && !ScreenCaptureService.isRunning()) {
+                        pendingTaskId = id;
+                        requestScreenCapture();
+                        result.success(mapOf("started", false, "requiresScreenCapture", true,
+                                "message", "Approve screen capture to run this automation"));
                         return;
                     }
+                    TaskStore.setLastManuallyRunTask(this, id);
                     boolean started = TaskScheduler.runOrQueue(this, task, true);
-                    Map<String, Object> payload = new HashMap<>();
-                    payload.put("started", started);
-                    payload.put("queued", !started);
-                    payload.put("message", started
-                            ? "Automation started"
-                            : (isAccessibilityEnabled()
-                                ? "Run queued until the device is unlocked"
-                                : "Run queued · enable Mila accessibility access"));
-                    result.success(payload);
+                    result.success(mapOf("started", started, "queued", !started,
+                            "message", started ? "Automation started" : "Automation queued"));
                     return;
                 }
                 case "setTaskEnabled": {
-                    String id = argument(call, "taskId");
+                    String id = stringArgument(call, "taskId");
                     JSONObject task = TaskStore.task(this, id);
-                    if (task == null) {
-                        result.error("NOT_FOUND", "Automation not found", null);
-                        return;
-                    }
-                    boolean enabled = Boolean.TRUE.equals(argumentValue(call, "enabled"));
-                    task.put("enabled", enabled);
+                    if (task == null) { result.error("NOT_FOUND", "Automation not found", null); return; }
+                    task.put("enabled", booleanArgument(call, "enabled", true));
                     TaskStore.saveTask(this, task);
                     TaskScheduler.refresh(this, task);
                     result.success(null);
                     return;
                 }
                 case "deleteTask": {
-                    String id = argument(call, "taskId");
+                    String id = stringArgument(call, "taskId");
                     TaskScheduler.cancelTask(this, id);
                     TaskStore.deleteTask(this, id);
                     result.success(null);
                     return;
                 }
-                case "openNativeRoute": {
-                    String route = argument(call, "route");
-                    String taskId = argument(call, "taskId");
-                    Intent intent = new Intent(this, MainActivity.class);
-                    intent.setAction(MainActivity.ACTION_FLUTTER_ROUTE);
-                    intent.putExtra("flutter_route", route);
-                    if (!TextUtils.isEmpty(taskId)) intent.putExtra("task_id", taskId);
-                    intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                    startActivity(intent);
+                case "duplicateTask": {
+                    JSONObject task = TaskStore.task(this, stringArgument(call, "taskId"));
+                    if (task == null) { result.error("NOT_FOUND", "Automation not found", null); return; }
+                    JSONObject copy = new JSONObject(task.toString());
+                    copy.put("id", "task-" + System.currentTimeMillis());
+                    copy.put("name", task.optString("name", "Automation") + " copy");
+                    copy.put("created_at", System.currentTimeMillis());
+                    copy.put("updated_at", System.currentTimeMillis());
+                    TaskStore.saveTask(this, copy);
+                    result.success(mapOf("id", copy.optString("id")));
+                    return;
+                }
+                case "saveVariable": {
+                    JSONObject variable = objectArgument(call, "variable");
+                    if (variable == null) throw new JSONException("Variable payload is missing");
+                    TaskStore.saveVariableObject(this, variable);
+                    TaskStore.performAutoBackup(this);
                     result.success(null);
                     return;
                 }
+                case "deleteVariable":
+                    TaskStore.deleteVariable(this, stringArgument(call, "name"));
+                    TaskStore.performAutoBackup(this);
+                    result.success(null);
+                    return;
+                case "resetVariable":
+                    TaskStore.resetVariable(this, stringArgument(call, "name"));
+                    TaskStore.performAutoBackup(this);
+                    result.success(null);
+                    return;
+                case "saveTextGroup": {
+                    String name = stringArgument(call, "name");
+                    JSONArray items = arrayArgument(call, "items");
+                    TaskStore.saveTextGroup(this, name, items);
+                    result.success(null);
+                    return;
+                }
+                case "deleteTextGroup":
+                    TaskStore.deleteTextGroup(this, stringArgument(call, "id"));
+                    result.success(null);
+                    return;
+                case "saveAssetGroup":
+                    TaskStore.saveAssetGroup(this, stringArgument(call, "name"));
+                    result.success(null);
+                    return;
+                case "renameAssetGroup":
+                    result.success(TaskStore.renameAssetGroup(this,
+                            stringArgument(call, "oldName"), stringArgument(call, "newName")));
+                    return;
+                case "deleteAssetGroup":
+                    result.success(TaskStore.deleteAssetGroup(this, stringArgument(call, "name")));
+                    return;
+                case "saveRecognitionAsset": {
+                    TaskStore.saveRecognitionAsset(this, stringArgument(call, "name"),
+                            stringArgument(call, "kind"), stringArgument(call, "value"),
+                            stringArgument(call, "group"));
+                    result.success(null);
+                    return;
+                }
+                case "deleteRecognitionAsset":
+                    TaskStore.deleteRecognitionAsset(this, stringArgument(call, "id"));
+                    result.success(null);
+                    return;
+                case "moveRecognitionAsset":
+                    TaskStore.moveRecognitionAsset(this, stringArgument(call, "assetId"),
+                            stringArgument(call, "group"));
+                    result.success(null);
+                    return;
+                case "saveFolder":
+                    TaskStore.saveFolder(this, stringArgument(call, "name"));
+                    result.success(null);
+                    return;
+                case "deleteFolder":
+                    TaskStore.deleteFolder(this, stringArgument(call, "name"));
+                    result.success(null);
+                    return;
+                case "runFolder": {
+                    String folder = stringArgument(call, "name");
+                    JSONArray all = TaskStore.tasks(this);
+                    int started = 0;
+                    for (int i = 0; i < all.length(); i++) {
+                        JSONObject task = all.optJSONObject(i);
+                        if (task == null || !folder.equals(task.optString("folder"))
+                                || !task.optBoolean("enabled", true)) continue;
+                        if (TaskScheduler.runOrQueue(this, task, true)) started++;
+                    }
+                    result.success(mapOf("started", started));
+                    return;
+                }
+                case "clearHistory":
+                    TaskStore.clearHistory(this);
+                    result.success(null);
+                    return;
+                case "resetCounters":
+                    TaskStore.resetAllCounters(this);
+                    result.success(null);
+                    return;
+                case "exportBackup":
+                    result.success(TaskStore.exportAll(this).toString());
+                    return;
+                case "importBackup": {
+                    JSONObject backup = objectArgument(call, "backup");
+                    if (backup == null) throw new JSONException("Backup JSON is invalid");
+                    TaskStore.importAll(this, backup);
+                    TaskScheduler.refreshAll(this);
+                    result.success(mapOf("imported", true));
+                    return;
+                }
+                case "getActionCatalog":
+                    result.success(actionCatalog());
+                    return;
+                case "setApplicationSetting":
+                    setApplicationSetting(stringArgument(call, "key"), argumentValue(call, "value"));
+                    result.success(dashboard());
+                    return;
+                case "setAppearanceSetting":
+                    setAppearanceSetting(stringArgument(call, "key"), argumentValue(call, "value"));
+                    result.success(dashboard());
+                    return;
                 case "startRecording":
                     if (!isAccessibilityEnabled()) {
-                        result.success(accessibilityRequired());
+                        result.success(mapOf("requiresAccessibility", true));
                         return;
                     }
                     sendServiceCommand(AutomationAccessibilityService.ACTION_RECORD_START);
-                    result.success(successResponse("Recording started"));
+                    result.success(mapOf("success", true));
+                    return;
+                case "stopRecording":
+                    sendServiceCommand(AutomationAccessibilityService.ACTION_RECORD_STOP);
+                    result.success(null);
                     return;
                 case "toggleFloating":
                     if (!isAccessibilityEnabled()) {
-                        result.success(accessibilityRequired());
+                        result.success(mapOf("requiresAccessibility", true));
                         return;
                     }
                     sendServiceCommand(AutomationAccessibilityService.ACTION_TOGGLE_OVERLAY);
-                    result.success(successResponse("Floating controls requested"));
+                    result.success(mapOf("success", true));
                     return;
-                case "stopCurrentAutomation":
+                case "stopAutomation":
                     sendServiceCommand(AutomationAccessibilityService.ACTION_STOP);
+                    result.success(null);
+                    return;
+                case "pauseAutomation":
+                    sendServiceCommand(AutomationAccessibilityService.ACTION_RESUME);
+                    result.success(null);
+                    return;
+                case "refreshFloating":
+                    sendServiceCommand(AutomationAccessibilityService.ACTION_REFRESH_OVERLAY);
+                    result.success(null);
+                    return;
+                case "startScreenCapture":
+                    pendingTaskId = null;
+                    if (ScreenCaptureService.isRunning()) {
+                        result.success(mapOf("running", true));
+                    } else {
+                        requestScreenCapture();
+                        result.success(mapOf("requested", true));
+                    }
+                    return;
+                case "stopScreenCapture":
+                    stopService(new Intent(this, ScreenCaptureService.class).setAction(ScreenCaptureService.ACTION_STOP));
+                    result.success(null);
+                    return;
+                case "openSystemSettings":
+                    openSystemSettings(stringArgument(call, "screen"));
+                    result.success(null);
+                    return;
+                case "pickAccessibilityNode":
+                    sendServiceCommand(AutomationAccessibilityService.ACTION_PICK_NODE);
+                    result.success(null);
+                    return;
+                case "pickScreenArea":
+                    sendServiceCommand(AutomationAccessibilityService.ACTION_PICK_AREA);
                     result.success(null);
                     return;
                 default:
                     result.notImplemented();
             }
         } catch (Exception error) {
-            result.error(
-                    "MILA_NATIVE_ERROR",
+            result.error("MILA_NATIVE_ERROR",
                     error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage(),
-                    null
-            );
+                    null);
         }
     }
 
@@ -130,62 +277,202 @@ public final class MilaFlutterActivity extends FlutterActivity {
         Map<String, Object> response = new HashMap<>();
         response.put("tasks", jsonValue(TaskStore.tasks(this)));
         response.put("history", jsonValue(TaskStore.history(this)));
+        response.put("variables", jsonValue(TaskStore.variables(this)));
+        response.put("folders", jsonValue(TaskStore.folders(this)));
+        response.put("actionGroupTemplates", jsonValue(TaskStore.actionGroupTemplates(this)));
+        response.put("recognitionAssets", jsonValue(TaskStore.recognitionAssets(this)));
+        response.put("assetGroups", jsonValue(TaskStore.assetGroups(this)));
+        response.put("textGroups", jsonValue(TaskStore.textGroups(this)));
+        response.put("applicationSettings", jsonValue(TaskStore.applicationSettings(this)));
+        response.put("appearanceSettings", jsonValue(MilaTheme.exportSettings(this)));
         response.put("totalExecutions", TaskStore.totalExecutions(this));
         response.put("totalRuntimeMs", TaskStore.totalRuntimeMs(this));
         response.put("pendingCount", TaskScheduler.pendingCount(this));
         response.put("accessibilityEnabled", isAccessibilityEnabled());
+        response.put("notificationListenerEnabled", isNotificationListenerEnabled());
+        response.put("screenCaptureRunning", ScreenCaptureService.isRunning());
+        response.put("actionCatalog", actionCatalog());
         response.put("recordingSupported", true);
         response.put("floatingControlsSupported", true);
         return response;
     }
 
-    private boolean isAccessibilityEnabled() {
-        try {
-            String enabled = Settings.Secure.getString(
-                    getContentResolver(),
-                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-            );
-            return enabled != null && enabled.toLowerCase(java.util.Locale.ROOT)
-                    .contains(getPackageName().toLowerCase(java.util.Locale.ROOT));
-        } catch (Exception ignored) {
-            return false;
+    private List<Map<String, Object>> actionCatalog() {
+        List<Map<String, Object>> actions = new ArrayList<>();
+        for (int i = 0; i < MainActivity.ACTION_TYPES.length; i++) {
+            actions.add(mapOf("type", MainActivity.ACTION_TYPES[i], "label", MainActivity.ACTION_LABELS[i]));
+        }
+        return actions;
+    }
+
+    private void setApplicationSetting(String key, Object value) {
+        boolean bool = Boolean.TRUE.equals(value);
+        int number = value instanceof Number ? ((Number) value).intValue() : parseInt(value, 0);
+        String string = value == null ? "" : String.valueOf(value);
+        switch (key) {
+            case "default_action_delay_ms": TaskStore.setDefaultActionDelayMs(this, number); break;
+            case "default_swipe_duration_ms": TaskStore.setDefaultSwipeDurationMs(this, number); break;
+            case "default_random_offset_px": TaskStore.setDefaultRandomOffsetPx(this, number); break;
+            case "point_size_dp": TaskStore.setPointSizeDp(this, number); break;
+            case "gesture_trail_opacity": TaskStore.setGestureTrailOpacity(this, number); break;
+            case "show_panel_text": TaskStore.setShowPanelText(this, bool); break;
+            case "show_duration": TaskStore.setShowDuration(this, bool); break;
+            case "show_repeat": TaskStore.setShowRepeat(this, bool); break;
+            case "show_preview": TaskStore.setShowPreview(this, bool); break;
+            case "show_performance": TaskStore.setShowPerformance(this, bool); break;
+            case "failure_screenshot_default": TaskStore.setFailureScreenshotDefault(this, bool); break;
+            case "default_task_max_runtime_seconds": TaskStore.setDefaultTaskMaxRuntimeSeconds(this, number); break;
+            case "default_task_max_action_executions": TaskStore.setDefaultTaskMaxActionExecutions(this, number); break;
+            case "default_repeat_click_count": TaskStore.setDefaultRepeatClickCount(this, number); break;
+            case "record_actions_enabled": TaskStore.setRecordActionsEnabled(this, bool); break;
+            case "raw_touch_recording_enabled": TaskStore.setRawTouchRecordingEnabled(this, bool); break;
+            case "action_delay_enabled": TaskStore.setActionDelayEnabled(this, bool); break;
+            case "batch_duration_edit_enabled": TaskStore.setBatchDurationEditingEnabled(this, bool); break;
+            case "daily_persistent_reset_enabled": TaskStore.setDailyPersistentResetEnabled(this, bool); break;
+            case "gesture_trails_enabled": TaskStore.setGestureTrailsEnabled(this, bool); break;
+            case "recognition_precision": TaskStore.setRecognitionPrecision(this, string); break;
+            case "pause_message": TaskStore.setPauseMessage(this, string); break;
+            case "task_sort_mode": TaskStore.setTaskSortMode(this, string); break;
+            case "default_random_wait_min_ms": TaskStore.setDefaultRandomWaitRange(this, number, TaskStore.defaultRandomWaitMaxMs(this)); break;
+            case "default_random_wait_max_ms": TaskStore.setDefaultRandomWaitRange(this, TaskStore.defaultRandomWaitMinMs(this), number); break;
+            default: throw new IllegalArgumentException("Unknown setting: " + key);
         }
     }
 
+    private void setAppearanceSetting(String key, Object value) {
+        JSONObject settings = MilaTheme.exportSettings(this);
+        try {
+            if (value instanceof Number) settings.put(key, ((Number) value).intValue());
+            else settings.put(key, value);
+            MilaTheme.importSettings(this, settings);
+        } catch (JSONException error) {
+            throw new IllegalArgumentException("Invalid appearance setting: " + key);
+        }
+    }
+
+    private void openSystemSettings(String screen) {
+        Intent intent;
+        switch (screen) {
+            case "accessibility": intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS); break;
+            case "notifications": intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS); break;
+            case "battery": intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS); break;
+            case "application": intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())); break;
+            case "wallpaper": intent = new Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER); break;
+            default: intent = new Intent(Settings.ACTION_SETTINGS);
+        }
+        try { startActivity(intent); } catch (Exception ignored) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+    }
+
+    private void requestScreenCapture() {
+        try {
+            MediaProjectionManager manager = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+            startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_SCREEN_CAPTURE);
+        } catch (Exception error) {
+            pendingTaskId = null;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_SCREEN_CAPTURE) return;
+        if (resultCode != RESULT_OK || data == null) {
+            pendingTaskId = null;
+            return;
+        }
+        Intent capture = new Intent(this, ScreenCaptureService.class)
+                .setAction(ScreenCaptureService.ACTION_START)
+                .putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
+                .putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(capture);
+        else startService(capture);
+        if (!TextUtils.isEmpty(pendingTaskId)) {
+            String id = pendingTaskId;
+            pendingTaskId = null;
+            new android.os.Handler(getMainLooper()).postDelayed(() -> {
+                JSONObject task = TaskStore.task(this, id);
+                if (task != null) {
+                    TaskStore.setLastManuallyRunTask(this, id);
+                    TaskScheduler.runOrQueue(this, task, true);
+                }
+            }, 1200L);
+        }
+    }
+
+    private boolean requiresScreenCapture(JSONObject task, java.util.Set<String> visited, int depth) {
+        if (task == null || depth > 12) return false;
+        String id = task.optString("id", "");
+        if (!id.isEmpty() && !visited.add(id)) return false;
+        JSONArray steps = task.optJSONArray("steps");
+        if (steps == null) return false;
+        for (int i = 0; i < steps.length(); i++) {
+            JSONObject step = steps.optJSONObject(i);
+            if (step == null) continue;
+            String type = step.optString("type", "");
+            if (type.contains("image") || type.contains("color") || type.contains("ocr")
+                    || "scan_text".equals(type)) return true;
+            if ("run_subtask".equals(type)
+                    && requiresScreenCapture(TaskStore.task(this, step.optString("task_id", "")), visited, depth + 1)) return true;
+        }
+        return false;
+    }
+
+    private boolean isAccessibilityEnabled() {
+        try {
+            String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            return enabled != null && enabled.toLowerCase(java.util.Locale.ROOT)
+                    .contains(getPackageName().toLowerCase(java.util.Locale.ROOT));
+        } catch (Exception ignored) { return false; }
+    }
+
+    private boolean isNotificationListenerEnabled() {
+        try {
+            String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+            return enabled != null && enabled.contains(getPackageName());
+        } catch (Exception ignored) { return false; }
+    }
+
     private void sendServiceCommand(String action) {
-        Intent command = new Intent(action).setPackage(getPackageName());
-        sendBroadcast(command);
+        sendBroadcast(new Intent(action).setPackage(getPackageName()));
     }
 
-    private Map<String, Object> accessibilityRequired() {
-        Map<String, Object> response = new HashMap<>();
-        response.put("requiresAccessibility", true);
-        response.put("message", "Enable Mila accessibility access first");
-        return response;
+    private static Object argumentValue(MethodCall call, String key) {
+        if (!(call.arguments instanceof Map)) return null;
+        return ((Map<?, ?>) call.arguments).get(key);
     }
 
-    private Map<String, Object> successResponse(String message) {
-        Map<String, Object> response = new HashMap<>();
-        response.put("success", true);
-        response.put("message", message);
-        return response;
+    @SuppressWarnings("unchecked")
+    private static JSONObject objectArgument(MethodCall call, String key) throws JSONException {
+        Object value = argumentValue(call, key);
+        if (value instanceof Map) return new JSONObject((Map<String, Object>) value);
+        if (value instanceof String) return new JSONObject((String) value);
+        return null;
     }
 
-    private Map<String, Object> response(String key, Object value) {
-        Map<String, Object> response = new HashMap<>();
-        response.put(key, value);
-        return response;
+    private static JSONArray arrayArgument(MethodCall call, String key) {
+        Object value = argumentValue(call, key);
+        if (value instanceof List) return new JSONArray((List<?>) value);
+        return new JSONArray();
     }
 
-    private static String argument(MethodCall call, String key) {
+    private static String stringArgument(MethodCall call, String key) {
         Object value = argumentValue(call, key);
         return value == null ? "" : String.valueOf(value);
     }
 
-    @SuppressWarnings("unchecked")
-    private static Object argumentValue(MethodCall call, String key) {
-        if (!(call.arguments instanceof Map)) return null;
-        return ((Map<String, Object>) call.arguments).get(key);
+    private static boolean booleanArgument(MethodCall call, String key, boolean fallback) {
+        Object value = argumentValue(call, key);
+        return value instanceof Boolean ? (Boolean) value : fallback;
+    }
+
+    private static int parseInt(Object value, int fallback) {
+        try { return Integer.parseInt(String.valueOf(value)); } catch (Exception ignored) { return fallback; }
+    }
+
+    private static Map<String, Object> mapOf(Object... values) {
+        Map<String, Object> map = new HashMap<>();
+        for (int i = 0; i + 1 < values.length; i += 2) map.put(String.valueOf(values[i]), values[i + 1]);
+        return map;
     }
 
     private static Object jsonValue(Object value) throws JSONException {
@@ -203,9 +490,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
         if (value instanceof JSONArray) {
             JSONArray array = (JSONArray) value;
             List<Object> converted = new ArrayList<>(array.length());
-            for (int i = 0; i < array.length(); i++) {
-                converted.add(jsonValue(array.get(i)));
-            }
+            for (int i = 0; i < array.length(); i++) converted.add(jsonValue(array.get(i)));
             return converted;
         }
         return value;
