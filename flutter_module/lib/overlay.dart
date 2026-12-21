@@ -832,6 +832,7 @@ class _AreaSelectionSurfaceState extends State<_AreaSelectionSurface> {
                   Expanded(child: OutlinedButton(
                     onPressed: _selected == null ? null : () {
                       setState(() { _selected = null; _preview = null; });
+                      widget.onClear();
                     },
                     child: const Text('Clear'),
                   )),
