@@ -1955,20 +1955,6 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     } catch (_) { }
   }
 
-  Future<void> _reloadRecognitionAssets() async {
-    try {
-      final data = await MilaNative.dashboard();
-      if (!mounted) return;
-      setState(() {
-        _recognitionAssets = _mapList(data['recognitionAssets']);
-        _recognitionGroups = (data['assetGroups'] is List
-            ? (data['assetGroups'] as List).map((e) => _text(e)).toList()
-            : <String>['Default']);
-        if (_recognitionGroups.isEmpty) _recognitionGroups = <String>['Default'];
-      });
-    } catch (_) { }
-  }
-
   Future<void> _pickImageTemplate() async {
     try {
       final uri = await MilaNative.pickImageTemplate();
