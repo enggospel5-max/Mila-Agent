@@ -1,6 +1,9 @@
 import 'overlay.dart' show milaOverlayMain;
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1140,6 +1143,10 @@ class MilaNative {
     return result ?? <String, dynamic>{};
   }
 
+  static Future<Uint8List?> pickScreenColorFrame() {
+    return _channel.invokeMethod<Uint8List>('pickScreenColorFrame');
+  }
+
   static Future<String?> pickImageTemplate() {
     return _channel.invokeMethod<String>('pickImageTemplate');
   }
@@ -1977,6 +1984,163 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
   }
 }
 
+class _ScreenColorPickerDialog extends StatefulWidget {
+  const _ScreenColorPickerDialog({required this.pngBytes});
+
+  final Uint8List pngBytes;
+
+  @override
+  State<_ScreenColorPickerDialog> createState() => _ScreenColorPickerDialogState();
+}
+
+class _ScreenColorPickerDialogState extends State<_ScreenColorPickerDialog> {
+  ui.Image? _image;
+  ByteData? _pixels;
+  Color? _sampledColor;
+  String? _sampledHex;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _decode();
+  }
+
+  Future<void> _decode() async {
+    ui.Codec? codec;
+    try {
+      codec = await ui.instantiateImageCodec(widget.pngBytes);
+      final frame = await codec.getNextFrame();
+      final image = frame.image;
+      final pixels = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      if (!mounted) {
+        image.dispose();
+        return;
+      }
+      if (pixels == null) {
+        image.dispose();
+        setState(() => _error = 'Could not read the captured image');
+        return;
+      }
+      setState(() {
+        _image = image;
+        _pixels = pixels;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not decode the captured image');
+    } finally {
+      codec?.dispose();
+    }
+  }
+
+  void _sample(Offset position, Size size) {
+    final image = _image;
+    final pixels = _pixels;
+    if (image == null || pixels == null) return;
+    final scale = math.min(size.width / image.width, size.height / image.height);
+    final renderedWidth = image.width * scale;
+    final renderedHeight = image.height * scale;
+    final left = (size.width - renderedWidth) / 2;
+    final top = (size.height - renderedHeight) / 2;
+    final x = ((position.dx - left) / scale).floor();
+    final y = ((position.dy - top) / scale).floor();
+    if (x < 0 || y < 0 || x >= image.width || y >= image.height) {
+      setState(() {
+        _sampledColor = null;
+        _sampledHex = null;
+      });
+      return;
+    }
+    final offset = (y * image.width + x) * 4;
+    final red = pixels.getUint8(offset);
+    final green = pixels.getUint8(offset + 1);
+    final blue = pixels.getUint8(offset + 2);
+    final color = Color.fromARGB(255, red, green, blue);
+    final hex = '#${red.toRadixString(16).padLeft(2, '0')}${green.toRadixString(16).padLeft(2, '0')}${blue.toRadixString(16).padLeft(2, '0')}'.toUpperCase();
+    setState(() {
+      _sampledColor = color;
+      _sampledHex = hex;
+    });
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final image = _image;
+    return AlertDialog(
+      title: const Text('Pick a screen color'),
+      content: SizedBox(
+        width: 520,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Tap a pixel in the captured screen to sample its color. The screenshot stays on this device.',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            if (image == null && _error == null)
+              const SizedBox(height: 260, child: Center(child: CircularProgressIndicator()))
+            else if (_error != null)
+              SizedBox(height: 260, child: Center(child: Text(_error!)))
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = math.min(520.0, constraints.maxWidth);
+                  return SizedBox(
+                    width: width,
+                    height: 300,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: (details) => _sample(
+                        details.localPosition,
+                        Size(width, 300),
+                      ),
+                      child: Image.memory(widget.pngBytes, fit: BoxFit.contain),
+                    ),
+                  );
+                },
+              ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: _sampledColor ?? Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.black26),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _sampledHex ?? 'No color selected',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: _sampledHex == null ? null : () => Navigator.pop(context, _sampledHex),
+          child: const Text('Use color'),
+        ),
+      ],
+    );
+  }
+}
+
 class _ActionEditorDialog extends StatefulWidget {
   const _ActionEditorDialog({
     required this.catalog,
@@ -2240,6 +2404,24 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     } catch (_) { }
   }
 
+  Future<void> _pickScreenColor() async {
+    try {
+      final bytes = await MilaNative.pickScreenColorFrame();
+      if (bytes == null || bytes.isEmpty || !mounted) return;
+      final sampled = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _ScreenColorPickerDialog(pngBytes: bytes),
+      );
+      if (sampled != null && mounted) {
+        _controllers['color']?.text = sampled;
+        _showMessage(context, 'Selected screen color $sampled');
+      }
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not sample the screen color: ' + error.toString());
+    }
+  }
+
   Future<void> _pickImageTemplate() async {
     try {
       final uri = await MilaNative.pickImageTemplate();
@@ -2442,6 +2624,12 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
+                    if (_type.contains('color'))
+                      OutlinedButton.icon(
+                        onPressed: _pickScreenColor,
+                        icon: const Icon(Icons.color_lens_outlined),
+                        label: const Text('Pick color from screen'),
+                      ),
                     OutlinedButton.icon(
                       onPressed: _pickImageTemplate,
                       icon: const Icon(Icons.image_outlined),

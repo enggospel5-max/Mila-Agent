@@ -645,16 +645,16 @@ if not recorded_policy_test.exists():
     fail("Recorded tap/long-press classifier host tests are missing")
 print("PASS: raw recorder classifies native taps, long presses, stationary multi-taps and preserves moving/long multi-finger paths")
 color_sampler = (ROOT / "app/src/main/java/com/mila/agent/ScreenColorSampler.java").read_text()
-color_dialog = (ROOT / "app/src/main/java/com/mila/agent/ColorSampleDialog.java").read_text()
-if 'Button pickScreenColor = smallButton("Pick color from current screen"' not in main_source:
-    fail("Screen color picker button is missing from the visual recognition editor")
-if "ScreenRecognition.frameCopy()" not in main_source or "MediaProjectionManager" not in main_source or "waitForScreenColorFrame" not in main_source:
-    fail("Screen color sampling must reuse the user-approved on-device MediaProjection frame")
-if "mapFitCenterPoint" not in color_dialog or "frame.getPixel(point[0], point[1])" not in color_dialog or "dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false)" not in color_dialog:
-    fail("Screen color picker must map the displayed screenshot to its source pixels and require confirmation")
-if "return null" not in color_sampler or "toHex" not in color_sampler:
-    fail("Screen color sampler must reject letterbox taps and format RGB hex colors")
-print("PASS: local screenshot color picker reuses consented MediaProjection, maps FIT_CENTER pixel coordinates and requires Use color confirmation")
+if "static Bitmap frameCopy()" not in (ROOT / "app/src/main/java/com/mila/agent/ScreenRecognition.java").read_text():
+    fail("On-device screen frame copy must be isolated from the active recognition image")
+if "case \"pickScreenColorFrame\"" not in (ROOT / "app/src/main/java/com/mila/agent/MilaFlutterActivity.java").read_text():
+    fail("Flutter color picker must request a user-approved local screen frame")
+if not all(token in flutter_main for token in [
+    "_ScreenColorPickerDialog", "Pick color from screen", "Image.memory(widget.pngBytes",
+    "ui.ImageByteFormat.rawRgba", "Use color",
+]):
+    fail("Flutter screen color picker must map screen image pixels and require user confirmation")
+print("PASS: Flutter-native screen color sampling uses Android consent, local frame bytes and confirmed pixel selection")
 prompt_source = (ROOT / "app/src/main/java/com/mila/agent/PromptCountdownPolicy.java").read_text()
 if "EXTRA_PROMPT_TIMEOUT_SECONDS" not in main_source or "startPromptCountdown" not in main_source:
     fail("Manual input and choice prompts must receive and display an auto-continue countdown")

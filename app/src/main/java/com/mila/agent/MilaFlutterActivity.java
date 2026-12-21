@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
@@ -21,6 +22,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,6 +41,8 @@ public final class MilaFlutterActivity extends FlutterActivity {
     private MethodChannel.Result pendingCmmbkPicker;
     private MethodChannel.Result pendingImagePicker;
     private MethodChannel.Result pendingWallpaperPicker;
+    private MethodChannel.Result pendingColorFrameResult;
+    private final android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Map<String, JSONObject> pendingCmmbkReports = new HashMap<>();
     private final java.util.concurrent.ExecutorService importExecutor =
             java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -325,6 +329,11 @@ public final class MilaFlutterActivity extends FlutterActivity {
             pendingWallpaperPicker.error("CANCELLED", "Wallpaper picker closed", null);
             pendingWallpaperPicker = null;
         }
+        if (pendingColorFrameResult != null) {
+            pendingColorFrameResult.error("CANCELLED", "Screen color picker closed", null);
+            pendingColorFrameResult = null;
+        }
+        mainHandler.removeCallbacksAndMessages(null);
         pendingCmmbkReports.clear();
         importExecutor.shutdownNow();
         super.onDestroy();
@@ -637,6 +646,18 @@ public final class MilaFlutterActivity extends FlutterActivity {
                     SecurePrefs.remove(this, "online_recognition_token");
                     result.success(dashboard());
                     return;
+                case "pickScreenColorFrame":
+                    if (pendingColorFrameResult != null) {
+                        result.error("BUSY", "A screen color sample is already in progress", null);
+                        return;
+                    }
+                    pendingColorFrameResult = result;
+                    if (ScreenCaptureService.isRunning()) {
+                        deliverScreenColorFrame(0);
+                    } else {
+                        requestScreenCapture();
+                    }
+                    return;
                 case "pickImageTemplate":
                     if (pendingImagePicker != null) {
                         result.error("BUSY", "An image picker is already open", null);
@@ -851,7 +872,40 @@ public final class MilaFlutterActivity extends FlutterActivity {
             startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_SCREEN_CAPTURE);
         } catch (Exception error) {
             pendingTaskId = null;
+            MethodChannel.Result colorResult = pendingColorFrameResult;
+            pendingColorFrameResult = null;
+            if (colorResult != null) colorResult.error("SCREEN_CAPTURE_UNAVAILABLE",
+                    "Android screen-capture approval could not be opened", null);
         }
+    }
+
+    private void deliverScreenColorFrame(int attempt) {
+        MethodChannel.Result response = pendingColorFrameResult;
+        if (response == null) return;
+        Bitmap frame = ScreenRecognition.frameCopy();
+        if (frame != null) {
+            try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                if (!frame.compress(Bitmap.CompressFormat.PNG, 100, output))
+                    throw new java.io.IOException("Could not encode the screen image");
+                byte[] bytes = output.toByteArray();
+                pendingColorFrameResult = null;
+                response.success(bytes);
+            } catch (Exception error) {
+                pendingColorFrameResult = null;
+                response.error("SCREEN_FRAME_ENCODE_FAILED",
+                        error.getMessage() == null ? "Could not prepare the screen image" : error.getMessage(), null);
+            } finally {
+                if (!frame.isRecycled()) frame.recycle();
+            }
+            return;
+        }
+        if (attempt >= 32) {
+            pendingColorFrameResult = null;
+            response.error("SCREEN_FRAME_TIMEOUT",
+                    "No screen frame arrived. Start screen recognition and try again", null);
+            return;
+        }
+        mainHandler.postDelayed(() -> deliverScreenColorFrame(attempt + 1), 250L);
     }
 
     @Override
@@ -924,6 +978,10 @@ public final class MilaFlutterActivity extends FlutterActivity {
         if (requestCode != REQUEST_SCREEN_CAPTURE) return;
         if (resultCode != RESULT_OK || data == null) {
             pendingTaskId = null;
+            MethodChannel.Result colorResult = pendingColorFrameResult;
+            pendingColorFrameResult = null;
+            if (colorResult != null) colorResult.error("SCREEN_CAPTURE_DENIED",
+                    "Screen-capture permission was not granted", null);
             return;
         }
         Intent capture = new Intent(this, ScreenCaptureService.class)
@@ -932,6 +990,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
                 .putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(capture);
         else startService(capture);
+        if (pendingColorFrameResult != null) deliverScreenColorFrame(0);
         if (!TextUtils.isEmpty(pendingTaskId)) {
             String id = pendingTaskId;
             pendingTaskId = null;
