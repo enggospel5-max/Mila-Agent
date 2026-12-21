@@ -1129,6 +1129,8 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
       context: context,
       builder: (_) => _ActionEditorDialog(
         catalog: _catalog,
+        recognitionAssets: _recognitionAssets,
+        recognitionGroups: _recognitionGroups,
         initial: <String, dynamic>{
           'id': 'step-' + DateTime.now().microsecondsSinceEpoch.toString(),
           'type': type,
@@ -1150,6 +1152,8 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
       context: context,
       builder: (_) => _ActionEditorDialog(
         catalog: _catalog,
+        recognitionAssets: _recognitionAssets,
+        recognitionGroups: _recognitionGroups,
         initial: _copyMap(_steps[index]),
         initialType: _text(_steps[index]['type'], 'tap'),
       ),
@@ -1691,11 +1695,15 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
 class _ActionEditorDialog extends StatefulWidget {
   const _ActionEditorDialog({
     required this.catalog,
+    required this.recognitionAssets,
+    required this.recognitionGroups,
     required this.initial,
     required this.initialType,
   });
 
   final List<Map<String, dynamic>> catalog;
+  final List<Map<String, dynamic>> recognitionAssets;
+  final List<String> recognitionGroups;
   final Map<String, dynamic> initial;
   final String initialType;
 
@@ -1709,6 +1717,8 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
   late TextEditingController _extras;
   final Map<String, TextEditingController> _controllers = <String, TextEditingController>{};
   final Map<String, bool> _switchValues = <String, bool>{};
+  late List<Map<String, dynamic>> _recognitionAssets;
+  late List<String> _recognitionGroups;
   String? _error;
   StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
 
@@ -1828,6 +1838,8 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     super.initState();
     _step = _copyMap(widget.initial);
     _type = widget.initialType;
+    _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
+    _recognitionGroups = List<String>.from(widget.recognitionGroups);
     for (final key in _fieldKeys) {
       final value = _step[key];
       String display;
@@ -1927,6 +1939,20 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     )).toList();
   }
 
+  Future<void> _reloadRecognitionAssets() async {
+    try {
+      final data = await MilaNative.dashboard();
+      if (!mounted) return;
+      setState(() {
+        _recognitionAssets = _mapList(data['recognitionAssets']);
+        _recognitionGroups = (data['assetGroups'] is List
+            ? (data['assetGroups'] as List).map((e) => _text(e)).toList()
+            : <String>['Default']);
+        if (_recognitionGroups.isEmpty) _recognitionGroups = <String>['Default'];
+      });
+    } catch (_) { }
+  }
+
   Future<void> _pickImageTemplate() async {
     try {
       final uri = await MilaNative.pickImageTemplate();
@@ -2017,7 +2043,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     );
     if (save == true && name.text.trim().isNotEmpty) {
       await MilaNative.saveRecognitionAsset(name.text.trim(), kind, value, selectedGroup);
-      await _loadCatalog();
+      await _reloadRecognitionAssets();
       _showMessage(context, 'Recognition resource saved');
     }
     name.dispose();
@@ -2121,7 +2147,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
               ExpansionTile(title: const Text('Coordinates and gesture paths'), children: _fields(gesture)),
               ExpansionTile(title: const Text('Variables and counters'), children: [
                 ..._fields(variables.where((key) => key != 'variable_persistent')),
-                _switches(['variable_persistent', 'use_variable_options']),
+                ..._switches(['variable_persistent', 'use_variable_options']),
               ]),
               ExpansionTile(title: const Text('Button, image, color and OCR matching'), children: [
                 ..._fields(recognition),
@@ -2170,13 +2196,13 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                     ),
                   ],
                 ),
-                _switches(['preview_only']),
+                ..._switches(['preview_only']),
               ]),
               ExpansionTile(title: const Text('Conditions and retries'), children: _fields(logic)),
               ExpansionTile(title: const Text('Follow-up and inline sequences'), children: _fields(followups)),
               ExpansionTile(title: const Text('App, notification and network integrations'), children: [
                 ..._fields(integrations),
-                _switches(['sound', 'vibrate', 'allow_network', 'allow_broadcast', 'allow_intent_uri']),
+                ..._switches(['sound', 'vibrate', 'allow_network', 'allow_broadcast', 'allow_intent_uri']),
               ]),
               ExpansionTile(
                 title: const Text('Action status and screenshot'),
