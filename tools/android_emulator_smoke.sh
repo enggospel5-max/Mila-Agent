@@ -239,31 +239,34 @@ raise SystemExit(1)
   exit 1
 }
 
-# Exercise actual Android UI routes and TaskStore persistence, not just process startup.
-assert_ui_text "New automation"
+# Exercise the reference Home -> task details -> TaskConfigListView flow and TaskStore persistence.
+assert_ui_text "Home"
+assert_ui_text "Start now"
 capture_screen "01-home"
-# Tap the explicit empty-state button; the quick-action card exposes a combined
-# title/subtitle semantic label and is not an exact-match button node on API 30.
-tap_button "Create automation"
+tap_button "Create task"
 assert_ui_text "My automation"
-capture_screen "02-builder"
+capture_screen "02-task-details"
+tap_button "Configure actions"
+assert_ui_text "Task configuration"
 tap_button "Add action"
 assert_ui_text_scrolling "Tap coordinates"
-tap_button "Continue"
+tap_button "Tap coordinates"
 assert_ui_text "Save action"
 tap_button "Save action"
-assert_ui_text_scrolling "Tap coordinates"
+assert_ui_text "Task configuration"
 capture_screen "03-action-added"
+tap_button "Done"
+assert_ui_text "My automation"
 tap_button "Save"
-assert_ui_text_scrolling "My automation"
-capture_screen "04-builder-saved"
+assert_ui_text "Home"
+capture_screen "04-task-saved"
 sleep 2
-# Verify the saved automation survives process death / relaunch. The task list is below the
-# service cards, so scroll the real Android home screen until its task card is visible.
+# Verify the saved task and Task record section survive process death / relaunch.
 adb shell am force-stop com.mila.agent
 adb shell am start -W -n com.mila.agent/.MilaFlutterActivity
 sleep 4
 assert_ui_text_scrolling "My automation"
+assert_ui_text_scrolling "Task record"
 capture_screen "05-home-persisted"
 
 # Enable Mila's real AccessibilityService in this disposable GitHub Android emulator.
