@@ -60,8 +60,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
     static final String ACTION_NODE_PICKED = "com.mila.agent.ACCESSIBILITY_NODE_PICKED";
     static final String ACTION_PICK_AREA = "com.mila.agent.PICK_SCREEN_AREA";
     static final String ACTION_AREA_PICKED = "com.mila.agent.SCREEN_AREA_PICKED";
-    static final String ACTION_PICK_POINT = "com.mila.agent.PICK_SCREEN_POINT";
-    static final String ACTION_POINT_PICKED = "com.mila.agent.SCREEN_POINT_PICKED";
     static final String EXTRA_PICK_INPUT_ONLY = "pick_input_only";
     static final String ACTION_INPUT_RESULT = "com.mila.agent.INPUT_RESULT";
     static final String ACTION_NOTIFICATION_EVENT = "com.mila.agent.NOTIFICATION_EVENT";
@@ -138,7 +136,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private Runnable nodePickTimeout;
     private Intent pendingNodePickResult;
     private boolean selectionDetailsPending;
-    private String activePointPickSlot = "point";
     private long lastAppTriggerAt;
     private long waitTextStartedAt;
     private int waitTextStep = -1;
@@ -160,7 +157,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private boolean resetTemporaryVariables;
     private boolean notifyResult = true;
     private boolean stopAfterSuccess;
-    private boolean repeatUntilStopped;
     private int recognitionRepeatStep = -1;
     private int recognitionRepeatAttempts;
     private boolean recognitionRepeatAnyMatched;
@@ -194,7 +190,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         overlayDragLocked = MilaTheme.panelDragLocked(this);
         IntentFilter filter = new IntentFilter();
         filter.addAction(ACTION_RUN_TASK); filter.addAction(ACTION_STOP); filter.addAction(ACTION_RESUME);
-        filter.addAction(ACTION_RECORD_START); filter.addAction(ACTION_RECORD_STOP); filter.addAction(ACTION_TOGGLE_OVERLAY); filter.addAction(ACTION_REFRESH_OVERLAY); filter.addAction(ACTION_PICK_NODE); filter.addAction(ACTION_PICK_AREA); filter.addAction(ACTION_PICK_POINT); filter.addAction(ACTION_INPUT_RESULT); filter.addAction(ACTION_NOTIFICATION_EVENT);
+        filter.addAction(ACTION_RECORD_START); filter.addAction(ACTION_RECORD_STOP); filter.addAction(ACTION_TOGGLE_OVERLAY); filter.addAction(ACTION_REFRESH_OVERLAY); filter.addAction(ACTION_PICK_NODE); filter.addAction(ACTION_PICK_AREA); filter.addAction(ACTION_INPUT_RESULT); filter.addAction(ACTION_NOTIFICATION_EVENT);
         commands = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
                 String action = intent.getAction();
@@ -211,9 +207,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
                 }
                 else if (ACTION_PICK_AREA.equals(action)) {
                     beginAreaPickMode(intent.getStringExtra("area_title"));
-                }
-                else if (ACTION_PICK_POINT.equals(action)) {
-                    beginScreenPointPickMode(intent.getStringExtra("point_slot"));
                 }
                 else if (ACTION_REFRESH_OVERLAY.equals(action)) {
                     overlayDragLocked = MilaTheme.panelDragLocked(AutomationAccessibilityService.this);
@@ -391,24 +384,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
         handler.postDelayed(nodePickTimeout, 60_000L);
     }
 
-    private void beginScreenPointPickMode(String slot) {
-        dismissFlutterSelectionOverlay();
-        ensureFlutterSelectionOverlayHost();
-        activePointPickSlot = slot == null || slot.trim().isEmpty() ? "point" : slot.trim();
-        Map<String, Object> state = new HashMap<>();
-        state.put("slot", activePointPickSlot);
-        MilaTheme.Palette palette = MilaTheme.load(this);
-        state.put("accent", palette.accent);
-        state.put("panel", palette.panel);
-        state.put("panelInk", palette.panelInk);
-        try {
-            flutterSelectionOverlayHost.show("pointPicker", state, -1, -1, 0, 0);
-        } catch (Exception failure) {
-            dismissFlutterSelectionOverlay();
-            toast("Could not open the Flutter click-point selector");
-        }
-    }
-
     private void beginAreaPickMode(String title) {
         dismissFlutterSelectionOverlay();
         ensureFlutterSelectionOverlayHost();
@@ -427,26 +402,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
     }
 
     private void handleFlutterSelectionAction(String action, Map<String, Object> arguments) {
-        if ("pointCancel".equals(action)) {
-            dismissFlutterSelectionOverlay();
-            toast("Click-point selection cancelled");
-            return;
-        }
-        if ("pointSelected".equals(action)) {
-            int x = Math.max(0, Math.round(numberArgument(arguments, "x", 0f)));
-            int y = Math.max(0, Math.round(numberArgument(arguments, "y", 0f)));
-            String slot = arguments.get("slot") == null ? activePointPickSlot : String.valueOf(arguments.get("slot"));
-            dismissFlutterSelectionOverlay();
-            android.util.DisplayMetrics display = new android.util.DisplayMetrics();
-            try { windowManager.getDefaultDisplay().getRealMetrics(display); } catch (Exception ignored) { }
-            sendBroadcast(new Intent(ACTION_POINT_PICKED).setPackage(getPackageName())
-                    .putExtra("screen_x", x).putExtra("screen_y", y)
-                    .putExtra("screen_width_px", Math.max(1, display.widthPixels))
-                    .putExtra("screen_height_px", Math.max(1, display.heightPixels))
-                    .putExtra("point_slot", slot));
-            toast("Click point selected · " + x + ", " + y);
-            return;
-        }
         if ("areaCancel".equals(action)) {
             dismissFlutterSelectionOverlay();
             toast("Area selection cancelled");
@@ -675,7 +630,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
         resetTemporaryVariables = task.optBoolean("reset_temporary_variables", false);
         notifyResult = task.optBoolean("notify_result", true);
         stopAfterSuccess = task.optBoolean("stop_after_success", false);
-        repeatUntilStopped = task.optBoolean("repeat_until_stopped", false);
         maxRuntimeMs = clamp(task.optInt("max_runtime_seconds", 0), 0, 86400) * 1000L;
         maxActionExecutions = clamp(task.optInt("max_action_executions", 0), 0, 50000);
         successCheckVariable = task.optString("success_check_var", "");
@@ -838,27 +792,21 @@ public class AutomationAccessibilityService extends AccessibilityService {
             stopTask("Task runtime limit reached (" + (maxRuntimeMs / 1000L) + " seconds)", "stopped"); return;
         }
         if (stepIndex >= runningSteps.length()) {
-            if (repeatUntilStopped) {
+            if (stopAfterSuccess && evaluateTaskSuccessCondition()) remainingRuns = 1;
+            remainingRuns--;
+            if (remainingRuns > 0) {
                 stepIndex = 0;
                 loopFrames.clear();
                 subtaskEndIndices.clear();
                 postRunnerAdvance(250L);
             } else {
-                if (stopAfterSuccess && evaluateTaskSuccessCondition()) remainingRuns = 1;
-                remainingRuns--;
-                if (remainingRuns > 0) {
-                    stepIndex = 0;
-                    loopFrames.clear();
-                    subtaskEndIndices.clear();
-                    postRunnerAdvance(250L);
-                } else {
-                    boolean success = evaluateTaskSuccessCondition();
-                    String finalReason = success ? "Completed · " + runningName
-                            : "Task steps completed but the configured success condition was not met";
-                    if (enqueueTaskEndActions(success, finalReason, success ? "success" : "failed")) return;
-                    if (success) stopTask("Completed · " + runningName, "success");
-                    else stopTask("Task steps completed but the configured success condition was not met", "failed");
-                }
+                boolean success = evaluateTaskSuccessCondition();
+                String finalReason = success ? "Completed · " + runningName
+                        : "Task steps completed but the configured success condition was not met";
+                if (enqueueTaskEndActions(success, finalReason, success ? "success" : "failed")) return;
+                if (success) stopTask("Completed · " + runningName, "success");
+                else stopTask("Task steps completed but the configured success condition was not met", "failed");
+            }
             }
             return;
         }
@@ -3524,7 +3472,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
         variablesBeforeRun = null; taskSuccessActions = new JSONArray(); taskFailureActions = new JSONArray(); taskEndActionsInserted = false; stopAfterSuccess = false;
         taskStartedAt = 0L;
         taskStartedElapsedAtMs = 0L;
-        repeatUntilStopped = false;
         activeRunStartedElapsedAtMs = 0L;
         waitTextStep = -1; waitTextStartedAt = 0L; waitAppStep = -1; waitAppStartedAt = 0L; waitUnlockStep = -1; waitUnlockStartedAt = 0L;
         waitNotificationStep = -1; waitNotificationStartedAt = 0L; waitNotificationStartedElapsedAt = 0L; pendingUserStep = null; pendingUserDelay = 0;
@@ -3904,7 +3851,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
             case "home": runFloatingGlobalAction(GLOBAL_ACTION_HOME, "Android did not accept Home"); break;
             case "back": runFloatingGlobalAction(GLOBAL_ACTION_BACK, "Android did not accept Back"); break;
             case "recents": runFloatingGlobalAction(GLOBAL_ACTION_RECENTS, "Android did not accept Recents"); break;
-            case "pointPicker": beginScreenPointPickMode("point"); break;
             case "areaPicker": beginAreaPickMode("Select random click area"); break;
             case "buttonPicker": openFloatingActivity(MainActivity.ACTION_OPEN_BUTTON_PICKER); break;
             case "imagePicker": openFloatingActivity(MainActivity.ACTION_OPEN_IMAGE_RECOGNITION); break;

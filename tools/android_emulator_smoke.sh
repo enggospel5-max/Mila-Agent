@@ -279,55 +279,30 @@ fi
 sleep 4
 capture_screen "06-accessibility-enabled"
 
-# Build and execute a real multi-point Auto Clicker profile using Flutter's live coordinate picker.
-tap_button "Auto Clicker"
-assert_ui_text_scrolling "Choose fixed click points or a random rectangle"
-assert_ui_text_scrolling "Repeat continuously until Stop"
-tap_button "Repeat continuously until Stop"
-tap_button "Add point on this screen"
-assert_ui_text "Select a click point"
-# This blank left margin is non-interactive on the disposable emulator's Mila dashboard.
-adb shell input tap 12 500
-tap_button "Use point"
-assert_ui_text_scrolling "Point 1"
-tap_button "Save & Start"
-sleep 3
-# Stop continuous repetition through the user's real Flutter floating controller.
-tap_button "Expand floating controls"
-assert_ui_text "AUTO CLICKER"
-tap_button "Stop"
-sleep 2
-assert_ui_text "READY"
-capture_screen "07-auto-clicker-ran"
-tap_button "Close"
-
-# Build and run a random-area clicker profile with a small, safe empty-margin rectangle.
-tap_button "Auto Clicker"
-tap_button "Random taps inside an area"
-assert_ui_text_scrolling "Select click area"
-tap_button "Select click area"
-assert_ui_text "Drag to draw"
-adb shell input swipe 8 400 38 435 500
-tap_button "Use area"
-assert_ui_text_scrolling "Random click area"
-tap_button "Save & Start"
-sleep 3
-assert_ui_text_scrolling "Auto Clicker"
-capture_screen "08-auto-clicker-area-ran"
-tap_button "Expand floating controls"
-assert_ui_text "READY"
-tap_button "Close"
+# Exercise the four reference-mapped navigation destinations.
+assert_ui_text "Home"
+capture_screen "06-reference-home"
+tap_button "Auto"
+assert_ui_text "Auto"
+capture_screen "07-reference-auto"
+tap_button "Settings"
+assert_ui_text "Settings"
+capture_screen "08-reference-settings"
+tap_button "About"
+assert_ui_text "About"
+capture_screen "09-reference-about"
+tap_button "Home"
 sleep 1
 
 # Exercise the real Flutter bubble and expanded floating panel.
 tap_button "Floating controls"
 sleep 2
 assert_ui_text "Expand floating controls"
-capture_screen "09-flutter-floating-bubble"
+capture_screen "10-flutter-floating-bubble"
 tap_button "Expand floating controls"
 assert_ui_text "READY"
 assert_ui_text "Record"
-capture_screen "10-flutter-floating-panel"
+capture_screen "11-flutter-floating-panel"
 tap_button "Close"
 sleep 2
 

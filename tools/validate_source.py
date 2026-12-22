@@ -182,32 +182,29 @@ if not all(token in overlay_host_source for token in [
     fail("Flutter overlay host is not connected to the Android window service")
 print("PASS: Flutter-owned floating controls, status, menu, automation/app pickers and clock")
 
-# Dedicated Auto Clicker workflow and live point selection.
+# Reference-mapped Flutter app navigation and task-editor flow.
 if not all(token in flutter_main for token in [
-    "class _AutoClickerBuilderDialog", "Taps per point", "Tap interval",
-    "Tap duration", "Random offset", "Full sequence repeats", "Repeat continuously until Stop",
-    "repeat_until_stopped", "Maximum run time", "Semantics(", "label: 'Repeat continuously until Stop'", "Save & Start",
-    "SCREEN_POINT_PICKED", "SCREEN_AREA_PICKED", "'type': 'repeat_click'", "'type': 'area_click'",
-    "Random taps inside an area", "Select click area",
-    "label: 'Random taps inside an area'", "'x2_ratio': _area!['right']! / _area!['width']!",
-    "'x_ratio': point['x']! / point['width']!", "'success_check_type': 'variable'",
+    "const <String>['Home', 'Auto', 'Settings', 'About'][_tab]",
+    "label: 'Home'", "label: 'Auto'", "label: 'Settings'", "label: 'About'",
+    "Widget _homePage()", "Widget _automationsPage()", "Widget _settingsPage()", "Widget _aboutPage()",
+    "Task record", "Start now", "Create task", "_AutomationEditorPage",
+    "Coordinates and gesture paths", "Repeat click", "Area click",
 ]):
-    fail("Flutter Auto Clicker builder is missing multi-point profiles, normalized coordinates or runner-safe success configuration")
+    fail("Flutter app navigation and task/action editing do not follow the reference page structure")
+if "_AutoClickerBuilderDialog" in flutter_main or "pickScreenPoint" in flutter_main or "SCREEN_POINT_PICKED" in flutter_main:
+    fail("Invented Auto Clicker wizard or coordinate-pick flow remains in Flutter")
 if not all(token in service_source for token in [
-    "ACTION_PICK_POINT", "ACTION_POINT_PICKED", "beginScreenPointPickMode",
-    "pointSelected", "screen_width_px", "screen_height_px", "dispatchRepeatedTaps",
-    "tapDurationMs", "interval_ms", "Math.max(0, configuredIntervalMs - tapDurationMs)", "repeatUntilStopped", 'task.optBoolean("repeat_until_stopped", false)',
-    "if (repeatUntilStopped)", "maxActionExecutions", "private void dispatchAreaTaps(", "dispatchAreaTapNext", "ACTION_AREA_PICKED", "getRealMetrics(display)",
-    "random_offset", "tapDurationMs",
+    "ACTION_PICK_AREA", "ACTION_AREA_PICKED", "beginAreaPickMode",
+    "dispatchRepeatedTaps", "dispatchAreaTaps", "tapDurationMs",
 ]):
-    fail("Android clicker backend is missing live screen point selection or timed repeated taps")
+    fail("Android accessibility service is missing reference task click/area execution paths")
+if "ACTION_PICK_POINT" in service_source or "pointPicker" in service_source or "repeat_until_stopped" in service_source:
+    fail("Invented click-point overlay or continuous-repeat task field remains in Android service")
 if not all(token in overlay_ui_source for token in [
-    "case 'pointPicker': return _pointPicker", "Widget _pointPicker(",
-    "Tap the exact location to click", "pointSelected", "Use point",
-    "'pointPicker', 'Pick click point'",
-    "'areaPicker', 'Pick click area'",
+    "case 'bubble': return _bubble", "case 'panel': return _panel",
+    "case 'recording': return _recordingToolbar", "case 'areaPicker': return _areaPicker",
 ]):
-    fail("Flutter point picker or floating-controller point selection is missing")
+    fail("Flutter floating panel mini/normal/running/recording or area-picker surfaces are missing")
 
 print("PASS: recursive follow-up editor and nested branch import safety/dependency checks")
 
@@ -877,12 +874,8 @@ smoke_source = (ROOT / "tools/android_emulator_smoke.sh").read_text(encoding="ut
 for token in [
     "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app", "New automation", "if x2-x1 >= 8 and y2-y1 >= 8:", "tap_button \"More\"", "tap_button \"Variables\"",
     "Add action", 'tap_button "Save"', "My automation", "Execution history", "Appearance and floating panel",
-    'tap_button "Auto Clicker"', "Add point on this screen", "Select a click point", "Choose fixed click points or a random rectangle",
-    'tap_button "Use point"', "Point 1", "Repeat continuously until Stop",
-    'tap_button "Save & Start"', "07-auto-clicker-ran", 'tap_button "Random taps inside an area"',
-    'tap_button "Select click area"', "Drag to draw", 'adb shell input swipe 8 400 38 435 500',
-    'tap_button "Use area"', "Random click area", "08-auto-clicker-area-ran",
-    'tap_button "Expand floating controls"', 'tap_button "Close"',
+    'tap_button "Home"', 'tap_button "Auto"', 'tap_button "Settings"', 'tap_button "About"',
+    "Task record", "Start now", "04-reference-navigation",
 ]:
     if token not in smoke_source:
         fail(f"Android emulator UI smoke coverage is missing: {token}")
