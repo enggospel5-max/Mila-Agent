@@ -192,8 +192,14 @@ if not all(token in flutter_main for token in [
     "class _TaskConfigListPage", "ReorderableListView.builder", "Import action group",
 ]):
     fail("Flutter app navigation and task/action editing do not follow the reference page structure")
-if "_AutoClickerBuilderDialog" in flutter_main or "pickScreenPoint" in flutter_main or "SCREEN_POINT_PICKED" in flutter_main:
-    fail("Invented Auto Clicker wizard or coordinate-pick flow remains in Flutter")
+if "_AutoClickerBuilderDialog" in flutter_main:
+    fail("The cramped Auto Clicker modal must not return")
+if not all(token in flutter_main for token in [
+    "class _AutoClickerPage", "CLICK WORKSPACE", "Choose and open target app",
+    "Pick point on this screen", "Random area", "Tap interval", "Tap duration",
+    "Repeat until Stop", "Save & open app", "SCREEN_POINT_PICKED",
+]):
+    fail("Dedicated Auto Clicker workspace is missing its live targets, timing or run controls")
 
 if not all(token in flutter_main for token in [
     "Map<String, dynamic> _defaultValuesForAction(String type)",
@@ -211,14 +217,35 @@ if not all(token in service_source for token in [
     "dispatchRepeatedTaps", "dispatchAreaTaps", "tapDurationMs",
 ]):
     fail("Android accessibility service is missing reference task click/area execution paths")
-if "ACTION_PICK_POINT" in service_source or "pointPicker" in service_source or "repeat_until_stopped" in service_source:
-    fail("Invented click-point overlay or continuous-repeat task field remains in Android service")
+if not all(token in service_source for token in [
+    "ACTION_PICK_POINT", "ACTION_POINT_PICKED", "beginScreenPointPickMode",
+    "pointSelected", "repeatUntilStopped", "if (repeatUntilStopped)",
+]):
+    fail("Android service point capture or continuous clicker execution is not connected")
+flutter_activity_source = (ROOT / "app/src/main/java/com/mila/agent/MilaFlutterActivity.java").read_text(encoding="utf-8")
+if not all(token in flutter_activity_source for token in [
+    "ACTION_POINT_PICKED", 'case "pickScreenPoint"', 'case "openTargetAppPicker"',
+]):
+    fail("Flutter point picker or target app launcher is not connected to Android")
+if not all(token in overlay_ui_source for token in [
+    "case 'pointPicker': return _pointPicker", "Widget _pointPicker(",
+    "'pointPicker', 'Pick click point'", "pointSelected", "Use point",
+]):
+    fail("Flutter floating controller is missing the full-screen point picker")
 if not all(token in overlay_ui_source for token in [
     "case 'bubble': return _bubble", "case 'panel': return _panel",
     "case 'recording': return _recordingToolbar", "case 'areaPicker': return _areaPicker",
+    "case 'pointPicker': return _pointPicker", "Widget _pointPicker(",
 ]):
     fail("Flutter floating panel mini/normal/running/recording or area-picker surfaces are missing")
 
+if not all(token in smoke_source for token in [
+    'tap_button "Auto Clicker"', "CLICK WORKSPACE", 'tap_button "Pick point on this screen"',
+    "Pick click point", 'tap_button "Use point"', "Point 1", "07-auto-clicker-multipoint",
+    'tap_button "Random area"', 'tap_button "Select click area on screen"',
+    'tap_button "Use area"', "08-auto-clicker-area",
+]):
+    fail("Android emulator matrix does not exercise live point capture and random-area Auto Clicker modes")
 print("PASS: recursive follow-up editor and nested branch import safety/dependency checks")
 
 if not all(token in service_source for token in ["ACTION_PICK_NODE", "ACTION_NODE_PICKED", "capturePickedNode", "nearestEditableParent", "nearestClickableParent"]):
@@ -895,6 +922,7 @@ for token in [
     "Add action", 'tap_button "Save"', "My automation", "Execution history", "Appearance and floating panel",
     'tap_button "Home"', 'tap_button "Auto"', 'tap_button "Settings"', 'tap_button "About"', 'tap_button "Floating panel"',
     "Task record", "Start now", "04-task-saved", "05-home-persisted",
+    "07-auto-clicker-multipoint", "08-auto-clicker-area",
     "06-reference-home", "07-reference-auto", "08-reference-settings", "09-reference-about",
     "10-flutter-floating-bubble", "11-flutter-floating-panel",
 ]:

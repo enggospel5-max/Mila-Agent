@@ -299,6 +299,32 @@ fi
 sleep 4
 capture_screen "06-accessibility-enabled"
 
+# Exercise the full-screen Auto Clicker and point capture returning through EventChannel.
+tap_button "Auto Clicker"
+assert_ui_text "CLICK WORKSPACE"
+assert_ui_text "Choose and open target app"
+tap_button "Pick point on this screen"
+assert_ui_text "Pick click point"
+adb shell input tap 540 900
+tap_button "Use point"
+assert_ui_text "Point 1"
+tap_button "Save"
+assert_ui_text "Saved"
+capture_screen "07-auto-clicker-multipoint"
+
+# Exercise random rectangle selection from the same workspace.
+tap_button "Random area"
+tap_button "Select click area on screen"
+assert_ui_text "Select screen area"
+assert_ui_text "Drag to draw"
+adb shell input swipe 60 420 240 650 500
+tap_button "Use area"
+assert_ui_text "Random click area"
+tap_button "Save"
+capture_screen "08-auto-clicker-area"
+adb shell input keyevent 4
+sleep 2
+
 # Exercise the four reference-mapped navigation destinations.
 assert_ui_text "Home"
 capture_screen "06-reference-home"

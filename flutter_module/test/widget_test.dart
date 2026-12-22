@@ -42,6 +42,16 @@ void main() {
     expect(find.text('Home'), findsWidgets);
     expect(find.text('Record'), findsOneWidget);
     expect(find.text('Start now'), findsOneWidget);
+    expect(find.text('Auto Clicker'), findsOneWidget);
+    await tester.tap(find.text('Auto Clicker'));
+    await tester.pumpAndSettle();
+    expect(find.text('CLICK WORKSPACE'), findsOneWidget);
+    expect(find.text('Choose and open target app'), findsOneWidget);
+    expect(find.text('Pick point on this screen'), findsOneWidget);
+    expect(find.text('Tap interval'), findsOneWidget);
+    expect(find.text('Repeat until Stop'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Task record'),
       260,
