@@ -233,6 +233,7 @@ jobs:
       matrix:
         include:
           - api_level: 24
+            runner_api_level: 30
             android_release: "7.0 minimum"
             system_image_api_level: "24"
             abi: x86_64

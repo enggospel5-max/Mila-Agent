@@ -910,7 +910,7 @@ for token in [
     "Pick click point", 'tap_button "Use point"', "Point 1", "07-auto-clicker-multipoint",
     'tap_button "Random area"', 'tap_button "Select click area on screen"',
     'tap_button "Use area"', "08-auto-clicker-area",
-    "Repeat clicks", "Repeat click settings", "Number of clicks", "Click duration",
+    'search_action_catalog "repeat_click"', "Repeat clicks", "Repeat click settings", "Number of clicks", "Click duration",
     "Click interval", "Random offset", 'tap_button "Area click · repeated random taps inside rectangle"', "Area click settings",
     "Select click area on screen", "Select screen area", "Drag to draw",
     'adb shell input swipe 60 420 240 650 500', 'tap_button "Use area"', "Area left",

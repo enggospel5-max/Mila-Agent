@@ -205,7 +205,8 @@ needle=sys.argv[1].lower()
 root=ET.fromstring(sys.stdin.read())
 for node in root.iter():
     label=(node.attrib.get("text","")+" "+node.attrib.get("content-desc","")).lower()
-    if label.strip()==needle and node.attrib.get("clickable")=="true" and node.attrib.get("enabled","true")=="true":
+    accessible_parts = [part.strip().lower() for part in (node.attrib.get("text","") + "\\n" + node.attrib.get("content-desc","")).splitlines()]
+    if needle in accessible_parts and node.attrib.get("clickable")=="true" and node.attrib.get("enabled","true")=="true":
         m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
         if m:
             x1,y1,x2,y2=map(int,m.groups())
@@ -239,6 +240,38 @@ raise SystemExit(1)
   exit 1
 }
 
+search_action_catalog() {
+  local query="$1" attempt xml bounds cx cy
+  for attempt in $(seq 1 12); do
+    xml="$(dump_ui)"
+    bounds="$(printf '%s' "$xml" | python3 -c '
+import re, sys, xml.etree.ElementTree as ET
+root=ET.fromstring(sys.stdin.read())
+for node in root.iter():
+    if node.attrib.get("class") == "android.widget.EditText" and node.attrib.get("enabled","true") == "true":
+        match=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]", node.attrib.get("bounds",""))
+        if match:
+            x1,y1,x2,y2=map(int,match.groups())
+            if x2-x1 >= 8 and y2-y1 >= 8:
+                print((x1+x2)//2, (y1+y2)//2)
+                raise SystemExit(0)
+raise SystemExit(1)
+' 2>/dev/null || true)"
+    if [[ -n "$bounds" ]]; then
+      read -r cx cy <<<"$bounds"
+      adb shell input tap "$cx" "$cy"
+      adb shell input text "$query"
+      sleep 1
+      echo "PASS: searched action catalog for '$query'"
+      return 0
+    fi
+    sleep 0.5
+  done
+  echo "Could not find the action-catalog search field" >&2
+  printf '%s\\n' "$xml" >&2
+  exit 1
+}
+
 # Exercise the reference Home -> task details -> TaskConfigListView flow and TaskStore persistence.
 assert_ui_text "Home"
 assert_ui_text "Start now"
@@ -251,6 +284,7 @@ assert_ui_text "Task configuration"
 
 # Open the reference repeat-click editor and verify its dedicated controls.
 tap_button "Add action"
+search_action_catalog "repeat_click"
 tap_button "Repeat clicks"
 assert_ui_text "Repeat click settings"
 assert_ui_text "Number of clicks"
