@@ -1,23 +1,13 @@
 package com.mila.agent;
 
 import android.content.Context;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.PixelFormat;
-import android.graphics.drawable.GradientDrawable;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
-import android.widget.ImageButton;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -25,13 +15,13 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 
-/** Separate top toolbar and touch-capture window so text entry can pass through normally. */
+/**
+ * Invisible accessibility touch sensor. All recording controls and visible feedback
+ * are rendered by the Flutter overlay hosted above this platform capture surface.
+ */
 final class RawTouchCaptureOverlay {
     interface Listener {
         void onGestureCaptured(JSONObject gesture);
-        void onUndo();
-        void onPauseChanged(boolean paused);
-        void onStop();
     }
 
     private static final int MAX_POINTERS = 10;
@@ -40,23 +30,10 @@ final class RawTouchCaptureOverlay {
     private final WindowManager windowManager;
     private final Listener listener;
     private CaptureSurface captureSurface;
-    private LinearLayout toolbar;
-    private TextView status;
-    private TextView elapsedText;
-    private TextView countText;
-    private ImageButton undoButton;
-    private ImageButton pauseButton;
-    private ImageButton stopButton;
-    private final Handler clockHandler = new Handler(Looper.getMainLooper());
-    private Runnable clockTicker;
-    private long recordingStartedAt;
     private WindowManager.LayoutParams captureParams;
-    private WindowManager.LayoutParams toolbarParams;
-    private boolean toolbarAttached;
     private boolean captureAttached;
     private boolean paused;
     private boolean captureEnabled = true;
-    private int gestureCount;
     private final LinkedHashMap<Integer, PointerTrace> traces = new LinkedHashMap<>();
     private long gestureStartEventTime;
 
@@ -66,65 +43,9 @@ final class RawTouchCaptureOverlay {
         this.listener = listener;
     }
 
-    void show() {
-        if (toolbarAttached || windowManager == null) return;
+    void showCaptureOnly() {
+        if (captureAttached || captureSurface != null || windowManager == null) return;
         captureSurface = new CaptureSurface(context);
-        recordingStartedAt = android.os.SystemClock.elapsedRealtime();
-        toolbar = new LinearLayout(context);
-        toolbar.setOrientation(LinearLayout.HORIZONTAL);
-        toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setPadding(dp(8), dp(5), dp(8), dp(5));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(0xEE202238);
-        background.setCornerRadius(dp(12));
-        toolbar.setBackground(background);
-        toolbar.setElevation(dp(10));
-
-        status = new TextView(context);
-        status.setTextColor(Color.WHITE);
-        status.setTextSize(11);
-        status.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        status.setText("● RECORDING");
-        status.setMaxLines(1);
-        toolbar.addView(status, new LinearLayout.LayoutParams(0, dp(40), 1f));
-
-        elapsedText = new TextView(context);
-        elapsedText.setTextColor(Color.WHITE);
-        elapsedText.setTextSize(9);
-        elapsedText.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-        elapsedText.setGravity(Gravity.CENTER);
-        elapsedText.setContentDescription("Recording elapsed time");
-        toolbar.addView(elapsedText, new LinearLayout.LayoutParams(dp(58), dp(40)));
-
-        countText = new TextView(context);
-        countText.setTextColor(Color.WHITE);
-        countText.setTextSize(9);
-        countText.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        countText.setGravity(Gravity.CENTER);
-        countText.setPadding(dp(5), 0, dp(5), 0);
-        GradientDrawable badge = new GradientDrawable();
-        badge.setColor(0xFF41445F);
-        badge.setCornerRadius(dp(8));
-        countText.setBackground(badge);
-        countText.setContentDescription("Recorded gesture count");
-        LinearLayout.LayoutParams countParams = new LinearLayout.LayoutParams(dp(32), dp(32));
-        countParams.leftMargin = dp(3);
-        countParams.rightMargin = dp(3);
-        toolbar.addView(countText, countParams);
-
-        undoButton = toolbarIcon(R.drawable.ic_mila_undo, "Undo last gesture", v -> listener.onUndo());
-        toolbar.addView(undoButton, buttonParams());
-
-        pauseButton = toolbarIcon(R.drawable.ic_mila_pause, "Pause recording", v -> {
-            paused = !paused;
-            updateStatus();
-            listener.onPauseChanged(paused);
-        });
-        toolbar.addView(pauseButton, buttonParams());
-
-        stopButton = toolbarIcon(R.drawable.ic_mila_stop, "Stop and save recording", v -> listener.onStop());
-        toolbar.addView(stopButton, buttonParams());
-
         captureParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -133,64 +54,30 @@ final class RawTouchCaptureOverlay {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT);
         captureParams.gravity = Gravity.TOP | Gravity.START;
-
-        toolbarParams = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT, dp(58),
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.TRANSLUCENT);
-        toolbarParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        toolbarParams.y = dp(24);
-
-        try {
-            // Add the touch window first; the separate toolbar is always above it.
-            attachCaptureWindow();
-            windowManager.addView(toolbar, toolbarParams);
-            toolbarAttached = true;
-            updateStatus();
-            startClockTicker();
-        } catch (Exception failure) {
-            dismiss();
-            listener.onStop();
-        }
+        attachCaptureWindow();
     }
 
     void dismiss() {
         clearGesture();
-        if (clockTicker != null) clockHandler.removeCallbacks(clockTicker);
-        clockTicker = null;
         detachCaptureWindow();
-        if (toolbarAttached && toolbar != null) {
-            try { windowManager.removeView(toolbar); } catch (Exception ignored) { }
-        }
-        toolbarAttached = false;
-        toolbar = null;
         captureSurface = null;
-        status = null;
-        undoButton = null;
-        pauseButton = null;
-        stopButton = null;
-        elapsedText = null;
-        countText = null;
         captureParams = null;
-        toolbarParams = null;
     }
 
-    boolean isAttached() { return toolbarAttached; }
-
-    void setGestureCount(int count) {
-        gestureCount = Math.max(0, count);
-        updateStatus();
-    }
+    boolean isAttached() { return captureAttached; }
 
     void setCaptureEnabled(boolean enabled) {
         captureEnabled = enabled;
-        if (!toolbarAttached) return;
+        if (captureSurface == null) return;
         if (captureEnabled && !paused) attachCaptureWindow();
         else detachCaptureWindow();
-        updateStatus();
+    }
+
+    void setPaused(boolean value) {
+        paused = value;
+        if (captureSurface == null) return;
+        if (captureEnabled && !paused) attachCaptureWindow();
+        else detachCaptureWindow();
     }
 
     private void attachCaptureWindow() {
@@ -206,61 +93,6 @@ final class RawTouchCaptureOverlay {
         try { windowManager.removeView(captureSurface); } catch (Exception ignored) { }
         captureAttached = false;
         clearGesture();
-    }
-
-    private void updateStatus() {
-        if (status == null) return;
-        String prefix = paused ? "Ⅱ PAUSED" : (captureEnabled ? "● RECORDING" : "⌨ TEXT INPUT");
-        status.setText(prefix);
-        if (elapsedText != null) {
-            long seconds = Math.max(0L, android.os.SystemClock.elapsedRealtime() - recordingStartedAt) / 1000L;
-            elapsedText.setText(String.format(java.util.Locale.ROOT, "%02d:%02d:%02d",
-                    seconds / 3600L, (seconds / 60L) % 60L, seconds % 60L));
-        }
-        if (countText != null) countText.setText(String.valueOf(gestureCount));
-        if (undoButton != null) undoButton.setEnabled(gestureCount > 0);
-        if (pauseButton != null) {
-            pauseButton.setImageResource(paused ? R.drawable.ic_mila_play : R.drawable.ic_mila_pause);
-            pauseButton.setContentDescription(paused ? "Resume recording" : "Pause recording");
-        }
-    }
-
-    private void startClockTicker() {
-        if (clockTicker != null) clockHandler.removeCallbacks(clockTicker);
-        clockTicker = new Runnable() {
-            @Override public void run() {
-                if (!toolbarAttached) return;
-                updateStatus();
-                clockHandler.postDelayed(this, 1000L);
-            }
-        };
-        clockHandler.post(clockTicker);
-    }
-
-    private ImageButton toolbarIcon(int drawable, String description, View.OnClickListener listener) {
-        ImageButton button = new ImageButton(context);
-        button.setImageResource(drawable);
-        button.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
-        button.setPadding(dp(12), dp(12), dp(12), dp(12));
-        button.setContentDescription(description);
-        button.setMinimumWidth(dp(48));
-        button.setMinimumHeight(dp(48));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF41445F);
-        bg.setCornerRadius(dp(10));
-        button.setBackground(bg);
-        button.setOnClickListener(listener);
-        return button;
-    }
-
-    private LinearLayout.LayoutParams buttonParams() {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(48), dp(48));
-        params.leftMargin = dp(3);
-        return params;
-    }
-
-    private int dp(float value) {
-        return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
     private void begin(MotionEvent event) {
@@ -402,37 +234,11 @@ final class RawTouchCaptureOverlay {
     }
 
     private final class CaptureSurface extends View {
-        private final Paint trail = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint pointPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         CaptureSurface(Context context) {
             super(context);
             setClickable(true);
-            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
-            trail.setColor(0xBB8D84FF);
-            trail.setStrokeWidth(dp(3));
-            trail.setStyle(Paint.Style.STROKE);
-            trail.setStrokeCap(Paint.Cap.ROUND);
-            trail.setStrokeJoin(Paint.Join.ROUND);
-            pointPaint.setColor(0xFFE5DFFF);
-            pointPaint.setStyle(Paint.Style.FILL);
-        }
-        @Override protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
-            int[] location = new int[2];
-            getLocationOnScreen(location);
-            for (PointerTrace trace : traces.values()) {
-                if (trace.points.isEmpty()) continue;
-                Path path = new Path();
-                TouchPoint first = trace.points.get(0);
-                path.moveTo(first.x - location[0], first.y - location[1]);
-                for (int i = 1; i < trace.points.size(); i++) {
-                    TouchPoint p = trace.points.get(i);
-                    path.lineTo(p.x - location[0], p.y - location[1]);
-                }
-                canvas.drawPath(path, trail);
-                TouchPoint last = trace.points.get(trace.points.size() - 1);
-                canvas.drawCircle(last.x - location[0], last.y - location[1], dp(5), pointPaint);
-            }
+            setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            setLayerType(View.LAYER_TYPE_NONE, null);
         }
         @Override public boolean onTouchEvent(MotionEvent event) {
             if (!captureEnabled || paused) return false;

@@ -1,0 +1,25 @@
+name: mila_flutter_module
+description: Flutter application interface for Mila Agent.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+  flutter: '>=3.10.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  module:
+    androidX: true
+    androidPackage: com.mila.flutter_module
+    iosBundleIdentifier: com.mila.flutterModule
+  uses-material-design: true

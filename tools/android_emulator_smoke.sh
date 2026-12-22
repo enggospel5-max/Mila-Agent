@@ -6,8 +6,8 @@ EXPECTED_API="${2:?Pass the expected Android API level as the second argument}"
 ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}"
 PREVIEW_DIR="$ROOT/app/build/outputs/apk/preview"
 APK="$PREVIEW_DIR/app-$ABI-preview.apk"
-AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
 SCREENSHOT_DIR="$ROOT/artifacts/screenshots/api-$EXPECTED_API"
 mkdir -p "$SCREENSHOT_DIR"
 capture_screen() {
@@ -44,7 +44,7 @@ adb logcat -c
 echo "Installing $APK"
 adb install -r "$APK"
 adb shell am force-stop com.mila.agent
-adb shell am start -W -n com.mila.agent/.MainActivity
+adb shell am start -W -n com.mila.agent/.MilaFlutterActivity
 sleep 5
 
 PID="$(adb shell pidof com.mila.agent | tr -d '\r')"
@@ -113,11 +113,11 @@ raise SystemExit(1)
   xml="$(dump_ui)"
   if grep -Eqi 'Messenger has stopped|Pixel Launcher' <<<"$xml"; then
     echo "Android emulator system dialog remained after dismissal attempts" >&2
-    printf '%s\\n' "$xml" >&2
+    printf '%s\n' "$xml" >&2
     return 1
   fi
   adb shell am force-stop com.mila.agent
-  adb shell am start -W -n com.mila.agent/.MainActivity
+  adb shell am start -W -n com.mila.agent/.MilaFlutterActivity
   sleep 5
 }
 
@@ -205,7 +205,8 @@ needle=sys.argv[1].lower()
 root=ET.fromstring(sys.stdin.read())
 for node in root.iter():
     label=(node.attrib.get("text","")+" "+node.attrib.get("content-desc","")).lower()
-    if label.strip()==needle and node.attrib.get("clickable")=="true" and node.attrib.get("enabled","true")=="true":
+    accessible_parts = [part.strip().lower() for part in (node.attrib.get("text","") + "\n" + node.attrib.get("content-desc","")).splitlines()]
+    if needle in accessible_parts and node.attrib.get("clickable")=="true" and node.attrib.get("enabled","true")=="true":
         m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
         if m:
             x1,y1,x2,y2=map(int,m.groups())
@@ -239,25 +240,96 @@ raise SystemExit(1)
   exit 1
 }
 
-# Exercise actual Android UI routes and TaskStore persistence, not just process startup.
-assert_ui_text "New automation"
+search_action_catalog() {
+  local query="$1" attempt xml bounds cx cy
+  for attempt in $(seq 1 12); do
+    xml="$(dump_ui)"
+    bounds="$(printf '%s' "$xml" | python3 -c '
+import re, sys, xml.etree.ElementTree as ET
+root=ET.fromstring(sys.stdin.read())
+for node in root.iter():
+    if node.attrib.get("class") == "android.widget.EditText" and node.attrib.get("enabled","true") == "true":
+        match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds",""))
+        if match:
+            x1,y1,x2,y2=map(int,match.groups())
+            if x2-x1 >= 8 and y2-y1 >= 8:
+                print((x1+x2)//2, (y1+y2)//2)
+                raise SystemExit(0)
+raise SystemExit(1)
+' 2>/dev/null || true)"
+    if [[ -n "$bounds" ]]; then
+      read -r cx cy <<<"$bounds"
+      adb shell input tap "$cx" "$cy"
+      adb shell input text "$query"
+      sleep 1
+      echo "PASS: searched action catalog for '$query'"
+      return 0
+    fi
+    sleep 0.5
+  done
+  echo "Could not find the action-catalog search field" >&2
+  printf '%s\\n' "$xml" >&2
+  exit 1
+}
+
+# Exercise the reference Home -> task details -> TaskConfigListView flow and TaskStore persistence.
+assert_ui_text "Home"
+assert_ui_text "Start now"
 capture_screen "01-home"
-tap_button "New automation"
+tap_button "Create task"
 assert_ui_text "My automation"
-capture_screen "02-builder"
+capture_screen "02-task-details"
+tap_button "Configure actions"
+assert_ui_text "Task configuration"
+
+# Open the reference repeat-click editor and verify its dedicated controls.
 tap_button "Add action"
-assert_ui_text_scrolling "Tap coordinates"
+search_action_catalog "repeat_click"
+tap_button "Repeat clicks"
+assert_ui_text "Repeat click settings"
+assert_ui_text_scrolling "Number of clicks"
+assert_ui_text_scrolling "Click duration"
+assert_ui_text_scrolling "Click interval"
+assert_ui_text_scrolling "Random offset"
+tap_button "Cancel"
+
+# Enable Mila Accessibility before the screen-area picker is exercised.
+# This writes only to the disposable GitHub emulator.
+ACCESSIBILITY_COMPONENT="com.mila.agent/com.mila.agent.AutomationAccessibilityService"
+adb shell settings put secure enabled_accessibility_services "$ACCESSIBILITY_COMPONENT"
+adb shell settings put secure accessibility_enabled 1
+ACCESSIBILITY_ENABLED="$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')"
+if [[ "$ACCESSIBILITY_ENABLED" != *"com.mila.agent"* ]]; then
+  echo "Mila AccessibilityService was not enabled in the emulator" >&2
+  exit 1
+fi
+sleep 4
+
+# Configure an area-click action using the Flutter rectangle selector.
+tap_button "Add action"
+tap_button "Area click · repeated random taps inside rectangle"
+assert_ui_text "Area click settings"
+tap_button "Select click area on screen"
+assert_ui_text "Select screen area"
+assert_ui_text "Drag to draw"
+adb shell input swipe 60 420 240 650 500
+tap_button "Use area"
+assert_ui_text "Area left"
+tap_button "Save action"
+assert_ui_text "Task configuration"
 capture_screen "03-action-added"
-tap_button "Save automation"
-assert_ui_text_scrolling "My automation"
-capture_screen "04-builder-saved"
+tap_button "Done"
+assert_ui_text "My automation"
+tap_button "Save"
+assert_ui_text "Home"
+capture_screen "04-task-saved"
 sleep 2
-# Verify the saved automation survives process death / relaunch. The task list is below the
-# service cards, so scroll the real Android home screen until its task card is visible.
+# Verify the saved task and Task record section survive process death / relaunch.
 adb shell am force-stop com.mila.agent
-adb shell am start -W -n com.mila.agent/.MainActivity
+adb shell am start -W -n com.mila.agent/.MilaFlutterActivity
 sleep 4
 assert_ui_text_scrolling "My automation"
+assert_ui_text_scrolling "Task record"
 capture_screen "05-home-persisted"
 
 # Enable Mila's real AccessibilityService in this disposable GitHub Android emulator.
@@ -272,6 +344,60 @@ if [[ "$ACCESSIBILITY_ENABLED" != *"com.mila.agent"* ]]; then
 fi
 sleep 4
 capture_screen "06-accessibility-enabled"
+
+# Exercise the full-screen Auto Clicker and point capture returning through EventChannel.
+tap_button "Auto Clicker"
+assert_ui_text "CLICK WORKSPACE"
+assert_ui_text "Choose and open target app"
+tap_button "Pick point on this screen"
+assert_ui_text "Pick click point"
+adb shell input tap 540 900
+tap_button "Use point"
+assert_ui_text "Point 1"
+tap_button "Save"
+assert_ui_text "Saved"
+capture_screen "07-auto-clicker-multipoint"
+
+# Exercise random rectangle selection from the same workspace.
+tap_button "Random area"
+tap_button "Select click area on screen"
+assert_ui_text "Select screen area"
+assert_ui_text "Drag to draw"
+adb shell input swipe 60 420 240 650 500
+tap_button "Use area"
+assert_ui_text "Random click area"
+tap_button "Save"
+capture_screen "08-auto-clicker-area"
+adb shell input keyevent 4
+sleep 2
+
+# Exercise the four reference-mapped navigation destinations.
+assert_ui_text "Home"
+capture_screen "06-reference-home"
+tap_button "Auto"
+assert_ui_text "Auto"
+capture_screen "07-reference-auto"
+tap_button "Settings"
+assert_ui_text "Settings"
+capture_screen "08-reference-settings"
+tap_button "About"
+assert_ui_text "About"
+capture_screen "09-reference-about"
+tap_button "Home"
+sleep 1
+
+# Open the reference floating panel from Settings.
+tap_button "Settings"
+tap_button "Floating panel"
+sleep 2
+assert_ui_text "Expand floating controls"
+capture_screen "10-flutter-floating-bubble"
+tap_button "Expand floating controls"
+assert_ui_text "READY"
+assert_ui_text "Record"
+capture_screen "11-flutter-floating-panel"
+tap_button "Close"
+sleep 2
 
 # Execute safe, local-only runner actions through Mila's own RUN_SHORTCUT route.
 # No taps in other apps, network requests, broadcasts, calls or permission bypasses.
@@ -310,15 +436,15 @@ if [[ -z "$TASK_JSON_B64" ]]; then
   echo "Could not encode the local CI test automation payload" >&2
   exit 1
 fi
-adb shell am start -W -n com.mila.agent/.MainActivity -a com.mila.agent.RUN_SHORTCUT --es task_json_base64 "$TASK_JSON_B64"
+adb shell am start -W -n com.mila.agent/.MilaFlutterActivity -a com.mila.agent.RUN_SHORTCUT --es task_json_base64 "$TASK_JSON_B64"
 sleep 4
-capture_screen "07-core-runner-executed"
+capture_screen "11-core-runner-executed"
 
 # Verify the real runner wrote its results back to Mila's local variable store.
 scroll_home_to_top
 tap_button "More"
 tap_button "Variables"
-assert_ui_text "Task variables"
+assert_ui_text "Variables"
 assert_variable_row() {
   local variable_name="$1" expected_value="$2"
   scroll_home_to_top
@@ -326,33 +452,31 @@ assert_variable_row() {
   scroll_home_to_top
   assert_ui_text_scrolling "$expected_value"
 }
-assert_variable_row "ci_smoke_number" "number  ·  42"
+assert_variable_row "ci_smoke_number" "42"
 scroll_home_to_top
 assert_ui_text_scrolling "ci_smoke_random"
-assert_variable_row "ci_multi_num" "number  ·  7"
-assert_variable_row "ci_multi_text" "string  ·  ok"
-assert_variable_row "ci_smoke_text" "string  ·  mila"
-assert_variable_row "ci_exec_value" "number  ·  1"
-assert_variable_row "ci_task_runs" "number  ·  1"
+assert_variable_row "ci_multi_num" "7"
+assert_variable_row "ci_multi_text" "ok"
+assert_variable_row "ci_smoke_text" "mila"
+assert_variable_row "ci_exec_value" "1"
+assert_variable_row "ci_task_runs" "1"
 scroll_home_to_top
 assert_ui_text_scrolling "ci_timer_elapsed"
-capture_screen "08-core-runner-variables"
+capture_screen "12-core-runner-variables"
 tap_button "Back"
 tap_button "History"
 assert_ui_text "Execution history"
 assert_ui_text_scrolling "CI Core Action Runner"
-capture_screen "09-core-runner-history"
+capture_screen "13-core-runner-history"
 
 # Return to home and verify settings after the runner's history has been recorded.
-tap_button "Back to home"
+tap_button "Home"
 tap_button "More"
 tap_button "Settings"
-assert_ui_text "Appearance and panel style"
-capture_screen "10-settings-appearance"
-adb shell input swipe 540 1750 540 520 450
-sleep 1
 assert_ui_text "Automation defaults"
-capture_screen "11-settings-defaults"
+capture_screen "12-settings-defaults"
+assert_ui_text "Appearance and floating panel"
+capture_screen "14-settings-defaults"
 
 ANDROID_LOG="$(adb logcat -d -s AndroidRuntime:E)"
 FATAL_CONTEXT="$(grep -A10 'FATAL EXCEPTION' <<<"$ANDROID_LOG" || true)"

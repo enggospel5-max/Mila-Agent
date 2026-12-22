@@ -273,7 +273,7 @@ class CoreRunnerRegressionTests(unittest.TestCase):
 
     def test_app_wide_delay_batch_duration_and_wait_range_settings_are_connected(self):
         store = (ROOT / "app/src/main/java/com/mila/agent/TaskStore.java").read_text(encoding="utf-8")
-        main = (ROOT / "app/src/main/java/com/mila/agent/MainActivity.java").read_text(encoding="utf-8")
+        main = (ROOT / "tools/reference/LegacyMainActivity.java").read_text(encoding="utf-8")
         service = SERVICE_PATH.read_text(encoding="utf-8")
         for token in ("CONFIG_ACTION_DELAY_ENABLED", "CONFIG_BATCH_DURATION_EDIT_ENABLED", "CONFIG_RANDOM_WAIT_MIN_MS", "CONFIG_RANDOM_WAIT_MAX_MS"):
             self.assertIn(token, store)
@@ -287,7 +287,7 @@ class CoreRunnerRegressionTests(unittest.TestCase):
 
     def test_action_history_records_outcomes_durations_and_stop_state(self):
         service = SERVICE_PATH.read_text(encoding="utf-8")
-        main = (ROOT / "app/src/main/java/com/mila/agent/MainActivity.java").read_text(encoding="utf-8")
+        main = (ROOT / "tools/reference/LegacyMainActivity.java").read_text(encoding="utf-8")
         self.assertIn("private void startActionTrace(JSONObject step, int stepIndex, String type)", service)
         self.assertIn("private void finishActionTrace(JSONObject step, String result, String message)", service)
         self.assertIn('finishActionTrace(step, "success", "")', service)

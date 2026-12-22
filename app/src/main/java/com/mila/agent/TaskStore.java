@@ -947,7 +947,7 @@ final class TaskStore {
                 .put("appearance_settings", MilaTheme.exportSettings(c));
     }
 
-    private static JSONObject applicationSettings(Context c) throws JSONException {
+    static JSONObject applicationSettings(Context c) throws JSONException {
         return new JSONObject()
                 .put("default_action_delay_ms", defaultActionDelayMs(c))
                 .put("default_swipe_duration_ms", defaultSwipeDurationMs(c))

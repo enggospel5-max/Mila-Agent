@@ -180,3 +180,10 @@ The v2.8.0–v2.8.7 revisions add evidence-backed AutoClicker+ button-recognitio
 ## Home-screen contact widget
 
 Mila includes an optional resizable 2×2 contact widget. Add it from the Android launcher, choose a phone contact using Android's system picker, and use the widget to open the system dialer for that number. Mila stores only the selected contact name, phone number and available photo in private storage. It does not request broad contacts access and does not place calls directly.
+
+## Flutter shell integration
+
+The main app now launches a Flutter interface for Home, Automations, Execution history and More. It is embedded in the existing Android application and connects to the retained native automation engine through the `mila.agent/native` MethodChannel. The existing native builder remains available for the full action configuration experience.
+
+Flutter module source: `flutter_module/`
+Flutter SDK used by GitHub Actions: 3.50.1 stable.
