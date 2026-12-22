@@ -160,6 +160,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private boolean resetTemporaryVariables;
     private boolean notifyResult = true;
     private boolean stopAfterSuccess;
+    private boolean repeatUntilStopped;
     private int recognitionRepeatStep = -1;
     private int recognitionRepeatAttempts;
     private boolean recognitionRepeatAnyMatched;
@@ -670,6 +671,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         resetTemporaryVariables = task.optBoolean("reset_temporary_variables", false);
         notifyResult = task.optBoolean("notify_result", true);
         stopAfterSuccess = task.optBoolean("stop_after_success", false);
+        repeatUntilStopped = task.optBoolean("repeat_until_stopped", false);
         maxRuntimeMs = clamp(task.optInt("max_runtime_seconds", 0), 0, 86400) * 1000L;
         maxActionExecutions = clamp(task.optInt("max_action_executions", 0), 0, 50000);
         successCheckVariable = task.optString("success_check_var", "");
@@ -832,15 +834,27 @@ public class AutomationAccessibilityService extends AccessibilityService {
             stopTask("Task runtime limit reached (" + (maxRuntimeMs / 1000L) + " seconds)", "stopped"); return;
         }
         if (stepIndex >= runningSteps.length()) {
-            if (stopAfterSuccess && evaluateTaskSuccessCondition()) remainingRuns = 1;
-            remainingRuns--;
-            if (remainingRuns > 0) { stepIndex = 0; loopFrames.clear(); subtaskEndIndices.clear(); postRunnerAdvance(250L); }
-            else {
-                boolean success = evaluateTaskSuccessCondition();
-                String finalReason = success ? "Completed · " + runningName : "Task steps completed but the configured success condition was not met";
-                if (enqueueTaskEndActions(success, finalReason, success ? "success" : "failed")) return;
-                if (success) stopTask("Completed · " + runningName, "success");
-                else stopTask("Task steps completed but the configured success condition was not met", "failed");
+            if (repeatUntilStopped) {
+                stepIndex = 0;
+                loopFrames.clear();
+                subtaskEndIndices.clear();
+                postRunnerAdvance(250L);
+            } else {
+                if (stopAfterSuccess && evaluateTaskSuccessCondition()) remainingRuns = 1;
+                remainingRuns--;
+                if (remainingRuns > 0) {
+                    stepIndex = 0;
+                    loopFrames.clear();
+                    subtaskEndIndices.clear();
+                    postRunnerAdvance(250L);
+                } else {
+                    boolean success = evaluateTaskSuccessCondition();
+                    String finalReason = success ? "Completed · " + runningName
+                            : "Task steps completed but the configured success condition was not met";
+                    if (enqueueTaskEndActions(success, finalReason, success ? "success" : "failed")) return;
+                    if (success) stopTask("Completed · " + runningName, "success");
+                    else stopTask("Task steps completed but the configured success condition was not met", "failed");
+                }
             }
             return;
         }
@@ -3488,6 +3502,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         variablesBeforeRun = null; taskSuccessActions = new JSONArray(); taskFailureActions = new JSONArray(); taskEndActionsInserted = false; stopAfterSuccess = false;
         taskStartedAt = 0L;
         taskStartedElapsedAtMs = 0L;
+        repeatUntilStopped = false;
         activeRunStartedElapsedAtMs = 0L;
         waitTextStep = -1; waitTextStartedAt = 0L; waitAppStep = -1; waitAppStartedAt = 0L; waitUnlockStep = -1; waitUnlockStartedAt = 0L;
         waitNotificationStep = -1; waitNotificationStartedAt = 0L; waitNotificationStartedElapsedAt = 0L; pendingUserStep = null; pendingUserDelay = 0;

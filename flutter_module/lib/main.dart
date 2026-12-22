@@ -4436,7 +4436,9 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
   final TextEditingController _tapDuration = TextEditingController(text: '45');
   final TextEditingController _randomOffset = TextEditingController(text: '0');
   final TextEditingController _sequenceRuns = TextEditingController(text: '1');
+  final TextEditingController _maxRuntime = TextEditingController(text: '3600');
   final List<Map<String, int>> _points = <Map<String, int>>[];
+  bool _repeatUntilStopped = false;
   StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
   bool _floatingReady = false;
   bool _waitingForPoint = false;
@@ -4469,6 +4471,7 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
     _tapDuration.dispose();
     _randomOffset.dispose();
     _sequenceRuns.dispose();
+    _maxRuntime.dispose();
     super.dispose();
   }
 
@@ -4510,6 +4513,7 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
     final duration = int.tryParse(_tapDuration.text.trim());
     final jitter = int.tryParse(_randomOffset.text.trim());
     final repeat = int.tryParse(_sequenceRuns.text.trim());
+    final maxRuntime = int.tryParse(_maxRuntime.text.trim());
     if (_points.isEmpty) {
       setState(() => _error = 'Add at least one click point');
       return null;
@@ -4534,6 +4538,10 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
       setState(() => _error = 'Sequence runs must be between 1 and 999');
       return null;
     }
+    if (maxRuntime == null || maxRuntime < 0 || maxRuntime > 86400) {
+      setState(() => _error = 'Maximum run time must be between 0 and 86400 seconds');
+      return null;
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     final steps = _points.map((point) => <String, dynamic>{
       'type': 'repeat_click',
@@ -4555,13 +4563,14 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
       'name': name,
       'enabled': true,
       'repeat': repeat,
+      'repeat_until_stopped': _repeatUntilStopped,
       'priority': 0,
       'steps': steps,
       'triggers': <dynamic>[],
       'notify_result': false,
       'retain_variables': true,
       'reset_temporary_variables': false,
-      'max_runtime_seconds': 0,
+      'max_runtime_seconds': maxRuntime,
       'max_action_executions': 50000,
       'success_check_type': 'variable',
       'created_at': now,
@@ -4633,6 +4642,18 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
                 controller: _sequenceRuns,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(labelText: 'Full sequence repeats · 1–999', border: OutlineInputBorder()),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Repeat continuously until Stop'),
+                subtitle: const Text('The ordered point sequence restarts until you stop the floating controller'),
+                value: _repeatUntilStopped,
+                onChanged: (value) => setState(() => _repeatUntilStopped = value),
+              ),
+              TextField(
+                controller: _maxRuntime,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Maximum run time · seconds (0 = unlimited)', border: OutlineInputBorder()),
               ),
               const SizedBox(height: 12),
               Row(

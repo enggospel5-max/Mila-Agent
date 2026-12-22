@@ -185,7 +185,8 @@ print("PASS: Flutter-owned floating controls, status, menu, automation/app picke
 # Dedicated Auto Clicker workflow and live point selection.
 if not all(token in flutter_main for token in [
     "class _AutoClickerBuilderDialog", "Taps per point", "Tap interval",
-    "Tap duration", "Random offset", "Full sequence repeats", "Save & Start",
+    "Tap duration", "Random offset", "Full sequence repeats", "Repeat continuously until Stop",
+    "repeat_until_stopped", "Maximum run time", "Save & Start",
     "SCREEN_POINT_PICKED", "'type': 'repeat_click'",
     "'x_ratio': point['x']! / point['width']!", "'success_check_type': 'variable'",
 ]):
@@ -193,7 +194,8 @@ if not all(token in flutter_main for token in [
 if not all(token in service_source for token in [
     "ACTION_PICK_POINT", "ACTION_POINT_PICKED", "beginScreenPointPickMode",
     "pointSelected", "screen_width_px", "screen_height_px", "dispatchRepeatedTaps",
-    "tapDurationMs", "interval_ms",
+    "tapDurationMs", "interval_ms", "repeatUntilStopped", 'task.optBoolean("repeat_until_stopped", false)',
+    "if (repeatUntilStopped)", "maxActionExecutions",
 ]):
     fail("Android clicker backend is missing live screen point selection or timed repeated taps")
 if not all(token in overlay_ui_source for token in [
@@ -872,7 +874,8 @@ for token in [
     "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app", "New automation", "if x2-x1 >= 8 and y2-y1 >= 8:", "tap_button \"More\"", "tap_button \"Variables\"",
     "Add action", 'tap_button "Save"', "My automation", "Execution history", "Appearance and floating panel",
     'tap_button "Auto Clicker"', "Add point on this screen", "Select a click point",
-    'tap_button "Use point"', "Point 1", 'tap_button "Save & Start"', "07-auto-clicker-ran",
+    'tap_button "Use point"', "Point 1", "Repeat continuously until Stop",
+    'tap_button "Save & Start"', "07-auto-clicker-ran",
 ]:
     if token not in smoke_source:
         fail(f"Android emulator UI smoke coverage is missing: {token}")
