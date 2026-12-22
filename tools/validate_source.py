@@ -188,7 +188,8 @@ if not all(token in flutter_main for token in [
     "Tap duration", "Random offset", "Full sequence repeats", "Repeat continuously until Stop",
     "repeat_until_stopped", "Maximum run time", "Semantics(", "label: 'Repeat continuously until Stop'", "Save & Start",
     "SCREEN_POINT_PICKED", "SCREEN_AREA_PICKED", "'type': 'repeat_click'", "'type': 'area_click'",
-    "Random taps inside an area", "Select click area", "'x2_ratio': _area!['right']! / _area!['width']!",
+    "Random taps inside an area", "Select click area",
+    "label: 'Random taps inside an area'", "'x2_ratio': _area!['right']! / _area!['width']!",
     "'x_ratio': point['x']! / point['width']!", "'success_check_type': 'variable'",
 ]):
     fail("Flutter Auto Clicker builder is missing multi-point profiles, normalized coordinates or runner-safe success configuration")
@@ -196,13 +197,14 @@ if not all(token in service_source for token in [
     "ACTION_PICK_POINT", "ACTION_POINT_PICKED", "beginScreenPointPickMode",
     "pointSelected", "screen_width_px", "screen_height_px", "dispatchRepeatedTaps",
     "tapDurationMs", "interval_ms", "repeatUntilStopped", 'task.optBoolean("repeat_until_stopped", false)',
-    "if (repeatUntilStopped)", "maxActionExecutions", "private void dispatchAreaTaps(", "dispatchAreaTapNext", "random_offset", "tapDurationMs",
+    "if (repeatUntilStopped)", "maxActionExecutions", "private void dispatchAreaTaps(", "dispatchAreaTapNext", "ACTION_AREA_PICKED", "getRealMetrics(display)",
+    "random_offset", "tapDurationMs",
 ]):
     fail("Android clicker backend is missing live screen point selection or timed repeated taps")
 if not all(token in overlay_ui_source for token in [
     "case 'pointPicker': return _pointPicker", "Widget _pointPicker(",
     "Tap the exact location to click", "pointSelected", "Use point",
-    "'pointPicker', 'Pick click point'",
+    "'pointPicker', 'Pick click point', 'areaPicker', 'Pick click area'",
 ]):
     fail("Flutter point picker or floating-controller point selection is missing")
 
@@ -876,7 +878,9 @@ for token in [
     "Add action", 'tap_button "Save"', "My automation", "Execution history", "Appearance and floating panel",
     'tap_button "Auto Clicker"', "Add point on this screen", "Select a click point",
     'tap_button "Use point"', "Point 1", "Repeat continuously until Stop",
-    'tap_button "Save & Start"', "07-auto-clicker-ran",
+    'tap_button "Save & Start"', "07-auto-clicker-ran", 'tap_button "Random taps inside an area"',
+    'tap_button "Select click area"', "Drag to draw", 'adb shell input swipe 8 400 38 435 500',
+    'tap_button "Use area"', "Random click area", "08-auto-clicker-area-ran",
 ]:
     if token not in smoke_source:
         fail(f"Android emulator UI smoke coverage is missing: {token}")

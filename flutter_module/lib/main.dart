@@ -4646,7 +4646,7 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Create an ordered sequence of screen taps. Keep this builder open, open your target app, then use the floating controller → More → Pick click point.',
+                'Choose fixed click points or a random rectangle. Keep this builder open, switch to the target app, then use the floating controller → More to select points or an area.',
                 style: TextStyle(fontSize: 12, color: Color(0xFF77738E)),
               ),
               const SizedBox(height: 12),
@@ -4713,12 +4713,20 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
                 decoration: const InputDecoration(labelText: 'Maximum run time · seconds (0 = unlimited)', border: OutlineInputBorder()),
               ),
               const SizedBox(height: 12),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Random taps inside an area'),
-                subtitle: const Text('Pick one rectangle and tap random positions within it'),
-                value: _randomAreaMode,
-                onChanged: (value) => setState(() => _randomAreaMode = value),
+              Semantics(
+                container: true,
+                button: true,
+                label: 'Random taps inside an area',
+                onTap: () => setState(() => _randomAreaMode = !_randomAreaMode),
+                child: ExcludeSemantics(
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Random taps inside an area'),
+                    subtitle: const Text('Pick one rectangle and tap random positions within it'),
+                    value: _randomAreaMode,
+                    onChanged: (value) => setState(() => _randomAreaMode = value),
+                  ),
+                ),
               ),
               Row(
                 children: [

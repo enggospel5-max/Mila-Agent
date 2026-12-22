@@ -2472,10 +2472,14 @@ public class AutomationAccessibilityService extends AccessibilityService {
         if (stopped || runningSteps == null || remaining <= 0) return;
         asyncOperationPending = true;
         int jitter = clamp(step.optInt("random_offset", 0), 0, 300);
-        int x = clampScreenCoordinate(minX + random.nextInt(Math.max(1, maxX - minX + 1))
-                + (jitter == 0 ? 0 : random.nextInt(jitter * 2 + 1) - jitter), true);
-        int y = clampScreenCoordinate(minY + random.nextInt(Math.max(1, maxY - minY + 1))
-                + (jitter == 0 ? 0 : random.nextInt(jitter * 2 + 1) - jitter), false);
+        int x = Math.max(minX, Math.min(maxX,
+                minX + random.nextInt(Math.max(1, maxX - minX + 1))
+                        + (jitter == 0 ? 0 : random.nextInt(jitter * 2 + 1) - jitter)));
+        int y = Math.max(minY, Math.min(maxY,
+                minY + random.nextInt(Math.max(1, maxY - minY + 1))
+                        + (jitter == 0 ? 0 : random.nextInt(jitter * 2 + 1) - jitter)));
+        x = clampScreenCoordinate(x, true);
+        y = clampScreenCoordinate(y, false);
         showGestureTrail(x, y, x, y, remaining == step.optInt("count", 1));
         Path path = new Path(); path.moveTo(x, y); path.lineTo(x, y);
         int tapDurationMs = clamp(step.optInt("duration_ms", 45), 40, 60000);
