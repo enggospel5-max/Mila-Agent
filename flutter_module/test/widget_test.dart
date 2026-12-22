@@ -55,8 +55,18 @@ void main() {
 
     await tester.tap(find.text('Settings').last);
     await tester.pumpAndSettle();
-    expect(find.text('Android permissions'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Floating panel'),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Floating panel'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Android permissions'),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Android permissions'), findsOneWidget);
 
     await tester.tap(find.text('About').last);
     await tester.pumpAndSettle();
