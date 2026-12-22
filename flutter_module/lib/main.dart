@@ -1968,9 +1968,41 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     }
   }
 
+  Map<String, dynamic> _defaultValuesForAction(String type) {
+    switch (type) {
+      case 'repeat_click':
+        return <String, dynamic>{
+          'count': 3,
+          'duration_ms': 45,
+          'interval_ms': 90,
+          'random_offset': 0,
+        };
+      case 'area_click':
+        return <String, dynamic>{
+          'count': 10,
+          'duration_ms': 45,
+          'interval_ms': 90,
+          'random_offset': 0,
+        };
+      case 'random_tap':
+        return <String, dynamic>{'duration_ms': 45, 'random_offset': 0};
+      case 'tap':
+        return <String, dynamic>{'duration_ms': 65};
+      case 'double_tap':
+        return <String, dynamic>{'duration_ms': 45};
+      case 'long_press':
+        return <String, dynamic>{'duration_ms': 600};
+      case 'swipe':
+        return <String, dynamic>{'duration_ms': 400};
+      default:
+        return <String, dynamic>{'duration_ms': 400};
+    }
+  }
+
   Future<void> _addAction([String? initialType]) async {
     final type = initialType ?? await _chooseActionType();
     if (type == null || !mounted) return;
+    final defaults = _defaultValuesForAction(type);
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _ActionEditorDialog(
@@ -1983,7 +2015,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
           'enabled': true,
           'repeat_count': 1,
           'delay_ms': 250,
-          'duration_ms': 400,
+          ...defaults,
           'on_fail': 'continue',
         },
         initialType: type,

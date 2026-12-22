@@ -196,6 +196,8 @@ if "_AutoClickerBuilderDialog" in flutter_main or "pickScreenPoint" in flutter_m
     fail("Invented Auto Clicker wizard or coordinate-pick flow remains in Flutter")
 
 if not all(token in flutter_main for token in [
+    "Map<String, dynamic> _defaultValuesForAction(String type)",
+    "'count': 3", "'count': 10", "'duration_ms': 65",
     "bool get _isClickConfiguration", "Repeat click settings", "Click target",
     "Click interval · ms", "Click duration · ms", "Action repeat execution times",
     "Select click area on screen", "Area click settings", "Number of area taps",
@@ -884,7 +886,11 @@ if not all(token in workflow_source for token in [
 smoke_source = (ROOT / "tools/android_emulator_smoke.sh").read_text(encoding="utf-8")
 for token in [
     "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app", "Home", "Create task", "Start now", "Task configuration", "Configure actions",
-    "Tap coordinates", "Save action", 'tap_button "Done"', "Task record", "if x2-x1 >= 8 and y2-y1 >= 8:",
+    "Repeat clicks", "Repeat click settings", "Number of clicks", "Click duration",
+    "Click interval", "Random offset", 'tap_button "Area click"', "Area click settings",
+    "Select click area on screen", "Select screen area", "Drag to draw",
+    'adb shell input swipe 60 420 240 650 500', 'tap_button "Use area"', "Area left",
+    "Save action", 'tap_button "Done"', "Task record", "if x2-x1 >= 8 and y2-y1 >= 8:",
     "tap_button \"More\"", "tap_button \"Variables\"",
     "Add action", 'tap_button "Save"', "My automation", "Execution history", "Appearance and floating panel",
     'tap_button "Home"', 'tap_button "Auto"', 'tap_button "Settings"', 'tap_button "About"', 'tap_button "Floating panel"',
