@@ -4563,7 +4563,7 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
       'reset_temporary_variables': false,
       'max_runtime_seconds': 0,
       'max_action_executions': 50000,
-      'success_check_type': 'none',
+      'success_check_type': 'variable',
       'created_at': now,
       'updated_at': now,
       'clicker_profile': true,

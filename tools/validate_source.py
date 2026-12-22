@@ -181,6 +181,28 @@ if not all(token in overlay_host_source for token in [
 ]):
     fail("Flutter overlay host is not connected to the Android window service")
 print("PASS: Flutter-owned floating controls, status, menu, automation/app pickers and clock")
+
+# Dedicated Auto Clicker workflow and live point selection.
+if not all(token in main_source for token in [
+    "class _AutoClickerBuilderDialog", "Taps per point", "Tap interval",
+    "Tap duration", "Random offset", "Full sequence repeats", "Save & Start",
+    "SCREEN_POINT_PICKED", "'type': 'repeat_click'",
+    "'x_ratio': point['x']! / point['width']!", "'success_check_type': 'variable'",
+]):
+    fail("Flutter Auto Clicker builder is missing multi-point profiles, normalized coordinates or runner-safe success configuration")
+if not all(token in service_source for token in [
+    "ACTION_PICK_POINT", "ACTION_POINT_PICKED", "beginScreenPointPickMode",
+    "pointSelected", "screen_width_px", "screen_height_px", "dispatchRepeatedTaps",
+    "tapDurationMs", "interval_ms",
+]):
+    fail("Android clicker backend is missing live screen point selection or timed repeated taps")
+if not all(token in overlay_ui_source for token in [
+    "case 'pointPicker': return _pointPicker", "Widget _pointPicker(",
+    "Tap the exact location to click", "pointSelected", "Use point",
+    "'pointPicker', 'Pick click point'",
+]):
+    fail("Flutter point picker or floating-controller point selection is missing")
+
 print("PASS: recursive follow-up editor and nested branch import safety/dependency checks")
 
 if not all(token in service_source for token in ["ACTION_PICK_NODE", "ACTION_NODE_PICKED", "capturePickedNode", "nearestEditableParent", "nearestClickableParent"]):
