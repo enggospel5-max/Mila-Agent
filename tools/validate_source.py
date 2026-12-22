@@ -199,7 +199,7 @@ if not all(token in flutter_main for token in [
     "Map<String, dynamic> _defaultValuesForAction(String type)",
     "'count': 3", "'count': 10", "'duration_ms': 65",
     "bool get _isClickConfiguration", "Repeat click settings", "Click target",
-    "Click interval · ms", "Click duration · ms", "Action repeat execution times",
+    "Click interval time · ms", "Click duration · ms", "Click delay time · ms", "Action repeat execution times",
     "Select click area on screen", "Area click settings", "Number of area taps",
     "if (_type == 'area_click' || _type == 'random_tap')",
     "_controllers['x2']?.text = right.toString()",
