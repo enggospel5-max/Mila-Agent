@@ -52,19 +52,37 @@ jobs:
           import re
 
           root = Path(".android")
-          for path in root.rglob("*.gradle"):
+          for path in root.rglob("*"):
+              if not path.is_file() or not (path.name.endswith(".gradle") or path.name.endswith(".gradle.kts")):
+                  continue
               text = path.read_text(encoding="utf-8")
-              text = re.sub(
-                  r"\bmavenCentral\(\)",
-                  "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }\n"
-                  "        maven { url 'https://maven.aliyun.com/repository/central/' }",
-                  text,
-              )
-              text = text.replace(
-                  "gradlePluginPortal()",
-                  "maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }\n        gradlePluginPortal()",
-              )
+              if path.name.endswith(".gradle.kts"):
+                  text = re.sub(
+                      r"\bmavenCentral\(\)",
+                      'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }\n'
+                      '        maven { url = uri("https://maven.aliyun.com/repository/central/") }',
+                      text,
+                  )
+                  text = text.replace(
+                      "gradlePluginPortal()",
+                      'maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin/") }\n'
+                      "        gradlePluginPortal()",
+                  )
+              else:
+                  text = re.sub(
+                      r"\bmavenCentral\(\)",
+                      "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }\n"
+                      "        maven { url 'https://maven.aliyun.com/repository/central/' }",
+                      text,
+                  )
+                  text = text.replace(
+                      "gradlePluginPortal()",
+                      "maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }\n        gradlePluginPortal()",
+                  )
+              if re.search(r"\bmavenCentral\(\)", text):
+                  raise SystemExit(f"Unmirrored Maven Central declaration remains in {path}")
               path.write_text(text, encoding="utf-8")
+              print(f"Configured dependency mirrors in {path.relative_to(root)}")
           PY
           flutter pub get
           flutter analyze --no-fatal-infos --no-fatal-warnings
