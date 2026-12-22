@@ -4643,12 +4643,20 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(labelText: 'Full sequence repeats · 1–999', border: OutlineInputBorder()),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Repeat continuously until Stop'),
-                subtitle: const Text('The ordered point sequence restarts until you stop the floating controller'),
-                value: _repeatUntilStopped,
-                onChanged: (value) => setState(() => _repeatUntilStopped = value),
+              Semantics(
+                container: true,
+                button: true,
+                label: 'Repeat continuously until Stop',
+                onTap: () => setState(() => _repeatUntilStopped = !_repeatUntilStopped),
+                child: ExcludeSemantics(
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Repeat continuously until Stop'),
+                    subtitle: const Text('The ordered point sequence restarts until you stop the floating controller'),
+                    value: _repeatUntilStopped,
+                    onChanged: (value) => setState(() => _repeatUntilStopped = value),
+                  ),
+                ),
               ),
               TextField(
                 controller: _maxRuntime,

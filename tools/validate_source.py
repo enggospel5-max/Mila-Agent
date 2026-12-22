@@ -186,7 +186,7 @@ print("PASS: Flutter-owned floating controls, status, menu, automation/app picke
 if not all(token in flutter_main for token in [
     "class _AutoClickerBuilderDialog", "Taps per point", "Tap interval",
     "Tap duration", "Random offset", "Full sequence repeats", "Repeat continuously until Stop",
-    "repeat_until_stopped", "Maximum run time", "Save & Start",
+    "repeat_until_stopped", "Maximum run time", "Semantics(", "label: 'Repeat continuously until Stop'", "Save & Start",
     "SCREEN_POINT_PICKED", "'type': 'repeat_click'",
     "'x_ratio': point['x']! / point['width']!", "'success_check_type': 'variable'",
 ]):
