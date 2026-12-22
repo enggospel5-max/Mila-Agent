@@ -183,7 +183,7 @@ if not all(token in overlay_host_source for token in [
 print("PASS: Flutter-owned floating controls, status, menu, automation/app pickers and clock")
 
 # Dedicated Auto Clicker workflow and live point selection.
-if not all(token in main_source for token in [
+if not all(token in flutter_main for token in [
     "class _AutoClickerBuilderDialog", "Taps per point", "Tap interval",
     "Tap duration", "Random offset", "Full sequence repeats", "Save & Start",
     "SCREEN_POINT_PICKED", "'type': 'repeat_click'",
