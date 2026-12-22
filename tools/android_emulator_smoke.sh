@@ -254,7 +254,7 @@ assert_ui_text "Save action"
 tap_button "Save action"
 assert_ui_text_scrolling "Tap coordinates"
 capture_screen "03-action-added"
-tap_button "Save automation"
+tap_button "Save"
 assert_ui_text_scrolling "My automation"
 capture_screen "04-builder-saved"
 sleep 2
@@ -279,15 +279,29 @@ fi
 sleep 4
 capture_screen "06-accessibility-enabled"
 
+# Build and execute a real multi-point Auto Clicker profile using Flutter's live coordinate picker.
+tap_button "Auto Clicker"
+assert_ui_text "Create an ordered sequence of screen taps"
+tap_button "Add point on this screen"
+assert_ui_text "Select a click point"
+# This blank left margin is non-interactive on the disposable emulator's Mila dashboard.
+adb shell input tap 12 500
+tap_button "Use point"
+assert_ui_text "Point 1"
+tap_button "Save & Start"
+sleep 5
+assert_ui_text_scrolling "Auto Clicker"
+capture_screen "07-auto-clicker-ran"
+
 # Exercise the real Flutter bubble and expanded floating panel.
 tap_button "Floating controls"
 sleep 2
 assert_ui_text "Expand floating controls"
-capture_screen "06-flutter-floating-bubble"
+capture_screen "08-flutter-floating-bubble"
 tap_button "Expand floating controls"
 assert_ui_text "READY"
 assert_ui_text "Record"
-capture_screen "07-flutter-floating-panel"
+capture_screen "09-flutter-floating-panel"
 tap_button "Close"
 sleep 2
 
@@ -330,7 +344,7 @@ if [[ -z "$TASK_JSON_B64" ]]; then
 fi
 adb shell am start -W -n com.mila.agent/.MilaFlutterActivity -a com.mila.agent.RUN_SHORTCUT --es task_json_base64 "$TASK_JSON_B64"
 sleep 4
-capture_screen "08-core-runner-executed"
+capture_screen "10-core-runner-executed"
 
 # Verify the real runner wrote its results back to Mila's local variable store.
 scroll_home_to_top
@@ -354,12 +368,12 @@ assert_variable_row "ci_exec_value" "1"
 assert_variable_row "ci_task_runs" "1"
 scroll_home_to_top
 assert_ui_text_scrolling "ci_timer_elapsed"
-capture_screen "09-core-runner-variables"
+capture_screen "11-core-runner-variables"
 tap_button "Back"
 tap_button "History"
 assert_ui_text "Execution history"
 assert_ui_text_scrolling "CI Core Action Runner"
-capture_screen "10-core-runner-history"
+capture_screen "12-core-runner-history"
 
 # Return to home and verify settings after the runner's history has been recorded.
 tap_button "Home"
@@ -368,7 +382,7 @@ tap_button "Settings"
 assert_ui_text "Automation defaults"
 capture_screen "12-settings-defaults"
 assert_ui_text "Appearance and floating panel"
-capture_screen "11-settings-defaults"
+capture_screen "13-settings-defaults"
 
 ANDROID_LOG="$(adb logcat -d -s AndroidRuntime:E)"
 FATAL_CONTEXT="$(grep -A10 'FATAL EXCEPTION' <<<"$ANDROID_LOG" || true)"

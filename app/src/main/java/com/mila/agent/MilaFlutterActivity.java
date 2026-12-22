@@ -304,6 +304,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
         };
         IntentFilter filter = new IntentFilter(AutomationAccessibilityService.ACTION_NODE_PICKED);
         filter.addAction(AutomationAccessibilityService.ACTION_AREA_PICKED);
+        filter.addAction(AutomationAccessibilityService.ACTION_POINT_PICKED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(selectionReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(selectionReceiver, filter);
     }
@@ -748,6 +749,11 @@ public final class MilaFlutterActivity extends FlutterActivity {
                     sendServiceCommand(AutomationAccessibilityService.ACTION_PICK_AREA);
                     result.success(null);
                     return;
+                case "pickScreenPoint":
+                    sendServiceCommand(AutomationAccessibilityService.ACTION_PICK_POINT,
+                            stringArgument(call, "slot"));
+                    result.success(null);
+                    return;
                 default:
                     result.notImplemented();
             }
@@ -1065,6 +1071,10 @@ public final class MilaFlutterActivity extends FlutterActivity {
 
     private void sendServiceCommand(String action) {
         sendBroadcast(new Intent(action).setPackage(getPackageName()));
+    }
+
+    private void sendServiceCommand(String action, String slot) {
+        sendBroadcast(new Intent(action).setPackage(getPackageName()).putExtra("point_slot", slot));
     }
 
     private static Object argumentValue(MethodCall call, String key) {

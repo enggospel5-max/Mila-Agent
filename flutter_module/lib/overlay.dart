@@ -25,6 +25,9 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   DateTime _now = DateTime.now();
   DateTime _recordingElapsedAnchor = DateTime.now();
   int _recordingElapsedBaseSeconds = 0;
+  Offset? _pointPickerLocal;
+  int? _pointPickerX;
+  int? _pointPickerY;
 
   @override
   void initState() {
@@ -111,6 +114,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       case 'nodeDetails': return _nodeDetails(panel, ink);
       case 'recording': return _recordingToolbar(accent, panel, ink);
       case 'areaPicker': return _areaPicker(accent);
+      case 'pointPicker': return _pointPicker(accent, panel, ink);
       case 'gestureTrail': return _gestureTrail();
       case 'notice': return _notice(accent, panel, ink);
 
@@ -304,6 +308,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       ('back', 'Back', Icons.arrow_back_rounded),
       ('recents', 'Recent apps', Icons.crop_square_rounded),
       ('apps', 'Launch app', Icons.apps_rounded),
+      ('pointPicker', 'Pick click point', Icons.add_location_alt_rounded),
       ('buttonPicker', 'Button recognition', Icons.touch_app_rounded),
       ('imagePicker', 'Image recognition', Icons.image_search_rounded),
       ('textPicker', 'Text recognition', Icons.text_fields_rounded),
@@ -669,6 +674,116 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _pointPicker(Color accent, Color panel, Color ink) {
+    final hasPoint = _pointPickerX != null && _pointPickerY != null;
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    return Container(
+      color: const Color(0x22000000),
+      child: Column(
+        children: [
+          Material(
+            color: panel.withValues(alpha: .96),
+            elevation: 12,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                child: Row(
+                  children: [
+                    Icon(Icons.add_location_alt_rounded, color: accent, size: 20),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text('Select a click point',
+                        style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 13)),
+                    ),
+                    IconButton(
+                      tooltip: 'Cancel point selection',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _action('pointCancel'),
+                      icon: Icon(Icons.close_rounded, color: ink),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (details) {
+                final global = details.globalPosition;
+                setState(() {
+                  _pointPickerLocal = details.localPosition;
+                  _pointPickerX = (global.dx * dpr).round();
+                  _pointPickerY = (global.dy * dpr).round();
+                });
+              },
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Center(
+                    child: Text(
+                      hasPoint ? 'Point selected' : 'Tap the exact location to click',
+                      style: TextStyle(color: Colors.white.withValues(alpha: .92),
+                        fontSize: 14, fontWeight: FontWeight.w800,
+                        shadows: const [Shadow(color: Colors.black87, blurRadius: 5)]),
+                    ),
+                  ),
+                  if (_pointPickerLocal != null)
+                    Positioned(
+                      left: _pointPickerLocal!.dx - 18,
+                      top: _pointPickerLocal!.dy - 18,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: accent, width: 3),
+                            color: accent.withValues(alpha: .20),
+                          ),
+                          child: const Icon(Icons.add, color: Colors.white, size: 19),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Material(
+            color: panel.withValues(alpha: .98),
+            elevation: 14,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        hasPoint ? 'X $_pointPickerX  ·  Y $_pointPickerY px' : 'Choose a point on the screen',
+                        style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 11),
+                      ),
+                    ),
+                    TextButton(onPressed: () => _action('pointCancel'),
+                      child: Text('Cancel', style: TextStyle(color: ink))),
+                    const SizedBox(width: 6),
+                    FilledButton(
+                      onPressed: hasPoint ? () => _action('pointSelected', <String, dynamic>{
+                        'x': _pointPickerX, 'y': _pointPickerY, 'slot': _state['slot'] ?? 'point',
+                      }) : null,
+                      child: const Text('Use point'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
