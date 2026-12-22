@@ -34,14 +34,27 @@ void main() {
     },
   );
 
-  testWidgets('Mila Flutter interface renders its home workspace', (tester) async {
+  testWidgets('Reference navigation exposes Home, Auto, Settings and About', (tester) async {
     await tester.pumpWidget(const MilaApp());
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
 
-    expect(find.text('Mila Agent'), findsOneWidget);
-    expect(find.text('Your automation workspace'), findsOneWidget);
-    expect(find.text('Your automations'), findsOneWidget);
+    expect(find.text('Home'), findsWidgets);
     expect(find.text('Record'), findsOneWidget);
+    expect(find.text('Start now'), findsOneWidget);
+    expect(find.text('Task record'), findsOneWidget);
+
+    await tester.tap(find.text('Auto').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Search automations'), findsOneWidget);
+
+    await tester.tap(find.text('Settings').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Android permissions'), findsOneWidget);
+    expect(find.text('Floating panel'), findsOneWidget);
+
+    await tester.tap(find.text('About').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Mila Agent'), findsOneWidget);
+    expect(find.text('User-controlled automation'), findsOneWidget);
   });
 }
