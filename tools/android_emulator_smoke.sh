@@ -282,6 +282,8 @@ capture_screen "06-accessibility-enabled"
 # Build and execute a real multi-point Auto Clicker profile using Flutter's live coordinate picker.
 tap_button "Auto Clicker"
 assert_ui_text "Create an ordered sequence of screen taps"
+assert_ui_text "Repeat continuously until Stop"
+tap_button "Repeat continuously until Stop"
 tap_button "Add point on this screen"
 assert_ui_text "Select a click point"
 # This blank left margin is non-interactive on the disposable emulator's Mila dashboard.
@@ -289,7 +291,10 @@ adb shell input tap 12 500
 tap_button "Use point"
 assert_ui_text "Point 1"
 tap_button "Save & Start"
-sleep 5
+sleep 4
+# Stop the actual continuous clicker through Mila's own service command.
+adb shell am broadcast -a com.mila.agent.STOP_TASK -p com.mila.agent >/dev/null
+sleep 2
 assert_ui_text_scrolling "Auto Clicker"
 capture_screen "07-auto-clicker-ran"
 
