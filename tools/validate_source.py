@@ -878,7 +878,9 @@ for token in [
     "tap_button \"More\"", "tap_button \"Variables\"",
     "Add action", 'tap_button "Save"', "My automation", "Execution history", "Appearance and floating panel",
     'tap_button "Home"', 'tap_button "Auto"', 'tap_button "Settings"', 'tap_button "About"', 'tap_button "Floating panel"',
-    "Task record", "Start now", "04-reference-navigation",
+    "Task record", "Start now", "04-task-saved", "05-home-persisted",
+    "06-reference-home", "07-reference-auto", "08-reference-settings", "09-reference-about",
+    "10-flutter-floating-bubble", "11-flutter-floating-panel",
 ]:
     if token not in smoke_source:
         fail(f"Android emulator UI smoke coverage is missing: {token}")
