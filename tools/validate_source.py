@@ -188,7 +188,8 @@ if not all(token in flutter_main for token in [
     "label: 'Home'", "label: 'Auto'", "label: 'Settings'", "label: 'About'",
     "Widget _homePage()", "Widget _automationsPage()", "Widget _settingsPage()", "Widget _aboutPage()",
     "Task record", "Start now", "Create task", "_AutomationEditorPage",
-    "Coordinates and gesture paths", "Repeat click", "Area click",
+    "Coordinates and gesture paths", "Task configuration", "Configure actions",
+    "class _TaskConfigListPage", "ReorderableListView.builder", "Import action group",
 ]):
     fail("Flutter app navigation and task/action editing do not follow the reference page structure")
 if "_AutoClickerBuilderDialog" in flutter_main or "pickScreenPoint" in flutter_main or "SCREEN_POINT_PICKED" in flutter_main:

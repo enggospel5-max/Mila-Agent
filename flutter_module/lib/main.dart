@@ -1372,11 +1372,7 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
   late final TextEditingController _successValue;
   late final TextEditingController _successActions;
   late final TextEditingController _failureActions;
-  late final TextEditingController _batchDelay;
-  late final TextEditingController _batchDuration;
-  late final TextEditingController _batchGroup;
 
-  final Set<int> _selected = <int>{};
   bool _favorite = false;
   bool _retainVariables = true;
   bool _resetTemporary = false;
@@ -1416,9 +1412,6 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     _successValue = TextEditingController(text: _text(_task['success_check_value'], 'true'));
     _successActions = TextEditingController(text: _pretty(_task['on_task_success_actions'] ?? <dynamic>[]));
     _failureActions = TextEditingController(text: _pretty(_task['on_task_failure_actions'] ?? <dynamic>[]));
-    _batchDelay = TextEditingController(text: '250');
-    _batchDuration = TextEditingController(text: '400');
-    _batchGroup = TextEditingController(text: '');
     _favorite = _bool(_task['favorite']);
     _retainVariables = _bool(_task['retain_variables'], true);
     _resetTemporary = _bool(_task['reset_temporary_variables']);
@@ -1444,9 +1437,6 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     _successValue.dispose();
     _successActions.dispose();
     _failureActions.dispose();
-    _batchDelay.dispose();
-    _batchDuration.dispose();
-    _batchGroup.dispose();
     super.dispose();
   }
 
@@ -1468,7 +1458,7 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
       if (widget.initialActionType != null && !_initialActionOpened) {
         _initialActionOpened = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _addAction(widget.initialActionType);
+          if (mounted) _openTaskConfiguration(initialActionType: widget.initialActionType);
         });
       }
     } catch (_) {
@@ -1485,234 +1475,24 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     return type.replaceAll('_', ' ');
   }
 
-  Future<void> _addAction([String? initialType]) async {
-    final type = initialType ?? await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        final search = TextEditingController();
-        String selected = _catalog.isEmpty ? 'tap' : _text(_catalog.first['type'], 'tap');
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            final filtered = _catalog.where((item) {
-              final label = _text(item['label']).toLowerCase();
-              final key = _text(item['type']).toLowerCase();
-              final query = search.text.trim().toLowerCase();
-              return query.isEmpty || label.contains(query) || key.contains(query);
-            }).toList();
-            return AlertDialog(
-              title: const Text('Choose action'),
-              content: SizedBox(
-                width: 500,
-                height: 460,
-                child: Column(
-                  children: [
-                    TextField(
-                      controller: search,
-                      onChanged: (_) => setDialogState(() {}),
-                      decoration: const InputDecoration(
-                        hintText: 'Search 108 action types',
-                        prefixIcon: Icon(Icons.search_rounded),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: ListView.builder(
-                        itemCount: filtered.length,
-                        itemBuilder: (context, index) {
-                          final item = filtered[index];
-                          final value = _text(item['type']);
-                          return RadioListTile<String>(
-                            dense: true,
-                            value: value,
-                            groupValue: selected,
-                            title: Text(_text(item['label'], value)),
-                            subtitle: Text(value, style: const TextStyle(fontSize: 10)),
-                            onChanged: (next) => setDialogState(() => selected = next ?? selected),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-                FilledButton(onPressed: () => Navigator.pop(dialogContext, selected), child: const Text('Continue')),
-              ],
-            );
-          },
-        );
-      },
-    );
-    if (type == null) return;
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => _ActionEditorDialog(
-        catalog: _catalog,
-        recognitionAssets: _recognitionAssets,
-        recognitionGroups: _recognitionGroups,
-        initial: <String, dynamic>{
-          'id': 'step-' + DateTime.now().microsecondsSinceEpoch.toString(),
-          'type': type,
-          'enabled': true,
-          'repeat_count': 1,
-          'delay_ms': 250,
-          'duration_ms': 400,
-          'on_fail': 'continue',
-        },
-        initialType: type,
-      ),
-    );
-    if (result != null && mounted) setState(() => _steps.add(result));
-  }
-
-  Future<void> _editAction(int index) async {
-    if (index < 0 || index >= _steps.length) return;
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => _ActionEditorDialog(
-        catalog: _catalog,
-        recognitionAssets: _recognitionAssets,
-        recognitionGroups: _recognitionGroups,
-        initial: _copyMap(_steps[index]),
-        initialType: _text(_steps[index]['type'], 'tap'),
+  Future<void> _openTaskConfiguration({String? initialActionType}) async {
+    final result = await Navigator.of(context).push<List<Map<String, dynamic>>>(
+      MaterialPageRoute<List<Map<String, dynamic>>>(
+        builder: (_) => _TaskConfigListPage(
+          taskId: _text(_task['id']),
+          initialSteps: _steps,
+          catalog: _catalog,
+          savedTasks: _savedTasks,
+          templates: _templates,
+          recognitionAssets: _recognitionAssets,
+          recognitionGroups: _recognitionGroups,
+          initialActionType: initialActionType,
+        ),
       ),
     );
     if (result != null && mounted) {
-      setState(() => _steps[index] = result);
+      setState(() => _steps = result.map(_copyMap).toList());
     }
-  }
-
-  void _moveAction(int oldIndex, int newIndex) {
-    setState(() {
-      if (newIndex > oldIndex) newIndex -= 1;
-      final item = _steps.removeAt(oldIndex);
-      _steps.insert(newIndex, item);
-      _selected.clear();
-    });
-  }
-
-  void _deleteSelected() {
-    final ids = _selected.toList()..sort((a, b) => b.compareTo(a));
-    setState(() {
-      for (final index in ids) {
-        if (index >= 0 && index < _steps.length) _steps.removeAt(index);
-      }
-      _selected.clear();
-    });
-  }
-
-  void _batchSet(String key, dynamic value) {
-    setState(() {
-      for (final index in _selected) {
-        if (index >= 0 && index < _steps.length) _steps[index][key] = value;
-      }
-      _selected.clear();
-    });
-  }
-
-  Future<void> _importActions() async {
-    if (_savedTasks.isEmpty) {
-      _showMessage(context, 'There are no saved automations to import from');
-      return;
-    }
-    final chosen = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (dialogContext) {
-        Map<String, dynamic>? selected;
-        return StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Import actions from automation'),
-            content: SizedBox(
-              width: 440,
-              height: 360,
-              child: ListView(
-                children: _savedTasks.where((task) => _text(task['id']) != _text(_task['id'])).map((task) {
-                  return RadioListTile<String>(
-                    value: _text(task['id']),
-                    groupValue: _text(selected?['id']),
-                    title: Text(_text(task['name'], 'Automation')),
-                    subtitle: Text(_mapList(task['steps']).length.toString() + ' actions'),
-                    onChanged: (_) => setDialogState(() => selected = task),
-                  );
-                }).toList(),
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, selected), child: const Text('Import')),
-            ],
-          ),
-        );
-      },
-    );
-    if (chosen == null) return;
-    final incoming = _mapList(chosen['steps']);
-    setState(() {
-      for (var i = 0; i < incoming.length && _steps.length < 2000; i++) {
-        final copy = _copyMap(incoming[i]);
-        copy['id'] = 'imported-' + DateTime.now().microsecondsSinceEpoch.toString() + '-' + i.toString();
-        copy['imported_from'] = _text(chosen['id']);
-        copy.putIfAbsent('group_name', () => 'Imported · ' + _text(chosen['name'], 'Automation'));
-        _steps.add(copy);
-      }
-    });
-    _showMessage(context, 'Imported ' + incoming.length.toString() + ' actions');
-  }
-
-  Future<void> _saveGroupTemplate() async {
-    final name = _batchGroup.text.trim();
-    if (name.isEmpty || _selected.isEmpty) {
-      _showMessage(context, 'Select actions and enter a group name first');
-      return;
-    }
-    final actions = <Map<String, dynamic>>[];
-    for (final index in _selected) {
-      if (index >= 0 && index < _steps.length) {
-        final copy = _copyMap(_steps[index]);
-        copy['group_name'] = name;
-        actions.add(copy);
-      }
-    }
-    await MilaNative.saveActionGroupTemplate(name, actions);
-    if (mounted) {
-      setState(() => _selected.clear());
-      _showMessage(context, 'Action group template saved');
-      _loadCatalog();
-    }
-  }
-
-  Future<void> _importGroupTemplate() async {
-    if (_templates.isEmpty) {
-      _showMessage(context, 'No saved action group templates');
-      return;
-    }
-    final template = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Import action group'),
-        children: _templates.map((item) {
-          return SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, item),
-            child: ListTile(
-              title: Text(_text(item['name'], 'Action group')),
-              subtitle: Text(_mapList(item['steps']).length.toString() + ' actions'),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-    if (template == null) return;
-    final imported = _mapList(template['steps']);
-    setState(() {
-      for (final source in imported) {
-        if (_steps.length >= 2000) break;
-        final copy = _copyMap(source);
-        copy['id'] = 'template-' + DateTime.now().microsecondsSinceEpoch.toString() + '-' + _steps.length.toString();
-        copy['group_name'] = _text(template['name'], 'Imported group');
-        _steps.add(copy);
-      }
-    });
   }
 
   Future<void> _addTrigger() async {
@@ -1883,137 +1663,36 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
                   ],
                 ),
                 _sectionCard(
-                  'Action sequence',
+                  'Task configuration',
                   [
                     Row(
                       children: [
-                        Expanded(child: Text(_steps.length.toString() + ' actions', style: const TextStyle(fontWeight: FontWeight.w800))),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(_steps.length.toString() + ' actions configured',
+                                style: const TextStyle(fontWeight: FontWeight.w800)),
+                              const SizedBox(height: 3),
+                              Text(
+                                _steps.isEmpty
+                                    ? 'Configure the ordered action list for this task'
+                                    : _steps.take(2).map((step) => _label(_text(step['type'], 'tap'))).join(' · ') +
+                                        (_steps.length > 2 ? ' · +' + (_steps.length - 2).toString() + ' more' : ''),
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF77738E)),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
                         FilledButton.icon(
-                          onPressed: _catalog.isEmpty ? null : _addAction,
-                          icon: const Icon(Icons.add_rounded),
-                          label: const Text('Add action'),
+                          onPressed: _loading || _catalog.isEmpty ? null : _openTaskConfiguration,
+                          icon: const Icon(Icons.list_alt_rounded),
+                          label: const Text('Configure actions'),
                         ),
                       ],
-                    ),
-                    if (_steps.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 16),
-                        child: Text('Add an action to begin this automation'),
-                      )
-                    else
-                      ReorderableListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        buildDefaultDragHandles: false,
-                        itemCount: _steps.length,
-                        onReorder: _moveAction,
-                        itemBuilder: (context, index) {
-                          final step = _steps[index];
-                          final type = _text(step['type'], 'reference_unsupported');
-                          final enabled = _bool(step['enabled'], true);
-                          return Card(
-                            key: ValueKey(_text(step['id'], index.toString())),
-                            margin: const EdgeInsets.only(top: 7),
-                            child: ListTile(
-                              leading: ReorderableDragStartListener(
-                                index: index,
-                                child: const Icon(Icons.drag_handle_rounded),
-                              ),
-                              title: Text((index + 1).toString() + '. ' + _label(type), maxLines: 1, overflow: TextOverflow.ellipsis),
-                              subtitle: Text(_stepSummary(step), maxLines: 2, overflow: TextOverflow.ellipsis),
-                              trailing: PopupMenuButton<String>(
-                                onSelected: (value) {
-                                  if (value == 'edit') _editAction(index);
-                                  if (value == 'duplicate') {
-                                    final copy = _copyMap(step);
-                                    copy['id'] = 'copy-' + DateTime.now().microsecondsSinceEpoch.toString();
-                                    setState(() => _steps.insert(index + 1, copy));
-                                  }
-                                  if (value == 'toggle') setState(() => step['enabled'] = !enabled);
-                                  if (value == 'delete') setState(() => _steps.removeAt(index));
-                                  if (value == 'select') setState(() {
-                                    if (_selected.contains(index)) { _selected.remove(index); } else { _selected.add(index); }
-                                  });
-                                  if (value == 'preview') _showJsonDetail(context, _label(type), step);
-                                },
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(value: 'edit', child: Text('Edit action')),
-                                  PopupMenuItem(value: 'preview', child: Text('Preview action data')),
-                                  PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
-                                  PopupMenuItem(value: 'select', child: Text('Select for batch edit')),
-                                  PopupMenuItem(value: 'toggle', child: Text('Enable / disable')),
-                                  PopupMenuItem(value: 'delete', child: Text('Delete')),
-                                ],
-                              ),
-                              onTap: () => _editAction(index),
-                              tileColor: !enabled ? const Color(0xFFF4F3F7) : null,
-                            ),
-                          );
-                        },
-                      ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
-                      children: [
-                        OutlinedButton(
-                          onPressed: () => setState(() {
-                            _selected
-                              ..clear()
-                              ..addAll(List<int>.generate(_steps.length, (i) => i));
-                          }),
-                          child: const Text('Select all'),
-                        ),
-                        OutlinedButton(
-                          onPressed: () => setState(() => _selected.clear()),
-                          child: const Text('Clear selection'),
-                        ),
-                        OutlinedButton(
-                          onPressed: _selected.isEmpty ? null : () => _batchSet('enabled', true),
-                          child: const Text('Enable selected'),
-                        ),
-                        OutlinedButton(
-                          onPressed: _selected.isEmpty ? null : () => _batchSet('enabled', false),
-                          child: const Text('Disable selected'),
-                        ),
-                        OutlinedButton(
-                          onPressed: _selected.isEmpty ? null : _deleteSelected,
-                          child: const Text('Delete selected'),
-                        ),
-                      ],
-                    ),
-                    if (_selected.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      _field('Batch delay · milliseconds', _batchDelay, number: true),
-                      FilledButton.tonal(
-                        onPressed: () => _batchSet('delay_ms', _int(_batchDelay.text, 250).clamp(0, 60000)),
-                        child: const Text('Apply delay to selected'),
-                      ),
-                      const SizedBox(height: 8),
-                      _field('Batch duration · milliseconds', _batchDuration, number: true),
-                      FilledButton.tonal(
-                        onPressed: () => _batchSet('duration_ms', _int(_batchDuration.text, 400).clamp(0, 600000)),
-                        child: const Text('Apply duration to selected'),
-                      ),
-                      _field('Action group name', _batchGroup),
-                      FilledButton.tonal(
-                        onPressed: () => _batchSet('group_name', _batchGroup.text.trim()),
-                        child: const Text('Apply group to selected'),
-                      ),
-                      OutlinedButton(
-                        onPressed: _saveGroupTemplate,
-                        child: const Text('Save selected actions as reusable template'),
-                      ),
-                    ],
-                    OutlinedButton.icon(
-                      onPressed: _importActions,
-                      icon: const Icon(Icons.file_download_outlined),
-                      label: const Text('Import actions from another automation'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _importGroupTemplate,
-                      icon: const Icon(Icons.library_add_outlined),
-                      label: const Text('Import saved action group template'),
                     ),
                   ],
                 ),
@@ -2109,6 +1788,630 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     if (mode == 'app') return 'App opens · ' + _text(trigger['package']);
     if (mode == 'notification') return 'Notification · ' + _text(trigger['title_contains']);
     return mode + ' · ' + _text(trigger['at']);
+  }
+}
+
+class _TaskConfigListPage extends StatefulWidget {
+  const _TaskConfigListPage({
+    required this.taskId,
+    required this.initialSteps,
+    required this.catalog,
+    required this.savedTasks,
+    required this.templates,
+    required this.recognitionAssets,
+    required this.recognitionGroups,
+    this.initialActionType,
+  });
+
+  final String taskId;
+  final List<Map<String, dynamic>> initialSteps;
+  final List<Map<String, dynamic>> catalog;
+  final List<Map<String, dynamic>> savedTasks;
+  final List<Map<String, dynamic>> templates;
+  final List<Map<String, dynamic>> recognitionAssets;
+  final List<String> recognitionGroups;
+  final String? initialActionType;
+
+  @override
+  State<_TaskConfigListPage> createState() => _TaskConfigListPageState();
+}
+
+class _TaskConfigListPageState extends State<_TaskConfigListPage> {
+  late List<Map<String, dynamic>> _steps;
+  late List<Map<String, dynamic>> _catalog;
+  late List<Map<String, dynamic>> _savedTasks;
+  late List<Map<String, dynamic>> _templates;
+  late List<Map<String, dynamic>> _recognitionAssets;
+  late List<String> _recognitionGroups;
+  final Set<int> _selected = <int>{};
+  final TextEditingController _groupName = TextEditingController();
+  bool _busy = false;
+  bool _initialActionOpened = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _steps = widget.initialSteps.map(_copyMap).toList();
+    _catalog = widget.catalog.map(_copyMap).toList();
+    _savedTasks = widget.savedTasks.map(_copyMap).toList();
+    _templates = widget.templates.map(_copyMap).toList();
+    _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
+    _recognitionGroups = List<String>.from(widget.recognitionGroups);
+    if (widget.initialActionType != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_initialActionOpened) {
+          _initialActionOpened = true;
+          _addAction(widget.initialActionType);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _groupName.dispose();
+    super.dispose();
+  }
+
+  String _label(String type) {
+    for (final action in _catalog) {
+      if (_text(action['type']) == type) return _text(action['label'], type);
+    }
+    return type.replaceAll('_', ' ');
+  }
+
+  String _summary(Map<String, dynamic> step) {
+    final parts = <String>[];
+    if (_text(step['target']).isNotEmpty) parts.add(_text(step['target']));
+    if (step.containsKey('x') || step.containsKey('y')) {
+      parts.add('X ' + _text(step['x']) + ' · Y ' + _text(step['y']));
+    }
+    if (step.containsKey('x2') || step.containsKey('y2')) {
+      parts.add('X2 ' + _text(step['x2']) + ' · Y2 ' + _text(step['y2']));
+    }
+    if (step.containsKey('count')) parts.add(_text(step['count']) + ' taps');
+    if (step.containsKey('interval_ms')) parts.add(_text(step['interval_ms']) + ' ms interval');
+    if (step.containsKey('delay_ms')) parts.add(_text(step['delay_ms']) + ' ms delay');
+    if (_text(step['group_name']).isNotEmpty) parts.add('Group · ' + _text(step['group_name']));
+    return parts.isEmpty ? 'Tap to configure this action' : parts.join(' · ');
+  }
+
+  IconData _actionIcon(String type) {
+    if (type.contains('tap') || type.contains('click') || type.contains('press')) return Icons.touch_app_rounded;
+    if (type.contains('swipe') || type.contains('scroll')) return Icons.swipe_rounded;
+    if (type.contains('text') || type.contains('input') || type.contains('paste')) return Icons.text_fields_rounded;
+    if (type.contains('image') || type.contains('color') || type.contains('ocr')) return Icons.center_focus_strong_rounded;
+    if (type.contains('wait') || type.contains('time')) return Icons.timer_outlined;
+    if (type.contains('loop') || type.contains('jump') || type.contains('branch') || type.startsWith('if_')) {
+      return Icons.account_tree_outlined;
+    }
+    return Icons.bolt_rounded;
+  }
+
+  Future<String?> _chooseActionType() async {
+    final search = TextEditingController();
+    try {
+      return await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (context, setSheetState) {
+            final filtered = _catalog.where((item) {
+              final label = _text(item['label']).toLowerCase();
+              final type = _text(item['type']).toLowerCase();
+              final query = search.text.trim().toLowerCase();
+              return query.isEmpty || label.contains(query) || type.contains(query);
+            }).toList();
+            return SafeArea(
+              child: SizedBox(
+                height: MediaQuery.of(context).size.height * .78,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text('Add action', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                          ),
+                          Text(filtered.length.toString() + ' available',
+                            style: const TextStyle(fontSize: 11, color: Color(0xFF77738E))),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: search,
+                        onChanged: (_) => setSheetState(() {}),
+                        decoration: InputDecoration(
+                          hintText: 'Search actions',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: filtered.isEmpty
+                            ? const Center(child: Text('No matching actions'))
+                            : ListView.separated(
+                                itemCount: filtered.length,
+                                separatorBuilder: (_, __) => const Divider(height: 1),
+                                itemBuilder: (context, index) {
+                                  final item = filtered[index];
+                                  final type = _text(item['type']);
+                                  return ListTile(
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                    leading: CircleAvatar(
+                                      backgroundColor: const Color(0xFFEAE7FF),
+                                      child: Icon(_actionIcon(type), color: const Color(0xFF6558CC), size: 19),
+                                    ),
+                                    title: Text(_text(item['label'], type),
+                                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                                    subtitle: Text(type,
+                                      style: const TextStyle(fontSize: 10, color: Color(0xFF77738E))),
+                                    trailing: const Icon(Icons.add_circle_outline_rounded),
+                                    onTap: () => Navigator.of(sheetContext).pop(type),
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    } finally {
+      search.dispose();
+    }
+  }
+
+  Future<void> _addAction([String? initialType]) async {
+    final type = initialType ?? await _chooseActionType();
+    if (type == null || !mounted) return;
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _ActionEditorDialog(
+        catalog: _catalog,
+        recognitionAssets: _recognitionAssets,
+        recognitionGroups: _recognitionGroups,
+        initial: <String, dynamic>{
+          'id': 'step-' + DateTime.now().microsecondsSinceEpoch.toString(),
+          'type': type,
+          'enabled': true,
+          'repeat_count': 1,
+          'delay_ms': 250,
+          'duration_ms': 400,
+          'on_fail': 'continue',
+        },
+        initialType: type,
+      ),
+    );
+    if (result != null && mounted) setState(() => _steps.add(result));
+  }
+
+  Future<void> _editAction(int index) async {
+    if (index < 0 || index >= _steps.length) return;
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _ActionEditorDialog(
+        catalog: _catalog,
+        recognitionAssets: _recognitionAssets,
+        recognitionGroups: _recognitionGroups,
+        initial: _copyMap(_steps[index]),
+        initialType: _text(_steps[index]['type'], 'tap'),
+      ),
+    );
+    if (result != null && mounted) setState(() => _steps[index] = result);
+  }
+
+  void _moveAction(int oldIndex, int newIndex) {
+    setState(() {
+      if (newIndex > oldIndex) newIndex -= 1;
+      final item = _steps.removeAt(oldIndex);
+      _steps.insert(newIndex, item);
+      _selected.clear();
+    });
+  }
+
+  void _toggleSelected(int index) {
+    setState(() {
+      if (_selected.contains(index)) {
+        _selected.remove(index);
+      } else {
+        _selected.add(index);
+      }
+    });
+  }
+
+  void _deleteAction(int index) {
+    if (index < 0 || index >= _steps.length) return;
+    setState(() {
+      _steps.removeAt(index);
+      final updated = _selected
+          .where((value) => value != index)
+          .map((value) => value > index ? value - 1 : value)
+          .toList();
+      _selected
+        ..clear()
+        ..addAll(updated);
+    });
+  }
+
+  void _deleteSelected() {
+    final indexes = _selected.toList()..sort((a, b) => b.compareTo(a));
+    setState(() {
+      for (final index in indexes) {
+        if (index >= 0 && index < _steps.length) _steps.removeAt(index);
+      }
+      _selected.clear();
+    });
+  }
+
+  void _batchSet(String key, dynamic value) {
+    setState(() {
+      for (final index in _selected) {
+        if (index >= 0 && index < _steps.length) _steps[index][key] = value;
+      }
+      _selected.clear();
+    });
+  }
+
+  Future<void> _applyNumericBatch(String key, String title, int fallback, int maximum) async {
+    final controller = TextEditingController(text: fallback.toString());
+    final value = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              final parsed = int.tryParse(controller.text.trim());
+              if (parsed == null || parsed < 0 || parsed > maximum) return;
+              Navigator.pop(dialogContext, parsed);
+            },
+            child: const Text('Apply'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value != null) _batchSet(key, value);
+  }
+
+  Future<void> _importActions() async {
+    final candidates = _savedTasks.where((task) => _text(task['id']) != widget.taskId).toList();
+    if (candidates.isEmpty) {
+      _showMessage(context, 'There are no other saved tasks to import from');
+      return;
+    }
+    final chosen = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
+          children: [
+            const ListTile(title: Text('Import actions from task')),
+            ...candidates.map((task) => ListTile(
+              leading: const Icon(Icons.playlist_add_rounded),
+              title: Text(_text(task['name'], 'Untitled task')),
+              subtitle: Text(_mapList(task['steps']).length.toString() + ' actions'),
+              onTap: () => Navigator.of(sheetContext).pop(task),
+            )),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    final incoming = _mapList(chosen['steps']);
+    setState(() {
+      for (var i = 0; i < incoming.length && _steps.length < 2000; i++) {
+        final copy = _copyMap(incoming[i]);
+        copy['id'] = 'imported-' + DateTime.now().microsecondsSinceEpoch.toString() + '-' + i.toString();
+        copy['imported_from'] = _text(chosen['id']);
+        copy.putIfAbsent('group_name', () => 'Imported · ' + _text(chosen['name'], 'Task'));
+        _steps.add(copy);
+      }
+    });
+  }
+
+  Future<void> _importGroupTemplate() async {
+    if (_templates.isEmpty) {
+      _showMessage(context, 'No saved action groups');
+      return;
+    }
+    final template = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
+          children: [
+            const ListTile(title: Text('Import action group')),
+            ..._templates.map((item) => ListTile(
+              leading: const Icon(Icons.library_add_rounded),
+              title: Text(_text(item['name'], 'Action group')),
+              subtitle: Text(_mapList(item['steps']).length.toString() + ' actions'),
+              onTap: () => Navigator.of(sheetContext).pop(item),
+            )),
+          ],
+        ),
+      ),
+    );
+    if (template == null || !mounted) return;
+    setState(() {
+      for (final source in _mapList(template['steps'])) {
+        if (_steps.length >= 2000) break;
+        final copy = _copyMap(source);
+        copy['id'] = 'group-' + DateTime.now().microsecondsSinceEpoch.toString() + '-' + _steps.length.toString();
+        copy['group_name'] = _text(template['name'], 'Imported group');
+        _steps.add(copy);
+      }
+    });
+  }
+
+  Future<void> _saveGroupTemplate() async {
+    final name = _groupName.text.trim();
+    if (name.isEmpty || _selected.isEmpty) {
+      _showMessage(context, 'Select actions and enter a group name first');
+      return;
+    }
+    final actions = <Map<String, dynamic>>[];
+    for (final index in _selected) {
+      if (index >= 0 && index < _steps.length) {
+        final copy = _copyMap(_steps[index]);
+        copy['group_name'] = name;
+        actions.add(copy);
+      }
+    }
+    await MilaNative.saveActionGroupTemplate(name, actions);
+    if (!mounted) return;
+    final data = await MilaNative.dashboard();
+    if (!mounted) return;
+    setState(() {
+      _templates = _mapList(data['actionGroupTemplates']);
+      _selected.clear();
+      _groupName.clear();
+    });
+    _showMessage(context, 'Action group saved');
+  }
+
+  void _finish() => Navigator.of(context).pop(_steps.map(_copyMap).toList());
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedCount = _selected.length;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Task configuration'),
+        actions: [
+          TextButton.icon(
+            onPressed: _finish,
+            icon: const Icon(Icons.check_rounded),
+            label: const Text('Done'),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_steps.length.toString() + ' actions', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                      const Text('Drag to reorder · Tap to edit', style: TextStyle(fontSize: 11, color: Color(0xFF77738E))),
+                    ],
+                  ),
+                ),
+                if (_steps.isNotEmpty)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      if (_selected.length == _steps.length) {
+                        _selected.clear();
+                      } else {
+                        _selected
+                          ..clear()
+                          ..addAll(List<int>.generate(_steps.length, (i) => i));
+                      }
+                    }),
+                    child: Text(_selected.length == _steps.length ? 'Clear' : 'Select all'),
+                  ),
+              ],
+            ),
+          ),
+          if (selectedCount > 0)
+            Container(
+              width: double.infinity,
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text('$selectedCount selected', style: const TextStyle(fontWeight: FontWeight.w700))),
+                      IconButton(
+                        tooltip: 'Enable selected',
+                        onPressed: () => _batchSet('enabled', true),
+                        icon: const Icon(Icons.check_circle_outline_rounded),
+                      ),
+                      IconButton(
+                        tooltip: 'Disable selected',
+                        onPressed: () => _batchSet('enabled', false),
+                        icon: const Icon(Icons.do_not_disturb_on_outlined),
+                      ),
+                      IconButton(
+                        tooltip: 'Delete selected',
+                        onPressed: _deleteSelected,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                      ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      OutlinedButton(
+                        onPressed: () => _applyNumericBatch('delay_ms', 'Set selected action delay · ms', 250, 60000),
+                        child: const Text('Set delay'),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => _applyNumericBatch('duration_ms', 'Set selected action duration · ms', 400, 600000),
+                        child: const Text('Set duration'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _groupName,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            labelText: 'Group name',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(onPressed: _saveGroupTemplate, child: const Text('Save group')),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: _steps.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.playlist_add_rounded, size: 42, color: Color(0xFF8279C8)),
+                          const SizedBox(height: 12),
+                          const Text('No actions yet', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 5),
+                          const Text('Add the first action to build this task', style: TextStyle(color: Color(0xFF77738E))),
+                          const SizedBox(height: 14),
+                          FilledButton.icon(
+                            onPressed: _busy ? null : () => _addAction(),
+                            icon: const Icon(Icons.add_rounded),
+                            label: const Text('Add action'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ReorderableListView.builder(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                    buildDefaultDragHandles: false,
+                    itemCount: _steps.length,
+                    onReorder: _moveAction,
+                    itemBuilder: (context,index) {
+                      final step = _steps[index];
+                      final type = _text(step['type'], 'reference_unsupported');
+                      final enabled = _bool(step['enabled'], true);
+                      final selected = _selected.contains(index);
+                      return Card(
+                        key: ValueKey(_text(step['id'], 'action-$index')),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          leading: selected
+                              ? Checkbox(value:true,onChanged: (_) => _toggleSelected(index))
+                              : ReorderableDragStartListener(
+                                  index:index,
+                                  child: CircleAvatar(
+                                    backgroundColor: const Color(0xFFEAE7FF),
+                                    child: Text((index+1).toString(),style: const TextStyle(color: Color(0xFF6558CC),fontWeight: FontWeight.w800)),
+                                  ),
+                                ),
+                          title: Text(_label(type),maxLines:1,overflow:TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight:FontWeight.w700,color:enabled?null:const Color(0xFF9A97A8))),
+                          subtitle: Text(_summary(step),maxLines:2,overflow:TextOverflow.ellipsis),
+                          trailing: PopupMenuButton<String>(
+                            onSelected:(value){
+                              switch(value){
+                                case 'edit': _editAction(index); break;
+                                case 'duplicate':
+                                  final copy=_copyMap(step);
+                                  copy['id']='copy-'+DateTime.now().microsecondsSinceEpoch.toString();
+                                  setState(()=>_steps.insert(index+1,copy));
+                                  break;
+                                case 'select': _toggleSelected(index); break;
+                                case 'toggle': setState(()=>step['enabled']=!enabled); break;
+                                case 'delete': _deleteAction(index); break;
+                                case 'preview': _showJsonDetail(context,_label(type),step); break;
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value:'edit',child:Text('Edit action')),
+                              PopupMenuItem(value:'preview',child:Text('Preview action data')),
+                              PopupMenuItem(value:'duplicate',child:Text('Duplicate')),
+                              PopupMenuItem(value:'select',child:Text('Select for batch edit')),
+                              PopupMenuItem(value:'toggle',child:Text('Enable / disable')),
+                              PopupMenuItem(value:'delete',child:Text('Delete')),
+                            ],
+                          ),
+                          onTap:()=>_editAction(index),
+                          tileColor:!enabled?const Color(0xFFF4F3F7):null,
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        top:false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12,6,12,10),
+          child: Row(
+            children: [
+              PopupMenuButton<String>(
+                tooltip:'Import actions',
+                onSelected:(value){
+                  if(value=='task') _importActions();
+                  if(value=='group') _importGroupTemplate();
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value:'task',child:Text('Import from another task')),
+                  PopupMenuItem(value:'group',child:Text('Import action group')),
+                ],
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal:8,vertical:12),
+                  child: Row(children:[Icon(Icons.file_download_outlined),SizedBox(width:5),Text('Import')]),
+                ),
+              ),
+              const SizedBox(width:8),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed:_busy?null:()=>_addAction(),
+                  icon:const Icon(Icons.add_rounded),
+                  label:const Text('Add action'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
