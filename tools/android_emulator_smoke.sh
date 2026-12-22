@@ -113,7 +113,7 @@ raise SystemExit(1)
   xml="$(dump_ui)"
   if grep -Eqi 'Messenger has stopped|Pixel Launcher' <<<"$xml"; then
     echo "Android emulator system dialog remained after dismissal attempts" >&2
-    printf '%s\\n' "$xml" >&2
+    printf '%s\n' "$xml" >&2
     return 1
   fi
   adb shell am force-stop com.mila.agent
@@ -205,7 +205,7 @@ needle=sys.argv[1].lower()
 root=ET.fromstring(sys.stdin.read())
 for node in root.iter():
     label=(node.attrib.get("text","")+" "+node.attrib.get("content-desc","")).lower()
-    accessible_parts = [part.strip().lower() for part in (node.attrib.get("text","") + "\\n" + node.attrib.get("content-desc","")).splitlines()]
+    accessible_parts = [part.strip().lower() for part in (node.attrib.get("text","") + "\n" + node.attrib.get("content-desc","")).splitlines()]
     if needle in accessible_parts and node.attrib.get("clickable")=="true" and node.attrib.get("enabled","true")=="true":
         m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
         if m:
@@ -249,7 +249,7 @@ import re, sys, xml.etree.ElementTree as ET
 root=ET.fromstring(sys.stdin.read())
 for node in root.iter():
     if node.attrib.get("class") == "android.widget.EditText" and node.attrib.get("enabled","true") == "true":
-        match=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]", node.attrib.get("bounds",""))
+        match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds",""))
         if match:
             x1,y1,x2,y2=map(int,match.groups())
             if x2-x1 >= 8 and y2-y1 >= 8:
