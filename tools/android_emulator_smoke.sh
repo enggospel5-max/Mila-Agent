@@ -291,12 +291,15 @@ adb shell input tap 12 500
 tap_button "Use point"
 assert_ui_text "Point 1"
 tap_button "Save & Start"
-sleep 4
-# Stop the actual continuous clicker through Mila's own service command.
-adb shell am broadcast -a com.mila.agent.STOP_TASK -p com.mila.agent >/dev/null
+sleep 3
+# Stop continuous repetition through the user's real Flutter floating controller.
+tap_button "Expand floating controls"
+assert_ui_text "AUTO CLICKER"
+tap_button "Stop"
 sleep 2
-assert_ui_text_scrolling "Auto Clicker"
+assert_ui_text "READY"
 capture_screen "07-auto-clicker-ran"
+tap_button "Close"
 
 # Exercise the real Flutter bubble and expanded floating panel.
 tap_button "Floating controls"
