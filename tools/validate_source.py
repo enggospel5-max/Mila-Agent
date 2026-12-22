@@ -870,7 +870,9 @@ if not all(token in workflow_source for token in [
 smoke_source = (ROOT / "tools/android_emulator_smoke.sh").read_text(encoding="utf-8")
 for token in [
     "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app", "New automation", "if x2-x1 >= 8 and y2-y1 >= 8:", "tap_button \"More\"", "tap_button \"Variables\"",
-    "Add action", "Save automation", "My automation", "Execution history", "Appearance and floating panel",
+    "Add action", 'tap_button "Save"', "My automation", "Execution history", "Appearance and floating panel",
+    'tap_button "Auto Clicker"', "Add point on this screen", "Select a click point",
+    'tap_button "Use point"', "Point 1", 'tap_button "Save & Start"', "07-auto-clicker-ran",
 ]:
     if token not in smoke_source:
         fail(f"Android emulator UI smoke coverage is missing: {token}")
