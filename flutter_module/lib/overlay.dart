@@ -309,6 +309,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       ('recents', 'Recent apps', Icons.crop_square_rounded),
       ('apps', 'Launch app', Icons.apps_rounded),
       ('pointPicker', 'Pick click point', Icons.add_location_alt_rounded),
+      ('areaPicker', 'Pick click area', Icons.crop_free_rounded),
       ('buttonPicker', 'Button recognition', Icons.touch_app_rounded),
       ('imagePicker', 'Image recognition', Icons.image_search_rounded),
       ('textPicker', 'Text recognition', Icons.text_fields_rounded),

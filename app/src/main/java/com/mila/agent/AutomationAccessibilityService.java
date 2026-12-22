@@ -471,9 +471,13 @@ public class AutomationAccessibilityService extends AccessibilityService {
             int bottom = Math.round(numberArgument(arguments, "bottom", 0f) * density);
             dismissFlutterSelectionOverlay();
             if (right > left && bottom > top) {
+                android.util.DisplayMetrics display = new android.util.DisplayMetrics();
+                try { windowManager.getDefaultDisplay().getRealMetrics(display); } catch (Exception ignored) { }
                 sendBroadcast(new Intent(ACTION_AREA_PICKED).setPackage(getPackageName())
                         .putExtra("area_left", left).putExtra("area_top", top)
-                        .putExtra("area_right", right).putExtra("area_bottom", bottom));
+                        .putExtra("area_right", right).putExtra("area_bottom", bottom)
+                        .putExtra("screen_width_px", Math.max(1, display.widthPixels))
+                        .putExtra("screen_height_px", Math.max(1, display.heightPixels)));
                 toast("Screen area selected · review coordinates before saving");
             } else toast("Select a larger screen area");
             return;
@@ -2451,10 +2455,14 @@ public class AutomationAccessibilityService extends AccessibilityService {
     }
 
     private void dispatchAreaTaps(JSONObject step, int afterDelay) {
-        int minX = Math.min(step.optInt("x", 0), step.optInt("x2", 1));
-        int maxX = Math.max(step.optInt("x", 0), step.optInt("x2", 1));
-        int minY = Math.min(step.optInt("y", 0), step.optInt("y2", 1));
-        int maxY = Math.max(step.optInt("y", 0), step.optInt("y2", 1));
+        int x1 = actionCoordinate(step, "x_ratio", "x", true, 0);
+        int x2 = actionCoordinate(step, "x2_ratio", "x2", true, 1);
+        int y1 = actionCoordinate(step, "y_ratio", "y", false, 0);
+        int y2 = actionCoordinate(step, "y2_ratio", "y2", false, 1);
+        int minX = Math.min(x1, x2);
+        int maxX = Math.max(x1, x2);
+        int minY = Math.min(y1, y2);
+        int maxY = Math.max(y1, y2);
         if (maxX <= minX || maxY <= minY) { afterCondition(step, false, afterDelay, "Area click needs a non-empty screen rectangle"); return; }
         dispatchAreaTapNext(step, minX, minY, maxX, maxY, clamp(step.optInt("count", 1), 1, 100),
                 clamp(step.optInt("interval_ms", 90), 20, 5000), afterDelay);
@@ -2463,11 +2471,16 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private void dispatchAreaTapNext(JSONObject step, int minX, int minY, int maxX, int maxY, int remaining, int interval, int afterDelay) {
         if (stopped || runningSteps == null || remaining <= 0) return;
         asyncOperationPending = true;
-        int x = clampScreenCoordinate(minX + random.nextInt(Math.max(1, maxX - minX + 1)), true);
-        int y = clampScreenCoordinate(minY + random.nextInt(Math.max(1, maxY - minY + 1)), false);
+        int jitter = clamp(step.optInt("random_offset", 0), 0, 300);
+        int x = clampScreenCoordinate(minX + random.nextInt(Math.max(1, maxX - minX + 1))
+                + (jitter == 0 ? 0 : random.nextInt(jitter * 2 + 1) - jitter), true);
+        int y = clampScreenCoordinate(minY + random.nextInt(Math.max(1, maxY - minY + 1))
+                + (jitter == 0 ? 0 : random.nextInt(jitter * 2 + 1) - jitter), false);
         showGestureTrail(x, y, x, y, remaining == step.optInt("count", 1));
         Path path = new Path(); path.moveTo(x, y); path.lineTo(x, y);
-        GestureDescription gesture = new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path, 0, 45)).build();
+        int tapDurationMs = clamp(step.optInt("duration_ms", 45), 40, 60000);
+        GestureDescription gesture = new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(path, 0, tapDurationMs)).build();
         final long generation = runGeneration;
         try {
             boolean accepted = dispatchGesture(gesture, new GestureResultCallback() {
@@ -3883,6 +3896,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
             case "back": runFloatingGlobalAction(GLOBAL_ACTION_BACK, "Android did not accept Back"); break;
             case "recents": runFloatingGlobalAction(GLOBAL_ACTION_RECENTS, "Android did not accept Recents"); break;
             case "pointPicker": beginScreenPointPickMode("point"); break;
+            case "areaPicker": beginAreaPickMode("Select random click area"); break;
             case "buttonPicker": openFloatingActivity(MainActivity.ACTION_OPEN_BUTTON_PICKER); break;
             case "imagePicker": openFloatingActivity(MainActivity.ACTION_OPEN_IMAGE_RECOGNITION); break;
             case "textPicker": openFloatingActivity(MainActivity.ACTION_OPEN_TEXT_RECOGNITION); break;

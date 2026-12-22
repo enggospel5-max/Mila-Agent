@@ -4438,6 +4438,8 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
   final TextEditingController _sequenceRuns = TextEditingController(text: '1');
   final TextEditingController _maxRuntime = TextEditingController(text: '3600');
   final List<Map<String, int>> _points = <Map<String, int>>[];
+  Map<String, int>? _area;
+  bool _randomAreaMode = false;
   bool _repeatUntilStopped = false;
   StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
   bool _floatingReady = false;
@@ -4448,17 +4450,35 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
   void initState() {
     super.initState();
     _selectionSubscription = MilaNative.selections.listen((event) {
-      if (_text(event['event']) != 'com.mila.agent.SCREEN_POINT_PICKED') return;
-      final x = _int(event['screen_x'], -1);
-      final y = _int(event['screen_y'], -1);
-      final width = _int(event['screen_width_px'], 0);
-      final height = _int(event['screen_height_px'], 0);
-      if (x < 0 || y < 0 || width < 1 || height < 1 || !mounted) return;
-      setState(() {
-        _points.add(<String, int>{'x': x, 'y': y, 'width': width, 'height': height});
-        _waitingForPoint = false;
-        _error = null;
-      });
+      final eventName = _text(event['event']);
+      if (eventName == 'com.mila.agent.SCREEN_POINT_PICKED') {
+        final x = _int(event['screen_x'], -1);
+        final y = _int(event['screen_y'], -1);
+        final width = _int(event['screen_width_px'], 0);
+        final height = _int(event['screen_height_px'], 0);
+        if (x < 0 || y < 0 || width < 1 || height < 1 || !mounted) return;
+        setState(() {
+          _points.add(<String, int>{'x': x, 'y': y, 'width': width, 'height': height});
+          _waitingForPoint = false;
+          _error = null;
+        });
+      } else if (eventName == 'com.mila.agent.SCREEN_AREA_PICKED') {
+        final left = _int(event['area_left'], -1);
+        final top = _int(event['area_top'], -1);
+        final right = _int(event['area_right'], -1);
+        final bottom = _int(event['area_bottom'], -1);
+        final width = _int(event['screen_width_px'], 0);
+        final height = _int(event['screen_height_px'], 0);
+        if (left < 0 || top < 0 || right <= left || bottom <= top || width < 1 || height < 1 || !mounted) return;
+        setState(() {
+          _area = <String, int>{
+            'left': left, 'top': top, 'right': right, 'bottom': bottom,
+            'width': width, 'height': height,
+          };
+          _waitingForPoint = false;
+          _error = null;
+        });
+      }
     });
   }
 
@@ -4479,6 +4499,15 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
     setState(() { _waitingForPoint = true; _error = null; });
     try {
       await MilaNative.pickScreenPoint();
+    } catch (error) {
+      if (mounted) setState(() { _waitingForPoint = false; _error = error.toString(); });
+    }
+  }
+
+  Future<void> _pickAreaNow() async {
+    setState(() { _waitingForPoint = true; _error = null; });
+    try {
+      await MilaNative.pickScreenArea();
     } catch (error) {
       if (mounted) setState(() { _waitingForPoint = false; _error = error.toString(); });
     }
@@ -4514,7 +4543,11 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
     final jitter = int.tryParse(_randomOffset.text.trim());
     final repeat = int.tryParse(_sequenceRuns.text.trim());
     final maxRuntime = int.tryParse(_maxRuntime.text.trim());
-    if (_points.isEmpty) {
+    if (_randomAreaMode && _area == null) {
+      setState(() => _error = 'Select a rectangle for random area clicks');
+      return null;
+    }
+    if (!_randomAreaMode && _points.isEmpty) {
       setState(() => _error = 'Add at least one click point');
       return null;
     }
@@ -4543,21 +4576,37 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
       return null;
     }
     final now = DateTime.now().millisecondsSinceEpoch;
-    final steps = _points.map((point) => <String, dynamic>{
-      'type': 'repeat_click',
-      'x': point['x'],
-      'y': point['y'],
-      'x_ratio': point['x']! / point['width']!,
-      'y_ratio': point['y']! / point['height']!,
-      'screen_width_px': point['width'],
-      'screen_height_px': point['height'],
-      'count': taps,
-      'interval_ms': interval,
-      'duration_ms': duration,
-      'delay_ms': 0,
-      'random_offset': jitter,
-      'enabled': true,
-    }).toList();
+    final steps = _randomAreaMode
+        ? <Map<String, dynamic>>[
+            <String, dynamic>{
+              'type': 'area_click',
+              'x': _area!['left'], 'y': _area!['top'],
+              'x2': _area!['right'], 'y2': _area!['bottom'],
+              'x_ratio': _area!['left']! / _area!['width']!,
+              'y_ratio': _area!['top']! / _area!['height']!,
+              'x2_ratio': _area!['right']! / _area!['width']!,
+              'y2_ratio': _area!['bottom']! / _area!['height']!,
+              'screen_width_px': _area!['width'],
+              'screen_height_px': _area!['height'],
+              'count': taps, 'interval_ms': interval, 'duration_ms': duration,
+              'delay_ms': 0, 'random_offset': jitter, 'enabled': true,
+            },
+          ]
+        : _points.map((point) => <String, dynamic>{
+            'type': 'repeat_click',
+            'x': point['x'],
+            'y': point['y'],
+            'x_ratio': point['x']! / point['width']!,
+            'y_ratio': point['y']! / point['height']!,
+            'screen_width_px': point['width'],
+            'screen_height_px': point['height'],
+            'count': taps,
+            'interval_ms': interval,
+            'duration_ms': duration,
+            'delay_ms': 0,
+            'random_offset': jitter,
+            'enabled': true,
+          }).toList();
     return <String, dynamic>{
       'id': 'clicker-$now',
       'name': name,
@@ -4664,13 +4713,22 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
                 decoration: const InputDecoration(labelText: 'Maximum run time · seconds (0 = unlimited)', border: OutlineInputBorder()),
               ),
               const SizedBox(height: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Random taps inside an area'),
+                subtitle: const Text('Pick one rectangle and tap random positions within it'),
+                value: _randomAreaMode,
+                onChanged: (value) => setState(() => _randomAreaMode = value),
+              ),
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _waitingForPoint ? null : _pickPointNow,
-                      icon: const Icon(Icons.add_location_alt_rounded),
-                      label: Text(_waitingForPoint ? 'Waiting for point…' : 'Add point on this screen'),
+                      onPressed: _waitingForPoint ? null : (_randomAreaMode ? _pickAreaNow : _pickPointNow),
+                      icon: Icon(_randomAreaMode ? Icons.crop_free_rounded : Icons.add_location_alt_rounded),
+                      label: Text(_waitingForPoint
+                          ? 'Waiting for selection…'
+                          : (_randomAreaMode ? 'Select click area' : 'Add point on this screen')),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -4680,7 +4738,20 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
                   ),
                 ],
               ),
-              if (_floatingReady)
+              if (_randomAreaMode && _area != null)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.crop_free_rounded),
+                    title: const Text('Random click area'),
+                    subtitle: Text('Left ${_area!['left']} · Top ${_area!['top']} · Right ${_area!['right']} · Bottom ${_area!['bottom']}'),
+                    trailing: IconButton(
+                      tooltip: 'Clear selected area',
+                      onPressed: () => setState(() => _area = null),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ),
+                ),
+              if (!_randomAreaMode && _floatingReady)
                 const Padding(
                   padding: EdgeInsets.only(top: 6),
                   child: Text(
@@ -4689,7 +4760,7 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
                   ),
                 ),
               const SizedBox(height: 10),
-              if (_points.isEmpty)
+              if (!_randomAreaMode && _points.isEmpty)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(15),
@@ -4699,7 +4770,7 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
                   ),
                   child: const Text('No click points yet', textAlign: TextAlign.center),
                 )
-              else
+              else if (!_randomAreaMode)
                 ...List<Widget>.generate(_points.length, (index) {
                   final point = _points[index];
                   return Card(

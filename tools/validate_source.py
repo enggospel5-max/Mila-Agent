@@ -187,7 +187,8 @@ if not all(token in flutter_main for token in [
     "class _AutoClickerBuilderDialog", "Taps per point", "Tap interval",
     "Tap duration", "Random offset", "Full sequence repeats", "Repeat continuously until Stop",
     "repeat_until_stopped", "Maximum run time", "Semantics(", "label: 'Repeat continuously until Stop'", "Save & Start",
-    "SCREEN_POINT_PICKED", "'type': 'repeat_click'",
+    "SCREEN_POINT_PICKED", "SCREEN_AREA_PICKED", "'type': 'repeat_click'", "'type': 'area_click'",
+    "Random taps inside an area", "Select click area", "'x2_ratio': _area!['right']! / _area!['width']!",
     "'x_ratio': point['x']! / point['width']!", "'success_check_type': 'variable'",
 ]):
     fail("Flutter Auto Clicker builder is missing multi-point profiles, normalized coordinates or runner-safe success configuration")
@@ -195,7 +196,7 @@ if not all(token in service_source for token in [
     "ACTION_PICK_POINT", "ACTION_POINT_PICKED", "beginScreenPointPickMode",
     "pointSelected", "screen_width_px", "screen_height_px", "dispatchRepeatedTaps",
     "tapDurationMs", "interval_ms", "repeatUntilStopped", 'task.optBoolean("repeat_until_stopped", false)',
-    "if (repeatUntilStopped)", "maxActionExecutions",
+    "if (repeatUntilStopped)", "maxActionExecutions", "private void dispatchAreaTaps(", "dispatchAreaTapNext", "random_offset", "tapDurationMs",
 ]):
     fail("Android clicker backend is missing live screen point selection or timed repeated taps")
 if not all(token in overlay_ui_source for token in [
