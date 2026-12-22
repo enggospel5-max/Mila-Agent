@@ -436,8 +436,13 @@ public class AutomationAccessibilityService extends AccessibilityService {
             int y = Math.max(0, Math.round(numberArgument(arguments, "y", 0f)));
             String slot = arguments.get("slot") == null ? activePointPickSlot : String.valueOf(arguments.get("slot"));
             dismissFlutterSelectionOverlay();
+            android.util.DisplayMetrics display = new android.util.DisplayMetrics();
+            try { windowManager.getDefaultDisplay().getRealMetrics(display); } catch (Exception ignored) { }
             sendBroadcast(new Intent(ACTION_POINT_PICKED).setPackage(getPackageName())
-                    .putExtra("screen_x", x).putExtra("screen_y", y).putExtra("point_slot", slot));
+                    .putExtra("screen_x", x).putExtra("screen_y", y)
+                    .putExtra("screen_width_px", Math.max(1, display.widthPixels))
+                    .putExtra("screen_height_px", Math.max(1, display.heightPixels))
+                    .putExtra("point_slot", slot));
             toast("Click point selected · " + x + ", " + y);
             return;
         }
@@ -2488,7 +2493,9 @@ public class AutomationAccessibilityService extends AccessibilityService {
         int py = clampScreenCoordinate(y + (randomOffset == 0 ? 0 : random.nextInt(randomOffset * 2 + 1) - randomOffset), false);
         showGestureTrail(px, py, px, py, true);
         Path path = new Path(); path.moveTo(px, py); path.lineTo(px, py);
-        GestureDescription gesture = new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path, 0, 45)).build();
+        int tapDurationMs = clamp(step.optInt("duration_ms", 45), 40, 60000);
+        GestureDescription gesture = new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(path, 0, tapDurationMs)).build();
         final long generation = runGeneration;
         try {
             boolean accepted = dispatchGesture(gesture, new GestureResultCallback() {
