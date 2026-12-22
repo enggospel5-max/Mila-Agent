@@ -887,7 +887,7 @@ smoke_source = (ROOT / "tools/android_emulator_smoke.sh").read_text(encoding="ut
 for token in [
     "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app", "Home", "Create task", "Start now", "Task configuration", "Configure actions",
     "Repeat clicks", "Repeat click settings", "Number of clicks", "Click duration",
-    "Click interval", "Random offset", 'tap_button "Area click"', "Area click settings",
+    "Click interval", "Random offset", 'tap_button "Area click · repeated random taps inside rectangle"', "Area click settings",
     "Select click area on screen", "Select screen area", "Drag to draw",
     'adb shell input swipe 60 420 240 650 500', 'tap_button "Use area"', "Area left",
     "Save action", 'tap_button "Done"', "Task record", "if x2-x1 >= 8 and y2-y1 >= 8:",

@@ -261,7 +261,7 @@ tap_button "Cancel"
 
 # Configure an area-click action using the Flutter rectangle selector.
 tap_button "Add action"
-tap_button "Area click"
+tap_button "Area click · repeated random taps inside rectangle"
 assert_ui_text "Area click settings"
 tap_button "Select click area on screen"
 assert_ui_text "Select screen area"
