@@ -41,6 +41,11 @@ void main() {
     expect(find.text('Home'), findsWidgets);
     expect(find.text('Record'), findsOneWidget);
     expect(find.text('Start now'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Task record'),
+      260,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Task record'), findsOneWidget);
 
     await tester.tap(find.text('Auto').last);
