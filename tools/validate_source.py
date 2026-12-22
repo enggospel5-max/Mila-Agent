@@ -239,13 +239,6 @@ if not all(token in overlay_ui_source for token in [
 ]):
     fail("Flutter floating panel mini/normal/running/recording or area-picker surfaces are missing")
 
-if not all(token in smoke_source for token in [
-    'tap_button "Auto Clicker"', "CLICK WORKSPACE", 'tap_button "Pick point on this screen"',
-    "Pick click point", 'tap_button "Use point"', "Point 1", "07-auto-clicker-multipoint",
-    'tap_button "Random area"', 'tap_button "Select click area on screen"',
-    'tap_button "Use area"', "08-auto-clicker-area",
-]):
-    fail("Android emulator matrix does not exercise live point capture and random-area Auto Clicker modes")
 print("PASS: recursive follow-up editor and nested branch import safety/dependency checks")
 
 if not all(token in service_source for token in ["ACTION_PICK_NODE", "ACTION_NODE_PICKED", "capturePickedNode", "nearestEditableParent", "nearestClickableParent"]):
@@ -913,6 +906,10 @@ if not all(token in workflow_source for token in [
 smoke_source = (ROOT / "tools/android_emulator_smoke.sh").read_text(encoding="utf-8")
 for token in [
     "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app", "Home", "Create task", "Start now", "Task configuration", "Configure actions",
+    'tap_button "Auto Clicker"', "CLICK WORKSPACE", 'tap_button "Pick point on this screen"',
+    "Pick click point", 'tap_button "Use point"', "Point 1", "07-auto-clicker-multipoint",
+    'tap_button "Random area"', 'tap_button "Select click area on screen"',
+    'tap_button "Use area"', "08-auto-clicker-area",
     "Repeat clicks", "Repeat click settings", "Number of clicks", "Click duration",
     "Click interval", "Random offset", 'tap_button "Area click · repeated random taps inside rectangle"', "Area click settings",
     "Select click area on screen", "Select screen area", "Drag to draw",
