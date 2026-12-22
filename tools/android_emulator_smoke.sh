@@ -294,8 +294,9 @@ capture_screen "09-reference-about"
 tap_button "Home"
 sleep 1
 
-# Exercise the real Flutter bubble and expanded floating panel.
-tap_button "Floating controls"
+# Open the reference floating panel from Settings.
+tap_button "Settings"
+tap_button "Floating panel"
 sleep 2
 assert_ui_text "Expand floating controls"
 capture_screen "10-flutter-floating-bubble"

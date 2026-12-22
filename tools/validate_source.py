@@ -874,7 +874,7 @@ smoke_source = (ROOT / "tools/android_emulator_smoke.sh").read_text(encoding="ut
 for token in [
     "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app", "New automation", "if x2-x1 >= 8 and y2-y1 >= 8:", "tap_button \"More\"", "tap_button \"Variables\"",
     "Add action", 'tap_button "Save"', "My automation", "Execution history", "Appearance and floating panel",
-    'tap_button "Home"', 'tap_button "Auto"', 'tap_button "Settings"', 'tap_button "About"',
+    'tap_button "Home"', 'tap_button "Auto"', 'tap_button "Settings"', 'tap_button "About"', 'tap_button "Floating panel"',
     "Task record", "Start now", "04-reference-navigation",
 ]:
     if token not in smoke_source:
