@@ -314,6 +314,10 @@ tap_button "Save & Start"
 sleep 3
 assert_ui_text_scrolling "Auto Clicker"
 capture_screen "08-auto-clicker-area-ran"
+tap_button "Expand floating controls"
+assert_ui_text "READY"
+tap_button "Close"
+sleep 1
 
 # Exercise the real Flutter bubble and expanded floating panel.
 tap_button "Floating controls"

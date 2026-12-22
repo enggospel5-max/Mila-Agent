@@ -881,6 +881,7 @@ for token in [
     'tap_button "Save & Start"', "07-auto-clicker-ran", 'tap_button "Random taps inside an area"',
     'tap_button "Select click area"', "Drag to draw", 'adb shell input swipe 8 400 38 435 500',
     'tap_button "Use area"', "Random click area", "08-auto-clicker-area-ran",
+    'tap_button "Expand floating controls"', 'tap_button "Close"';
 ]:
     if token not in smoke_source:
         fail(f"Android emulator UI smoke coverage is missing: {token}")
