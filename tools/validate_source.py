@@ -196,7 +196,7 @@ if not all(token in flutter_main for token in [
 if not all(token in service_source for token in [
     "ACTION_PICK_POINT", "ACTION_POINT_PICKED", "beginScreenPointPickMode",
     "pointSelected", "screen_width_px", "screen_height_px", "dispatchRepeatedTaps",
-    "tapDurationMs", "interval_ms", "repeatUntilStopped", 'task.optBoolean("repeat_until_stopped", false)',
+    "tapDurationMs", "interval_ms", "Math.max(0, configuredIntervalMs - tapDurationMs)", "repeatUntilStopped", 'task.optBoolean("repeat_until_stopped", false)',
     "if (repeatUntilStopped)", "maxActionExecutions", "private void dispatchAreaTaps(", "dispatchAreaTapNext", "ACTION_AREA_PICKED", "getRealMetrics(display)",
     "random_offset", "tapDurationMs",
 ]):

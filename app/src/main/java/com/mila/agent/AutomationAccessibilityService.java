@@ -2464,8 +2464,11 @@ public class AutomationAccessibilityService extends AccessibilityService {
         int minY = Math.min(y1, y2);
         int maxY = Math.max(y1, y2);
         if (maxX <= minX || maxY <= minY) { afterCondition(step, false, afterDelay, "Area click needs a non-empty screen rectangle"); return; }
+        int configuredIntervalMs = clamp(step.optInt("interval_ms", 90), 20, 5000);
+        int tapDurationMs = clamp(step.optInt("duration_ms", 45), 40, 60000);
+        int intervalDelayMs = Math.max(0, configuredIntervalMs - tapDurationMs);
         dispatchAreaTapNext(step, minX, minY, maxX, maxY, clamp(step.optInt("count", 1), 1, 100),
-                clamp(step.optInt("interval_ms", 90), 20, 5000), afterDelay);
+                intervalDelayMs, afterDelay);
     }
 
     private void dispatchAreaTapNext(JSONObject step, int minX, int minY, int maxX, int maxY, int remaining, int interval, int afterDelay) {
@@ -2507,7 +2510,9 @@ public class AutomationAccessibilityService extends AccessibilityService {
         int count = "double_tap".equals(step.optString("type")) ? 2 : clamp(step.optInt("count", 3), 1, 100);
         int x = actionCoordinate(step, "x_ratio", "x", true, 540), y = actionCoordinate(step, "y_ratio", "y", false, 960);
         int randomOffset = clamp(step.optInt("random_offset", 0), 0, 300);
-        int interval = clamp(step.optInt("interval_ms", 90), 20, 5000);
+        int configuredIntervalMs = clamp(step.optInt("interval_ms", 90), 20, 5000);
+        int tapDurationMs = clamp(step.optInt("duration_ms", 45), 40, 60000);
+        int interval = Math.max(0, configuredIntervalMs - tapDurationMs);
         if ("random_tap".equals(step.optString("type"))) {
             int x2 = step.optInt("x2", x + 1), y2 = step.optInt("y2", y + 1);
             x = x + (x2 <= x ? 0 : random.nextInt(x2 - x + 1));
