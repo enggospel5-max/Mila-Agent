@@ -194,6 +194,16 @@ if not all(token in flutter_main for token in [
     fail("Flutter app navigation and task/action editing do not follow the reference page structure")
 if "_AutoClickerBuilderDialog" in flutter_main or "pickScreenPoint" in flutter_main or "SCREEN_POINT_PICKED" in flutter_main:
     fail("Invented Auto Clicker wizard or coordinate-pick flow remains in Flutter")
+
+if not all(token in flutter_main for token in [
+    "bool get _isClickConfiguration", "Repeat click settings", "Click target",
+    "Click interval · ms", "Click duration · ms", "Action repeat execution times",
+    "Select click area on screen", "Area click settings", "Number of area taps",
+    "if (_type == 'area_click' || _type == 'random_tap')",
+    "_controllers['x2']?.text = right.toString()",
+    "_hasCoordinates(changed, const <String>['x', 'y', 'x2', 'y2'])",
+]):
+    fail("Reference-specific repeat-click or area-click action editor is missing its fields, area wiring or coordinate validation")
 if not all(token in service_source for token in [
     "ACTION_PICK_AREA", "ACTION_AREA_PICKED", "beginAreaPickMode",
     "dispatchRepeatedTaps", "dispatchAreaTaps", "tapDurationMs",

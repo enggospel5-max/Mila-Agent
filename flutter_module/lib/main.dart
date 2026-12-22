@@ -2763,13 +2763,24 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       }
       if (mounted) setState(() => _error = null);
     } else if (name == 'com.mila.agent.SCREEN_AREA_PICKED') {
-      final region = <String, dynamic>{
-        'left': _int(event['area_left']),
-        'top': _int(event['area_top']),
-        'right': _int(event['area_right']),
-        'bottom': _int(event['area_bottom']),
-      };
-      _controllers['recognition_region']?.text = _pretty(region);
+      final left = _int(event['area_left']);
+      final top = _int(event['area_top']);
+      final right = _int(event['area_right']);
+      final bottom = _int(event['area_bottom']);
+      if (_type == 'area_click' || _type == 'random_tap') {
+        _controllers['x']?.text = left.toString();
+        _controllers['y']?.text = top.toString();
+        _controllers['x2']?.text = right.toString();
+        _controllers['y2']?.text = bottom.toString();
+      } else {
+        final region = <String, dynamic>{
+          'left': left,
+          'top': top,
+          'right': right,
+          'bottom': bottom,
+        };
+        _controllers['recognition_region']?.text = _pretty(region);
+      }
       if (mounted) setState(() => _error = null);
     }
   }
@@ -2803,7 +2814,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
           maxLines: multiline ? 5 : 1,
           keyboardType: _numberKeys.contains(key) ? const TextInputType.numberWithOptions(decimal: true, signed: true) : TextInputType.text,
           decoration: InputDecoration(
-            labelText: _fieldLabels[key] ?? key,
+            labelText: _actionFieldLabel(key),
             alignLabelWithHint: multiline,
             border: const OutlineInputBorder(),
           ),
@@ -2819,6 +2830,232 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       value: _switchValues[key] ?? false,
       onChanged: (value) => setState(() => _switchValues[key] = value),
     )).toList();
+  }
+
+  bool get _isClickConfiguration => const <String>{
+    'tap', 'double_tap', 'multi_tap', 'long_press',
+    'swipe', 'multi_swipe', 'random_tap', 'repeat_click', 'area_click',
+  }.contains(_type);
+
+  String _actionFieldLabel(String key) {
+    if (_type == 'repeat_click') {
+      const labels = <String, String>{
+        'x': 'X coordinate',
+        'y': 'Y coordinate',
+        'count': 'Number of clicks',
+        'repeat_count': 'Action repeat execution times',
+        'duration_ms': 'Click duration · ms',
+        'delay_ms': 'Click delay time · ms',
+        'interval_ms': 'Click interval time · ms',
+        'random_offset': 'Random offset · pixels',
+        'before_delay_ms': 'Start delay · ms',
+      };
+      return labels[key] ?? _fieldLabels[key] ?? key;
+    }
+    if (_type == 'area_click') {
+      const labels = <String, String>{
+        'x': 'Area left',
+        'y': 'Area top',
+        'x2': 'Area right',
+        'y2': 'Area bottom',
+        'count': 'Number of area taps',
+        'repeat_count': 'Action repeat execution times',
+        'duration_ms': 'Click duration · ms',
+        'delay_ms': 'Click delay time · ms',
+        'interval_ms': 'Click interval time · ms',
+        'random_offset': 'Random offset · pixels',
+        'before_delay_ms': 'Start delay · ms',
+      };
+      return labels[key] ?? _fieldLabels[key] ?? key;
+    }
+    if (_type == 'random_tap') {
+      const labels = <String, String>{
+        'x': 'Area left',
+        'y': 'Area top',
+        'x2': 'Area right',
+        'y2': 'Area bottom',
+        'duration_ms': 'Click duration · ms',
+        'delay_ms': 'Click delay time · ms',
+        'random_offset': 'Random offset · pixels',
+      };
+      return labels[key] ?? _fieldLabels[key] ?? key;
+    }
+    if (_type == 'double_tap' || _type == 'tap' || _type == 'long_press') {
+      const labels = <String, String>{
+        'x': 'X coordinate',
+        'y': 'Y coordinate',
+        'duration_ms': 'Press duration · ms',
+        'delay_ms': 'Click delay time · ms',
+      };
+      return labels[key] ?? _fieldLabels[key] ?? key;
+    }
+    if (_type == 'swipe') {
+      const labels = <String, String>{
+        'x': 'Start X',
+        'y': 'Start Y',
+        'x2': 'End X',
+        'y2': 'End Y',
+        'duration_ms': 'Swipe duration · ms',
+      };
+      return labels[key] ?? _fieldLabels[key] ?? key;
+    }
+    return _fieldLabels[key] ?? key;
+  }
+
+  Future<void> _pickClickArea() async {
+    try {
+      await MilaNative.pickScreenArea();
+      if (mounted) _showMessage(context, 'Draw the click rectangle on the target screen');
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not open area selection: ' + error.toString());
+    }
+  }
+
+  Widget _clickSection(String title, List<Widget> children, {String? detail}) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            if (detail != null) ...[
+              const SizedBox(height: 4),
+              Text(detail, style: const TextStyle(fontSize: 11, color: Color(0xFF77738E))),
+            ],
+            const SizedBox(height: 12),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _clickActionSections() {
+    final timing = <String>[
+      'before_delay_ms', 'delay_ms', 'repeat_count',
+    ];
+    if (_type == 'repeat_click') {
+      return [
+        _clickSection(
+          'Click target',
+          _fields(const <String>['x', 'y']),
+          detail: 'Screen position used for every click in this action',
+        ),
+        _clickSection(
+          'Repeat click settings',
+          _fields(const <String>[
+            'count', 'duration_ms', 'interval_ms', 'random_offset',
+          ]),
+          detail: 'Click count, press duration, start-to-start interval and position variation',
+        ),
+        _clickSection('Action timing', _fields(timing)),
+      ];
+    }
+    if (_type == 'area_click') {
+      return [
+        _clickSection(
+          'Click area',
+          [
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _pickClickArea,
+                icon: const Icon(Icons.crop_free_rounded),
+                label: const Text('Select click area on screen'),
+              ),
+            ),
+            ..._fields(const <String>['x', 'y', 'x2', 'y2']),
+          ],
+          detail: 'Choose the rectangle on the target screen. The coordinates are saved into this action',
+        ),
+        _clickSection(
+          'Area click settings',
+          _fields(const <String>[
+            'count', 'duration_ms', 'interval_ms', 'random_offset',
+          ]),
+          detail: 'Number of random taps inside the rectangle, click duration, interval and offset',
+        ),
+        _clickSection('Action timing', _fields(timing)),
+      ];
+    }
+    if (_type == 'random_tap') {
+      return [
+        _clickSection(
+          'Random tap region',
+          [
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _pickClickArea,
+                icon: const Icon(Icons.crop_free_rounded),
+                label: const Text('Select random tap region'),
+              ),
+            ),
+            ..._fields(const <String>['x', 'y', 'x2', 'y2']),
+          ],
+          detail: 'One random tap is chosen inside these screen bounds',
+        ),
+        _clickSection('Tap settings', _fields(const <String>[
+          'duration_ms', 'random_offset', 'before_delay_ms', 'delay_ms',
+        ])),
+      ];
+    }
+    if (_type == 'swipe') {
+      return [
+        _clickSection(
+          'Swipe path',
+          _fields(const <String>['x', 'y', 'x2', 'y2', 'duration_ms']),
+          detail: 'Start and end screen coordinates',
+        ),
+        _clickSection('Action timing', _fields(timing)),
+      ];
+    }
+    if (_type == 'long_press') {
+      return [
+        _clickSection(
+          'Long press target',
+          _fields(const <String>['x', 'y', 'duration_ms']),
+          detail: 'The press must meet the Android long-press timeout',
+        ),
+        _clickSection('Action timing', _fields(timing)),
+      ];
+    }
+    if (_type == 'tap' || _type == 'double_tap') {
+      return [
+        _clickSection(
+          _type == 'double_tap' ? 'Double-tap target' : 'Tap target',
+          _fields(const <String>['x', 'y', 'duration_ms']),
+        ),
+        _clickSection('Action timing', _fields(timing)),
+      ];
+    }
+    if (_type == 'multi_tap') {
+      return [
+        _clickSection(
+          'Multi-touch configuration',
+          _fields(const <String>['points', 'fingers', 'count', 'duration_ms']),
+          detail: 'Point/finger arrays are preserved as task JSON',
+        ),
+        _clickSection('Action timing', _fields(timing)),
+      ];
+    }
+    if (_type == 'multi_swipe') {
+      return [
+        _clickSection(
+          'Multi-finger swipe paths',
+          _fields(const <String>['fingers', 'duration_ms']),
+          detail: 'Each finger path is stored in the action JSON',
+        ),
+        _clickSection('Action timing', _fields(timing)),
+      ];
+    }
+    return [];
+  }
+
+  bool _hasCoordinates(Map<String, dynamic> changed, List<String> keys) {
+    return keys.every((key) => changed[key] is num);
   }
 
   Future<void> _reloadRecognitionAssets() async {
@@ -2992,6 +3229,60 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       setState(() => _error = 'Advanced fields must be a valid JSON object');
       return;
     }
+    if (_type == 'repeat_click') {
+      if (!_hasCoordinates(changed, const <String>['x', 'y'])) {
+        setState(() => _error = 'A repeat click needs a numeric X and Y target');
+        return;
+      }
+      final count = changed['count'];
+      final duration = changed['duration_ms'];
+      final interval = changed['interval_ms'];
+      final offset = changed['random_offset'] ?? 0;
+      if (count is! num || count < 1 || count > 100 ||
+          duration is! num || duration < 40 || duration > 60000 ||
+          interval is! num || interval < 20 || interval > 5000 ||
+          offset is! num || offset < 0 || offset > 300) {
+        setState(() => _error = 'Check click count (1–100), duration (40–60000 ms), interval (20–5000 ms) and offset (0–300 px)');
+        return;
+      }
+    }
+    if (_type == 'area_click' || _type == 'random_tap') {
+      if (!_hasCoordinates(changed, const <String>['x', 'y', 'x2', 'y2']) ||
+          (changed['x2'] as num) <= (changed['x'] as num) ||
+          (changed['y2'] as num) <= (changed['y'] as num)) {
+        setState(() => _error = 'Select a valid rectangle with right > left and bottom > top');
+        return;
+      }
+      if (_type == 'area_click') {
+        final count = changed['count'];
+        final duration = changed['duration_ms'];
+        final interval = changed['interval_ms'];
+        final offset = changed['random_offset'] ?? 0;
+        if (count is! num || count < 1 || count > 100 ||
+            duration is! num || duration < 40 || duration > 60000 ||
+            interval is! num || interval < 20 || interval > 5000 ||
+            offset is! num || offset < 0 || offset > 300) {
+          setState(() => _error = 'Check area tap count (1–100), duration (40–60000 ms), interval (20–5000 ms) and offset (0–300 px)');
+          return;
+        }
+      }
+    }
+    if (_type == 'tap' || _type == 'double_tap' || _type == 'long_press') {
+      if (!_hasCoordinates(changed, const <String>['x', 'y'])) {
+        setState(() => _error = 'This action needs numeric X and Y screen coordinates');
+        return;
+      }
+    }
+    if (_type == 'swipe') {
+      if (!_hasCoordinates(changed, const <String>['x', 'y', 'x2', 'y2'])) {
+        setState(() => _error = 'A swipe needs numeric start and end coordinates');
+        return;
+      }
+      if ((changed['duration_ms'] as num? ?? 0) < 100) {
+        setState(() => _error = 'Swipe duration must be at least 100 ms');
+        return;
+      }
+    }
     if (_type == 'send_broadcast' && changed['allow_broadcast'] != true) {
       setState(() => _error = 'Enable broadcast consent before saving this action');
       return;
@@ -3016,6 +3307,63 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isClickConfiguration) {
+      final width = MediaQuery.of(context).size.width;
+      final height = MediaQuery.of(context).size.height;
+      return AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        titlePadding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+        contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+        title: Row(
+          children: [
+            Expanded(child: Text(_label(_type), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            IconButton(
+              tooltip: 'Close',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: math.min(560, width - 52),
+          height: math.min(620, height - 190),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: _type,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Action', border: OutlineInputBorder()),
+                  items: widget.catalog.map((item) {
+                    final value = _text(item['type']);
+                    return DropdownMenuItem(value: value, child: Text(_text(item['label'], value)));
+                  }).toList(),
+                  onChanged: (value) => setState(() => _type = value ?? _type),
+                ),
+                const SizedBox(height: 12),
+                ..._clickActionSections(),
+                _clickSection('Action status', _switches(const <String>['enabled'])),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton.icon(
+            onPressed: _save,
+            icon: const Icon(Icons.check_rounded),
+            label: const Text('Save action'),
+          ),
+        ],
+      );
+    }
     final basic = <String>['target', 'group_name', 'delay_ms', 'before_delay_ms', 'repeat_count', 'prompt_timeout_seconds'];
     final gesture = <String>['x', 'y', 'x2', 'y2', 'duration_ms', 'min_ms', 'max_ms', 'count', 'points', 'fingers', 'random_offset', 'interval_ms'];
     final variables = <String>['var_name', 'value', 'choice_source_variable', 'builtin_name', 'variable_persistent', 'counter_key', 'counter_operation', 'counter_scope', 'counter_unit', 'counter_amount_expression'];
