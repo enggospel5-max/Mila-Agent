@@ -1727,7 +1727,7 @@ class _AutoClickerPageState extends State<_AutoClickerPage> {
               final result = await MilaNative.floating();
               if (result['requiresAccessibility'] == true && mounted) {
                 setState(() {
-                  _permissionRequired = true;
+                  _needsAccessibility = true;
                   _error = 'Enable Mila Accessibility to use floating controls';
                 });
               }
@@ -1937,7 +1937,7 @@ class _AutoClickerPageState extends State<_AutoClickerPage> {
                         icon: const Icon(Icons.close_rounded, size: 18)),
                     ]),
                   ),
-                if (_permissionRequired)
+                if (_needsAccessibility)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
