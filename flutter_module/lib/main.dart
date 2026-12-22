@@ -404,6 +404,13 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     }
   }
 
+  Future<void> _openAutoClicker() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const _AutoClickerPage()),
+    );
+    await _refresh();
+  }
+
   Future<void> _openBuilder([Map<String, dynamic>? task]) async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -724,6 +731,15 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
             ],
           ),
           const SizedBox(height: 10),
+          _QuickAction(
+            icon: Icons.ads_click_rounded,
+            title: 'Auto Clicker',
+            subtitle: 'Multi-point taps and random area clicks',
+            color: const Color(0xFFFFF0D9),
+            iconColor: const Color(0xFFB87518),
+            horizontal: true,
+            onTap: _openAutoClicker,
+          ),
           const SizedBox(height: 21),
           _sectionHeader('Your tasks', 'See all', () => setState(() => _tab = 1)),
           const SizedBox(height: 10),
@@ -1068,7 +1084,8 @@ class MilaNative {
   static Stream<Map<dynamic, dynamic>> get selections => _eventStream.where((value) {
     final event = _text(value['event']);
     return event == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED'
-        || event == 'com.mila.agent.SCREEN_AREA_PICKED';
+        || event == 'com.mila.agent.SCREEN_AREA_PICKED'
+        || event == 'com.mila.agent.SCREEN_POINT_PICKED';
   });
 
   static Future<void> submitPromptResult(String variable, String value) {
@@ -1334,10 +1351,641 @@ class MilaNative {
     return _channel.invokeMethod<void>('pickAccessibilityNode');
   }
 
-  static Future<void> pickScreenArea() {
-    return _channel.invokeMethod<void>('pickScreenArea');
+  static Future<Map<String, dynamic>> pickScreenArea() async {
+    final value = await _channel.invokeMapMethod<String, dynamic>('pickScreenArea');
+    return value ?? <String, dynamic>{};
   }
 
+  static Future<Map<String, dynamic>> pickScreenPoint() async {
+    final value = await _channel.invokeMapMethod<String, dynamic>('pickScreenPoint');
+    return value ?? <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> openTargetAppPicker() async {
+    final value = await _channel.invokeMapMethod<String, dynamic>('openTargetAppPicker');
+    return value ?? <String, dynamic>{};
+  }
+
+}
+
+class _AutoClickerPage extends StatefulWidget {
+  const _AutoClickerPage({super.key});
+  @override
+  State<_AutoClickerPage> createState() => _AutoClickerPageState();
+}
+
+class _AutoClickerPageState extends State<_AutoClickerPage> {
+  final _name = TextEditingController(text: 'Auto Clicker');
+  final _taps = TextEditingController(text: '1');
+  final _interval = TextEditingController(text: '90');
+  final _duration = TextEditingController(text: '45');
+  final _offset = TextEditingController(text: '0');
+  final _cycles = TextEditingController(text: '1');
+  final _runtime = TextEditingController(text: '3600');
+  final List<Map<String, int>> _points = [];
+  Map<String, int>? _area;
+  StreamSubscription<Map<dynamic, dynamic>>? _selection;
+  bool _areaMode = false;
+  bool _continuous = false;
+  bool _busy = false;
+  bool _saved = false;
+  bool _needsAccessibility = false;
+  String? _taskId;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _selection = MilaNative.selections.listen(_onSelection);
+  }
+
+  @override
+  void dispose() {
+    _selection?.cancel();
+    _name.dispose();
+    _taps.dispose();
+    _interval.dispose();
+    _duration.dispose();
+    _offset.dispose();
+    _cycles.dispose();
+    _runtime.dispose();
+    super.dispose();
+  }
+
+  void _onSelection(Map<dynamic, dynamic> event) {
+    if (!mounted) return;
+    final kind = _text(event['event']);
+    if (kind == 'com.mila.agent.SCREEN_POINT_PICKED') {
+      final x = _int(event['screen_x'], -1);
+      final y = _int(event['screen_y'], -1);
+      final width = _int(event['screen_width_px'], 0);
+      final height = _int(event['screen_height_px'], 0);
+      if (x < 0 || y < 0 || width < 1 || height < 1) return;
+      setState(() {
+        _points.add({'x': x, 'y': y, 'width': width, 'height': height});
+        _saved = false;
+        _error = null;
+      });
+    } else if (kind == 'com.mila.agent.SCREEN_AREA_PICKED') {
+      final left = _int(event['area_left'], -1);
+      final top = _int(event['area_top'], -1);
+      final right = _int(event['area_right'], -1);
+      final bottom = _int(event['area_bottom'], -1);
+      final width = _int(event['screen_width_px'], 0);
+      final height = _int(event['screen_height_px'], 0);
+      if (left < 0 || top < 0 || right <= left || bottom <= top || width < 1 || height < 1) return;
+      setState(() {
+        _area = {'left': left, 'top': top, 'right': right, 'bottom': bottom, 'width': width, 'height': height};
+        _saved = false;
+        _error = null;
+      });
+    }
+  }
+
+  Future<void> _select(String kind) async {
+    setState(() {
+      _error = null;
+      _needsAccessibility = false;
+    });
+    try {
+      final result = kind == 'point'
+          ? await MilaNative.pickScreenPoint()
+          : await MilaNative.pickScreenArea();
+      if (result['requiresAccessibility'] == true && mounted) {
+        setState(() {
+          _needsAccessibility = true;
+          _error = 'Enable Mila Accessibility before selecting screen targets';
+        });
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = 'Selector failed: ' + error.toString());
+    }
+  }
+
+  Future<void> _chooseTarget() async {
+    setState(() {
+      _error = null;
+      _needsAccessibility = false;
+    });
+    try {
+      final result = await MilaNative.openTargetAppPicker();
+      if (result['requiresAccessibility'] == true && mounted) {
+        setState(() {
+          _needsAccessibility = true;
+          _error = 'Enable Mila Accessibility before opening target apps';
+        });
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Choose an app. Use the floating Mila button over it to pick click targets.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    }
+  }
+
+  void _movePoint(int index, int direction) {
+    final next = index + direction;
+    if (next < 0 || next >= _points.length) return;
+    setState(() {
+      final point = _points.removeAt(index);
+      _points.insert(next, point);
+      _saved = false;
+    });
+  }
+
+  Map<String, dynamic>? _makeTask() {
+    final taps = int.tryParse(_taps.text.trim());
+    final interval = int.tryParse(_interval.text.trim());
+    final duration = int.tryParse(_duration.text.trim());
+    final offset = int.tryParse(_offset.text.trim());
+    final cycles = int.tryParse(_cycles.text.trim());
+    final runtime = int.tryParse(_runtime.text.trim());
+    if (_areaMode && _area == null) return _fail('Select a click area first');
+    if (!_areaMode && _points.isEmpty) return _fail('Add at least one click point');
+    if (taps == null || taps < 1 || taps > 100) return _fail('Taps per target must be 1–100');
+    if (interval == null || interval < 20 || interval > 5000) return _fail('Interval must be 20–5000 ms');
+    if (duration == null || duration < 40 || duration > 60000) return _fail('Tap duration must be 40–60000 ms');
+    if (offset == null || offset < 0 || offset > 300) return _fail('Random offset must be 0–300 px');
+    if (cycles == null || cycles < 1 || cycles > 999) return _fail('Cycles must be 1–999');
+    if (runtime == null || runtime < 0 || runtime > 86400) return _fail('Maximum runtime must be 0–86400 seconds');
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final interPointGap = math.max(0, interval - duration).toInt();
+    final List<Map<String, dynamic>> steps;
+    if (_areaMode) {
+      final area = _area!;
+      steps = [
+        {
+          'type': 'area_click',
+          'x': area['left'], 'y': area['top'],
+          'x2': area['right'], 'y2': area['bottom'],
+          'x_ratio': area['left']! / area['width']!,
+          'y_ratio': area['top']! / area['height']!,
+          'x2_ratio': area['right']! / area['width']!,
+          'y2_ratio': area['bottom']! / area['height']!,
+          'screen_width_px': area['width'],
+          'screen_height_px': area['height'],
+          'count': taps,
+          'interval_ms': interval,
+          'duration_ms': duration,
+          'random_offset': offset,
+          'enabled': true,
+        },
+      ];
+    } else {
+      steps = _points.asMap().entries.map((entry) {
+        final point = entry.value;
+        return <String, dynamic>{
+          'type': 'repeat_click',
+          'x': point['x'], 'y': point['y'],
+          'x_ratio': point['x']! / point['width']!,
+          'y_ratio': point['y']! / point['height']!,
+          'screen_width_px': point['width'],
+          'screen_height_px': point['height'],
+          'count': taps,
+          'interval_ms': interval,
+          'duration_ms': duration,
+          'random_offset': offset,
+          'before_delay_ms': entry.key == 0 ? 0 : interPointGap,
+          'enabled': true,
+        };
+      }).toList();
+    }
+
+    return <String, dynamic>{
+      'id': _taskId ?? 'clicker-' + now.toString(),
+      'name': _name.text.trim().isEmpty ? 'Auto Clicker' : _name.text.trim(),
+      'enabled': true,
+      'repeat': _continuous ? 1 : cycles,
+      'repeat_until_stopped': _continuous,
+      'priority': 0,
+      'steps': steps,
+      'triggers': <dynamic>[],
+      'notify_result': true,
+      'retain_variables': true,
+      'reset_temporary_variables': false,
+      'max_runtime_seconds': runtime,
+      'max_action_executions': 50000,
+      'success_check_type': 'variable',
+      'created_at': now,
+      'updated_at': now,
+      'clicker_profile': true,
+    };
+  }
+
+  Map<String, dynamic>? _fail(String message) {
+    setState(() => _error = message);
+    return null;
+  }
+
+  Future<void> _save({bool openTarget = false, bool runNow = false}) async {
+    final task = _makeTask();
+    if (task == null) return;
+    setState(() => _busy = true);
+    try {
+      await MilaNative.saveTask(task);
+      _taskId = _text(task['id']);
+      _saved = true;
+      if (mounted) setState(() {});
+      if (openTarget) {
+        await _chooseTarget();
+      } else if (runNow) {
+        final result = await MilaNative.run(_taskId!);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_text(result['message'], 'Run request sent'))),
+          );
+        }
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Saved to floating controls → Tasks')),
+        );
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = 'Could not save clicker: ' + error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _numberField(String label, TextEditingController controller, String suffix) {
+    return TextField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      onChanged: (_) => setState(() => _saved = false),
+      decoration: InputDecoration(
+        labelText: label,
+        suffixText: suffix,
+        isDense: true,
+        filled: true,
+        fillColor: const Color(0xFFF8F7FC),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+  }
+
+  Widget _section(String title, IconData icon, Widget child) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(icon, color: const Color(0xFF6558CC), size: 19),
+            const SizedBox(width: 8),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          ]),
+          const SizedBox(height: 12),
+          child,
+        ]),
+      ),
+    );
+  }
+
+  Widget _pointList() {
+    if (_points.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF7F5FC),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: const Color(0xFFE9E6F2)),
+        ),
+        child: const Column(children: [
+          Icon(Icons.ads_click_rounded, size: 27, color: Color(0xFF8A83A5)),
+          SizedBox(height: 8),
+          Text('No click points yet', style: TextStyle(fontWeight: FontWeight.w700)),
+          SizedBox(height: 3),
+          Text('Capture points over your target app with the floating Mila button',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFF817D95), fontSize: 11)),
+        ]),
+      );
+    }
+    return Column(children: List<Widget>.generate(_points.length, (index) {
+      final point = _points[index];
+      return Container(
+        key: ValueKey('clicker-point-' + index.toString()),
+        margin: const EdgeInsets.only(bottom: 7),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: const Color(0xFFEAE8F1)),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: ListTile(
+          dense: true,
+          leading: CircleAvatar(
+            radius: 15,
+            backgroundColor: const Color(0xFFEAE7FF),
+            child: Text((index + 1).toString(),
+              style: const TextStyle(color: Color(0xFF6558CC), fontWeight: FontWeight.w800, fontSize: 11)),
+          ),
+          title: Text('Point ' + (index + 1).toString(),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+          subtitle: Text('X ' + point['x'].toString() + ' · Y ' + point['y'].toString() + ' px',
+            style: const TextStyle(fontSize: 11, color: Color(0xFF817D95))),
+          trailing: Wrap(spacing: 0, children: [
+            IconButton(
+              tooltip: 'Move point up',
+              visualDensity: VisualDensity.compact,
+              onPressed: index == 0 ? null : () => _movePoint(index, -1),
+              icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 20),
+            ),
+            IconButton(
+              tooltip: 'Move point down',
+              visualDensity: VisualDensity.compact,
+              onPressed: index == _points.length - 1 ? null : () => _movePoint(index, 1),
+              icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+            ),
+            IconButton(
+              tooltip: 'Remove point',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => setState(() {
+                _points.removeAt(index);
+                _saved = false;
+              }),
+              icon: const Icon(Icons.close_rounded, size: 18),
+            ),
+          ]),
+        ),
+      );
+    }));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF6F5FA),
+      appBar: AppBar(
+        title: const Text('Auto Clicker', style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          IconButton(
+            tooltip: 'Floating controls',
+            onPressed: () async {
+              final result = await MilaNative.floating();
+              if (result['requiresAccessibility'] == true && mounted) {
+                setState(() {
+                  _permissionRequired = true;
+                  _error = 'Enable Mila Accessibility to use floating controls';
+                });
+              }
+            },
+            icon: const Icon(Icons.open_in_full_rounded),
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 18),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF7466D6), Color(0xFF4F469D)],
+                    ),
+                    borderRadius: BorderRadius.circular(21),
+                  ),
+                  child: Row(children: [
+                    Container(
+                      width: 45,
+                      height: 45,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .16),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: const Icon(Icons.ads_click_rounded, color: Colors.white, size: 25),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('CLICK WORKSPACE',
+                          style: TextStyle(color: Color(0xFFDCD7FF), fontSize: 10,
+                            fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                        const SizedBox(height: 3),
+                        Text(_areaMode ? 'Random area taps' : 'Multi-point clicker',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 19)),
+                        const SizedBox(height: 3),
+                        Text(_saved ? 'Saved · ready in floating Tasks' : 'Configure targets and tap behavior',
+                          style: const TextStyle(color: Color(0xFFE8E5FF), fontSize: 11)),
+                      ],
+                    )),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .17),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(children: [
+                        Text(_areaMode ? (_area == null ? '0' : '1') : _points.length.toString(),
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 19)),
+                        Text(_areaMode ? 'AREA' : 'POINTS',
+                          style: const TextStyle(color: Color(0xFFE8E5FF), fontSize: 9, fontWeight: FontWeight.w800)),
+                      ]),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                _section('Target app', Icons.apps_rounded, Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Open the app you want to control. Its screen stays behind Mila while you capture click targets.',
+                      style: TextStyle(color: Color(0xFF77738E), fontSize: 11),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _chooseTarget,
+                      icon: const Icon(Icons.launch_rounded),
+                      label: const Text('Choose and open target app'),
+                    ),
+                    const Text(
+                      'Over the target app: Mila bubble → More → Pick click point or Pick click area. Return here to edit the captured targets.',
+                      style: TextStyle(color: Color(0xFF817D95), fontSize: 10),
+                    ),
+                  ],
+                )),
+                _section('Click mode', Icons.tune_rounded, Wrap(spacing: 8, children: [
+                  ChoiceChip(
+                    label: const Text('Multi-point'),
+                    selected: !_areaMode,
+                    onSelected: (_) => setState(() {
+                      _areaMode = false;
+                      _saved = false;
+                    }),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Random area'),
+                    selected: _areaMode,
+                    onSelected: (_) => setState(() {
+                      _areaMode = true;
+                      _saved = false;
+                    }),
+                  ),
+                ])),
+                _section(_areaMode ? 'Random click area' : 'Ordered click points',
+                  _areaMode ? Icons.crop_free_rounded : Icons.ads_click_rounded,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!_areaMode) ...[
+                        _pointList(),
+                        const SizedBox(height: 9),
+                        OutlinedButton.icon(
+                          onPressed: _busy ? null : () => _select('point'),
+                          icon: const Icon(Icons.add_location_alt_rounded),
+                          label: const Text('Pick point on this screen'),
+                        ),
+                      ] else ...[
+                        if (_area == null)
+                          const Text('No region selected. Draw a rectangle over the part of the screen that should receive taps.',
+                            style: TextStyle(color: Color(0xFF77738E), fontSize: 12))
+                        else
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF7F5FC),
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            child: Row(children: [
+                              const Icon(Icons.crop_free_rounded, color: Color(0xFF6558CC)),
+                              const SizedBox(width: 9),
+                              Expanded(child: Text(
+                                'Left ' + _area!['left'].toString() + ' · Top ' +
+                                _area!['top'].toString() + ' · Right ' +
+                                _area!['right'].toString() + ' · Bottom ' +
+                                _area!['bottom'].toString(),
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                              )),
+                              IconButton(
+                                tooltip: 'Clear area',
+                                onPressed: () => setState(() {
+                                  _area = null;
+                                  _saved = false;
+                                }),
+                                icon: const Icon(Icons.close_rounded),
+                              ),
+                            ]),
+                          ),
+                        OutlinedButton.icon(
+                          onPressed: _busy ? null : () => _select('area'),
+                          icon: const Icon(Icons.crop_free_rounded),
+                          label: Text(_area == null ? 'Select click area on screen' : 'Change click area'),
+                        ),
+                      ],
+                    ],
+                  )),
+                _section('Tap timing', Icons.timer_outlined, Column(children: [
+                  Row(children: [
+                    Expanded(child: _numberField('Taps per point / area', _taps, 'taps')),
+                    const SizedBox(width: 9),
+                    Expanded(child: _numberField('Tap interval', _interval, 'ms')),
+                  ]),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(child: _numberField('Tap duration', _duration, 'ms')),
+                    const SizedBox(width: 9),
+                    Expanded(child: _numberField('Random offset', _offset, 'px')),
+                  ]),
+                  const SizedBox(height: 6),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Tap interval is measured between gesture starts.',
+                      style: TextStyle(color: Color(0xFF817D95), fontSize: 10)),
+                  ),
+                ])),
+                _section('Repeat', Icons.repeat_rounded, Column(children: [
+                  _numberField('Full sequence cycles', _cycles, 'cycles'),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Repeat until Stop',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                    subtitle: const Text('Cycles through all click points until stopped',
+                      style: TextStyle(fontSize: 10)),
+                    value: _continuous,
+                    onChanged: (value) => setState(() {
+                      _continuous = value;
+                      _saved = false;
+                    }),
+                  ),
+                  _numberField('Maximum runtime', _runtime, 'seconds'),
+                ])),
+                if (_error != null)
+                  Container(
+                    margin: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFEDEF),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Row(children: [
+                      const Icon(Icons.error_outline_rounded, color: Color(0xFFC64B69)),
+                      const SizedBox(width: 9),
+                      Expanded(child: Text(_error!,
+                        style: const TextStyle(color: Color(0xFFAB3954), fontSize: 11))),
+                      IconButton(onPressed: () => setState(() => _error = null),
+                        icon: const Icon(Icons.close_rounded, size: 18)),
+                    ]),
+                  ),
+                if (_permissionRequired)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => MilaNative.openSystemSettings('accessibility'),
+                      icon: const Icon(Icons.security_rounded, size: 17),
+                      label: const Text('Open Accessibility settings'),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Safety: Android Accessibility controls clicks. Floating Stop remains available. Run limit: 50,000 actions.',
+                  style: TextStyle(color: Color(0xFF817D95), fontSize: 10),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: Color(0xFFEAE8F1))),
+          ),
+          child: Row(children: [
+            Expanded(child: OutlinedButton(
+              onPressed: _busy ? null : () => _save(),
+              child: Text(_saved ? 'Saved' : 'Save'),
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: FilledButton.icon(
+              onPressed: _busy ? null : () => _save(openTarget: true),
+              icon: const Icon(Icons.launch_rounded, size: 17),
+              label: const Text('Save & open app', maxLines: 1),
+            )),
+            const SizedBox(width: 4),
+            IconButton.filledTonal(
+              tooltip: 'Save and run',
+              onPressed: _busy ? null : () => _save(runNow: true),
+              icon: const Icon(Icons.play_arrow_rounded),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 class _AutomationEditorPage extends StatefulWidget {
