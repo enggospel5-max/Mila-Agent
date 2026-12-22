@@ -4433,6 +4433,8 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
   final TextEditingController _name = TextEditingController(text: 'Auto Clicker');
   final TextEditingController _tapsPerPoint = TextEditingController(text: '1');
   final TextEditingController _interval = TextEditingController(text: '90');
+  final TextEditingController _tapDuration = TextEditingController(text: '45');
+  final TextEditingController _randomOffset = TextEditingController(text: '0');
   final TextEditingController _sequenceRuns = TextEditingController(text: '1');
   final List<Map<String, int>> _points = <Map<String, int>>[];
   StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
@@ -4447,9 +4449,11 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
       if (_text(event['event']) != 'com.mila.agent.SCREEN_POINT_PICKED') return;
       final x = _int(event['screen_x'], -1);
       final y = _int(event['screen_y'], -1);
-      if (x < 0 || y < 0 || !mounted) return;
+      final width = _int(event['screen_width_px'], 0);
+      final height = _int(event['screen_height_px'], 0);
+      if (x < 0 || y < 0 || width < 1 || height < 1 || !mounted) return;
       setState(() {
-        _points.add(<String, int>{'x': x, 'y': y});
+        _points.add(<String, int>{'x': x, 'y': y, 'width': width, 'height': height});
         _waitingForPoint = false;
         _error = null;
       });
@@ -4462,6 +4466,8 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
     _name.dispose();
     _tapsPerPoint.dispose();
     _interval.dispose();
+    _tapDuration.dispose();
+    _randomOffset.dispose();
     _sequenceRuns.dispose();
     super.dispose();
   }
@@ -4501,6 +4507,8 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
     final name = _name.text.trim().isEmpty ? 'Auto Clicker' : _name.text.trim();
     final taps = int.tryParse(_tapsPerPoint.text.trim());
     final interval = int.tryParse(_interval.text.trim());
+    final duration = int.tryParse(_tapDuration.text.trim());
+    final jitter = int.tryParse(_randomOffset.text.trim());
     final repeat = int.tryParse(_sequenceRuns.text.trim());
     if (_points.isEmpty) {
       setState(() => _error = 'Add at least one click point');
@@ -4514,6 +4522,14 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
       setState(() => _error = 'Tap interval must be between 20 and 5000 ms');
       return null;
     }
+    if (duration == null || duration < 40 || duration > 60000) {
+      setState(() => _error = 'Tap duration must be between 40 and 60000 ms');
+      return null;
+    }
+    if (jitter == null || jitter < 0 || jitter > 300) {
+      setState(() => _error = 'Random point offset must be between 0 and 300 px');
+      return null;
+    }
     if (repeat == null || repeat < 1 || repeat > 999) {
       setState(() => _error = 'Sequence runs must be between 1 and 999');
       return null;
@@ -4523,11 +4539,15 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
       'type': 'repeat_click',
       'x': point['x'],
       'y': point['y'],
+      'x_ratio': point['x']! / point['width']!,
+      'y_ratio': point['y']! / point['height']!,
+      'screen_width_px': point['width'],
+      'screen_height_px': point['height'],
       'count': taps,
       'interval_ms': interval,
-      'duration_ms': 45,
+      'duration_ms': duration,
       'delay_ms': 0,
-      'random_offset': 0,
+      'random_offset': jitter,
       'enabled': true,
     }).toList();
     return <String, dynamic>{
@@ -4589,6 +4609,22 @@ class _AutoClickerBuilderDialogState extends State<_AutoClickerBuilderDialog> {
                     controller: _interval,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(labelText: 'Tap interval · ms', border: OutlineInputBorder()),
+                  )),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: TextField(
+                    controller: _tapDuration,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Tap duration · ms', border: OutlineInputBorder()),
+                  )),
+                  const SizedBox(width: 8),
+                  Expanded(child: TextField(
+                    controller: _randomOffset,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Random offset · px', border: OutlineInputBorder()),
                   )),
                 ],
               ),
