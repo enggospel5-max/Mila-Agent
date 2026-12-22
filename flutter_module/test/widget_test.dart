@@ -48,7 +48,17 @@ void main() {
     expect(find.text('CLICK WORKSPACE'), findsOneWidget);
     expect(find.text('Choose and open target app'), findsOneWidget);
     expect(find.text('Pick point on this screen'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Tap interval'),
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Tap interval'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Repeat until Stop'),
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Repeat until Stop'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();

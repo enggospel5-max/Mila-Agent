@@ -1579,7 +1579,7 @@ class _AutoClickerPageState extends State<_AutoClickerPage> {
     return null;
   }
 
-  Future<void> _save({bool openTarget = false, bool runNow = false}) async {
+  Future<void> _save({bool openTarget = false}) async {
     final task = _makeTask();
     if (task == null) return;
     setState(() => _busy = true);
@@ -1590,16 +1590,11 @@ class _AutoClickerPageState extends State<_AutoClickerPage> {
       if (mounted) setState(() {});
       if (openTarget) {
         await _chooseTarget();
-      } else if (runNow) {
-        final result = await MilaNative.run(_taskId!);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(_text(result['message'], 'Run request sent'))),
-          );
-        }
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Saved to floating controls → Tasks')),
+          const SnackBar(
+            content: Text('Saved. Open the target app, then use Mila bubble → Tasks to start this clicker.'),
+          ),
         );
       }
     } catch (error) {
@@ -1810,7 +1805,7 @@ class _AutoClickerPageState extends State<_AutoClickerPage> {
                       label: const Text('Choose and open target app'),
                     ),
                     const Text(
-                      'Over the target app: Mila bubble → More → Pick click point or Pick click area. Return here to edit the captured targets.',
+                      'Over the target app: Mila bubble → More → capture targets. After saving, open the bubble → Tasks → choose Auto Clicker → Run.',
                       style: TextStyle(color: Color(0xFF817D95), fontSize: 10),
                     ),
                   ],
@@ -1975,12 +1970,6 @@ class _AutoClickerPageState extends State<_AutoClickerPage> {
               icon: const Icon(Icons.launch_rounded, size: 17),
               label: const Text('Save & open app', maxLines: 1),
             )),
-            const SizedBox(width: 4),
-            IconButton.filledTonal(
-              tooltip: 'Save and run',
-              onPressed: _busy ? null : () => _save(runNow: true),
-              icon: const Icon(Icons.play_arrow_rounded),
-            ),
           ]),
         ),
       ),
