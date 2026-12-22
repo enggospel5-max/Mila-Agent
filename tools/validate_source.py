@@ -204,7 +204,8 @@ if not all(token in service_source for token in [
 if not all(token in overlay_ui_source for token in [
     "case 'pointPicker': return _pointPicker", "Widget _pointPicker(",
     "Tap the exact location to click", "pointSelected", "Use point",
-    "'pointPicker', 'Pick click point', 'areaPicker', 'Pick click area'",
+    "'pointPicker', 'Pick click point'",
+    "'areaPicker', 'Pick click area'",
 ]):
     fail("Flutter point picker or floating-controller point selection is missing")
 
