@@ -674,6 +674,21 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     );
   }
 
+  Widget _gestureTrail() {
+    final lines = (_state['lines'] is List ? _state['lines'] as List : const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+    final opacity = _intValue(_state['opacity']).clamp(0, 100) / 100.0;
+    final pointSize = _intValue(_state['pointSize']).clamp(1, 30).toDouble();
+    return IgnorePointer(
+      child: CustomPaint(
+        painter: _GestureTrailPainter(lines: lines, opacity: opacity, pointSize: pointSize),
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+
   Widget _areaPicker(Color accent) {
     return _AreaSelectionSurface(
       title: (_state['title'] ?? 'Select screen area').toString(),

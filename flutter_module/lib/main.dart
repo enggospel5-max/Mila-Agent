@@ -961,6 +961,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
         ]),
         const SizedBox(height: 12),
         _toolGroup('Device and app', [
+          _ToolItem(Icons.open_in_full_rounded, 'Floating panel', 'Show Run, Pause, Stop and Record controls over other apps', _floating),
           _ToolItem(Icons.backup_rounded, 'Backup and import', 'Export or restore your tasks and settings', () => _openTool('backup')),
           _ToolItem(Icons.settings_rounded, 'Automation defaults', 'Timing, display and execution options', () => _openTool('settings')),
           _ToolItem(Icons.security_rounded, 'Android permissions', 'Accessibility, notifications and screen capture', () => _openTool('permissions')),
@@ -1067,8 +1068,7 @@ class MilaNative {
   static Stream<Map<dynamic, dynamic>> get selections => _eventStream.where((value) {
     final event = _text(value['event']);
     return event == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED'
-        || event == 'com.mila.agent.SCREEN_AREA_PICKED'
-
+        || event == 'com.mila.agent.SCREEN_AREA_PICKED';
   });
 
   static Future<void> submitPromptResult(String variable, String value) {
