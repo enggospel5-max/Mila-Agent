@@ -1605,18 +1605,31 @@ class _AutoClickerPageState extends State<_AutoClickerPage> {
   }
 
   Widget _numberField(String label, TextEditingController controller, String suffix) {
-    return TextField(
-      controller: controller,
-      keyboardType: TextInputType.number,
-      onChanged: (_) => setState(() => _saved = false),
-      decoration: InputDecoration(
-        labelText: label,
-        suffixText: suffix,
-        isDense: true,
-        filled: true,
-        fillColor: const Color(0xFFF8F7FC),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF6F6A82),
+          ),
+        ),
+        const SizedBox(height: 5),
+        TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          onChanged: (_) => setState(() => _saved = false),
+          decoration: InputDecoration(
+            suffixText: suffix,
+            isDense: true,
+            filled: true,
+            fillColor: const Color(0xFFF8F7FC),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+      ],
     );
   }
 
@@ -3475,18 +3488,32 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     return keys.map((key) {
       final isJson = _jsonKeys.contains(key);
       final multiline = isJson || key == 'value' || key == 'target' || key == 'http_headers';
+      final label = _actionFieldLabel(key);
       return Padding(
         padding: const EdgeInsets.only(bottom: 9),
-        child: TextField(
-          controller: _controllers[key],
-          minLines: multiline ? 2 : 1,
-          maxLines: multiline ? 5 : 1,
-          keyboardType: _numberKeys.contains(key) ? const TextInputType.numberWithOptions(decimal: true, signed: true) : TextInputType.text,
-          decoration: InputDecoration(
-            labelText: _actionFieldLabel(key),
-            alignLabelWithHint: multiline,
-            border: const OutlineInputBorder(),
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF6F6A82),
+              ),
+            ),
+            const SizedBox(height: 5),
+            TextField(
+              controller: _controllers[key],
+              minLines: multiline ? 2 : 1,
+              maxLines: multiline ? 5 : 1,
+              keyboardType: _numberKeys.contains(key) ? const TextInputType.numberWithOptions(decimal: true, signed: true) : TextInputType.text,
+              decoration: InputDecoration(
+                alignLabelWithHint: multiline,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
         ),
       );
     }).toList();
