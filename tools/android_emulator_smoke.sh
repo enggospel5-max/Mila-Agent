@@ -293,6 +293,18 @@ assert_ui_text_scrolling "Click interval"
 assert_ui_text_scrolling "Random offset"
 tap_button "Cancel"
 
+# Enable Mila Accessibility before the screen-area picker is exercised.
+# This writes only to the disposable GitHub emulator.
+ACCESSIBILITY_COMPONENT="com.mila.agent/com.mila.agent.AutomationAccessibilityService"
+adb shell settings put secure enabled_accessibility_services "$ACCESSIBILITY_COMPONENT"
+adb shell settings put secure accessibility_enabled 1
+ACCESSIBILITY_ENABLED="$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')"
+if [[ "$ACCESSIBILITY_ENABLED" != *"com.mila.agent"* ]]; then
+  echo "Mila AccessibilityService was not enabled in the emulator" >&2
+  exit 1
+fi
+sleep 4
+
 # Configure an area-click action using the Flutter rectangle selector.
 tap_button "Add action"
 tap_button "Area click · repeated random taps inside rectangle"
