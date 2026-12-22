@@ -64,25 +64,25 @@ final class MilaFlutterOverlayHost {
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
             params.gravity = gravityForMode(mode);
-            params.x = "areaPicker".equals(mode)
+            params.x = ("areaPicker".equals(mode) || "pointPicker".equals(mode))
                     || "nodePicker".equals(mode) || "nodeDetails".equals(mode) || "recording".equals(mode)
                     ? 0 : dp(Math.max(0, xDp));
             params.y = "nodeDetails".equals(mode) ? dp(14)
                     : ("nodePicker".equals(mode) || "recording".equals(mode) ? dp(18)
                     : ("notice".equals(mode) ? dp(24)
-                    : ("areaPicker".equals(mode) ? 0 : dp(Math.max(0, yDp)))));
+                    : (("areaPicker".equals(mode) || "pointPicker".equals(mode)) ? 0 : dp(Math.max(0, yDp)))));
         } else {
             params.width = width;
             params.height = height;
             params.gravity = gravityForMode(mode);
-            if ("areaPicker".equals(mode)
+            if (("areaPicker".equals(mode) || "pointPicker".equals(mode))
                     || "nodePicker".equals(mode) || "nodeDetails".equals(mode) || "recording".equals(mode)) {
                 params.x = 0;
                 params.y = "nodeDetails".equals(mode) ? dp(14)
                         : ("nodePicker".equals(mode) || "recording".equals(mode) ? dp(18) : 0);
             }
         }
-        if ("areaPicker".equals(mode)) {
+        if (("areaPicker".equals(mode) || "pointPicker".equals(mode))) {
             params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                     | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
@@ -189,7 +189,7 @@ final class MilaFlutterOverlayHost {
     }
 
     private int gravityForMode(String mode) {
-        if ("areaPicker".equals(mode)) return Gravity.TOP | Gravity.START;
+        if ("areaPicker".equals(mode) || "pointPicker".equals(mode)) return Gravity.TOP | Gravity.START;
         if ("nodeDetails".equals(mode) || "notice".equals(mode)) return Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         if ("nodePicker".equals(mode) || "recording".equals(mode)) return Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         return Gravity.TOP | Gravity.END;

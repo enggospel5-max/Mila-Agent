@@ -304,6 +304,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
         };
         IntentFilter filter = new IntentFilter(AutomationAccessibilityService.ACTION_NODE_PICKED);
         filter.addAction(AutomationAccessibilityService.ACTION_AREA_PICKED);
+        filter.addAction(AutomationAccessibilityService.ACTION_POINT_PICKED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(selectionReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(selectionReceiver, filter);
     }
@@ -745,8 +746,28 @@ public final class MilaFlutterActivity extends FlutterActivity {
                     result.success(null);
                     return;
                 case "pickScreenArea":
+                    if (!isAccessibilityEnabled()) {
+                        result.success(mapOf("requiresAccessibility", true));
+                        return;
+                    }
                     sendServiceCommand(AutomationAccessibilityService.ACTION_PICK_AREA);
-                    result.success(null);
+                    result.success(mapOf("requested", true));
+                    return;
+                case "pickScreenPoint":
+                    if (!isAccessibilityEnabled()) {
+                        result.success(mapOf("requiresAccessibility", true));
+                        return;
+                    }
+                    sendServiceCommand(AutomationAccessibilityService.ACTION_PICK_POINT);
+                    result.success(mapOf("requested", true));
+                    return;
+                case "openTargetAppPicker":
+                    if (!isAccessibilityEnabled()) {
+                        result.success(mapOf("requiresAccessibility", true));
+                        return;
+                    }
+                    sendServiceCommand(AutomationAccessibilityService.ACTION_OPEN_LAUNCH_APP_PICKER);
+                    result.success(mapOf("requested", true));
                     return;
                 default:
                     result.notImplemented();
