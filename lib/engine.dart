@@ -135,9 +135,13 @@ class AndroidAutomationPort implements AutomationPort {
 typedef StepProgress = void Function(AutomationStep step, int index, String status);
 
 class AutomationEngine {
-  AutomationEngine({AutomationPort? port}) : _port = port ?? AndroidAutomationPort();
+  AutomationEngine({
+    AutomationPort? port,
+    this.maxStepTransitions = 10000,
+  }) : _port = port ?? AndroidAutomationPort();
 
   final AutomationPort _port;
+  final int maxStepTransitions;
   bool _pauseRequested = false;
   bool _stopRequested = false;
   Completer<void>? _resumeSignal;
@@ -166,6 +170,27 @@ class AutomationEngine {
     }
   }
 
+  Future<bool> _interruptibleDelay(Duration duration) async {
+    var remaining = duration.inMilliseconds.clamp(0, 3600000);
+    while (remaining > 0) {
+      await _waitWhilePaused();
+      if (_stopRequested) return false;
+      final slice = remaining > 80 ? 80 : remaining;
+      await Future<void>.delayed(Duration(milliseconds: slice));
+      remaining -= slice;
+    }
+    return !_stopRequested;
+  }
+
+  Future<StepExecution> _executeStep(AutomationStep step) async {
+    if (step.kind == StepKind.delay) {
+      final ms = (step.settings['durationMs'] as num?)?.toInt() ?? 500;
+      final completed = await _interruptibleDelay(Duration(milliseconds: ms));
+      return StepExecution(completed, completed ? 'Wait completed' : 'Stopped by user');
+    }
+    return _port.execute(step);
+  }
+
   Future<RunRecord> run(AutomationTask task, {StepProgress? onProgress}) async {
     _pauseRequested = false;
     _stopRequested = false;
@@ -173,6 +198,7 @@ class AutomationEngine {
     final results = <String, String>{};
     var retriesUsed = 0;
     var index = 0;
+    var transitions = 0;
     var status = 'completed';
     String? message;
     final indexById = <String, int>{
@@ -180,6 +206,12 @@ class AutomationEngine {
     };
 
     while (index < task.steps.length) {
+      transitions++;
+      if (transitions > maxStepTransitions) {
+        status = 'failed';
+        message = 'Task stopped because a step jump created an endless loop';
+        break;
+      }
       await _waitWhilePaused();
       if (_stopRequested) {
         status = 'stopped';
@@ -201,14 +233,15 @@ class AutomationEngine {
         await _waitWhilePaused();
         if (_stopRequested) break;
         onProgress?.call(step, index, attempt == 0 ? 'running' : 'retrying');
-        execution = await _port.execute(step);
+        execution = await _executeStep(step);
         if (execution.success) break;
         if (attempt < step.retryCount && !_stopRequested) {
           attempt++;
           retriesUsed++;
-          await Future<void>.delayed(
+          final waited = await _interruptibleDelay(
             Duration(milliseconds: step.retryDelayMs.clamp(0, 60000).toInt()),
           );
+          if (!waited) break;
         } else {
           break;
         }
