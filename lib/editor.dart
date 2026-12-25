@@ -487,7 +487,7 @@ class _StepSettings extends StatelessWidget {
             min: 100,
             max: 10000,
             divisions: 99,
-            value: ((settings['durationMs'] as num?)?.toDouble() ?? 500).clamp(100, 10000),
+            value: ((settings['durationMs'] as num?)?.toDouble() ?? 500).clamp(100, 10000).toDouble(),
             onChanged: (value) => onChanged(step.copyWith(settings: {...settings, 'durationMs': value.round()})),
           ),
         ],
