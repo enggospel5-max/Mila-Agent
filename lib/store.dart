@@ -1,0 +1,128 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'models.dart';
+
+class MilaStore extends ChangeNotifier {
+  MilaStore({SharedPreferencesAsync? preferences})
+      : _preferences = preferences ?? SharedPreferencesAsync();
+
+  final SharedPreferencesAsync _preferences;
+  static const _tasksKey = 'mila.tasks.v1';
+  static const _historyKey = 'mila.history.v1';
+  static const _darkModeKey = 'mila.darkMode';
+  static const _delayKey = 'mila.defaultDelayMs';
+
+  List<AutomationTask> tasks = [];
+  List<RunRecord> history = [];
+  bool darkMode = false;
+  int defaultDelayMs = 500;
+  bool initialized = false;
+
+  Future<void> initialize() async {
+    final taskJson = await _preferences.getString(_tasksKey);
+    final historyJson = await _preferences.getString(_historyKey);
+    tasks = _decodeList(taskJson)
+        .whereType<Map>()
+        .map((value) => AutomationTask.fromJson(Map<String, dynamic>.from(value)))
+        .toList();
+    history = _decodeList(historyJson)
+        .whereType<Map>()
+        .map((value) => RunRecord.fromJson(Map<String, dynamic>.from(value)))
+        .toList();
+    darkMode = await _preferences.getBool(_darkModeKey) ?? false;
+    defaultDelayMs = await _preferences.getInt(_delayKey) ?? 500;
+    initialized = true;
+    notifyListeners();
+  }
+
+  List<dynamic> _decodeList(String? raw) {
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is List ? decoded : [];
+    } on FormatException {
+      return [];
+    }
+  }
+
+  Future<void> saveTask(AutomationTask task) async {
+    task.updatedAt = DateTime.now();
+    final index = tasks.indexWhere((value) => value.id == task.id);
+    tasks = index < 0
+        ? [task, ...tasks]
+        : [for (var i = 0; i < tasks.length; i++) i == index ? task : tasks[i]];
+    await _persistTasks();
+    notifyListeners();
+  }
+
+  Future<void> deleteTask(String id) async {
+    tasks = tasks.where((task) => task.id != id).toList();
+    await _persistTasks();
+    notifyListeners();
+  }
+
+  Future<void> duplicateTask(AutomationTask source) async {
+    final duplicate = AutomationTask(
+      name: '${source.name} copy',
+      folderId: source.folderId,
+      steps: source.steps.map((step) => step.copyWith()).toList(),
+    );
+    await saveTask(duplicate);
+  }
+
+  Future<void> addRun(RunRecord record) async {
+    history = [record, ...history].take(250).toList();
+    await _persistHistory();
+    notifyListeners();
+  }
+
+  Future<void> clearHistory() async {
+    history = [];
+    await _persistHistory();
+    notifyListeners();
+  }
+
+  Future<void> setDarkMode(bool value) async {
+    darkMode = value;
+    await _preferences.setBool(_darkModeKey, value);
+    notifyListeners();
+  }
+
+  Future<void> setDefaultDelay(int value) async {
+    defaultDelayMs = value.clamp(100, 5000);
+    await _preferences.setInt(_delayKey, defaultDelayMs);
+    notifyListeners();
+  }
+
+  Future<void> importTasks(String value) async {
+    final decoded = jsonDecode(value);
+    if (decoded is! List) throw const FormatException('Expected a task list.');
+    final imported = decoded.whereType<Map>()
+        .map((entry) => AutomationTask.fromJson(Map<String, dynamic>.from(entry)))
+        .toList();
+    final existing = tasks.map((task) => task.id).toSet();
+    tasks = [...imported.where((task) => !existing.contains(task.id)), ...tasks];
+    await _persistTasks();
+    notifyListeners();
+  }
+
+  String exportTasks() =>
+      jsonEncode(tasks.map((task) => task.toJson()).toList());
+
+  Future<void> _persistTasks() async {
+    await _preferences.setString(
+      _tasksKey,
+      jsonEncode(tasks.map((task) => task.toJson()).toList()),
+    );
+  }
+
+  Future<void> _persistHistory() async {
+    await _preferences.setString(
+      _historyKey,
+      jsonEncode(history.map((run) => run.toJson()).toList()),
+    );
+  }
+}
