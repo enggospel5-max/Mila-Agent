@@ -1,21 +1,44 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:mila_agent/models.dart';
 import 'package:mila_agent/store.dart';
 
+class _MemoryPreferences implements MilaPreferences {
+  final Map<String, Object?> _values = {};
+
+  @override
+  Future<String?> getString(String key) async => _values[key] as String?;
+
+  @override
+  Future<bool?> getBool(String key) async => _values[key] as bool?;
+
+  @override
+  Future<int?> getInt(String key) async => _values[key] as int?;
+
+  @override
+  Future<void> setString(String key, String value) async {
+    _values[key] = value;
+  }
+
+  @override
+  Future<void> setBool(String key, bool value) async {
+    _values[key] = value;
+  }
+
+  @override
+  Future<void> setInt(String key, int value) async {
+    _values[key] = value;
+  }
+}
+
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-  });
-
   test('persists tasks across store instances', () async {
-    final first = MilaStore();
+    final preferences = _MemoryPreferences();
+    final first = MilaStore(preferences: preferences);
     await first.initialize();
     await first.saveTask(AutomationTask(name: 'Saved task'));
 
-    final second = MilaStore();
+    final second = MilaStore(preferences: preferences);
     await second.initialize();
 
     expect(second.tasks, hasLength(1));
@@ -23,7 +46,7 @@ void main() {
   });
 
   test('persists folders and moves tasks between folders', () async {
-    final store = MilaStore();
+    final store = MilaStore(preferences: _MemoryPreferences());
     await store.initialize();
     expect(await store.createFolder('Games'), isTrue);
     expect(await store.createFolder('Games'), isFalse);
@@ -37,7 +60,7 @@ void main() {
   });
 
   test('exports and imports task data', () async {
-    final source = MilaStore();
+    final source = MilaStore(preferences: _MemoryPreferences());
     await source.initialize();
     await source.saveTask(AutomationTask(
       id: 'task-export',
@@ -45,7 +68,7 @@ void main() {
       steps: [AutomationStep(kind: StepKind.delay)],
     ));
 
-    final destination = MilaStore();
+    final destination = MilaStore(preferences: _MemoryPreferences());
     await destination.initialize();
     await destination.importTasks(source.exportTasks());
 
@@ -54,7 +77,7 @@ void main() {
   });
 
   test('limits stored run history and can clear it', () async {
-    final store = MilaStore();
+    final store = MilaStore(preferences: _MemoryPreferences());
     await store.initialize();
     final now = DateTime.now();
     await store.addRun(RunRecord(
