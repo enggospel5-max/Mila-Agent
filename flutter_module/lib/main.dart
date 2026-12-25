@@ -611,8 +611,12 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     final pages = <Widget>[
       _homePage(),
       _automationsPage(),
+      _AiChatPage(
+        tasks: _tasks,
+        actionCatalog: _mapList(_data['actionCatalog']),
+        onApply: _openBuilder,
+      ),
       _settingsPage(),
-      _aboutPage(),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -629,7 +633,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
             ),
             const SizedBox(width: 10),
             Text(
-              const <String>['Home', 'Auto', 'Settings', 'About'][_tab],
+              const <String>['Home', 'Automation', 'AI Chat', 'Settings'][_tab],
               style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             ),
           ],
@@ -654,9 +658,9 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
         },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.playlist_play_outlined), selectedIcon: Icon(Icons.playlist_play_rounded), label: 'Auto'),
+          NavigationDestination(icon: Icon(Icons.touch_app_outlined), selectedIcon: Icon(Icons.touch_app_rounded), label: 'Automation'),
+          NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome_rounded), label: 'AI Chat'),
           NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: 'Settings'),
-          NavigationDestination(icon: Icon(Icons.info_outline_rounded), selectedIcon: Icon(Icons.info_rounded), label: 'About'),
         ],
       ),
     );
@@ -705,41 +709,6 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
             ),
           ),
           const SizedBox(height: 15),
-          Row(
-            children: [
-              Expanded(
-                child: _QuickAction(
-                  icon: Icons.fiber_manual_record_rounded,
-                  title: 'Record',
-                  subtitle: 'Capture actions',
-                  color: const Color(0xFFFFE8EC),
-                  iconColor: const Color(0xFFC64B69),
-                  onTap: _record,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _QuickAction(
-                  icon: Icons.play_arrow_rounded,
-                  title: 'Start now',
-                  subtitle: 'Choose a saved task',
-                  color: const Color(0xFFE3F3EF),
-                  iconColor: const Color(0xFF27856F),
-                  onTap: _startNow,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _QuickAction(
-            icon: Icons.ads_click_rounded,
-            title: 'Auto Clicker',
-            subtitle: 'Multi-point taps and random area clicks',
-            color: const Color(0xFFFFF0D9),
-            iconColor: const Color(0xFFB87518),
-            horizontal: true,
-            onTap: _openAutoClicker,
-          ),
           const SizedBox(height: 21),
           _sectionHeader('Your tasks', 'See all', () => setState(() => _tab = 1)),
           const SizedBox(height: 10),
@@ -758,6 +727,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                 child: _TaskCard(
                   task: task,
                   onRun: () => _run(task),
+                  showControls: false,
                   onEdit: () => _openBuilder(task),
                   onToggle: (value) => _setTaskEnabled(task, value),
                   onDelete: () => _deleteTask(task),
@@ -983,7 +953,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           _ToolItem(Icons.security_rounded, 'Android permissions', 'Accessibility, notifications and screen capture', () => _openTool('permissions')),
         ]),
         _toolGroup('Information', [
-          _ToolItem(Icons.info_outline_rounded, 'About Mila', 'App information and privacy details', () => setState(() => _tab = 3)),
+          _ToolItem(Icons.info_outline_rounded, 'About Mila', 'App information and privacy details', () => showAboutDialog(context: context, applicationName: 'Mila Agent', applicationVersion: '2.10.20', applicationIcon: const Icon(Icons.ads_click_rounded))),
         ]),
         const SizedBox(height: 12),
       ],
@@ -5707,10 +5677,12 @@ class _TaskCard extends StatelessWidget {
     required this.onDelete,
     required this.onShare,
     required this.onDuplicate,
+    this.showControls = true,
   });
 
   final Map<String, dynamic> task;
   final VoidCallback onRun;
+  final bool showControls;
   final VoidCallback onEdit;
   final ValueChanged<bool> onToggle;
   final VoidCallback onDelete;
@@ -5767,27 +5739,28 @@ class _TaskCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 9),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: enabled ? const Color(0xFFE4F4EE) : const Color(0xFFF0EFF3),
-                    borderRadius: BorderRadius.circular(20),
+            if (showControls)
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: enabled ? const Color(0xFFE4F4EE) : const Color(0xFFF0EFF3),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(enabled ? 'Enabled' : 'Disabled', style: TextStyle(color: enabled ? const Color(0xFF287A66) : const Color(0xFF777386), fontSize: 10, fontWeight: FontWeight.w700)),
                   ),
-                  child: Text(enabled ? 'Enabled' : 'Disabled', style: TextStyle(color: enabled ? const Color(0xFF287A66) : const Color(0xFF777386), fontSize: 10, fontWeight: FontWeight.w700)),
-                ),
-                const Spacer(),
-                const Text('Enable', style: TextStyle(color: Color(0xFF777386), fontSize: 11)),
-                Switch.adaptive(value: enabled, onChanged: onToggle),
-                const SizedBox(width: 3),
-                FilledButton.tonalIcon(
-                  onPressed: enabled ? onRun : null,
-                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                  label: const Text('Run'),
-                ),
-              ],
-            ),
+                  const Spacer(),
+                  const Text('Enable', style: TextStyle(color: Color(0xFF777386), fontSize: 11)),
+                  Switch.adaptive(value: enabled, onChanged: onToggle),
+                  const SizedBox(width: 3),
+                  FilledButton.tonalIcon(
+                    onPressed: enabled ? onRun : null,
+                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                    label: const Text('Run'),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
