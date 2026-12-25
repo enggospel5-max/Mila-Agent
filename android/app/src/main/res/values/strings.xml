@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mila Agent</string>
+    <string name="accessibility_service_description">Select on-screen controls and perform the automation steps you create.</string>
+</resources>
