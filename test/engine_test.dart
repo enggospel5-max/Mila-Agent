@@ -9,7 +9,7 @@ class _QueuePort implements AutomationPort {
 
   @override
   Future<StepExecution> execute(AutomationStep step) async {
-    final success = responses[calls.clamp(0, responses.length - 1)];
+    final success = responses[calls.clamp(0, responses.length - 1).toInt()];
     calls++;
     return StepExecution(success, success ? 'ok' : 'failed');
   }
