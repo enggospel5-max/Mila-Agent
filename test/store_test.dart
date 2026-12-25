@@ -22,6 +22,20 @@ void main() {
     expect(second.tasks.single.name, 'Saved task');
   });
 
+  test('persists folders and moves tasks between folders', () async {
+    final store = MilaStore();
+    await store.initialize();
+    expect(await store.createFolder('Games'), isTrue);
+    expect(await store.createFolder('Games'), isFalse);
+    final task = AutomationTask(name: 'Game task');
+    await store.saveTask(task);
+    await store.moveTaskToFolder(task.id, 'Games');
+    expect(store.tasks.single.folderId, 'Games');
+    await store.deleteFolder('Games');
+    expect(store.tasks.single.folderId, isNull);
+    expect(store.folders, isEmpty);
+  });
+
   test('exports and imports task data', () async {
     final source = MilaStore();
     await source.initialize();
