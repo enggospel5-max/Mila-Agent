@@ -1,11 +1,11 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 
-import 'app.dart';
 import 'bridge.dart';
 import 'engine.dart';
 import 'models.dart';
 import 'store.dart';
+
+const _overlayAccent = Color(0xFF7257E8);
 
 class FloatingControllerApp extends StatelessWidget {
   const FloatingControllerApp({super.key});
@@ -13,7 +13,7 @@ class FloatingControllerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(useMaterial3: true, colorSchemeSeed: milaAccent),
+        theme: ThemeData(useMaterial3: true, colorSchemeSeed: _overlayAccent),
         home: const _FloatingPanel(),
       );
 }
@@ -125,7 +125,10 @@ class _FloatingPanelState extends State<_FloatingPanel> {
 
   Widget _collapsedPanel() => InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => setState(() => _expanded = true),
+        onTap: () {
+          setState(() => _expanded = true);
+          MilaBridge.setOverlayCollapsed(false);
+        },
         child: const SizedBox(
           width: 44,
           height: 44,
@@ -252,7 +255,7 @@ class AccessibilityPickerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(useMaterial3: true, colorSchemeSeed: milaAccent),
+        theme: ThemeData(useMaterial3: true, colorSchemeSeed: _overlayAccent),
         home: const _PickerOverlay(),
       );
 }
@@ -281,7 +284,7 @@ class _PickerOverlayState extends State<_PickerOverlay> {
         children: [
           GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onTapDown: (details) => _pickNode(details.globalPosition),
+            onTapUp: (details) => _pickNode(details.globalPosition),
             onPanStart: (details) => setState(() {
               _dragStart = details.globalPosition;
               _dragEnd = details.globalPosition;
@@ -411,7 +414,7 @@ class _PickerPanel extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
           child: Row(children: [
-            const Icon(Icons.my_location_rounded, color: milaAccent),
+            const Icon(Icons.my_location_rounded, color: _overlayAccent),
             const SizedBox(width: 8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
