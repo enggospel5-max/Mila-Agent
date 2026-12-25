@@ -5,11 +5,48 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
 
-class MilaStore extends ChangeNotifier {
-  MilaStore({SharedPreferencesAsync? preferences})
+abstract interface class MilaPreferences {
+  Future<String?> getString(String key);
+  Future<bool?> getBool(String key);
+  Future<int?> getInt(String key);
+  Future<void> setString(String key, String value);
+  Future<void> setBool(String key, bool value);
+  Future<void> setInt(String key, int value);
+}
+
+class SharedPreferencesMilaAdapter implements MilaPreferences {
+  SharedPreferencesMilaAdapter({SharedPreferencesAsync? preferences})
       : _preferences = preferences ?? SharedPreferencesAsync();
 
   final SharedPreferencesAsync _preferences;
+
+  @override
+  Future<String?> getString(String key) => _preferences.getString(key);
+
+  @override
+  Future<bool?> getBool(String key) => _preferences.getBool(key);
+
+  @override
+  Future<int?> getInt(String key) => _preferences.getInt(key);
+
+  @override
+  Future<void> setString(String key, String value) =>
+      _preferences.setString(key, value);
+
+  @override
+  Future<void> setBool(String key, bool value) =>
+      _preferences.setBool(key, value);
+
+  @override
+  Future<void> setInt(String key, int value) =>
+      _preferences.setInt(key, value);
+}
+
+class MilaStore extends ChangeNotifier {
+  MilaStore({MilaPreferences? preferences})
+      : _preferences = preferences ?? SharedPreferencesMilaAdapter();
+
+  final MilaPreferences _preferences;
   static const _tasksKey = 'mila.tasks.v1';
   static const _historyKey = 'mila.history.v1';
   static const _darkModeKey = 'mila.darkMode';
