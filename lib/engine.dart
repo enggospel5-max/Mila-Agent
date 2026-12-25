@@ -171,11 +171,11 @@ class AutomationEngine {
   }
 
   Future<bool> _interruptibleDelay(Duration duration) async {
-    var remaining = duration.inMilliseconds.clamp(0, 3600000);
+    var remaining = duration.inMilliseconds.clamp(0, 3600000).toInt();
     while (remaining > 0) {
       await _waitWhilePaused();
       if (_stopRequested) { return false; }
-      final slice = remaining > 80 ? 80 : remaining;
+      final slice = remaining > 80 ? 80 : remaining.toInt();
       await Future<void>.delayed(Duration(milliseconds: slice));
       remaining -= slice;
     }
