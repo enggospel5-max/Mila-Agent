@@ -18,7 +18,7 @@ class _QueuePort implements AutomationPort {
 void main() {
   group('AutomationEngine', () {
     test('records completed and skipped steps', () async {
-      final first = AutomationStep(kind: StepKind.delay);
+      final first = AutomationStep(kind: StepKind.tap);
       final disabled = AutomationStep(kind: StepKind.tap, enabled: false);
       final port = _QueuePort([true]);
       final task = AutomationTask(name: 'Test', steps: [first, disabled]);
@@ -45,7 +45,7 @@ void main() {
 
     test('follows configured failure destination', () async {
       final first = AutomationStep(kind: StepKind.tap);
-      final second = AutomationStep(kind: StepKind.delay);
+      final second = AutomationStep(kind: StepKind.back);
       first.onFailureId = second.id;
       final port = _QueuePort([false, true]);
       final record = await AutomationEngine(port: port).run(
@@ -64,6 +64,37 @@ void main() {
       );
       expect(record.status, 'failed');
       expect(record.stepResults[step.id], 'failed');
+    });
+
+    test('Stop interrupts a long wait', () async {
+      final engine = AutomationEngine();
+      final future = engine.run(AutomationTask(
+        name: 'Wait then stop',
+        steps: [
+          AutomationStep(
+            kind: StepKind.delay,
+            settings: {'durationMs': 10000},
+          ),
+        ],
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      engine.stop();
+      final record = await future;
+      expect(record.status, 'stopped');
+    });
+
+    test('guards against endless step-jump loops', () async {
+      final step = AutomationStep(kind: StepKind.tap);
+      step.onSuccessId = step.id;
+      final engine = AutomationEngine(
+        port: _QueuePort([true]),
+        maxStepTransitions: 3,
+      );
+      final record = await engine.run(
+        AutomationTask(name: 'Loop', steps: [step]),
+      );
+      expect(record.status, 'failed');
+      expect(record.message, contains('endless loop'));
     });
   });
 }
