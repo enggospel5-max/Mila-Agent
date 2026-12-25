@@ -28,7 +28,6 @@ class _FloatingPanel extends StatefulWidget {
 class _FloatingPanelState extends State<_FloatingPanel> {
   final MilaStore _store = MilaStore();
   final AutomationEngine _engine = AutomationEngine();
-  String? _taskId;
   AutomationTask? _task;
   String _status = 'Ready';
   String? _currentStep;
@@ -49,7 +48,6 @@ class _FloatingPanelState extends State<_FloatingPanel> {
     final matches = _store.tasks.where((task) => task.id == id);
     if (!mounted) return;
     setState(() {
-      _taskId = id;
       _task = matches.isEmpty ? null : matches.first;
     });
   }
