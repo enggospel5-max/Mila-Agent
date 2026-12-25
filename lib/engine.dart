@@ -39,6 +39,7 @@ class AndroidAutomationPort implements AutomationPort {
           target.nodePath,
           action,
           bounds: target.bounds,
+          target: target,
         );
         return StepExecution(
           result,
@@ -96,6 +97,7 @@ class AndroidAutomationPort implements AutomationPort {
           'setText',
           text: text,
           bounds: target.bounds,
+          target: target,
         );
         return StepExecution(result, result ? 'Text entered' : 'Text field is unavailable');
 
