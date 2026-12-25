@@ -479,6 +479,9 @@ class _AutomationPageState extends State<AutomationPage> {
       if (selected != null) {
         await widget.store.moveTaskToFolder(task.id, selected.isEmpty ? null : selected);
       }
+      if (!mounted) {
+        return;
+      }
     }
     if (choice == 'delete') {
       final ok = await showDialog<bool>(
