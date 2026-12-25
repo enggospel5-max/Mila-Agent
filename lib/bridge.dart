@@ -81,11 +81,18 @@ class MilaBridge {
     String action, {
     String? text,
     TargetRect? bounds,
+    TargetRef? target,
   }) async {
     initialize();
     return await _channel.invokeMethod<bool>(
       'performNodeAction',
-      {'path': path, 'action': action, 'text': text, 'bounds': bounds?.toJson()},
+      {
+        'path': path,
+        'action': action,
+        'text': text,
+        'bounds': bounds?.toJson(),
+        'target': target?.toJson(),
+      },
     ) ?? false;
   }
 
