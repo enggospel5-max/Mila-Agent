@@ -19,7 +19,7 @@ class AndroidAutomationPort implements AutomationPort {
     switch (step.kind) {
       case StepKind.delay:
         final ms = (step.settings['durationMs'] as num?)?.toInt() ?? 500;
-        await Future<void>.delayed(Duration(milliseconds: ms.clamp(0, 3600000)));
+        await Future<void>.delayed(Duration(milliseconds: ms.clamp(0, 3600000).toInt()));
         return const StepExecution(true, 'Wait completed');
 
       case StepKind.tap:
@@ -35,7 +35,11 @@ class AndroidAutomationPort implements AutomationPort {
           StepKind.scroll => 'scrollForward',
           _ => 'click',
         };
-        final result = await MilaBridge.performNodeAction(target.nodePath, action);
+        final result = await MilaBridge.performNodeAction(
+          target.nodePath,
+          action,
+          bounds: target.bounds,
+        );
         return StepExecution(
           result,
           result ? 'Action completed' : 'Selected item is no longer available',
@@ -52,10 +56,10 @@ class AndroidAutomationPort implements AutomationPort {
         final offsetX = (rect.right - rect.left) * .55;
         final offsetY = (rect.bottom - rect.top) * .55;
         final end = switch (direction) {
-          'down' => <double>[centerX, (centerY + offsetY).clamp(0, 1)],
-          'left' => <double>[(centerX - offsetX).clamp(0, 1), centerY],
-          'right' => <double>[(centerX + offsetX).clamp(0, 1), centerY],
-          _ => <double>[centerX, (centerY - offsetY).clamp(0, 1)],
+          'down' => <double>[centerX, (centerY + offsetY).clamp(0.0, 1.0).toDouble()],
+          'left' => <double>[(centerX - offsetX).clamp(0.0, 1.0).toDouble(), centerY],
+          'right' => <double>[(centerX + offsetX).clamp(0.0, 1.0).toDouble(), centerY],
+          _ => <double>[centerX, (centerY - offsetY).clamp(0.0, 1.0).toDouble()],
         };
         final result = await MilaBridge.dispatchGesture(
           start: [centerX, centerY],
@@ -201,7 +205,7 @@ class AutomationEngine {
           attempt++;
           retriesUsed++;
           await Future<void>.delayed(
-            Duration(milliseconds: step.retryDelayMs.clamp(0, 60000)),
+            Duration(milliseconds: step.retryDelayMs.clamp(0, 60000).toInt()),
           );
         } else {
           break;
