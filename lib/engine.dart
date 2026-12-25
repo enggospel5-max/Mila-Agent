@@ -91,6 +91,7 @@ class AndroidAutomationPort implements AutomationPort {
           target.nodePath,
           'setText',
           text: text,
+          bounds: target.bounds,
         );
         return StepExecution(result, result ? 'Text entered' : 'Text field is unavailable');
 
@@ -105,7 +106,12 @@ class AndroidAutomationPort implements AutomationPort {
       case StepKind.launchApp:
         final packageName = step.settings['packageName'] as String? ?? '';
         if (packageName.isEmpty) return const StepExecution(false, 'Choose an app first');
-        return const StepExecution(false, 'Use Pick to choose and open the target app');
+        try {
+          await MilaBridge.launchApp(packageName);
+          return const StepExecution(true, 'App opened');
+        } catch (_) {
+          return const StepExecution(false, 'Could not open the selected app');
+        }
 
       case StepKind.findImage:
       case StepKind.findColour:
