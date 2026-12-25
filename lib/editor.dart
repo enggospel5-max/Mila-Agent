@@ -44,7 +44,18 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
         return;
       }
       setState(() {
-        _task.steps[index] = _task.steps[index].copyWith(target: target);
+        final current = _task.steps[index];
+        final updatedSettings = Map<String, dynamic>.from(current.settings);
+        if (current.kind == StepKind.findText || current.kind == StepKind.waitForText) {
+          final pickedText = (target.text?.trim().isNotEmpty == true)
+              ? target.text!.trim()
+              : target.label;
+          updatedSettings['text'] = pickedText;
+        }
+        _task.steps[index] = current.copyWith(
+          target: target,
+          settings: updatedSettings,
+        );
         _pendingStepId = null;
       });
     });
@@ -133,6 +144,32 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
       _pendingStepId = null;
       if (mounted) {
         _showMessage('Could not open the picker. Check Accessibility is enabled.');
+      }
+    }
+  }
+
+  Future<void> _chooseApp(AutomationStep step) async {
+    try {
+      final apps = await MilaBridge.getLaunchableApps();
+      if (!mounted) return;
+      final selected = await showModalBottomSheet<Map<String, dynamic>>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (context) => _AppPicker(apps: apps),
+      );
+      if (selected == null || !mounted) return;
+      final index = _task.steps.indexWhere((item) => item.id == step.id);
+      if (index < 0) return;
+      setState(() {
+        final settings = Map<String, dynamic>.from(_task.steps[index].settings);
+        settings['packageName'] = selected['packageName'];
+        settings['appLabel'] = selected['label'];
+        _task.steps[index] = _task.steps[index].copyWith(settings: settings);
+      });
+    } catch (_) {
+      if (mounted) {
+        _showMessage('Could not load installed apps');
       }
     }
   }
@@ -363,6 +400,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                               status: _stepStatus[step.id],
                               onChanged: (value) => _updateStep(index, value),
                               onPick: () => _pickTarget(step),
+                              onChooseApp: () => _chooseApp(step),
                               onTest: () => _testStep(step),
                               onDelete: () => setState(() {
                                 _task.steps.removeAt(index);
@@ -386,6 +424,7 @@ class _StepSettings extends StatelessWidget {
     required this.task,
     required this.onChanged,
     required this.onPick,
+    required this.onChooseApp,
     required this.onTest,
     required this.onDelete,
     this.status,
@@ -395,6 +434,7 @@ class _StepSettings extends StatelessWidget {
   final AutomationTask task;
   final ValueChanged<AutomationStep> onChanged;
   final VoidCallback onPick;
+  final VoidCallback onChooseApp;
   final VoidCallback onTest;
   final VoidCallback onDelete;
   final String? status;
@@ -433,6 +473,13 @@ class _StepSettings extends StatelessWidget {
                 Expanded(child: Text(step.target!.label, maxLines: 1, overflow: TextOverflow.ellipsis)),
               ]),
             ),
+        ],
+        if (step.kind == StepKind.launchApp) ...[
+          OutlinedButton.icon(
+            onPressed: onChooseApp,
+            icon: const Icon(Icons.apps_rounded),
+            label: Text(settings['appLabel'] as String? ?? 'Choose app'),
+          ),
         ],
         if (step.kind == StepKind.delay) ...[
           Text('Wait · ${(settings['durationMs'] as num?)?.toInt() ?? 500} ms'),
@@ -480,6 +527,7 @@ class _StepSettings extends StatelessWidget {
             _OutcomeDropdown(
               label: 'If success',
               value: step.onSuccessId,
+              currentStepId: step.id,
               task: task,
               onChanged: (value) => onChanged(step.copyWith(
                 onSuccessId: value,
@@ -489,6 +537,7 @@ class _StepSettings extends StatelessWidget {
             _OutcomeDropdown(
               label: 'If failed',
               value: step.onFailureId,
+              currentStepId: step.id,
               task: task,
               onChanged: (value) => onChanged(step.copyWith(
                 onFailureId: value,
@@ -549,12 +598,14 @@ class _OutcomeDropdown extends StatelessWidget {
   const _OutcomeDropdown({
     required this.label,
     required this.value,
+    required this.currentStepId,
     required this.task,
     required this.onChanged,
   });
 
   final String label;
   final String? value;
+  final String currentStepId;
   final AutomationTask task;
   final ValueChanged<String?> onChanged;
 
@@ -564,7 +615,7 @@ class _OutcomeDropdown extends StatelessWidget {
         decoration: InputDecoration(labelText: label),
         items: [
           const DropdownMenuItem<String?>(value: null, child: Text('Continue')),
-          ...task.steps.where((step) => step.id != value).map((step) =>
+          ...task.steps.where((step) => step.id != currentStepId).map((step) =>
               DropdownMenuItem<String?>(value: step.id, child: Text('Step ${task.steps.indexOf(step) + 1} · ${step.kind.label}'))),
         ],
         onChanged: onChanged,
