@@ -1058,6 +1058,39 @@ class MilaNative {
         || event == 'com.mila.agent.SCREEN_POINT_PICKED';
   });
 
+  static Future<Map<String, dynamic>> getAiChatSettings() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('getAiChatSettings');
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> saveAiChatSettings(
+    String endpoint,
+    String model,
+    String token,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'saveAiChatSettings',
+      <String, dynamic>{'endpoint': endpoint, 'model': model, 'token': token},
+    );
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> sendAiChatMessage(
+    String prompt,
+    Map<String, dynamic> task,
+    List<Map<String, dynamic>> actionCatalog,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'sendAiChatMessage',
+      <String, dynamic>{
+        'prompt': prompt,
+        'task': task,
+        'actionCatalog': actionCatalog,
+      },
+    );
+    return result ?? <String, dynamic>{};
+  }
+
   static Future<void> submitPromptResult(String variable, String value) {
     return _channel.invokeMethod<void>('submitPromptResult', <String, dynamic>{
       'variable': variable,
@@ -1336,6 +1369,406 @@ class MilaNative {
     return value ?? <String, dynamic>{};
   }
 
+}
+
+class _AiChatPage extends StatefulWidget {
+  const _AiChatPage({
+    required this.tasks,
+    required this.actionCatalog,
+    required this.onApply,
+  });
+
+  final List<Map<String, dynamic>> tasks;
+  final List<Map<String, dynamic>> actionCatalog;
+  final Future<void> Function(Map<String, dynamic>) onApply;
+
+  @override
+  State<_AiChatPage> createState() => _AiChatPageState();
+}
+
+class _AiChatPageState extends State<_AiChatPage> {
+  final TextEditingController _composer = TextEditingController();
+  final List<Map<String, String>> _messages = <Map<String, String>>[];
+  Map<String, dynamic> _settings = <String, dynamic>{};
+  Map<String, dynamic>? _draft;
+  String? _selectedTaskId;
+  bool _loading = false;
+  bool _settingsLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  @override
+  void dispose() {
+    _composer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSettings() async {
+    try {
+      final value = await MilaNative.getAiChatSettings();
+      if (mounted) setState(() {
+        _settings = value;
+        _settingsLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _settingsLoading = false);
+    }
+  }
+
+  Future<void> _configure() async {
+    final endpoint = TextEditingController(
+      text: _text(_settings['endpoint'], 'https://api.openai.com/v1/chat/completions'),
+    );
+    final model = TextEditingController(text: _text(_settings['model']));
+    final token = TextEditingController();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('AI connection'),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: endpoint,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'HTTPS chat-completions endpoint',
+                    hintText: 'https://api.openai.com/v1/chat/completions',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: model,
+                  decoration: const InputDecoration(labelText: 'Model'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: token,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: _bool(_settings['tokenConfigured'])
+                        ? 'API key · saved · leave blank to keep'
+                        : 'API key',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'HTTPS only. The API key is encrypted with Android Keystore and is never returned to the app UI.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (accepted == true) {
+      try {
+        final saved = await MilaNative.saveAiChatSettings(
+          endpoint.text.trim(),
+          model.text.trim(),
+          token.text,
+        );
+        if (mounted) setState(() => _settings = saved);
+      } catch (error) {
+        if (mounted) _showMessage(context, 'Could not save AI settings: ' + error.toString());
+      }
+    }
+    endpoint.dispose();
+    model.dispose();
+    token.clear();
+    token.dispose();
+  }
+
+  Future<void> _send() async {
+    final prompt = _composer.text.trim();
+    if (prompt.isEmpty || _loading) return;
+    if (!_bool(_settings['configured'])) {
+      await _configure();
+      if (!_bool(_settings['configured'])) return;
+    }
+
+    final selected = widget.tasks.where((task) => _text(task['id']) == _selectedTaskId).firstOrNull;
+    final contextTask = selected == null
+        ? <String, dynamic>{
+            'id': 'task-' + DateTime.now().microsecondsSinceEpoch.toString(),
+            'name': 'New automation',
+            'enabled': true,
+            'repeat': 1,
+            'priority': 0,
+            'max_runtime_seconds': 0,
+            'max_action_executions': 0,
+            'steps': <dynamic>[],
+            'triggers': <dynamic>[],
+          }
+        : _copyMap(selected);
+
+    setState(() {
+      _messages.add(<String, String>{'role': 'user', 'content': prompt});
+      _composer.clear();
+      _loading = true;
+      _draft = null;
+    });
+
+    try {
+      final response = await MilaNative.sendAiChatMessage(
+        prompt,
+        contextTask,
+        widget.actionCatalog,
+      );
+      final reply = _text(response['reply'], 'The AI service returned no reply.');
+      Map<String, dynamic>? candidate;
+      if (response['task'] is Map) {
+        candidate = Map<String, dynamic>.from(response['task'] as Map);
+        final rawSteps = candidate['steps'];
+        if (rawSteps is! List) {
+          throw const FormatException('The AI task plan has no ordered action list.');
+        }
+        final allowedTypes = widget.actionCatalog.map((item) => _text(item['type'])).toSet();
+        final steps = <Map<String, dynamic>>[];
+        for (var i = 0; i < rawSteps.length; i++) {
+          if (rawSteps[i] is! Map) continue;
+          final step = Map<String, dynamic>.from(rawSteps[i] as Map);
+          final type = _text(step['type']);
+          if (!allowedTypes.contains(type)) {
+            throw FormatException('The AI returned an unsupported action type: ' + type);
+          }
+          step['id'] ??= 'ai-' + DateTime.now().microsecondsSinceEpoch.toString() + '-' + i.toString();
+          step['enabled'] ??= true;
+          steps.add(step);
+        }
+        if (steps.isEmpty) throw const FormatException('The AI plan contains no valid actions.');
+        candidate['steps'] = steps;
+        candidate['id'] ??= contextTask['id'];
+        candidate['name'] = _text(candidate['name'], _text(contextTask['name'], 'AI automation'));
+        candidate['enabled'] ??= true;
+        candidate['repeat'] ??= 1;
+        candidate['priority'] ??= 0;
+        candidate['max_runtime_seconds'] ??= 0;
+        candidate['max_action_executions'] ??= 0;
+        candidate['triggers'] ??= contextTask['triggers'] ?? <dynamic>[];
+        candidate['created_at'] ??= contextTask['created_at'] ?? DateTime.now().millisecondsSinceEpoch;
+      }
+      if (!mounted) return;
+      setState(() {
+        _messages.add(<String, String>{'role': 'assistant', 'content': reply});
+        _draft = candidate;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _messages.add(<String, String>{
+          'role': 'assistant',
+          'content': 'Could not create a verified task plan: ' + error.toString(),
+        }));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _applyDraft() async {
+    final draft = _draft;
+    if (draft == null) return;
+    await widget.onApply(_copyMap(draft));
+    if (mounted) setState(() => _draft = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final configured = _bool(_settings['configured']);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
+          child: Row(
+            children: [
+              const Expanded(child: Text('AI Chat', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+              IconButton(
+                tooltip: 'AI connection settings',
+                onPressed: _settingsLoading ? null : _configure,
+                icon: const Icon(Icons.tune_rounded),
+              ),
+              Icon(
+                configured ? Icons.verified_rounded : Icons.cloud_off_rounded,
+                color: configured ? const Color(0xFF27856F) : const Color(0xFF9D8A51),
+                size: 18,
+              ),
+            ],
+          ),
+        ),
+        if (!configured)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Card(
+              child: ListTile(
+                leading: const Icon(Icons.lock_outline_rounded),
+                title: const Text('Connect an AI model'),
+                subtitle: const Text('Use your own HTTPS endpoint and API key. Local automations do not need AI.'),
+                trailing: FilledButton(
+                  onPressed: _settingsLoading ? null : _configure,
+                  child: const Text('Set up'),
+                ),
+              ),
+            ),
+          ),
+        if (widget.tasks.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: DropdownButtonFormField<String?>(
+              value: _selectedTaskId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Automation to edit',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                const DropdownMenuItem<String?>(value: null, child: Text('Create a new automation')),
+                ...widget.tasks.map((task) => DropdownMenuItem<String?>(
+                  value: _text(task['id']),
+                  child: Text(_text(task['name'], 'Untitled automation'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                )),
+              ],
+              onChanged: (value) => setState(() => _selectedTaskId = value),
+            ),
+          ),
+        Expanded(
+          child: _messages.isEmpty
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.auto_awesome_rounded, size: 36, color: Color(0xFF7568D9)),
+                        SizedBox(height: 12),
+                        Text('Describe an automation', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        SizedBox(height: 6),
+                        Text(
+                          'AI can draft or edit the same ordered actions used by Automation. Review the plan before opening it in the editor.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Color(0xFF77738E)),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                  itemCount: _messages.length + (_draft == null ? 0 : 1),
+                  itemBuilder: (context, index) {
+                    if (_draft != null && index == _messages.length) {
+                      final steps = _mapList(_draft!['steps']);
+                      final needsPick = steps.where((step) {
+                        final type = _text(step['type']);
+                        const targetTypes = <String>{
+                          'tap', 'tap_text', 'tap_button', 'repeat_click', 'random_tap',
+                          'area_click', 'if_image', 'tap_image', 'if_color', 'tap_color',
+                          'if_ocr_text', 'tap_ocr_text',
+                        };
+                        return targetTypes.contains(type) &&
+                            step['target'] == null && step['target_text'] == null && step['x'] == null;
+                      }).length;
+                      return Card(
+                        margin: const EdgeInsets.only(top: 8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(children: [
+                                const Icon(Icons.fact_check_outlined, color: Color(0xFF6558CC)),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text(_text(_draft!['name']), style: const TextStyle(fontWeight: FontWeight.w800))),
+                              ]),
+                              const SizedBox(height: 8),
+                              Text(steps.length.toString() + ' actions · ' +
+                                  (needsPick == 0 ? 'targets configured' : needsPick.toString() + ' targets need picking')),
+                              const SizedBox(height: 10),
+                              ...steps.take(8).map((step) => ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(Icons.drag_indicator_rounded, size: 18),
+                                title: Text(_text(step['type']).replaceAll('_', ' ')),
+                                subtitle: Text(_text(step['target_text'], needsPick == 0 ? 'Review in editor' : 'Select target in editor')),
+                              )),
+                              SizedBox(
+                                width: double.infinity,
+                                child: FilledButton.icon(
+                                  onPressed: _applyDraft,
+                                  icon: const Icon(Icons.edit_note_rounded),
+                                  label: const Text('Review in Automation'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    final message = _messages[index];
+                    final isUser = message['role'] == 'user';
+                    return Align(
+                      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 340),
+                        margin: const EdgeInsets.only(bottom: 9),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isUser ? const Color(0xFFEAE7FF) : Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: Text(message['content'] ?? ''),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        if (_loading) const LinearProgressIndicator(minHeight: 2),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _composer,
+                    minLines: 1,
+                    maxLines: 4,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      hintText: 'Describe what you want to automate',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    ),
+                    onSubmitted: (_) => _send(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  onPressed: _loading ? null : _send,
+                  icon: const Icon(Icons.arrow_upward_rounded),
+                  tooltip: 'Send',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _AutoClickerPage extends StatefulWidget {
