@@ -416,6 +416,9 @@ class _AutomationPageState extends State<AutomationPage> {
     controller.dispose();
     if (folder != null && folder.isNotEmpty && mounted) {
       final created = await widget.store.createFolder(folder);
+      if (!mounted) {
+        return;
+      }
       if (created) {
         setState(() => _filter = folder);
       } else {
@@ -436,7 +439,9 @@ class _AutomationPageState extends State<AutomationPage> {
         ListTile(leading: const Icon(Icons.delete_outline_rounded), title: const Text('Delete'), onTap: () => Navigator.pop(context, 'delete')),
       ])),
     );
-    if (choice == 'copy') await widget.store.duplicateTask(task);
+    if (choice == 'copy') {
+      await widget.store.duplicateTask(task);
+    }
     if (choice == 'move' && mounted) {
       final selected = await showModalBottomSheet<String?>(
         context: context,
@@ -473,7 +478,9 @@ class _AutomationPageState extends State<AutomationPage> {
           ],
         ),
       );
-      if (ok == true) await widget.store.deleteTask(task.id);
+      if (ok == true) {
+        await widget.store.deleteTask(task.id);
+      }
     }
   }
 }
@@ -510,8 +517,12 @@ class _AssistantPageState extends State<AssistantPage> {
     } else if (lower.contains('tap') || lower.contains('click')) {
       steps.add(AutomationStep(kind: StepKind.tap));
     }
-    if (lower.contains('swipe')) steps.add(AutomationStep(kind: StepKind.swipe));
-    if (lower.contains('scroll')) steps.add(AutomationStep(kind: StepKind.scroll));
+    if (lower.contains('swipe')) {
+      steps.add(AutomationStep(kind: StepKind.swipe));
+    }
+    if (lower.contains('scroll')) {
+      steps.add(AutomationStep(kind: StepKind.scroll));
+    }
     if (lower.contains('wait')) {
       steps.add(AutomationStep(kind: StepKind.delay, settings: {'durationMs': widget.store.defaultDelayMs}));
     }
@@ -667,7 +678,9 @@ class SettingsPage extends StatelessWidget {
                     ),
                   ),
                 );
-                if (selected != null) await store.setDefaultDelay(selected.round());
+                if (selected != null) {
+                  await store.setDefaultDelay(selected.round());
+                }
               },
             ),
             ListTile(
@@ -685,7 +698,9 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                 );
-                if (confirmed == true) await store.clearHistory();
+                if (confirmed == true) {
+                  await store.clearHistory();
+                }
               },
             ),
           ]),
