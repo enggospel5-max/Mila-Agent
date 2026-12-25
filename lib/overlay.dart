@@ -34,6 +34,7 @@ class _FloatingPanelState extends State<_FloatingPanel> {
   bool _expanded = true;
   bool _busy = false;
   bool _paused = false;
+  bool _stopRequested = false;
 
   @override
   void initState() {
@@ -55,11 +56,40 @@ class _FloatingPanelState extends State<_FloatingPanel> {
   Future<void> _start() async {
     final task = _task;
     if (task == null || _busy) return;
+    _stopRequested = false;
     setState(() {
       _busy = true;
       _paused = false;
-      _status = 'Running';
+      _status = 'Opening app';
     });
+
+    final targetPackage = task.steps
+        .map((step) => step.target?.packageName ?? '')
+        .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    if (targetPackage.isNotEmpty) {
+      try {
+        await MilaBridge.launchApp(targetPackage);
+        await Future<void>.delayed(const Duration(milliseconds: 450));
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _status = 'Could not open target app';
+        });
+        return;
+      }
+    }
+    if (_stopRequested || !mounted) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _status = 'Stopped';
+        });
+      }
+      return;
+    }
+
+    setState(() => _status = 'Running');
     final record = await _engine.run(task, onProgress: (step, index, status) {
       if (mounted) {
         setState(() {
@@ -95,6 +125,7 @@ class _FloatingPanelState extends State<_FloatingPanel> {
   }
 
   void _stop() {
+    _stopRequested = true;
     _engine.stop();
     setState(() => _status = 'Stopping');
   }
