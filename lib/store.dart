@@ -14,9 +14,11 @@ class MilaStore extends ChangeNotifier {
   static const _historyKey = 'mila.history.v1';
   static const _darkModeKey = 'mila.darkMode';
   static const _delayKey = 'mila.defaultDelayMs';
+  static const _foldersKey = 'mila.folders.v1';
 
   List<AutomationTask> tasks = [];
   List<RunRecord> history = [];
+  List<String> folders = [];
   bool darkMode = false;
   int defaultDelayMs = 500;
   bool initialized = false;
@@ -24,6 +26,7 @@ class MilaStore extends ChangeNotifier {
   Future<void> initialize() async {
     final taskJson = await _preferences.getString(_tasksKey);
     final historyJson = await _preferences.getString(_historyKey);
+    final foldersJson = await _preferences.getString(_foldersKey);
     tasks = _decodeList(taskJson)
         .whereType<Map>()
         .map((value) => AutomationTask.fromJson(Map<String, dynamic>.from(value)))
@@ -32,6 +35,10 @@ class MilaStore extends ChangeNotifier {
         .whereType<Map>()
         .map((value) => RunRecord.fromJson(Map<String, dynamic>.from(value)))
         .toList();
+    folders = _decodeList(foldersJson).whereType<String>().toSet().toList();
+    for (final folder in tasks.map((task) => task.folderId).whereType<String>()) {
+      if (!folders.contains(folder)) folders.add(folder);
+    }
     darkMode = await _preferences.getBool(_darkModeKey) ?? false;
     defaultDelayMs = await _preferences.getInt(_delayKey) ?? 500;
     initialized = true;
@@ -60,6 +67,41 @@ class MilaStore extends ChangeNotifier {
 
   Future<void> deleteTask(String id) async {
     tasks = tasks.where((task) => task.id != id).toList();
+    await _persistTasks();
+    notifyListeners();
+  }
+
+  Future<bool> createFolder(String name) async {
+    final value = name.trim();
+    if (value.isEmpty || folders.any((folder) => folder.toLowerCase() == value.toLowerCase())) {
+      return false;
+    }
+    folders = [...folders, value];
+    await _persistFolders();
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> deleteFolder(String name) async {
+    folders = folders.where((folder) => folder != name).toList();
+    tasks = tasks.map((task) => task.folderId == name
+        ? task.copyWith(clearFolder: true)
+        : task).toList();
+    await _persistFolders();
+    await _persistTasks();
+    notifyListeners();
+  }
+
+  Future<void> moveTaskToFolder(String taskId, String? folderId) async {
+    final index = tasks.indexWhere((task) => task.id == taskId);
+    if (index < 0) return;
+    tasks = [
+      for (var i = 0; i < tasks.length; i++)
+        if (i == index)
+          tasks[i].copyWith(folderId: folderId, clearFolder: folderId == null)
+        else
+          tasks[i],
+    ];
     await _persistTasks();
     notifyListeners();
   }
@@ -124,5 +166,9 @@ class MilaStore extends ChangeNotifier {
       _historyKey,
       jsonEncode(history.map((run) => run.toJson()).toList()),
     );
+  }
+
+  Future<void> _persistFolders() async {
+    await _preferences.setString(_foldersKey, jsonEncode(folders));
   }
 }
