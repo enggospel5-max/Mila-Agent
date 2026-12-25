@@ -46,7 +46,7 @@ class MilaBridge {
     initialize();
     final raw = await _channel.invokeMethod<List<dynamic>>('getLaunchableApps') ?? const [];
     return raw.whereType<Map>()
-        .map((value) => Map<String, dynamic>.from(value)).toList();
+        .map(Map<String, dynamic>.from).toList();
   }
 
   static Future<void> launchApp(String packageName) async {
@@ -73,7 +73,7 @@ class MilaBridge {
     initialize();
     final raw = await _channel.invokeMethod<List<dynamic>>('getVisibleNodes') ?? const [];
     return raw.whereType<Map>()
-        .map((value) => Map<String, dynamic>.from(value)).toList();
+        .map(Map<String, dynamic>.from).toList();
   }
 
   static Future<bool> performNodeAction(
