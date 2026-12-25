@@ -36,9 +36,13 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
     MilaBridge.initialize();
     _pickerSubscription = MilaBridge.pickerResults.listen((target) {
       final stepId = _pendingStepId;
-      if (stepId == null || !mounted) return;
+      if (stepId == null || !mounted) {
+        return;
+      }
       final index = _task.steps.indexWhere((step) => step.id == stepId);
-      if (index < 0) return;
+      if (index < 0) {
+        return;
+      }
       setState(() {
         _task.steps[index] = _task.steps[index].copyWith(target: target);
         _pendingStepId = null;
@@ -64,7 +68,9 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
       showDragHandle: true,
       builder: (context) => const _StepLibrary(),
     );
-    if (selected == null || !mounted) return;
+    if (selected == null || !mounted) {
+      return;
+    }
     final settings = <String, dynamic>{};
     if (selected == StepKind.delay) {
       settings['durationMs'] = widget.store.defaultDelayMs;
@@ -95,7 +101,9 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
           ],
         ),
       );
-      if (openSettings == true) await MilaBridge.openAccessibilitySettings();
+      if (openSettings == true) {
+        await MilaBridge.openAccessibilitySettings();
+      }
       return;
     }
 
@@ -103,7 +111,9 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
     try {
       apps = await MilaBridge.getLaunchableApps();
     } catch (_) {
-      if (mounted) _showMessage('Could not load installed apps');
+      if (mounted) {
+        _showMessage('Could not load installed apps');
+      }
       return;
     }
     if (!mounted) return;
@@ -121,7 +131,9 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
       await MilaBridge.startPicker();
     } catch (error) {
       _pendingStepId = null;
-      if (mounted) _showMessage('Could not open the picker. Check Accessibility is enabled.');
+      if (mounted) {
+        _showMessage('Could not open the picker. Check Accessibility is enabled.');
+      }
     }
   }
 
@@ -129,9 +141,13 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
     setState(() => _saving = true);
     try {
       await widget.store.saveTask(_task);
-      if (mounted) _showMessage('Saved');
+      if (mounted) {
+        _showMessage('Saved');
+      }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -143,7 +159,9 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
     final testTask = AutomationTask(name: '${_task.name} test', steps: [step]);
     final engine = AutomationEngine();
     final run = await engine.run(testTask, onProgress: (current, index, status) {
-      if (mounted) setState(() => _stepStatus[current.id] = status);
+      if (mounted) {
+        setState(() => _stepStatus[current.id] = status);
+      }
     });
     await widget.store.addRun(run);
     if (!mounted) return;
@@ -155,7 +173,9 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
     try {
       await MilaBridge.startFloatingController(_task.id);
     } catch (_) {
-      if (mounted) _showMessage('Enable Accessibility before starting the controller');
+      if (mounted) {
+        _showMessage('Enable Accessibility before starting the controller');
+      }
     }
   }
 
@@ -272,9 +292,8 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
               : ReorderableListView.builder(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 86),
                   itemCount: _task.steps.length,
-                  onReorder: (oldIndex, newIndex) {
+                  onReorderItem: (oldIndex, newIndex) {
                     setState(() {
-                      if (newIndex > oldIndex) newIndex--;
                       final item = _task.steps.removeAt(oldIndex);
                       _task.steps.insert(newIndex, item);
                     });
@@ -427,7 +446,7 @@ class _StepSettings extends StatelessWidget {
         ],
         if (step.kind == StepKind.swipe || step.kind == StepKind.drag) ...[
           DropdownButtonFormField<String>(
-            value: settings['direction'] as String? ?? 'up',
+            initialValue: settings['direction'] as String? ?? 'up',
             decoration: const InputDecoration(labelText: 'Direction'),
             items: const [
               DropdownMenuItem(value: 'up', child: Text('Up')),
@@ -541,7 +560,7 @@ class _OutcomeDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DropdownButtonFormField<String?>(
-        value: value,
+        initialValue: value,
         decoration: InputDecoration(labelText: label),
         items: [
           const DropdownMenuItem<String?>(value: null, child: Text('Continue')),
