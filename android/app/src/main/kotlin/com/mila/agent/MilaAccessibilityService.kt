@@ -266,8 +266,26 @@ class MilaAccessibilityService : AccessibilityService() {
     private fun performNodeAction(call: MethodCall): Boolean {
         val path = call.argument<List<Int>>("path") ?: emptyList()
         val action = call.argument<String>("action") ?: "click"
+        val target = call.argument<Map<*, *>>("target")
         val root = rootInActiveWindow
-        val node = if (root != null && path.isNotEmpty()) findByPath(root, path) else null
+        val pathNode = if (root != null && path.isNotEmpty()) findByPath(root, path) else null
+        val node = when {
+            pathNode != null && matchesSavedTarget(pathNode, target) -> pathNode
+            root != null -> findBySemanticIdentity(root, target) ?: pathNode
+            else -> pathNode
+        }
+
+        val hasSemanticIdentity = target?.let {
+            !((it["packageName"] as? String).isNullOrBlank()) ||
+                !((it["viewId"] as? String).isNullOrBlank()) ||
+                !((it["text"] as? String).isNullOrBlank())
+        } ?: false
+
+        if (node == null && hasSemanticIdentity) {
+            // A semantic target disappeared. Do not tap its old screen position.
+            return false
+        }
+
         if (node != null) {
             when (action) {
                 "click" -> if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
@@ -275,8 +293,12 @@ class MilaAccessibilityService : AccessibilityService() {
                     val first = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                     if (first) {
                         mainHandler.postDelayed({
-                            val refreshed = rootInActiveWindow?.let { findByPath(it, path) }
-                            refreshed?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                            val freshRoot = rootInActiveWindow
+                            val fresh = freshRoot?.let {
+                                findNodeBySemanticIdentity(it, target)
+                                    ?: if (path.isNotEmpty()) findByPath(it, path) else null
+                            }
+                            fresh?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                         }, 130)
                         return true
                     }
@@ -289,11 +311,15 @@ class MilaAccessibilityService : AccessibilityService() {
                     val arguments = Bundle().apply {
                         putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
                     }
+                    if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)) return true
+                    node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                     return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)
                 }
             }
         }
 
+        // Visual-area targets have no semantic node; exposed elements that do not
+        // support an accessibility action may also use their selected bounds.
         val rawBounds = call.argument<Map<*, *>>("bounds")
         if (rawBounds != null) {
             val left = (rawBounds["left"] as? Number)?.toDouble() ?: 0.0
@@ -306,6 +332,71 @@ class MilaAccessibilityService : AccessibilityService() {
             return dispatchNormalizedGesture(x, y, x, y, hold)
         }
         return false
+    }
+
+    private fun matchesSavedTarget(node: AccessibilityNodeInfo, target: Map<*, *>?): Boolean {
+        if (target == null) return true
+        val expectedPackage = target["packageName"] as? String ?: ""
+        val expectedViewId = target["viewId"] as? String ?: ""
+        val expectedText = target["text"] as? String ?: ""
+        val expectedLabel = target["label"] as? String ?: ""
+        val expectedRole = target["role"] as? String ?: ""
+
+        val actualPackage = node.packageName?.toString().orEmpty()
+        val actualViewId = node.viewIdResourceName.orEmpty()
+        val actualText = node.text?.toString().orEmpty()
+        val actualDescription = node.contentDescription?.toString().orEmpty()
+        val actualRole = node.className?.toString().orEmpty()
+
+        if (expectedPackage.isNotBlank() && actualPackage != expectedPackage) return false
+        if (expectedViewId.isNotBlank()) return actualViewId == expectedViewId
+        if (expectedText.isNotBlank()) return actualText == expectedText
+        if (expectedLabel.isNotBlank() && actualDescription.isNotBlank()) {
+            return actualDescription == expectedLabel
+        }
+        return expectedRole.isBlank() || actualRole == expectedRole
+    }
+
+    private fun findNodeBySemanticIdentity(
+        root: AccessibilityNodeInfo,
+        target: Map<*, *>?,
+    ): AccessibilityNodeInfo? {
+        if (target == null) return null
+        val expectedPackage = target["packageName"] as? String ?: ""
+        val expectedViewId = target["viewId"] as? String ?: ""
+        val expectedText = target["text"] as? String ?: ""
+        val expectedLabel = target["label"] as? String ?: ""
+        if (expectedViewId.isBlank() && expectedText.isBlank() && expectedLabel.isBlank()) {
+            return null
+        }
+
+        var bestNode: AccessibilityNodeInfo? = null
+        var bestScore = 0
+
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 22) return
+            val packageName = node.packageName?.toString().orEmpty()
+            if (expectedPackage.isBlank() || packageName == expectedPackage) {
+                val viewId = node.viewIdResourceName.orEmpty()
+                val text = node.text?.toString().orEmpty()
+                val description = node.contentDescription?.toString().orEmpty()
+                var score = 0
+                if (expectedViewId.isNotBlank() && viewId == expectedViewId) score += 8
+                if (expectedText.isNotBlank() && text == expectedText) score += 6
+                if (expectedLabel.isNotBlank() && description == expectedLabel) score += 6
+                if (score > bestScore) {
+                    bestScore = score
+                    bestNode = node
+                }
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child, depth + 1)
+            }
+        }
+
+        visit(root, 0)
+        return bestNode
     }
 
     private fun findByPath(root: AccessibilityNodeInfo, path: List<Int>): AccessibilityNodeInfo? {
