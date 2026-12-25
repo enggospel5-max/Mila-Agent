@@ -134,7 +134,7 @@ class MilaStore extends ChangeNotifier {
   }
 
   Future<void> setDefaultDelay(int value) async {
-    defaultDelayMs = value.clamp(100, 5000);
+    defaultDelayMs = value.clamp(100, 5000).toInt();
     await _preferences.setInt(_delayKey, defaultDelayMs);
     notifyListeners();
   }
