@@ -64,13 +64,27 @@ class MilaShell extends StatefulWidget {
   State<MilaShell> createState() => _MilaShellState();
 }
 
-class _MilaShellState extends State<MilaShell> {
+class _MilaShellState extends State<MilaShell> with WidgetsBindingObserver {
   int _index = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     MilaBridge.initialize();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override
