@@ -6,7 +6,9 @@ import 'bridge.dart';
 import 'engine.dart';
 import 'models.dart';
 import 'store.dart';
-import 'app.dart';
+
+
+const _editorAccent = Color(0xFF7257E8);
 
 class TaskEditorPage extends StatefulWidget {
   const TaskEditorPage({super.key, required this.store, required this.task});
@@ -24,11 +26,13 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
   StreamSubscription<TargetRef>? _pickerSubscription;
   final Map<String, String> _stepStatus = {};
   bool _saving = false;
+  late final TextEditingController _nameController;
 
   @override
   void initState() {
     super.initState();
     _task = AutomationTask.fromJson(widget.task.toJson());
+    _nameController = TextEditingController(text: _task.name);
     MilaBridge.initialize();
     _pickerSubscription = MilaBridge.pickerResults.listen((target) {
       final stepId = _pendingStepId;
@@ -45,6 +49,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
   @override
   void dispose() {
     _pickerSubscription?.cancel();
+    _nameController.dispose();
     super.dispose();
   }
 
@@ -241,7 +246,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
           child: Row(children: [
             Expanded(
               child: TextField(
-                controller: TextEditingController(text: _task.name),
+                controller: _nameController,
                 decoration: const InputDecoration(
                   labelText: 'Task name',
                   isDense: true,
@@ -684,7 +689,7 @@ class _EmptySteps extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.add_task_rounded, size: 42, color: milaAccent),
+          const Icon(Icons.add_task_rounded, size: 42, color: _editorAccent),
           const SizedBox(height: 12),
           const Text('No steps yet', style: TextStyle(fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
