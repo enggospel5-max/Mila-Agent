@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import 'app.dart';
@@ -152,7 +150,10 @@ class _FloatingPanelState extends State<_FloatingPanel> {
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
-              onPressed: () => setState(() => _expanded = false),
+              onPressed: () {
+                setState(() => _expanded = false);
+                MilaBridge.setOverlayCollapsed(true);
+              },
               icon: const Icon(Icons.remove_rounded, color: Colors.white70),
             ),
             IconButton(
