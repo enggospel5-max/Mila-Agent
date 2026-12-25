@@ -291,7 +291,7 @@ class _AutomationPageState extends State<AutomationPage> {
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
-    final folders = widget.store.tasks.map((task) => task.folderId).whereType<String>().toSet().toList();
+    final folders = widget.store.folders;
     final tasks = widget.store.tasks.where((task) {
       final matchName = query.isEmpty || task.name.toLowerCase().contains(query);
       final matchFilter = _filter == 'All' ||
@@ -400,7 +400,16 @@ class _AutomationPageState extends State<AutomationPage> {
       ),
     );
     controller.dispose();
-    if (folder != null && folder.isNotEmpty && mounted) setState(() => _filter = folder);
+    if (folder != null && folder.isNotEmpty && mounted) {
+      final created = await widget.store.createFolder(folder);
+      if (created) {
+        setState(() => _filter = folder);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('That folder already exists or has no name')),
+        );
+      }
+    }
   }
 
   Future<void> _taskMenu(AutomationTask task) async {
@@ -408,11 +417,36 @@ class _AutomationPageState extends State<AutomationPage> {
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(leading: const Icon(Icons.folder_outlined), title: const Text('Move to folder'), onTap: () => Navigator.pop(context, 'move')),
         ListTile(leading: const Icon(Icons.copy_rounded), title: const Text('Duplicate'), onTap: () => Navigator.pop(context, 'copy')),
         ListTile(leading: const Icon(Icons.delete_outline_rounded), title: const Text('Delete'), onTap: () => Navigator.pop(context, 'delete')),
       ])),
     );
     if (choice == 'copy') await widget.store.duplicateTask(task);
+    if (choice == 'move' && mounted) {
+      final selected = await showModalBottomSheet<String?>(
+        context: context,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const ListTile(title: Text('Choose folder')),
+            ListTile(
+              leading: const Icon(Icons.folder_off_outlined),
+              title: const Text('No folder'),
+              onTap: () => Navigator.pop(context, ''),
+            ),
+            ...widget.store.folders.map((folder) => ListTile(
+              leading: const Icon(Icons.folder_outlined),
+              title: Text(folder),
+              onTap: () => Navigator.pop(context, folder),
+            )),
+          ]),
+        ),
+      );
+      if (selected != null) {
+        await widget.store.moveTaskToFolder(task.id, selected.isEmpty ? null : selected);
+      }
+    }
     if (choice == 'delete' && mounted) {
       final ok = await showDialog<bool>(
         context: context,
