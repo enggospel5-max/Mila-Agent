@@ -1,0 +1,495 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import 'app.dart';
+import 'bridge.dart';
+import 'engine.dart';
+import 'models.dart';
+import 'store.dart';
+
+class FloatingControllerApp extends StatelessWidget {
+  const FloatingControllerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(useMaterial3: true, colorSchemeSeed: milaAccent),
+        home: const _FloatingPanel(),
+      );
+}
+
+class _FloatingPanel extends StatefulWidget {
+  const _FloatingPanel();
+
+  @override
+  State<_FloatingPanel> createState() => _FloatingPanelState();
+}
+
+class _FloatingPanelState extends State<_FloatingPanel> {
+  final MilaStore _store = MilaStore();
+  final AutomationEngine _engine = AutomationEngine();
+  String? _taskId;
+  AutomationTask? _task;
+  String _status = 'Ready';
+  String? _currentStep;
+  bool _expanded = true;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await _store.initialize();
+    final data = await MilaBridge.overlayContext();
+    final id = data?['taskId'] as String?;
+    final matches = _store.tasks.where((task) => task.id == id);
+    if (!mounted) return;
+    setState(() {
+      _taskId = id;
+      _task = matches.isEmpty ? null : matches.first;
+    });
+  }
+
+  Future<void> _start() async {
+    final task = _task;
+    if (task == null || _busy) return;
+    setState(() {
+      _busy = true;
+      _status = 'Running';
+    });
+    final record = await _engine.run(task, onProgress: (step, index, status) {
+      if (mounted) {
+        setState(() {
+          _currentStep = '${index + 1}. ${step.kind.label}';
+          _status = status == 'running' ? 'Running' : status;
+        });
+      }
+    });
+    await _store.addRun(record);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _status = record.status;
+      _currentStep = record.message ?? _currentStep;
+    });
+  }
+
+  void _pause() {
+    _engine.pause();
+    setState(() => _status = 'Paused');
+  }
+
+  void _resume() {
+    _engine.resume();
+    setState(() => _status = 'Running');
+  }
+
+  void _stop() {
+    _engine.stop();
+    setState(() {
+      _busy = false;
+      _status = 'Stopped';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.transparent,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: GestureDetector(
+            onPanUpdate: (details) => MilaBridge.moveOverlay(
+              details.delta.dx,
+              details.delta.dy,
+            ),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              width: _expanded ? 268 : 62,
+              padding: EdgeInsets.all(_expanded ? 13 : 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF201C2B),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xFF6F5BD3), width: 1.2),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black45, blurRadius: 18, offset: Offset(0, 7)),
+                ],
+              ),
+              child: _expanded ? _expandedPanel() : _collapsedPanel(),
+            ),
+          ),
+        ),
+      );
+
+  Widget _collapsedPanel() => InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => setState(() => _expanded = true),
+        child: const SizedBox(
+          width: 44,
+          height: 44,
+          child: Icon(Icons.bolt_rounded, color: Colors.white, size: 28),
+        ),
+      );
+
+  Widget _expandedPanel() => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.bolt_rounded, color: Color(0xFFB7A8FF)),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                _task?.name ?? 'Mila Agent',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              onPressed: () => setState(() => _expanded = false),
+              icon: const Icon(Icons.remove_rounded, color: Colors.white70),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              onPressed: MilaBridge.closeOverlay,
+              icon: const Icon(Icons.close_rounded, color: Colors.white70),
+            ),
+          ]),
+          Text(_status, style: const TextStyle(color: Color(0xFFBDB5D2), fontSize: 12)),
+          if (_currentStep != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(_currentStep!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 12)),
+            ),
+          const SizedBox(height: 10),
+          Row(children: [
+            _ControllerButton(
+              icon: Icons.play_arrow_rounded,
+              label: 'Start',
+              enabled: !_busy && _task != null,
+              onTap: _start,
+            ),
+            _ControllerButton(
+              icon: Icons.pause_rounded,
+              label: 'Pause',
+              enabled: _busy,
+              onTap: _pause,
+            ),
+            _ControllerButton(
+              icon: Icons.play_circle_outline_rounded,
+              label: 'Resume',
+              enabled: _busy,
+              onTap: _resume,
+            ),
+            _ControllerButton(
+              icon: Icons.stop_rounded,
+              label: 'Stop',
+              enabled: _busy,
+              onTap: _stop,
+            ),
+          ]),
+          const SizedBox(height: 4),
+          Row(children: [
+            TextButton.icon(
+              onPressed: MilaBridge.startPicker,
+              icon: const Icon(Icons.my_location_rounded, size: 16, color: Colors.white),
+              label: const Text('Pick', style: TextStyle(color: Colors.white)),
+            ),
+            const Spacer(),
+            Text(
+              _task == null ? 'No task' : '${_task!.steps.length} steps',
+              style: const TextStyle(color: Colors.white54, fontSize: 11),
+            ),
+          ]),
+        ],
+      );
+}
+
+class _ControllerButton extends StatelessWidget {
+  const _ControllerButton({
+    required this.icon,
+    required this.label,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Opacity(
+          opacity: enabled ? 1 : .35,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 1),
+              child: Column(children: [
+                Icon(icon, color: Colors.white, size: 20),
+                const SizedBox(height: 3),
+                Text(label, style: const TextStyle(color: Colors.white, fontSize: 9)),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+class AccessibilityPickerApp extends StatelessWidget {
+  const AccessibilityPickerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(useMaterial3: true, colorSchemeSeed: milaAccent),
+        home: const _PickerOverlay(),
+      );
+}
+
+class _PickerOverlay extends StatefulWidget {
+  const _PickerOverlay();
+
+  @override
+  State<_PickerOverlay> createState() => _PickerOverlayState();
+}
+
+class _PickerOverlayState extends State<_PickerOverlay> {
+  TargetRef? _selected;
+  Offset? _dragStart;
+  Offset? _dragEnd;
+  bool _busy = false;
+  Size _screenSize = Size.zero;
+
+  @override
+  Widget build(BuildContext context) {
+    _screenSize = MediaQuery.sizeOf(context);
+    return Material(
+      color: Colors.transparent,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTapDown: (details) => _pickNode(details.globalPosition),
+            onPanStart: (details) => setState(() {
+              _dragStart = details.globalPosition;
+              _dragEnd = details.globalPosition;
+              _selected = null;
+            }),
+            onPanUpdate: (details) => setState(() => _dragEnd = details.globalPosition),
+            onPanEnd: (_) => _finishAreaSelection(),
+            child: CustomPaint(
+              painter: _SelectionPainter(
+                rect: _selected == null && _dragStart != null && _dragEnd != null
+                    ? Rect.fromPoints(_dragStart!, _dragEnd!)
+                    : null,
+                target: _selected?.bounds,
+                screenSize: _screenSize,
+              ),
+              child: const SizedBox.expand(),
+            ),
+          ),
+          Positioned(
+            left: 12,
+            right: 12,
+            top: MediaQuery.paddingOf(context).top + 10,
+            child: _PickerPanel(
+              title: _selected?.label ?? 'Pick a target',
+              subtitle: _selected == null ? 'Tap an item or drag around an area' : 'Selected',
+              children: [
+                IconButton(onPressed: _clear, tooltip: 'Clear', icon: const Icon(Icons.delete_outline_rounded)),
+                IconButton(onPressed: MilaBridge.cancelPicker, tooltip: 'Cancel', icon: const Icon(Icons.close_rounded)),
+                FilledButton(
+                  onPressed: _selected == null || _busy ? null : _done,
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: MediaQuery.paddingOf(context).bottom + 12,
+            child: const _PickerHint(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickNode(Offset position) async {
+    if (_busy) return;
+    final node = await MilaBridge.pickNodeAt(position.dx, position.dy);
+    if (!mounted || node == null) return;
+    final normalized = Map<String, dynamic>.from(node);
+    normalized['bounds'] = _normalizedBounds(node['bounds']);
+    setState(() {
+      _selected = TargetRef.fromJson(normalized);
+      _dragStart = null;
+      _dragEnd = null;
+    });
+  }
+
+  Map<String, dynamic> _normalizedBounds(dynamic raw) {
+    if (raw is Map) {
+      final bounds = Map<String, dynamic>.from(raw);
+      final width = _screenSize.width == 0 ? 1 : _screenSize.width;
+      final height = _screenSize.height == 0 ? 1 : _screenSize.height;
+      return {
+        'left': ((bounds['left'] as num?)?.toDouble() ?? 0) / width,
+        'top': ((bounds['top'] as num?)?.toDouble() ?? 0) / height,
+        'right': ((bounds['right'] as num?)?.toDouble() ?? 0) / width,
+        'bottom': ((bounds['bottom'] as num?)?.toDouble() ?? 0) / height,
+      };
+    }
+    return {'left': 0, 'top': 0, 'right': 0, 'bottom': 0};
+  }
+
+  void _finishAreaSelection() {
+    if (_dragStart == null || _dragEnd == null) return;
+    final rect = Rect.fromPoints(_dragStart!, _dragEnd!);
+    if (rect.width < 12 || rect.height < 12) return;
+    final normalized = {
+      'left': (rect.left / _screenSize.width).clamp(0, 1),
+      'top': (rect.top / _screenSize.height).clamp(0, 1),
+      'right': (rect.right / _screenSize.width).clamp(0, 1),
+      'bottom': (rect.bottom / _screenSize.height).clamp(0, 1),
+    };
+    setState(() {
+      _selected = TargetRef(
+        label: 'Selected area',
+        packageName: '',
+        bounds: TargetRect.fromJson(normalized),
+        isVisual: true,
+      );
+      _dragStart = null;
+      _dragEnd = null;
+    });
+  }
+
+  void _clear() => setState(() {
+        _selected = null;
+        _dragStart = null;
+        _dragEnd = null;
+      });
+
+  Future<void> _done() async {
+    final target = _selected;
+    if (target == null) return;
+    setState(() => _busy = true);
+    await MilaBridge.completePicker(target.toJson());
+  }
+}
+
+class _PickerPanel extends StatelessWidget {
+  const _PickerPanel({
+    required this.title,
+    required this.subtitle,
+    required this.children,
+  });
+
+  final String title;
+  final String subtitle;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: const Color(0xFFFDFBFF),
+        elevation: 10,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+          child: Row(children: [
+            const Icon(Icons.my_location_rounded, color: milaAccent),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF231E31))),
+                Text(subtitle, style: const TextStyle(color: Color(0xFF706A7C), fontSize: 11)),
+              ]),
+            ),
+            ...children,
+          ]),
+        ),
+      );
+}
+
+class _PickerHint extends StatelessWidget {
+  const _PickerHint();
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
+            decoration: BoxDecoration(
+              color: const Color(0xEE201C2B),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Text(
+              'Tap an element · Drag to select an area',
+              style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+      );
+}
+
+class _SelectionPainter extends CustomPainter {
+  const _SelectionPainter({
+    required this.rect,
+    required this.target,
+    required this.screenSize,
+  });
+
+  final Rect? rect;
+  final TargetRect? target;
+  final Size screenSize;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = rect ??
+        (target == null
+            ? null
+            : Rect.fromLTRB(
+                target!.left * screenSize.width,
+                target!.top * screenSize.height,
+                target!.right * screenSize.width,
+                target!.bottom * screenSize.height,
+              ));
+    if (bounds == null) return;
+    final fill = Paint()..color = const Color(0x447A5CFF);
+    final stroke = Paint()
+      ..color = const Color(0xFF9D86FF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5;
+    canvas.drawRRect(RRect.fromRectAndRadius(bounds, const Radius.circular(7)), fill);
+    canvas.drawRRect(RRect.fromRectAndRadius(bounds, const Radius.circular(7)), stroke);
+    const handle = 7.0;
+    final handlePaint = Paint()..color = Colors.white;
+    for (final point in [
+      bounds.topLeft,
+      bounds.topRight,
+      bounds.bottomLeft,
+      bounds.bottomRight,
+    ]) {
+      canvas.drawCircle(point, handle, handlePaint);
+      canvas.drawCircle(point, handle, stroke);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SelectionPainter oldDelegate) =>
+      oldDelegate.rect != rect || oldDelegate.target != target || oldDelegate.screenSize != screenSize;
+}
