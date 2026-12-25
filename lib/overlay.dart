@@ -34,6 +34,7 @@ class _FloatingPanelState extends State<_FloatingPanel> {
   String? _currentStep;
   bool _expanded = true;
   bool _busy = false;
+  bool _paused = false;
 
   @override
   void initState() {
@@ -58,6 +59,7 @@ class _FloatingPanelState extends State<_FloatingPanel> {
     if (task == null || _busy) return;
     setState(() {
       _busy = true;
+      _paused = false;
       _status = 'Running';
     });
     final record = await _engine.run(task, onProgress: (step, index, status) {
@@ -72,6 +74,7 @@ class _FloatingPanelState extends State<_FloatingPanel> {
     if (!mounted) return;
     setState(() {
       _busy = false;
+      _paused = false;
       _status = record.status;
       _currentStep = record.message ?? _currentStep;
     });
@@ -79,20 +82,23 @@ class _FloatingPanelState extends State<_FloatingPanel> {
 
   void _pause() {
     _engine.pause();
-    setState(() => _status = 'Paused');
+    setState(() {
+      _paused = true;
+      _status = 'Paused';
+    });
   }
 
   void _resume() {
     _engine.resume();
-    setState(() => _status = 'Running');
+    setState(() {
+      _paused = false;
+      _status = 'Running';
+    });
   }
 
   void _stop() {
     _engine.stop();
-    setState(() {
-      _busy = false;
-      _status = 'Stopped';
-    });
+    setState(() => _status = 'Stopping');
   }
 
   @override
@@ -183,13 +189,13 @@ class _FloatingPanelState extends State<_FloatingPanel> {
             _ControllerButton(
               icon: Icons.pause_rounded,
               label: 'Pause',
-              enabled: _busy,
+              enabled: _busy && !_paused,
               onTap: _pause,
             ),
             _ControllerButton(
               icon: Icons.play_circle_outline_rounded,
               label: 'Resume',
-              enabled: _busy,
+              enabled: _busy && _paused,
               onTap: _resume,
             ),
             _ControllerButton(
