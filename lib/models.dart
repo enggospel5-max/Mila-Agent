@@ -233,12 +233,13 @@ class AutomationTask {
   AutomationTask copyWith({
     String? name,
     String? folderId,
+    bool clearFolder = false,
     bool? favorite,
     List<AutomationStep>? steps,
   }) => AutomationTask(
     id: id,
     name: name ?? this.name,
-    folderId: folderId ?? this.folderId,
+    folderId: clearFolder ? null : (folderId ?? this.folderId),
     favorite: favorite ?? this.favorite,
     steps: steps ?? List<AutomationStep>.from(this.steps),
     updatedAt: DateTime.now(),
