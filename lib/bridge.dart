@@ -80,11 +80,12 @@ class MilaBridge {
     List<int> path,
     String action, {
     String? text,
+    TargetRect? bounds,
   }) async {
     initialize();
     return await _channel.invokeMethod<bool>(
       'performNodeAction',
-      {'path': path, 'action': action, 'text': text},
+      {'path': path, 'action': action, 'text': text, 'bounds': bounds?.toJson()},
     ) ?? false;
   }
 
@@ -144,5 +145,10 @@ class MilaBridge {
   static Future<void> closeOverlay() async {
     initialize();
     await _channel.invokeMethod<void>('closeOverlay');
+  }
+
+  static Future<void> setOverlayCollapsed(bool collapsed) async {
+    initialize();
+    await _channel.invokeMethod<void>('resizeOverlay', {'collapsed': collapsed});
   }
 }
