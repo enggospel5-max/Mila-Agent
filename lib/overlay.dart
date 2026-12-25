@@ -271,6 +271,10 @@ class _PickerOverlayState extends State<_PickerOverlay> {
   TargetRef? _selected;
   Offset? _dragStart;
   Offset? _dragEnd;
+  Offset? _adjustStart;
+  Rect? _originalRect;
+  String? _adjustCorner;
+  bool _replacementReady = false;
   bool _busy = false;
   Size _screenSize = Size.zero;
 
@@ -285,13 +289,9 @@ class _PickerOverlayState extends State<_PickerOverlay> {
           GestureDetector(
             behavior: HitTestBehavior.translucent,
             onTapUp: (details) => _pickNode(details.globalPosition),
-            onPanStart: (details) => setState(() {
-              _dragStart = details.globalPosition;
-              _dragEnd = details.globalPosition;
-              _selected = null;
-            }),
-            onPanUpdate: (details) => setState(() => _dragEnd = details.globalPosition),
-            onPanEnd: (_) => _finishAreaSelection(),
+            onPanStart: _beginPan,
+            onPanUpdate: _updatePan,
+            onPanEnd: (_) => _endPan(),
             child: CustomPaint(
               painter: _SelectionPainter(
                 rect: _selected == null && _dragStart != null && _dragEnd != null
@@ -309,10 +309,25 @@ class _PickerOverlayState extends State<_PickerOverlay> {
             top: MediaQuery.paddingOf(context).top + 10,
             child: _PickerPanel(
               title: _selected?.label ?? 'Pick a target',
-              subtitle: _selected == null ? 'Tap an item or drag around an area' : 'Selected',
+              subtitle: _selected == null
+                  ? 'Tap an item or drag around an area'
+                  : 'Selected · Drag to adjust',
               children: [
-                IconButton(onPressed: _clear, tooltip: 'Clear', icon: const Icon(Icons.delete_outline_rounded)),
-                IconButton(onPressed: MilaBridge.cancelPicker, tooltip: 'Cancel', icon: const Icon(Icons.close_rounded)),
+                if (_selected != null)
+                  TextButton(
+                    onPressed: () => setState(() => _replacementReady = true),
+                    child: const Text('Replace'),
+                  ),
+                IconButton(
+                  onPressed: _clear,
+                  tooltip: 'Clear',
+                  icon: const Icon(Icons.delete_outline_rounded),
+                ),
+                IconButton(
+                  onPressed: MilaBridge.cancelPicker,
+                  tooltip: 'Cancel',
+                  icon: const Icon(Icons.close_rounded),
+                ),
                 FilledButton(
                   onPressed: _selected == null || _busy ? null : _done,
                   child: const Text('Done'),
@@ -331,14 +346,129 @@ class _PickerOverlayState extends State<_PickerOverlay> {
     );
   }
 
+  Rect? get _selectedRect {
+    final target = _selected;
+    if (target == null) return null;
+    return Rect.fromLTRB(
+      target.bounds.left * _screenSize.width,
+      target.bounds.top * _screenSize.height,
+      target.bounds.right * _screenSize.width,
+      target.bounds.bottom * _screenSize.height,
+    );
+  }
+
+  void _beginPan(DragStartDetails details) {
+    final selectedRect = _selected?.isVisual == true ? _selectedRect : null;
+    if (selectedRect != null) {
+      final point = details.globalPosition;
+      final handles = <String, Offset>{
+        'topLeft': selectedRect.topLeft,
+        'topRight': selectedRect.topRight,
+        'bottomLeft': selectedRect.bottomLeft,
+        'bottomRight': selectedRect.bottomRight,
+      };
+      String? closest;
+      var minDistance = 26.0;
+      for (final entry in handles.entries) {
+        final distance = (entry.value - point).distance;
+        if (distance < minDistance) {
+          minDistance = distance;
+          closest = entry.key;
+        }
+      }
+      if (closest != null) {
+        _adjustCorner = closest;
+        _adjustStart = point;
+        _originalRect = selectedRect;
+        return;
+      }
+      if (selectedRect.inflate(12).contains(point)) {
+        _adjustCorner = 'move';
+        _adjustStart = point;
+        _originalRect = selectedRect;
+        return;
+      }
+    }
+
+    setState(() {
+      _selected = null;
+      _replacementReady = false;
+      _adjustCorner = null;
+      _adjustStart = null;
+      _originalRect = null;
+      _dragStart = details.globalPosition;
+      _dragEnd = details.globalPosition;
+    });
+  }
+
+  void _updatePan(DragUpdateDetails details) {
+    final mode = _adjustCorner;
+    final origin = _adjustStart;
+    final original = _originalRect;
+    if (mode != null && origin != null && original != null) {
+      final dx = details.globalPosition.dx - origin.dx;
+      final dy = details.globalPosition.dy - origin.dy;
+      Rect next;
+      if (mode == 'move') {
+        final left = (original.left + dx)
+            .clamp(0.0, (_screenSize.width - original.width).clamp(0.0, _screenSize.width))
+            .toDouble();
+        final top = (original.top + dy)
+            .clamp(0.0, (_screenSize.height - original.height).clamp(0.0, _screenSize.height))
+            .toDouble();
+        next = Rect.fromLTWH(left, top, original.width, original.height);
+      } else {
+        final movesLeft = mode == 'topLeft' || mode == 'bottomLeft';
+        final movesTop = mode == 'topLeft' || mode == 'topRight';
+        final left = movesLeft
+            ? (original.left + dx).clamp(0.0, original.right - 18).toDouble()
+            : original.left;
+        final right = !movesLeft
+            ? (original.right + dx).clamp(original.left + 18, _screenSize.width).toDouble()
+            : original.right;
+        final top = movesTop
+            ? (original.top + dy).clamp(0.0, original.bottom - 18).toDouble()
+            : original.top;
+        final bottom = !movesTop
+            ? (original.bottom + dy).clamp(original.top + 18, _screenSize.height).toDouble()
+            : original.bottom;
+        next = Rect.fromLTRB(left, top, right, bottom);
+      }
+      setState(() => _selected = _areaTarget(next));
+      return;
+    }
+    if (_dragStart != null) {
+      setState(() => _dragEnd = details.globalPosition);
+    }
+  }
+
+  void _endPan() {
+    if (_adjustCorner != null) {
+      setState(() {
+        _adjustCorner = null;
+        _adjustStart = null;
+        _originalRect = null;
+      });
+    } else {
+      _finishAreaSelection();
+    }
+  }
+
   Future<void> _pickNode(Offset position) async {
     if (_busy) return;
+    if (_selected != null && !_replacementReady) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tap Replace before choosing another item')),
+      );
+      return;
+    }
     final node = await MilaBridge.pickNodeAt(position.dx, position.dy);
     if (!mounted || node == null) return;
     final normalized = Map<String, dynamic>.from(node);
     normalized['bounds'] = _normalizedBounds(node['bounds']);
     setState(() {
       _selected = TargetRef.fromJson(normalized);
+      _replacementReady = false;
       _dragStart = null;
       _dragEnd = null;
     });
@@ -359,23 +489,25 @@ class _PickerOverlayState extends State<_PickerOverlay> {
     return {'left': 0, 'top': 0, 'right': 0, 'bottom': 0};
   }
 
+  TargetRef _areaTarget(Rect rect) => TargetRef(
+        label: 'Selected area',
+        packageName: '',
+        bounds: TargetRect(
+          left: (rect.left / _screenSize.width).clamp(0.0, 1.0).toDouble(),
+          top: (rect.top / _screenSize.height).clamp(0.0, 1.0).toDouble(),
+          right: (rect.right / _screenSize.width).clamp(0.0, 1.0).toDouble(),
+          bottom: (rect.bottom / _screenSize.height).clamp(0.0, 1.0).toDouble(),
+        ),
+        isVisual: true,
+      );
+
   void _finishAreaSelection() {
     if (_dragStart == null || _dragEnd == null) return;
     final rect = Rect.fromPoints(_dragStart!, _dragEnd!);
-    if (rect.width < 12 || rect.height < 12) return;
-    final normalized = {
-      'left': (rect.left / _screenSize.width).clamp(0, 1),
-      'top': (rect.top / _screenSize.height).clamp(0, 1),
-      'right': (rect.right / _screenSize.width).clamp(0, 1),
-      'bottom': (rect.bottom / _screenSize.height).clamp(0, 1),
-    };
     setState(() {
-      _selected = TargetRef(
-        label: 'Selected area',
-        packageName: '',
-        bounds: TargetRect.fromJson(normalized),
-        isVisual: true,
-      );
+      if (rect.width >= 12 && rect.height >= 12) {
+        _selected = _areaTarget(rect);
+      }
       _dragStart = null;
       _dragEnd = null;
     });
@@ -383,8 +515,12 @@ class _PickerOverlayState extends State<_PickerOverlay> {
 
   void _clear() => setState(() {
         _selected = null;
+        _replacementReady = false;
         _dragStart = null;
         _dragEnd = null;
+        _adjustCorner = null;
+        _adjustStart = null;
+        _originalRect = null;
       });
 
   Future<void> _done() async {
