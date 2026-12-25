@@ -263,10 +263,14 @@ class _AutomationPageState extends State<AutomationPage> {
       ),
     );
     controller.dispose();
-    if (!mounted || name == null || name.isEmpty) return;
+    if (!mounted || name == null || name.isEmpty) {
+      return;
+    }
     final task = AutomationTask(name: name);
     await widget.store.saveTask(task);
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     await Navigator.push(context, MaterialPageRoute(
       builder: (_) => TaskEditorPage(store: widget.store, task: task),
     ));
@@ -291,7 +295,9 @@ class _AutomationPageState extends State<AutomationPage> {
       ),
     );
     controller.dispose();
-    if (json == null || !mounted) return;
+    if (json == null || !mounted) {
+      return;
+    }
     try {
       await widget.store.importTasks(json);
       if (!mounted) return;
@@ -324,7 +330,9 @@ class _AutomationPageState extends State<AutomationPage> {
             tooltip: 'Export',
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: widget.store.exportTasks()));
-              if (!context.mounted) return;
+              if (!context.mounted) {
+                return;
+              }
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Task JSON copied')));
             },
             icon: const Icon(Icons.ios_share_rounded),
@@ -439,10 +447,16 @@ class _AutomationPageState extends State<AutomationPage> {
         ListTile(leading: const Icon(Icons.delete_outline_rounded), title: const Text('Delete'), onTap: () => Navigator.pop(context, 'delete')),
       ])),
     );
+    if (!mounted) {
+      return;
+    }
     if (choice == 'copy') {
       await widget.store.duplicateTask(task);
     }
-    if (choice == 'move' && mounted) {
+    if (!mounted) {
+      return;
+    }
+    if (choice == 'move') {
       final selected = await showModalBottomSheet<String?>(
         context: context,
         showDragHandle: true,
@@ -466,7 +480,7 @@ class _AutomationPageState extends State<AutomationPage> {
         await widget.store.moveTaskToFolder(task.id, selected.isEmpty ? null : selected);
       }
     }
-    if (choice == 'delete' && mounted) {
+    if (choice == 'delete') {
       final ok = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -507,7 +521,9 @@ class _AssistantPageState extends State<AssistantPage> {
 
   void _send() {
     final text = _controller.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty) {
+      return;
+    }
     _controller.clear();
     setState(() => _messages.add(_ChatMessage(true, text)));
     final lower = text.toLowerCase();
