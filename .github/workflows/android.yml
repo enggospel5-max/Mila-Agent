@@ -40,7 +40,7 @@ jobs:
   android-emulator:
     name: Android API ${{ matrix.api-level }}
     needs: analyze-and-test
-    runs-on: macos-14
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -70,6 +70,14 @@ jobs:
             chmod +x android/gradlew
             flutter build apk --debug
             adb install -r build/app/outputs/flutter-apk/app-debug.apk
-            adb shell am start -n com.mila.agent/.MainActivity
+            adb shell am start -W -n com.mila.agent/.MainActivity
             sleep 12
             adb shell pidof com.mila.agent
+      - name: Upload debug APK
+        if: matrix.api-level == 37
+        uses: actions/upload-artifact@v4
+        with:
+          name: mila-agent-debug-api37
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
