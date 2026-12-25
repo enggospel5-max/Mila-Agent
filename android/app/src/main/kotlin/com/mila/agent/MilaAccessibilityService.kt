@@ -21,6 +21,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterView
+import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodCall
@@ -293,12 +294,12 @@ class MilaAccessibilityService : AccessibilityService() {
             }
         }
 
-        val rawBounds = call.argument<Map<String, Double>>("bounds")
+        val rawBounds = call.argument<Map<*, *>>("bounds")
         if (rawBounds != null) {
-            val left = rawBounds["left"] ?: 0.0
-            val top = rawBounds["top"] ?: 0.0
-            val right = rawBounds["right"] ?: 0.0
-            val bottom = rawBounds["bottom"] ?: 0.0
+            val left = (rawBounds["left"] as? Number)?.toDouble() ?: 0.0
+            val top = (rawBounds["top"] as? Number)?.toDouble() ?: 0.0
+            val right = (rawBounds["right"] as? Number)?.toDouble() ?: 0.0
+            val bottom = (rawBounds["bottom"] as? Number)?.toDouble() ?: 0.0
             val x = (left + right) / 2
             val y = (top + bottom) / 2
             val hold = if (action == "longClick") 700L else 70L
@@ -399,7 +400,7 @@ class MilaAccessibilityService : AccessibilityService() {
                 DartExecutor.DartEntrypoint(loader.findAppBundlePath(), entryPoint),
             )
 
-            val view = FlutterView(this)
+            val view = FlutterView(this, TransparencyMode.transparent)
             view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             view.attachToFlutterEngine(engine)
 
@@ -422,6 +423,7 @@ class MilaAccessibilityService : AccessibilityService() {
             overlayParams = params
             overlayIsPicker = picker
             windowManager.addView(view, params)
+            engine.lifecycleChannel.appIsResumed()
         } catch (error: Exception) {
             removeFlutterOverlay()
             Toast.makeText(this, "Mila overlay could not start: ${error.message}", Toast.LENGTH_LONG).show()
@@ -470,6 +472,7 @@ class MilaAccessibilityService : AccessibilityService() {
         }
         overlayView = null
         overlayParams = null
+        overlayEngine?.lifecycleChannel?.appIsPaused()
         overlayEngine?.destroy()
         overlayEngine = null
         overlayIsPicker = false
