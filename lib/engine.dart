@@ -27,7 +27,7 @@ class AndroidAutomationPort implements AutomationPort {
       case StepKind.longPress:
       case StepKind.scroll:
         final target = step.target;
-        if (target == null) return const StepExecution(false, 'Pick a target first');
+        if (target == null) { return const StepExecution(false, 'Pick a target first'); }
         final action = switch (step.kind) {
           StepKind.tap => 'click',
           StepKind.doubleTap => 'doubleClick',
@@ -49,7 +49,7 @@ class AndroidAutomationPort implements AutomationPort {
       case StepKind.swipe:
       case StepKind.drag:
         final target = step.target;
-        if (target == null) return const StepExecution(false, 'Pick a swipe area first');
+        if (target == null) { return const StepExecution(false, 'Pick a swipe area first'); }
         final rect = target.bounds;
         final direction = step.settings['direction'] as String? ?? 'up';
         final centerX = (rect.left + rect.right) / 2;
@@ -72,7 +72,7 @@ class AndroidAutomationPort implements AutomationPort {
       case StepKind.findText:
       case StepKind.waitForText:
         final expected = (step.settings['text'] as String? ?? '').trim();
-        if (expected.isEmpty) return const StepExecution(false, 'Choose the text to find');
+        if (expected.isEmpty) { return const StepExecution(false, 'Choose the text to find'); }
         final deadline = DateTime.now().add(Duration(milliseconds: step.timeoutMs));
         do {
           final nodes = await MilaBridge.getVisibleNodes();
@@ -80,8 +80,8 @@ class AndroidAutomationPort implements AutomationPort {
             final value = '${node['text'] ?? ''} ${node['description'] ?? ''}'.toLowerCase();
             return value.contains(expected.toLowerCase());
           });
-          if (found) return const StepExecution(true, 'Text found');
-          if (step.kind == StepKind.findText) break;
+          if (found) { return const StepExecution(true, 'Text found'); }
+          if (step.kind == StepKind.findText) { break; }
           await Future<void>.delayed(const Duration(milliseconds: 300));
         } while (DateTime.now().isBefore(deadline));
         return StepExecution(false, 'Could not find "$expected"');
@@ -89,9 +89,9 @@ class AndroidAutomationPort implements AutomationPort {
       case StepKind.typeText:
       case StepKind.paste:
         final target = step.target;
-        if (target == null) return const StepExecution(false, 'Pick a text field first');
+        if (target == null) { return const StepExecution(false, 'Pick a text field first'); }
         final text = step.settings['text'] as String? ?? '';
-        if (text.isEmpty) return const StepExecution(false, 'Enter the text to type');
+        if (text.isEmpty) { return const StepExecution(false, 'Enter the text to type'); }
         final result = await MilaBridge.performNodeAction(
           target.nodePath,
           'setText',
@@ -111,7 +111,7 @@ class AndroidAutomationPort implements AutomationPort {
 
       case StepKind.launchApp:
         final packageName = step.settings['packageName'] as String? ?? '';
-        if (packageName.isEmpty) return const StepExecution(false, 'Choose an app first');
+        if (packageName.isEmpty) { return const StepExecution(false, 'Choose an app first'); }
         try {
           await MilaBridge.launchApp(packageName);
           return const StepExecution(true, 'App opened');
@@ -174,7 +174,7 @@ class AutomationEngine {
     var remaining = duration.inMilliseconds.clamp(0, 3600000);
     while (remaining > 0) {
       await _waitWhilePaused();
-      if (_stopRequested) return false;
+      if (_stopRequested) { return false; }
       final slice = remaining > 80 ? 80 : remaining;
       await Future<void>.delayed(Duration(milliseconds: slice));
       remaining -= slice;
@@ -231,17 +231,17 @@ class AutomationEngine {
       StepExecution execution = const StepExecution(false, 'Not run');
       while (attempt <= step.retryCount) {
         await _waitWhilePaused();
-        if (_stopRequested) break;
+        if (_stopRequested) { break; }
         onProgress?.call(step, index, attempt == 0 ? 'running' : 'retrying');
         execution = await _executeStep(step);
-        if (execution.success) break;
+        if (execution.success) { break; }
         if (attempt < step.retryCount && !_stopRequested) {
           attempt++;
           retriesUsed++;
           final waited = await _interruptibleDelay(
             Duration(milliseconds: step.retryDelayMs.clamp(0, 60000).toInt()),
           );
-          if (!waited) break;
+          if (!waited) { break; }
         } else {
           break;
         }
