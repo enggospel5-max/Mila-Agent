@@ -5351,9 +5351,12 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  '${items.text.split('\n').where((value) => value.trim().isNotEmpty).length} / 500 items',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF77738E)),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: items,
+                  builder: (context, value, _) => Text(
+                    '${value.text.split('\n').where((entry) => entry.trim().isNotEmpty).length} / 500 items',
+                    style: const TextStyle(fontSize: 11, color: Color(0xFF77738E)),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
