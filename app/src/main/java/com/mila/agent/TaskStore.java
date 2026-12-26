@@ -488,6 +488,7 @@ final class TaskStore {
         JSONArray safe = new JSONArray();
         for (int i = 0; i < values.length(); i++) { String v = values.optString(i, ""); if (!v.trim().isEmpty()) safe.put(v); }
         if (safe.length() == 0) throw new JSONException("Text group is empty");
+        if (safe.length() > 500) throw new JSONException("A text group can contain at most 500 items");
         JSONArray old = textGroups(c), next = new JSONArray();
         String id = "text-" + name.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
         JSONObject replacement = new JSONObject().put("id", id).put("name", name.trim()).put("items", safe).put("updated_at", System.currentTimeMillis());
