@@ -405,10 +405,12 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     }
   }
 
-  Future<void> _showGuide() => showDialog<void>(
-        context: context,
-        builder: (_) => _MilaGuideDialog(tab: _tab),
-      );
+  Future<void> _showGuide() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _MilaGuideDialog(tab: _tab),
+    );
+  }
 
   Future<void> _openAutoClicker() async {
     await Navigator.of(context).push<void>(
@@ -1553,7 +1555,7 @@ class _MilaGuideDialogState extends State<_MilaGuideDialog> {
               )),
             ),
             const SizedBox(height: 4),
-            Text('\${_index + 1} / \${steps.length}', style: Theme.of(context).textTheme.labelSmall),
+            Text('${_index + 1} / ${steps.length}', style: Theme.of(context).textTheme.labelSmall),
           ],
         ),
       ),
