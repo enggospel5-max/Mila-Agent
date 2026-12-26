@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.10.20
+# AutoClicker+ parity checklist — Mila Agent v2.10.21
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 
@@ -52,7 +52,7 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [ ] Exact recorder service semantics outside Accessibility events and the app's cooperative overlay. Required evidence: observed original recording/replay on a device, including cross-app and system-window gestures.
 - [ ] Exact Flutter widget tree, app typography and proprietary interaction transitions. Required evidence: screen recordings/screenshots of each original screen and interaction. The compiled AOT APK does not contain a readily reconstructable Dart source tree.
 
-## v2.10.20 product-spec shell
+## v2.10.21 product-spec shell
 
 - [x] Flutter app shell uses exactly four destinations: Home, Automation, AI Chat and Settings.
 - [x] Home is an overview page; run/record controls are hidden from Home task cards. Tapping a recent task title opens the shared editor.
@@ -62,6 +62,15 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [~] The Flutter widget tests cover the four tabs, overview-only Home, Automation entry points, unconfigured AI state, Settings/permissions/About and the contextual guide. The latest GitHub Actions run must complete before these are recorded as passing on this exact commit.
 - [~] Accessibility overlay/picker lifecycle is checked through native overlay logs because the Flutter overlay is a separate Android accessibility window; emulator drag/resize/confirm and real-device touch behavior still require runtime validation.
 - [ ] API 30/32/35/37 emulator matrix and ABI-specific APK builds for v2.10.20. Do not mark complete until the current Actions workflow and each smoke result finish.
+
+## v2.10.21 saved text-group behaviour
+
+- [x] Each non-empty imported or manually saved line is stored as its own message; blank/whitespace-only lines are discarded.
+- [x] Every Paste action inserts one message; legacy paste-all action records use the same one-message rule.
+- [x] Sequential Paste actions using one saved group in the same task share a persistent cursor across intervening actions.
+- [x] Random chooses one saved message; Jump N skips N items before each insertion (Jump 1 starts at message 2 and continues 4, 6, 8 …).
+- [x] Cursor advances only after success or an explicitly enabled skip-on-failure.
+- [~] Full 500-item progress UI and end-to-end interruption/resume acceptance remain to be verified on the emulator.
 
 ## Runtime checklist
 
