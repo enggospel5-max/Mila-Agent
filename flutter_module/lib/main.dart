@@ -5100,8 +5100,8 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                             icon: const Icon(Icons.list_alt_rounded),
                             label: const Text('Choose saved text group'),
                           ),
-                          _switches(const <String>['random_selection']),
-                          _switches(const <String>['jump_enabled']),
+                          ..._switches(const <String>['random_selection']),
+                          ..._switches(const <String>['jump_enabled']),
                           if (_switchValues['jump_enabled'] == true) ...[
                             _fields(const <String>['jump_count']),
                             const Text(
@@ -5109,7 +5109,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                               style: TextStyle(fontSize: 11, color: Color(0xFF77738E)),
                             ),
                           ],
-                          _switches(const <String>['skip_on_failure']),
+                          ..._switches(const <String>['skip_on_failure']),
                           OutlinedButton.icon(
                             onPressed: _resetTextGroupProgress,
                             icon: const Icon(Icons.restart_alt_rounded, size: 17),
