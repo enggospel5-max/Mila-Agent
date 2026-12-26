@@ -94,7 +94,16 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     final ink = Color(_color(_state['panelInk'], 0xFFFFFFFF));
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(useMaterial3: true, colorSchemeSeed: accent),
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+        ),
+      ),
       home: Scaffold(
         backgroundColor: Colors.transparent,
         body: SizedBox.expand(child: _buildMode(mode, accent, panel, ink)),
@@ -452,7 +461,6 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   Widget _nodePicker(Color panel, Color ink) {
     final inputOnly = _state['inputOnly'] == true;
-    final seconds = (_state['secondsRemaining'] ?? 60).toString();
     return Align(
       alignment: Alignment.topCenter,
       child: Padding(
@@ -460,28 +468,30 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
         child: Material(
           color: panel,
           elevation: 14,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(24),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
-                Icon(inputOnly ? Icons.keyboard_alt_rounded : Icons.touch_app_rounded, color: Colors.white, size: 20),
-                const SizedBox(width: 9),
+                Icon(inputOnly ? Icons.keyboard_alt_rounded : Icons.touch_app_rounded, color: ink, size: 22),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(inputOnly ? 'PICK INPUT FIELD' : 'PICK BUTTON / CONTROL',
-                          style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 10)),
-                      Text('Tap the target below · $seconds s',
-                          style: TextStyle(color: ink.withValues(alpha: .76), fontSize: 10)),
+                      Text('Pick', style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 14)),
+                      Text(
+                        inputOnly ? 'Tap the field to select it' : 'Tap the button or control to select it',
+                        style: TextStyle(color: ink.withValues(alpha: .76), fontSize: 12),
+                      ),
                     ],
                   ),
                 ),
-                TextButton(
+                IconButton(
+                  tooltip: 'Cancel',
                   onPressed: () => _action('nodeCancel'),
-                  child: const Text('Cancel'),
+                  icon: Icon(Icons.close_rounded, color: ink),
                 ),
               ],
             ),
@@ -493,16 +503,8 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   Widget _nodeDetails(Color panel, Color ink) {
     final inputOnly = _state['inputOnly'] == true;
-    final title = inputOnly ? 'INPUT FIELD DETAILS' : 'BUTTON / CONTROL DETAILS';
-    final label = (_state['label'] ?? '').toString();
-    final details = <(String, String)>[
-      ('TEXT', (_state['text'] ?? '').toString()),
-      ('RESOURCE ID', (_state['resourceId'] ?? '').toString()),
-      ('CONTENT DESCRIPTION', (_state['description'] ?? '').toString()),
-      ('CLASS', (_state['className'] ?? '').toString()),
-      ('PACKAGE', (_state['packageName'] ?? '').toString()),
-      ('SCREEN BOUNDS', '${_state['left'] ?? 0}, ${_state['top'] ?? 0}  →  ${_state['right'] ?? 0}, ${_state['bottom'] ?? 0}'),
-    ];
+    final label = (_state['label'] ?? '').toString().trim();
+    final title = inputOnly ? 'Field selected' : 'Control selected';
     return Align(
       alignment: Alignment.bottomCenter,
       child: Padding(
@@ -510,67 +512,63 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
         child: Material(
           color: panel,
           elevation: 18,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
           clipBehavior: Clip.antiAlias,
-          child: SizedBox.expand(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 9, 14, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text(title, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 11))),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => _action('nodeCancel'),
-                        icon: Icon(Icons.close_rounded, color: ink, size: 19),
-                      ),
-                    ],
-                  ),
-                  Text(label.isEmpty ? '(no visible label)' : label,
-                      maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 14)),
-                  const SizedBox(height: 4),
-                  Expanded(
-                    child: ListView(
-                      padding: EdgeInsets.zero,
-                      children: details.map((item) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(item.$1, style: TextStyle(color: ink.withValues(alpha: .6), fontSize: 8, fontWeight: FontWeight.w800)),
-                            Text(item.$2.isEmpty ? '—' : item.$2,
-                                maxLines: 2, overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: ink, fontSize: 10)),
-                          ],
-                        ),
-                      )).toList(),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(title, style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 16)),
                     ),
+                    IconButton(
+                      tooltip: 'Cancel',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _action('nodeCancel'),
+                      icon: Icon(Icons.close_rounded, color: ink),
+                    ),
+                  ],
+                ),
+                Card(
+                  color: ink.withValues(alpha: .08),
+                  child: ListTile(
+                    leading: Icon(inputOnly ? Icons.edit_rounded : Icons.touch_app_rounded, color: ink),
+                    title: Text(
+                      label.isEmpty ? (inputOnly ? 'Input field' : 'Selected control') : label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: ink, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text('Tap Done to use this target', style: TextStyle(color: ink.withValues(alpha: .7))),
                   ),
-                  Row(
-                    children: [
-                      Expanded(child: OutlinedButton.icon(
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
                         onPressed: () => _action('nodeReselect'),
-                        icon: const Icon(Icons.refresh_rounded, size: 17),
-                        label: const Text('Reselect'),
-                      )),
-                      const SizedBox(width: 6),
-                      Expanded(child: OutlinedButton(
-                        onPressed: () => _action('nodeCancel'),
-                        child: const Text('Cancel'),
-                      )),
-                      const SizedBox(width: 6),
-                      Expanded(child: FilledButton.icon(
+                        icon: const Icon(Icons.adjust_rounded, size: 18),
+                        label: const Text('Adjust'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.icon(
                         onPressed: () => _action('nodeUse'),
-                        icon: const Icon(Icons.check_rounded, size: 17),
-                        label: const Text('Use'),
-                      )),
-                    ],
-                  ),
-                ],
-              ),
+                        icon: const Icon(Icons.check_rounded, size: 18),
+                        label: const Text('Done'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
@@ -753,7 +751,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                           color: Colors.black.withValues(alpha: .58),
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Text('Tap anywhere to place a click point',
+                        child: const Text('Tap the screen to place the target',
                           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                       ),
                     ),
@@ -789,8 +787,8 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                   children: [
                     Expanded(
                       child: Text(
-                        hasPoint ? 'X ' + _pointPickerX.toString() + '  ·  Y ' + _pointPickerY.toString() + ' px' : 'No point selected',
-                        style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 12),
+                        hasPoint ? 'Point selected' : 'Tap to select a point',
+                        style: TextStyle(color: ink, fontWeight: FontWeight.w600, fontSize: 13),
                       ),
                     ),
                     TextButton(onPressed: () => _action('pointCancel'),
@@ -801,7 +799,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                         'x': _pointPickerX, 'y': _pointPickerY,
                       }) : null,
                       icon: const Icon(Icons.check_rounded, size: 18),
-                      label: const Text('Use point'),
+                      label: const Text('Done'),
                     ),
                   ],
                 ),
@@ -986,8 +984,8 @@ class _AreaSelectionSurfaceState extends State<_AreaSelectionSurface> {
                   children: [
                     Text(widget.title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
                     const SizedBox(height: 3),
-                    const Text('Drag to draw · move inside · resize with handles',
-                        textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 10)),
+                    const Text('Drag to select · move inside · drag a handle to resize',
+                        textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 12)),
                   ],
                 ),
               ),
@@ -1017,7 +1015,7 @@ class _AreaSelectionSurfaceState extends State<_AreaSelectionSurface> {
                   const SizedBox(width: 6),
                   Expanded(child: FilledButton(
                     onPressed: _selected == null ? null : () => widget.onUse(_selected!),
-                    child: const Text('Use area'),
+                    child: const Text('Done'),
                   )),
                 ],
               ),
@@ -1096,12 +1094,6 @@ class _AreaSelectionPainter extends CustomPainter {
         canvas.drawCircle(point, 5.5, fill);
         canvas.drawCircle(point, 5.5, stroke);
       }
-      final text = TextPainter(
-        text: TextSpan(text: '${selection.width.round()} × ${selection.height.round()}',
-            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      text.paint(canvas, Offset(math.max(8, selection.left), math.max(56, selection.top - 22)));
     }
     canvas.restore();
   }
