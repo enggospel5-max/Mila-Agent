@@ -99,9 +99,11 @@ if any(token in database for token in ("maxTextItems", "maxItems = 500", "take(5
     fail("A hard-coded 500-item saved-text limit remains")
 if "maxItems" in read(FLUTTER / "lib/text_list_codec.dart"):
     fail("TXT/CSV/JSON import/export still has a hard-coded item cap")
-for token in ("jump1", "jump2", "sequential", "random"):
+for token in ("jump1", "jump2", "sequential"):
     if token not in database or token not in executor:
         fail("Saved-text mode is missing: " + token)
+if "random" not in executor:
+    fail("Random saved-text paste mode is missing from the Dart executor")
 for token in ("jump_group", "loop_jump", "conditional_branch_group", "run_subtask", "microtask"):
     if token not in interpreter:
         fail("Dart interpreter is missing ordered flow control: " + token)
