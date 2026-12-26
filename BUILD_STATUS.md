@@ -13,6 +13,8 @@
 - Product navigation is Home, Automation, AI Chat and Settings. Home is overview-only and contains no run/record/pause/stop controls.
 - The optional AI Chat uses an HTTPS endpoint selected by the user. Tokens are stored using Android Keystore-backed encryption. AI plans are checked against the action catalogue and reviewed in the shared Automation editor before use.
 - The GitHub Actions build, source validation, Flutter tests, ABI packaging and API 30/32/35/37 emulator matrix are currently pending verification for this commit. Do not publish this revision until those checks pass and the picker/floating-controller runtime tests have been inspected.
+- A Dart preflight now checks enabled actions and nested follow-ups for missing target data, Accessibility/notification access and screen-capture needs before run. Native MediaProjection gating also walks nested action sequences.
+- The product-spec audit explicitly records remaining gaps: typed Dart task model/interpreter and Drift/SQLite migration, full 500-item resumable list workflow, complete first-run onboarding, global undo/redo, sound/speech family and full picker unification.
 - No private signing key is committed to this branch. Release signing and final release publication remain separate from this draft PR.
 
 ## Size and parity policy
