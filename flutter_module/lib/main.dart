@@ -5488,9 +5488,6 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
             .where((value) => value.isNotEmpty)
             .toList();
         final combined = <String>[...existing, ...incoming];
-        if (combined.length > TextListCodec.maxItems) {
-          throw const FormatException('The combined group would exceed 500 items. Remove some entries before importing.');
-        }
         items.text = combined.join('\n');
         _showMessage(context, 'Imported ${incoming.length} items · ${combined.length} total');
       } catch (error) {
@@ -5606,8 +5603,6 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
             .toList();
         if (values.isEmpty) {
           _showMessage(context, 'Add at least one text line');
-        } else if (values.length > TextListCodec.maxItems) {
-          _showMessage(context, 'A text group can contain at most 500 items');
         } else {
           await MilaNative.saveTextGroup(name.text.trim(), values);
           await _load();
