@@ -141,6 +141,10 @@ for secret_marker in ("BEGIN PRIVATE KEY", "ghp_", "AIza", "Bearer ", "sk-"):
     if secret_marker in readme:
         fail("README contains a secret-looking value")
 
+android_build_script = read(ROOT / "build.gradle")
+if "com.android.application' version '9.3.1'" not in android_build_script:
+    fail("Android Gradle Plugin must match the Flutter 3.50 template baseline (9.3.1)")
+
 gradle_properties = read(ROOT / "gradle.properties")
 if "android.newDsl=false" not in gradle_properties:
     fail("Android new DSL compatibility flag is missing")
@@ -148,6 +152,8 @@ if "android.builtInKotlin=false" in gradle_properties:
     fail("AGP 9 built-in Kotlin must remain enabled for Kotlin platform adapters")
 
 workflow = read(ROOT / ".github/workflows/bootstrap.yml")
+if 'gradle-version: "9.5.0"' not in workflow:
+    fail("Android Gradle must match the Flutter 3.50 template baseline (9.5.0)")
 if not re.search(r"api-level:\s*\$\{\{\s*matrix\.api_level\s*\}\}", workflow):
     fail("Emulator job does not use the new API matrix")
 for api in ("30", "32", "35", "37"):
