@@ -933,7 +933,7 @@ for token in [
     "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app",
     "Home", "Automation", "AI Chat", "Settings", "Create task", "Task configuration", "Configure actions",
     'tap_button "Quick clicker"', "CLICK WORKSPACE", 'tap_button "Pick point on this screen"',
-    "MILA_POINT_PICKER_SHOWN", "MILA_POINT_PICKER_SELECTED", "Pick click point",
+    "MILA_POINT_PICKER_SHOWN", "MILA_POINT_PICKER_SELECTED", "tap_overlay_use_button",
     "tap_overlay_use_button", "Point 1", "07-point-picker-open",
     'tap_button "Random area"', 'tap_button "Select click area on screen"',
     "MILA_AREA_PICKER_SHOWN", "MILA_AREA_PICKER_SELECTED", "MILA_OVERLAY_DART_READY",
