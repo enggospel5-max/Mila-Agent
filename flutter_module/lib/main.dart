@@ -1222,38 +1222,40 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
 
   Widget _settingsPage() {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        const Text('Settings', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 14),
-        _toolGroup('Automation tools', [
-          _ToolItem(Icons.tune_rounded, 'Variables', 'Create and manage task variables', () => _openTool('variables')),
-          _ToolItem(Icons.text_fields_rounded, 'Text groups', 'Reusable text and paste groups', () => _openTool('textGroups')),
-          _ToolItem(Icons.center_focus_strong_rounded, 'Recognition library', 'Image, color and text resources', () => _openTool('recognitionLibrary')),
-          _ToolItem(Icons.folder_open_rounded, 'Folders and schedules', 'Organize and schedule automations', () => _openTool('foldersAndSchedules')),
-          _ToolItem(Icons.checklist_rounded, 'Daily checklist', 'Review automations marked for daily use', () => _openTool('dailyTasks')),
+        _toolGroup('Automation', [
+          _ToolItem(Icons.tune_rounded, 'Variables', '', () => _openTool('variables')),
+          _ToolItem(Icons.text_fields_rounded, 'Text groups', '', () => _openTool('textGroups')),
+          _ToolItem(Icons.center_focus_strong_rounded, 'Recognition library', '', () => _openTool('recognitionLibrary')),
+          _ToolItem(Icons.folder_open_rounded, 'Folders and schedules', '', () => _openTool('foldersAndSchedules')),
+          _ToolItem(Icons.checklist_rounded, 'Daily checklist', '', () => _openTool('dailyTasks')),
         ]),
         const SizedBox(height: 12),
-        _toolGroup('Device and app', [
-          _ToolItem(Icons.open_in_full_rounded, 'Floating panel', 'Show Run, Pause, Stop and Record controls over other apps', _floating),
-          _ToolItem(Icons.backup_rounded, 'Backup and import', 'Export or restore your tasks and settings', () => _openTool('backup')),
-          _ToolItem(Icons.settings_rounded, 'Automation defaults', 'Timing, display and execution options', () => _openTool('settings')),
-          _ToolItem(Icons.security_rounded, 'Android permissions', 'Accessibility, notifications and screen capture', () => _openTool('permissions')),
+        _toolGroup('App', [
+          _ToolItem(Icons.open_in_full_rounded, 'Floating panel', '', _floating),
+          _ToolItem(Icons.backup_rounded, 'Backup and import', '', () => _openTool('backup')),
+          _ToolItem(Icons.settings_rounded, 'Automation defaults', '', () => _openTool('settings')),
+          _ToolItem(Icons.security_rounded, 'Android permissions', '', () => _openTool('permissions')),
         ]),
-        _toolGroup('Information', [
-          _ToolItem(Icons.info_outline_rounded, 'About Mila', 'App information and privacy details', () => showAboutDialog(
-            context: context,
-            applicationName: 'Mila Agent',
-            applicationVersion: '2.10.20',
-            applicationIcon: const Icon(Icons.ads_click_rounded),
-            children: const [
-              Text('User-controlled automation runs locally after Android permissions are granted.'),
-              SizedBox(height: 8),
-              Text('Mila does not silently grant permissions or bypass the lock screen.'),
-            ],
-          )),
+        _toolGroup('About', [
+          _ToolItem(
+            Icons.info_outline_rounded,
+            'About Mila',
+            '',
+            () => showAboutDialog(
+              context: context,
+              applicationName: 'Mila Agent',
+              applicationVersion: '2.10.23',
+              applicationIcon: const Icon(Icons.ads_click_rounded),
+              children: const [
+                Text('User-controlled automation runs locally after Android permissions are granted.'),
+                SizedBox(height: 8),
+                Text('Mila does not silently grant permissions or bypass the lock screen.'),
+              ],
+            ),
+          ),
         ]),
-        const SizedBox(height: 12),
       ],
     );
   }
@@ -1303,29 +1305,32 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
   }
 
   Widget _toolGroup(String title, List<_ToolItem> items) {
+    final scheme = Theme.of(context).colorScheme;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(15, 13, 15, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF77738E))),
-            const SizedBox(height: 5),
-            ...items.map(
-              (item) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  backgroundColor: const Color(0xFFF0EEFA),
-                  child: Icon(item.icon, color: const Color(0xFF6558CC)),
-                ),
-                title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(item.detail, style: const TextStyle(fontSize: 11)),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: item.onTap,
-              ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 15, 16, 5),
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
             ),
-          ],
-        ),
+          ),
+          ...items.map(
+            (item) => ListTile(
+              minVerticalPadding: 8,
+              leading: Icon(item.icon, color: scheme.primary),
+              title: Text(item.title, style: Theme.of(context).textTheme.titleMedium),
+              trailing: Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+              onTap: item.onTap,
+            ),
+          ),
+        ],
       ),
     );
   }
