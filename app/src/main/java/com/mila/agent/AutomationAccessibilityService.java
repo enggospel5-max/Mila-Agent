@@ -1248,7 +1248,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     }
                     sequentialIndex = Math.max(0, sequentialIndex);
                     if (sequentialIndex >= items.length()) {
-                        setStepVariable(step, cursorVariable + "_done", "true", "boolean");
                         // A text group can be shorter than its surrounding loop count.
                         // Exit the innermost loop cleanly when the checkpoint reaches the end.
                         if (!loopFrames.isEmpty() && runningSteps != null) {
