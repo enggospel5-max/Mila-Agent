@@ -824,6 +824,16 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
             ),
           ),
           const SizedBox(height: 14),
+          _QuickAction(
+            icon: Icons.ads_click_rounded,
+            title: 'Quick clicker',
+            subtitle: 'Multi-point taps, intervals and random screen areas',
+            color: const Color(0xFFFFF0D9),
+            iconColor: const Color(0xFFB87518),
+            horizontal: true,
+            onTap: _openAutoClicker,
+          ),
+          const SizedBox(height: 14),
           if (filtered.isEmpty)
             _EmptyCard(
               icon: Icons.search_off_rounded,
@@ -953,7 +963,17 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           _ToolItem(Icons.security_rounded, 'Android permissions', 'Accessibility, notifications and screen capture', () => _openTool('permissions')),
         ]),
         _toolGroup('Information', [
-          _ToolItem(Icons.info_outline_rounded, 'About Mila', 'App information and privacy details', () => showAboutDialog(context: context, applicationName: 'Mila Agent', applicationVersion: '2.10.20', applicationIcon: const Icon(Icons.ads_click_rounded))),
+          _ToolItem(Icons.info_outline_rounded, 'About Mila', 'App information and privacy details', () => showAboutDialog(
+            context: context,
+            applicationName: 'Mila Agent',
+            applicationVersion: '2.10.20',
+            applicationIcon: const Icon(Icons.ads_click_rounded),
+            children: const [
+              Text('User-controlled automation runs locally after Android permissions are granted.'),
+              SizedBox(height: 8),
+              Text('Mila does not silently grant permissions or bypass the lock screen.'),
+            ],
+          )),
         ]),
         const SizedBox(height: 12),
       ],
