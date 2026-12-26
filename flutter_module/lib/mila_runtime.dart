@@ -14,7 +14,7 @@ import 'package:flutter_accessibility_service/flutter_accessibility_service.dart
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 import 'package:http/http.dart' as http;
-import 'package:share_plus/share_plus.dart';
+import 'package:mila_platform/mila_platform.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
@@ -1143,7 +1143,7 @@ class MilaNative {
   }
 
   static Future<void> shareText(String text) async {
-    await SharePlus.instance.share(ShareParams(text: text));
+    await MilaPlatform.shareText(text, title: 'Share');
   }
 
   static Future<Map<String, dynamic>> previewSharedTask(
