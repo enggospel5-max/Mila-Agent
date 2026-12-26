@@ -4428,7 +4428,46 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       }
     }
     final onSaved = widget.onSaved;
-    if  Widget _buildFriendlyTiming() {
+    if (onSaved != null) {
+      onSaved(changed);
+    } else {
+      Navigator.pop(context, changed);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _ActionEditorDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (jsonEncode(oldWidget.initial) == jsonEncode(widget.initial)) return;
+    _step = _copyMap(widget.initial);
+    _type = widget.initialType;
+    for (final key in _fieldKeys) {
+      final value = _step[key];
+      final display = _jsonKeys.contains(key) && value is! String
+          ? _pretty(value ?? (key == 'http_headers' || key == 'recognition_region'
+              ? <String, dynamic>{}
+              : <dynamic>[]))
+          : _text(value);
+      _controllers[key]?.text = display;
+    }
+    for (final key in _boolKeys) {
+      _switchValues[key] = _bool(
+        _step[key],
+        key == 'enabled' || key == 'variable_persistent' ||
+            (key == 'sequential' && (_type == 'paste_text_group' || _type == 'paste_text_group_all')),
+      );
+    }
+    final extra = <String, dynamic>{};
+    for (final entry in _step.entries) {
+      if (!_fieldKeys.contains(entry.key) && !_boolKeys.contains(entry.key) &&
+          entry.key != 'id' && entry.key != 'type') {
+        extra[entry.key] = entry.value;
+      }
+    }
+    _extras.text = _pretty(extra);
+  }
+
+  Widget _buildFriendlyTiming() {
     final isWait = _type == 'wait' || _type == 'delay' || _type == 'wait_until';
     if (isWait) {
       final duration = _int(_controllers['duration_ms']?.text, 1000);
@@ -4540,6 +4579,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
         _type.contains('image') || _type.contains('color') ||
         _type.contains('ocr') || _type == 'find_text' ||
         _type == 'text_recognition';
+    final friendlyTiming = _buildFriendlyTiming();
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -4631,9 +4671,9 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
               ),
             ],
           ),
-        if (_buildFriendlyTiming() is! SizedBox) ...[
+        if (friendlyTiming is! SizedBox) ...[
           const SizedBox(height: 12),
-          _buildFriendlyTiming(),
+          friendlyTiming,
         ],
         const SizedBox(height: 8),
         ExpansionTile(
