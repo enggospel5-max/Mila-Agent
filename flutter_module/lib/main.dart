@@ -4209,6 +4209,10 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       _controllers['y']?.text = _text(event['screen_y']);
       if (event['screen_width_px'] != null) _step['screen_width_px'] = _int(event['screen_width_px']);
       if (event['screen_height_px'] != null) _step['screen_height_px'] = _int(event['screen_height_px']);
+      final pending = _pointPickCompleter;
+      if (pending != null && !pending.isCompleted) {
+        pending.complete(Map<dynamic, dynamic>.from(event));
+      }
       if (mounted) setState(() => _error = null);
     } else if (name == 'com.mila.agent.SCREEN_AREA_PICKED') {
       final left = _int(event['area_left']);
@@ -4610,12 +4614,12 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
 
   Future<void> _pickVisibleTarget() async {
     try {
-      if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' ||
+      if (_type.contains('color')) {
+        await _pickScreenColor();
+      } else if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' ||
           _type == 'drag' || _type.contains('image') || _type.contains('ocr') ||
           _type == 'find_text' || _type == 'text_recognition') {
         await MilaNative.pickScreenArea();
-      } else if (_type.contains('color')) {
-        await MilaNative.pickScreenPoint();
       } else {
         await MilaNative.pickAccessibilityNode();
       }
