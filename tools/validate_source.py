@@ -87,6 +87,9 @@ interpreter = read(LIB / "task_interpreter.dart")
 executor = read(LIB / "mila_step_executor.dart")
 overlay = read(LIB / "overlay.dart")
 pubspec = read(FLUTTER / "pubspec.yaml")
+
+if not re.search(r"^  url_launcher_android:\\s*6\\.3\\.28\\s*$", pubspec, re.MULTILINE):
+    fail("Pin url_launcher_android to the compatible Gradle-script release")
 readme = read(ROOT / "README.md")
 
 for token in (
@@ -148,8 +151,8 @@ if "com.android.application' version '9.3.1'" not in android_build_script:
 gradle_properties = read(ROOT / "gradle.properties")
 if "android.newDsl=false" not in gradle_properties:
     fail("Android new DSL compatibility flag is missing")
-if "android.builtInKotlin=false" in gradle_properties:
-    fail("AGP 9 built-in Kotlin must remain enabled for Kotlin platform adapters")
+if "android.builtInKotlin=false" not in gradle_properties:
+    fail("Flutter add-to-app host must keep the documented legacy Kotlin plugin compatibility switch")
 
 workflow = read(ROOT / ".github/workflows/bootstrap.yml")
 if 'gradle-version: "9.5.0"' not in workflow:

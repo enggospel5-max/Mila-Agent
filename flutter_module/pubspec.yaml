@@ -27,6 +27,11 @@ dependencies:
   mila_platform:
     path: ../plugins/mila_platform
 
+# Keep the Android implementation on its Groovy Gradle script until the
+# upstream Kotlin DSL build supports this Flutter add-to-app host.
+dependency_overrides:
+  url_launcher_android: 6.3.28
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
