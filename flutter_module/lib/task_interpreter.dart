@@ -528,23 +528,37 @@ class MilaTaskInterpreter {
         }
 
         final subtask = await _executor.loadTask(target);
-        if (subtask == null) {
+        if (subtask == null || !subtask.enabled || subtask.steps.isEmpty) {
+          final reason = subtask == null
+              ? 'Saved automation not found'
+              : (!subtask.enabled
+                  ? 'This saved automation is disabled'
+                  : 'This saved automation has no actions');
           final failed = await _handleStepFailure(
             task,
             step,
-            'Saved automation not found',
+            reason,
             depth,
             subtaskStack,
           );
           if (failed.fatal) return failed;
-          index++;
+          if (failed.jumpTarget != null) {
+            final destination = _resolveStepIndex(steps, failed.jumpTarget!);
+            if (destination == null) {
+              return _SequenceOutcome.fatal(
+                'Jump destination was not found: ' + failed.jumpTarget!,
+              );
+            }
+            index = destination;
+          } else {
+            index++;
+          }
           continue;
         }
 
         final nextStack = <String>{...subtaskStack, target};
-        final nested = await _runSequence(
+        final nested = await _runCompleteSubtask(
           subtask,
-          subtask.steps,
           depth: depth + 1,
           subtaskStack: nextStack,
           loopDepth: _activeLoopDepth,
@@ -681,6 +695,72 @@ class MilaTaskInterpreter {
       }
     }
 
+    return const _SequenceOutcome.success();
+  }
+
+  Future<_SequenceOutcome> _runCompleteSubtask(
+    MilaTask subtask, {
+    required int depth,
+    required Set<String> subtaskStack,
+    required int loopDepth,
+  }) async {
+    if (subtask.steps.isEmpty) {
+      return const _SequenceOutcome.fatal('This saved automation has no actions');
+    }
+
+    final infinite = subtask.fields['repeat_until_stopped'] == true;
+    final repeatCount = _bounded(
+      subtask.fields['repeat'],
+      min: 1,
+      max: maxTaskRepeats,
+      fallback: 1,
+    );
+    final totalPasses = infinite ? maxActionExecutions : repeatCount;
+    var pass = 0;
+
+    do {
+      await _checkpoint();
+      final outcome = await _runSequence(
+        subtask,
+        subtask.steps,
+        depth: depth,
+        subtaskStack: subtaskStack,
+        loopDepth: loopDepth,
+      );
+
+      if (outcome.fatal) {
+        final failure = await _runSequence(
+          subtask,
+          subtask.onTaskFailure,
+          depth: depth + 1,
+          subtaskStack: subtaskStack,
+          loopDepth: loopDepth,
+        );
+        if (failure.fatal) return failure;
+        return outcome;
+      }
+      if (outcome.breakLoop || outcome.continueLoop ||
+          outcome.jumpTarget != null) {
+        return outcome;
+      }
+
+      pass++;
+      if (!infinite && pass >= totalPasses) break;
+      await _checkpoint();
+      await _delay(const Duration(milliseconds: 150));
+    } while (infinite || pass < totalPasses);
+
+    final success = await _runSequence(
+      subtask,
+      subtask.onTaskSuccess,
+      depth: depth + 1,
+      subtaskStack: subtaskStack,
+      loopDepth: loopDepth,
+    );
+    if (success.fatal || success.breakLoop || success.continueLoop ||
+        success.jumpTarget != null) {
+      return success;
+    }
     return const _SequenceOutcome.success();
   }
 
