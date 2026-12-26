@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
@@ -70,8 +71,12 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   Future<void> _action(String action, [Map<String, dynamic> values = const {}]) async {
     try {
+      final isPick = action == 'areaSelected' || action == 'pointSelected';
+      final isCancelPick = action == 'areaCancel' ||
+          action == 'pointCancel' || action == 'nodeCancel';
+      final kind = isPick ? 'pick' : (isCancelPick ? 'cancelPick' : 'action');
       await FlutterScreenOverlay.shareData(
-        <String, dynamic>{'kind': 'action', 'action': action, ...values},
+        <String, dynamic>{'kind': kind, 'action': action, ...values},
       );
     } catch (_) {}
   }
@@ -830,6 +835,14 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
+                  if (_state['framePath'] is String)
+                    Positioned.fill(
+                      child: Image.file(
+                        File(_state['framePath'] as String),
+                        fit: BoxFit.fill,
+                        errorBuilder: (_, __, ___) => const SizedBox.expand(),
+                      ),
+                    ),
                   if (_pointPickerLocal == null)
                     Center(
                       child: Container(
@@ -902,6 +915,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     return _AreaSelectionSurface(
       title: (_state['title'] ?? 'Select screen area').toString(),
       accent: accent,
+      backgroundPath: _state['framePath'] is String ? _state['framePath'] as String : null,
       onCancel: () => _action('areaCancel'),
       onClear: () => _action('areaClear'),
       onUse: (rect) => _action('areaSelected', <String, dynamic>{
@@ -934,6 +948,7 @@ class _AreaSelectionSurface extends StatefulWidget {
   const _AreaSelectionSurface({
     required this.title,
     required this.accent,
+    this.backgroundPath,
     required this.onCancel,
     required this.onClear,
     required this.onUse,
@@ -941,6 +956,7 @@ class _AreaSelectionSurface extends StatefulWidget {
 
   final String title;
   final Color accent;
+  final String? backgroundPath;
   final VoidCallback onCancel;
   final VoidCallback onClear;
   final ValueChanged<Rect> onUse;
@@ -1065,6 +1081,14 @@ class _AreaSelectionSurfaceState extends State<_AreaSelectionSurface> {
     final rect = _preview ?? _selected;
     return Stack(
       children: [
+        if (widget.backgroundPath != null)
+          Positioned.fill(
+            child: Image.file(
+              File(widget.backgroundPath!),
+              fit: BoxFit.fill,
+              errorBuilder: (_, __, ___) => const SizedBox.expand(),
+            ),
+          ),
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
