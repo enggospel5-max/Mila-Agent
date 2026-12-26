@@ -4729,6 +4729,23 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         return;
       }
     }
+    if (_type == 'conditional_branch_group') {
+      final branches = changed['branches'];
+      if (branches is! List || branches.isEmpty) {
+        setState(() => _error = 'Add at least one condition');
+        return;
+      }
+      for (final branch in branches.whereType<Map>()) {
+        if (_text(branch['target']).trim().isEmpty) {
+          setState(() => _error = 'Pick or enter a condition target');
+          return;
+        }
+        if (branch['actions'] is! List || (branch['actions'] as List).isEmpty) {
+          setState(() => _error = 'Add at least one action to each condition');
+          return;
+        }
+      }
+    }
     widget.onSaved(changed);
   }
 
@@ -5555,17 +5572,15 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
                             },
                           ),
                           const SizedBox(height: 8),
-                          TextField(
+                          TextFormField(
                             key: ValueKey<String>(
                               'branch-target-$index-' + _text(_branches[index]['target']),
                             ),
-                            controller: TextEditingController(
-                              text: _text(_branches[index]['target']),
-                            ),
+                            initialValue: _text(_branches[index]['target']),
                             onChanged: (value) => _updateBranch(index, 'target', value),
                             decoration: InputDecoration(
                               labelText: _text(_branches[index]['type']) == 'app'
-                                  ? 'App name'
+                                  ? 'App package or name'
                                   : 'What to look for',
                             ),
                           ),
