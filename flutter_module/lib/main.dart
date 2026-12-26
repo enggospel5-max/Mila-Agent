@@ -3396,10 +3396,8 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                       Row(
                         children: [
                           const Expanded(
-                            child: Text('Add action', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                            child: Text('Add', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                           ),
-                          Text(filtered.length.toString() + ' available',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF77738E))),
                         ],
                       ),
                       const SizedBox(height: 10),
@@ -3430,8 +3428,6 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                                     ),
                                     title: Text(_text(item['label'], type),
                                       style: const TextStyle(fontWeight: FontWeight.w700)),
-                                    subtitle: Text(type,
-                                      style: const TextStyle(fontSize: 10, color: Color(0xFF77738E))),
                                     trailing: const Icon(Icons.add_circle_outline_rounded),
                                     onTap: () => Navigator.of(sheetContext).pop(type),
                                   );
@@ -4003,163 +3999,6 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   }
 }
 
-class _ScreenColorPickerDialog extends StatefulWidget {
-  const _ScreenColorPickerDialog({required this.pngBytes});
-
-  final Uint8List pngBytes;
-
-  @override
-  State<_ScreenColorPickerDialog> createState() => _ScreenColorPickerDialogState();
-}
-
-class _ScreenColorPickerDialogState extends State<_ScreenColorPickerDialog> {
-  ui.Image? _image;
-  ByteData? _pixels;
-  Color? _sampledColor;
-  String? _sampledHex;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _decode();
-  }
-
-  Future<void> _decode() async {
-    ui.Codec? codec;
-    try {
-      codec = await ui.instantiateImageCodec(widget.pngBytes);
-      final frame = await codec.getNextFrame();
-      final image = frame.image;
-      final pixels = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-      if (!mounted) {
-        image.dispose();
-        return;
-      }
-      if (pixels == null) {
-        image.dispose();
-        setState(() => _error = 'Could not read the captured image');
-        return;
-      }
-      setState(() {
-        _image = image;
-        _pixels = pixels;
-      });
-    } catch (_) {
-      if (mounted) setState(() => _error = 'Could not decode the captured image');
-    } finally {
-      codec?.dispose();
-    }
-  }
-
-  void _sample(Offset position, Size size) {
-    final image = _image;
-    final pixels = _pixels;
-    if (image == null || pixels == null) return;
-    final scale = math.min(size.width / image.width, size.height / image.height);
-    final renderedWidth = image.width * scale;
-    final renderedHeight = image.height * scale;
-    final left = (size.width - renderedWidth) / 2;
-    final top = (size.height - renderedHeight) / 2;
-    final x = ((position.dx - left) / scale).floor();
-    final y = ((position.dy - top) / scale).floor();
-    if (x < 0 || y < 0 || x >= image.width || y >= image.height) {
-      setState(() {
-        _sampledColor = null;
-        _sampledHex = null;
-      });
-      return;
-    }
-    final offset = (y * image.width + x) * 4;
-    final red = pixels.getUint8(offset);
-    final green = pixels.getUint8(offset + 1);
-    final blue = pixels.getUint8(offset + 2);
-    final color = Color.fromARGB(255, red, green, blue);
-    final hex = '#${red.toRadixString(16).padLeft(2, '0')}${green.toRadixString(16).padLeft(2, '0')}${blue.toRadixString(16).padLeft(2, '0')}'.toUpperCase();
-    setState(() {
-      _sampledColor = color;
-      _sampledHex = hex;
-    });
-  }
-
-  @override
-  void dispose() {
-    _image?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final image = _image;
-    return AlertDialog(
-      title: const Text('Pick a screen color'),
-      content: SizedBox(
-        width: 520,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Tap a pixel in the captured screen to sample its color. The screenshot stays on this device.',
-              style: TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 10),
-            if (image == null && _error == null)
-              const SizedBox(height: 260, child: Center(child: CircularProgressIndicator()))
-            else if (_error != null)
-              SizedBox(height: 260, child: Center(child: Text(_error!)))
-            else
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = math.min(520.0, constraints.maxWidth);
-                  return SizedBox(
-                    width: width,
-                    height: 300,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTapUp: (details) => _sample(
-                        details.localPosition,
-                        Size(width, 300),
-                      ),
-                      child: Image.memory(widget.pngBytes, fit: BoxFit.contain),
-                    ),
-                  );
-                },
-              ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: _sampledColor ?? Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.black26),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    _sampledHex ?? 'No color selected',
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
-          onPressed: _sampledHex == null ? null : () => Navigator.pop(context, _sampledHex),
-          child: const Text('Use color'),
-        ),
-      ],
-    );
-  }
-}
-
 class _ActionEditorDialog extends StatefulWidget {
   const _ActionEditorDialog({
     required this.taskId,
@@ -4464,10 +4303,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     )).toList();
   }
 
-  bool get _isClickConfiguration => const <String>{
-    'tap', 'double_tap', 'multi_tap', 'long_press',
-    'swipe', 'multi_swipe', 'random_tap', 'repeat_click', 'area_click',
-  }.contains(_type);
+  bool get _isClickConfiguration => false;
 
   String _actionFieldLabel(String key) {
     if (_type == 'repeat_click') {
@@ -4774,9 +4610,11 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
 
   Future<void> _pickVisibleTarget() async {
     try {
-      if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' || _type == 'drag') {
+      if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' ||
+          _type == 'drag' || _type.contains('image') || _type.contains('ocr') ||
+          _type == 'find_text' || _type == 'text_recognition') {
         await MilaNative.pickScreenArea();
-      } else if (_type.contains('image') || _type.contains('color') || _type.contains('ocr')) {
+      } else if (_type.contains('color')) {
         await MilaNative.pickScreenPoint();
       } else {
         await MilaNative.pickAccessibilityNode();
