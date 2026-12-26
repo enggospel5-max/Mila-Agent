@@ -4575,8 +4575,8 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
         _showMessage(context, 'No colour point was selected');
         return;
       }
-      final x = (sourceX * image.width / sourceWidth).floor().clamp(0, image.width - 1);
-      final y = (sourceY * image.height / sourceHeight).floor().clamp(0, image.height - 1);
+      final x = (sourceX * image.width / sourceWidth).floor().clamp(0, image.width - 1).toInt();
+      final y = (sourceY * image.height / sourceHeight).floor().clamp(0, image.height - 1).toInt();
       final offset = (y * image.width + x) * 4;
       final red = pixels.getUint8(offset);
       final green = pixels.getUint8(offset + 1);
