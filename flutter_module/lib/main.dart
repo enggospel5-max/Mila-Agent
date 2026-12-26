@@ -3916,16 +3916,17 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   @override
   Widget build(BuildContext context) {
     final selectedCount = _selected.length;
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 12, 6),
+          padding: const EdgeInsets.fromLTRB(16, 8, 12, 6),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   _steps.length.toString() + ' steps',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
               if (_steps.isNotEmpty)
@@ -3945,20 +3946,50 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
           ),
         ),
         if (selectedCount > 0)
-          Container(
-            width: double.infinity,
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
-              children: [
-                Expanded(child: Text(selectedCount.toString() + ' selected', style: const TextStyle(fontWeight: FontWeight.w700))),
-                IconButton(tooltip: 'Copy', onPressed: _copySelected, icon: const Icon(Icons.copy_rounded)),
-                IconButton(tooltip: 'Paste', onPressed: _copiedSteps.isEmpty ? null : _pasteCopied, icon: const Icon(Icons.content_paste_rounded)),
-                IconButton(tooltip: 'Enable', onPressed: () => _batchSet('enabled', true), icon: const Icon(Icons.check_circle_outline_rounded)),
-                IconButton(tooltip: 'Disable', onPressed: () => _batchSet('enabled', false), icon: const Icon(Icons.do_not_disturb_on_outlined)),
-                IconButton(tooltip: 'Delete', onPressed: _deleteSelected, icon: const Icon(Icons.delete_outline_rounded)),
-                IconButton(tooltip: 'Create group', onPressed: _createGroupFromSelection, icon: const Icon(Icons.create_new_folder_outlined)),
-              ],
+          Material(
+            color: scheme.secondaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      selectedCount.toString() + ' selected',
+                      style: TextStyle(color: scheme.onSecondaryContainer, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Copy',
+                    onPressed: _copySelected,
+                    icon: const Icon(Icons.copy_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Paste',
+                    onPressed: _copiedSteps.isEmpty ? null : _pasteCopied,
+                    icon: const Icon(Icons.content_paste_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Enable',
+                    onPressed: () => _batchSet('enabled', true),
+                    icon: const Icon(Icons.check_circle_outline_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Disable',
+                    onPressed: () => _batchSet('enabled', false),
+                    icon: const Icon(Icons.do_not_disturb_on_outlined),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete',
+                    onPressed: _deleteSelected,
+                    icon: const Icon(Icons.delete_outline_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Create group',
+                    onPressed: _createGroupFromSelection,
+                    icon: const Icon(Icons.create_new_folder_outlined),
+                  ),
+                ],
+              ),
             ),
           ),
         Expanded(
@@ -3967,14 +3998,17 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.touch_app_rounded, size: 34, color: Theme.of(context).colorScheme.primary),
+                      Icon(Icons.touch_app_rounded, size: 36, color: scheme.primary),
                       const SizedBox(height: 10),
-                      const Text('Add your first step', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                      Text(
+                        'Add your first step',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
                     ],
                   ),
                 )
               : ReorderableListView.builder(
-                  padding: const EdgeInsets.fromLTRB(10, 2, 10, 12),
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                   buildDefaultDragHandles: false,
                   itemCount: _steps.length,
                   onReorderItem: _moveAction,
@@ -3987,7 +4021,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                     final selected = _selected.contains(index);
                     return Card(
                       key: ValueKey(stepId),
-                      margin: const EdgeInsets.only(bottom: 6),
+                      margin: const EdgeInsets.only(bottom: 8),
                       clipBehavior: Clip.antiAlias,
                       child: ExpansionTile(
                         key: PageStorageKey<String>('step-' + stepId),
@@ -4003,24 +4037,62 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                             _expandedStepId = null;
                           }
                         },
-                        tilePadding: const EdgeInsets.fromLTRB(10, 2, 8, 2),
-                        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                        tilePadding: const EdgeInsetsDirectional.fromSTEB(12, 6, 8, 6),
+                        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                         leading: CircleAvatar(
-                          radius: 16,
-                          backgroundColor: selected
-                              ? Theme.of(context).colorScheme.secondaryContainer
-                              : Theme.of(context).colorScheme.primaryContainer,
+                          radius: 17,
+                          backgroundColor: selected ? scheme.secondaryContainer : scheme.primaryContainer,
+                          foregroundColor: selected ? scheme.onSecondaryContainer : scheme.onPrimaryContainer,
                           child: Text(
                             (index + 1).toString(),
-                            style: const TextStyle(color: Color(0xFF6558CC), fontWeight: FontWeight.w800, fontSize: 12),
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
                           ),
                         ),
                         title: Row(
                           children: [
-                          _ActionEditorDialog(
-                            key: ValueKey<String>(
-                              'editor-' + stepId + '-' + jsonEncode(step),
+                            Icon(_actionIcon(type), size: 20, color: scheme.primary),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _label(type),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: enabled ? scheme.onSurface : scheme.onSurfaceVariant,
+                                ),
+                              ),
                             ),
+                          ],
+                        ),
+                        subtitle: Text(
+                          _summary(step),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Switch.adaptive(
+                              value: enabled,
+                              onChanged: (value) => setState(() {
+                                _recordUndo();
+                                step['enabled'] = value;
+                              }),
+                            ),
+                            ReorderableDragStartListener(
+                              index: index,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                child: Icon(Icons.drag_indicator_rounded, color: scheme.onSurfaceVariant),
+                              ),
+                            ),
+                          ],
+                        ),
+                        children: [
+                          _ActionEditorDialog(
+                            key: ValueKey<String>('editor-' + stepId + '-' + jsonEncode(step)),
                             inline: true,
                             taskId: widget.taskId,
                             catalog: _catalog,
@@ -4029,10 +4101,10 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                             initial: _copyMap(step),
                             initialType: type,
                             onSaved: (updated) {
-                              setState(() {
-                                _recordUndo();
-                                _steps[index] = _copyMap(updated);
-                              });
+                              _recordUndo();
+                              setState(() => _steps[index] = _copyMap(updated));
+                              expansionController.collapse();
+                              _expandedStepId = null;
                             },
                           ),
                         ],
@@ -4043,45 +4115,20 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
         ),
         SafeArea(
           top: false,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Color(0xFFEAE8F1))),
-            ),
-            child: Row(
-              children: [
-                PopupMenuButton<String>(
-                  tooltip: 'More',
-                  onSelected: (value) {
-                    if (value == 'task') _importActions();
-                    if (value == 'group') _importGroupTemplate();
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'task', child: Text('Import from task')),
-                    PopupMenuItem(value: 'group', child: Text('Import action group')),
-                  ],
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    child: Icon(Icons.more_horiz_rounded),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _busy ? null : () => _addAction(),
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Add'),
-                  ),
-                ),
-              ],
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+            child: FilledButton.icon(
+              onPressed: _busy ? null : () => _addAction(),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add step'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             ),
           ),
         ),
       ],
     );
   }
-}
+
 
 class _ActionEditorDialog extends StatefulWidget {
   const _ActionEditorDialog({
