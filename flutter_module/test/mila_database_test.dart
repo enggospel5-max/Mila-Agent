@@ -178,13 +178,13 @@ void main() {
     var cursor = 0;
     final selected = <int>[];
     for (var i = 0; i < 5; i++) {
-      final index = MilaDatabase.textGroupSelectionIndex(cursor, 3, 0);
+      final index = MilaDatabase.textGroupSelectionIndex(cursor, 3, 'sequential');
       if (index >= 3) break;
       selected.add(index + 1);
-      cursor = MilaDatabase.textGroupNextIndex(index, 3, 0);
+      cursor = MilaDatabase.textGroupNextIndex(index, 3, 'sequential');
     }
     expect(selected, <int>[1, 2, 3]);
-    expect(MilaDatabase.textGroupSelectionIndex(cursor, 3, 0), 3);
+    expect(MilaDatabase.textGroupSelectionIndex(cursor, 3, 'sequential'), 3);
   });
 
   test('paste accepts 500 texts and does not reject a longer saved list', () async {
