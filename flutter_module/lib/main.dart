@@ -5103,7 +5103,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                           ..._switches(const <String>['random_selection']),
                           ..._switches(const <String>['jump_enabled']),
                           if (_switchValues['jump_enabled'] == true) ...[
-                            _fields(const <String>['jump_count']),
+                            ..._fields(const <String>['jump_count']),
                             const Text(
                               '1 Jump → 2, 4, 6, 8 …',
                               style: TextStyle(fontSize: 11, color: Color(0xFF77738E)),
