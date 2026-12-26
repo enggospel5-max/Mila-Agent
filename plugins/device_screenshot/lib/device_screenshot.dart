@@ -16,8 +16,8 @@ class DeviceScreenshot {
     return DeviceScreenshotPlatform.instance.takeScreenshot(delay: delay);
   }
 
-  void requestMediaProjection() {
-    DeviceScreenshotPlatform.instance.requestMediaProjection();
+  Future<bool> requestMediaProjection() {
+    return DeviceScreenshotPlatform.instance.requestMediaProjection();
   }
 
   void stopMediaProjectionService() {
