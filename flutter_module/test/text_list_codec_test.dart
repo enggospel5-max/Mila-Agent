@@ -39,7 +39,12 @@ void main() {
           fileName: 'list.$format',
           content: encoded,
         );
-        expect(decoded, values);
+        // Plain TXT is intentionally line-delimited; embedded newlines form
+        // separate entries. CSV and JSON preserve multiline values.
+        final expected = format == 'txt'
+            ? <String>['one', 'two, with comma', 'say "hello"', 'two', 'lines']
+            : values;
+        expect(decoded, expected);
       }
     });
 
