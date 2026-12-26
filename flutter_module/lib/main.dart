@@ -3286,9 +3286,6 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   late List<Map<String, dynamic>> _steps;
   final Map<String, ExpansionTileController> _tileControllers = <String, ExpansionTileController>{};
   String? _expandedStepId;
-  StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
-  int? _pickerStepIndex;
-
   List<Map<String, dynamic>> get currentSteps => _steps.map(_copyMap).toList();
   bool get canUndo => _editHistory.canUndo;
   bool get canRedo => _editHistory.canRedo;
@@ -3313,7 +3310,6 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     _templates = widget.templates.map(_copyMap).toList();
     _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
     _recognitionGroups = List<String>.from(widget.recognitionGroups);
-    _selectionSubscription = MilaNative.selections.listen(_handleSelection);
     if (widget.initialActionType != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_initialActionOpened) {
@@ -3326,88 +3322,8 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
 
   @override
   void dispose() {
-    _selectionSubscription?.cancel();
     _groupName.dispose();
     super.dispose();
-  }
-
-  void _handleSelection(Map<dynamic, dynamic> event) {
-    if (_pickerStepIndex == null || _pickerStepIndex! < 0 || _pickerStepIndex! >= _steps.length) return;
-    final eventName = _text(event['event']);
-    final index = _pickerStepIndex!;
-    if (eventName == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED') {
-      final updated = _copyMap(_steps[index]);
-      final nodeText = _text(event['node_text']);
-      final nodeLabel = _text(event['node_label']);
-      final nodeDescription = _text(event['node_description']);
-      final label = nodeText.trim().isNotEmpty
-          ? nodeText
-          : (nodeLabel.trim().isNotEmpty ? nodeLabel : nodeDescription);
-      if (label.isNotEmpty) updated['target'] = label;
-      final viewId = _text(event['node_view_id']);
-      final packageName = _text(event['node_package']);
-      final className = _text(event['node_class']);
-      if (viewId.isNotEmpty) updated['view_id'] = viewId;
-      if (nodeDescription.isNotEmpty) updated['description'] = nodeDescription;
-      if (packageName.isNotEmpty) updated['target_package'] = packageName;
-      if (className.isNotEmpty) updated['target_class'] = className;
-      if (event['node_left'] != null) updated['x'] = _int(event['node_left']);
-      if (event['node_top'] != null) updated['y'] = _int(event['node_top']);
-      setState(() {
-        _recordUndo();
-        _steps[index] = updated;
-        _pickerStepIndex = null;
-      });
-    } else if (eventName == 'com.mila.agent.SCREEN_POINT_PICKED') {
-      final updated = _copyMap(_steps[index]);
-      updated['x'] = _int(event['screen_x']);
-      updated['y'] = _int(event['screen_y']);
-      updated['screen_width_px'] = _int(event['screen_width_px']);
-      updated['screen_height_px'] = _int(event['screen_height_px']);
-      setState(() {
-        _recordUndo();
-        _steps[index] = updated;
-        _pickerStepIndex = null;
-      });
-    } else if (eventName == 'com.mila.agent.SCREEN_AREA_PICKED') {
-      final updated = _copyMap(_steps[index]);
-      updated['x'] = _int(event['area_left']);
-      updated['y'] = _int(event['area_top']);
-      updated['x2'] = _int(event['area_right']);
-      updated['y2'] = _int(event['area_bottom']);
-      setState(() {
-        _recordUndo();
-        _steps[index] = updated;
-        _pickerStepIndex = null;
-      });
-    }
-  }
-
-  Future<void> _pickActionTarget(int index) async {
-    if (index < 0 || index >= _steps.length) return;
-    final type = _text(_steps[index]['type']).toLowerCase();
-    if (type.contains('image') || type.contains('color') || type.contains('ocr') ||
-        type == 'find_text' || type == 'text_recognition' ||
-        type == 'paste_text_group' || type == 'paste_text_group_all') {
-      await _editAction(index);
-      return;
-    }
-    if (!await _ensureAccessibilityAccess(context) || !mounted) return;
-    _pickerStepIndex = index;
-    try {
-      if (type == 'area_click' || type == 'random_tap' || type == 'swipe' || type == 'drag') {
-        final request = await MilaNative.pickScreenArea();
-        if (request['requiresAccessibility'] == true) {
-          _pickerStepIndex = null;
-          await _ensureAccessibilityAccess(context);
-        }
-      } else {
-        await MilaNative.pickAccessibilityNode();
-      }
-    } catch (_) {
-      _pickerStepIndex = null;
-      if (mounted) _showMessage(context, 'Could not open Pick');
-    }
   }
 
   ExpansionTileController _tileControllerFor(String stepId) {
@@ -5108,7 +5024,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     var selectedFailure = failureOptions.containsKey(_controllers['on_fail']?.text)
         ? _controllers['on_fail']!.text
         : 'continue';
-    final retryCount = int.tryParse(_controllers['retry_count']?.text ?? '') ?? 1;
+    var retryCount = int.tryParse(_controllers['retry_count']?.text ?? '') ?? 1;
     return StatefulBuilder(
       builder: (context, setOutcomeState) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -5144,8 +5060,8 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
               )).toList(),
               onChanged: (value) {
                 if (value == null) return;
+                setOutcomeState(() => retryCount = value);
                 _controllers['retry_count']?.text = value.toString();
-                setState(() {});
               },
             ),
           ],
@@ -5485,7 +5401,6 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                   ExpansionTile(title: const Text('Timing and repeat'), children: _fields(basic)),
                   ExpansionTile(title: const Text('Gesture settings'), children: _fields(gesture)),
                   ExpansionTile(title: const Text('Recognition settings'), children: [
-                    if (friendlyMatch != null) friendlyMatch,
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
