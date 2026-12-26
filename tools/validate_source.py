@@ -188,9 +188,9 @@ if not all(token in flutter_main for token in [
     "const <String>['Home', 'Automation', 'AI Chat', 'Settings'][_tab]",
     "label: 'Home'", "label: 'Automation'", "label: 'AI Chat'", "label: 'Settings'",
     "Widget _homePage()", "Widget _automationsPage()", "Widget _settingsPage()",
-    "class _AiChatPage", "Task record", "Create task", "_AutomationEditorPage",
-    "class _TaskConfigListPage", "ReorderableListView.builder", "onReorderItem: _moveAction",
-    "ExpansionTileController", "_tileControllerFor", "inline: true", "onSaved: (updated)",
+    "class _AiChatPage", "Task record", "Add task", "_AutomationEditorPage",
+    "class _TaskConfigListPage", "ReorderableListView.builder", "onReorderItem: (oldIndex, newIndex) => _moveVisualRow",
+    "ExpansionTileController", "_tileControllerFor", "ExpansionTile(", "onSaved: (updated)",
     "Widget? _friendlyTimingPreset()", "title: const Text('More')",
     "label: const Text('Add')", "currentSteps", "_stepListKey",
     "_ensureAccessibilityAccess", "Screen area selected",
@@ -257,7 +257,7 @@ if not all(token in ai_client_source for token in [
 if not all(token in flutter_main for token in [
     "Map<String, dynamic> _defaultValuesForAction(String type)",
     "'repeat_click'", "'area_click'", "'double_tap'", "'long_press'", "'swipe'",
-    "label: const Text('Add')", "inline: true", "title: const Text('More')",
+    "label: const Text('Add')", "ExpansionTile(", "title: const Text('More')",
     "Pick", "Screen area selected", "_friendlyTimingPreset",
     "_controllers['x2']?.text = right.toString()",
     "_hasCoordinates(changed, const <String>['x', 'y', 'x2', 'y2'])",
@@ -1013,7 +1013,7 @@ for token in [
     "onReorderItem:",
     "ExpansionTile(",
     "Switch.adaptive(",
-    "inline: true",
+    "ExpansionTile(",
     "onSaved: (updated)",
     "Future<String?> _chooseActionType()",
     "hintText: 'Search actions'",
@@ -1072,7 +1072,7 @@ if "Text('Task configuration')" in editor_source or "Maximum runtime" in editor_
 step_start = flutter_source.index("class _TaskConfigListPageState")
 step_end = flutter_source.index("class _ScreenColorPickerDialog", step_start) if "class _ScreenColorPickerDialog" in flutter_source[step_start:] else flutter_source.index("class _ActionEditorDialog", step_start)
 step_source = flutter_source[step_start:step_end]
-if "inline: true" not in step_source or "onSaved: (updated)" not in step_source:
+if "ExpansionTile(" not in step_source or "onSaved: (updated)" not in step_source:
     fail("Each step must save through the same inline action editor")
 if "ExpansionTile(" not in step_source or "ReorderableListView.builder(" not in step_source:
     fail("The task editor must be an expandable, reorderable numbered list")
