@@ -352,7 +352,7 @@ tap_button "Automation"
 assert_edit_text_present "automation search"
 tap_button "Create task"
 assert_ui_text "My automation"
-assert_ui_text "Add"
+assert_ui_text "Add step"
 if grep -E 'text="(Task details|Maximum runtime|Configure actions)"' <<<"$(dump_ui)"; then
   echo "The task editor must not show the old details/configuration form" >&2
   dump_ui >&2
@@ -369,7 +369,7 @@ tap_button "More"
 tap_button "Timing and repeat"
 assert_ui_text_scrolling "Delay after action"
 tap_button "Done"
-assert_ui_text "1 steps"
+assert_ui_text "1 step"
 capture_screen "03-inline-wait-step"
 
 # Enable Mila's real AccessibilityService in this disposable GitHub Android emulator.
