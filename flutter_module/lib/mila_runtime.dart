@@ -29,7 +29,14 @@ import 'mila_step_executor.dart';
 class MilaNative {
   MilaNative._();
 
-  static final MilaDatabase _database = MilaDatabase();
+  static MilaDatabase _database = MilaDatabase();
+
+  /// Test-only database injection; production always opens the app-private SQLite database.
+  static Future<void> configureDatabaseForTesting(MilaDatabase database) async {
+    await _database.close();
+    _database = database;
+    await _database.database;
+  }
   static const FlutterSecureStorage _secure = FlutterSecureStorage();
   static final StreamController<Map<dynamic, dynamic>> _events =
       StreamController<Map<dynamic, dynamic>>.broadcast();
@@ -428,6 +435,16 @@ class MilaNative {
     );
   }
 
+  static Future<bool> _safePermissionCheck(Future<bool> Function() check) async {
+    try {
+      return await check();
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   static Future<Map<String, dynamic>> dashboard() async {
     final tasks = await _database.tasks();
     final groups = await _database.textGroups();
@@ -441,11 +458,15 @@ class MilaNative {
     final assetGroups = (await _database.snapshot('assetGroups', <dynamic>[]))
         .map((value) => value.toString()).toList();
     final templates = await _snapshotList('actionGroupTemplates');
-    final accessibilityEnabled =
-        await FlutterAccessibilityService.isAccessibilityPermissionEnabled();
-    final overlayEnabled = await FlutterScreenOverlay.isPermissionGranted();
-    final captureEnabled =
-        await DeviceScreenshot.instance.checkMediaProjectionService();
+    final accessibilityEnabled = await _safePermissionCheck(
+      FlutterAccessibilityService.isAccessibilityPermissionEnabled,
+    );
+    final overlayEnabled = await _safePermissionCheck(
+      FlutterScreenOverlay.isPermissionGranted,
+    );
+    final captureEnabled = await _safePermissionCheck(
+      DeviceScreenshot.instance.checkMediaProjectionService,
+    );
     return <String, dynamic>{
       'tasks': tasks,
       'textGroups': groups,
