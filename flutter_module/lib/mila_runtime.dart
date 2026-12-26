@@ -487,6 +487,50 @@ class MilaNative {
     <String, dynamic>{'type': 'conditional_branch_group', 'label': 'If / Else', 'category': 'Flow'},
     <String, dynamic>{'type': 'pause', 'label': 'Pause', 'category': 'Flow'},
     <String, dynamic>{'type': 'stop', 'label': 'Stop', 'category': 'Flow'},
+
+    <String, dynamic>{'type': 'multi_tap', 'label': 'Multi-touch tap', 'category': 'Touch'},
+    <String, dynamic>{'type': 'area_click', 'label': 'Tap in area', 'category': 'Touch'},
+    <String, dynamic>{'type': 'random_tap', 'label': 'Random tap in area', 'category': 'Touch'},
+
+    <String, dynamic>{'type': 'if_ocr_text', 'label': 'If text appears', 'category': 'Screen'},
+    <String, dynamic>{'type': 'tap_ocr_text', 'label': 'Tap detected text', 'category': 'Screen'},
+    <String, dynamic>{'type': 'wait_text', 'label': 'Wait for text', 'category': 'Screen'},
+    <String, dynamic>{'type': 'scan_text', 'label': 'Read screen text', 'category': 'Screen'},
+    <String, dynamic>{'type': 'read_page_text', 'label': 'Read page text', 'category': 'Screen'},
+    <String, dynamic>{'type': 'if_image', 'label': 'If image appears', 'category': 'Screen'},
+    <String, dynamic>{'type': 'tap_image', 'label': 'Tap image', 'category': 'Screen'},
+    <String, dynamic>{'type': 'if_color', 'label': 'If colour appears', 'category': 'Screen'},
+    <String, dynamic>{'type': 'tap_color', 'label': 'Tap colour', 'category': 'Screen'},
+    <String, dynamic>{'type': 'if_node_enabled', 'label': 'If control is enabled', 'category': 'Screen'},
+    <String, dynamic>{'type': 'if_node_selected', 'label': 'If control is selected', 'category': 'Screen'},
+    <String, dynamic>{'type': 'wait_button', 'label': 'Wait for button', 'category': 'Screen'},
+
+    <String, dynamic>{'type': 'copy_node_text', 'label': 'Copy control text', 'category': 'Text'},
+    <String, dynamic>{'type': 'get_input_text', 'label': 'Read input text', 'category': 'Text'},
+
+    <String, dynamic>{'type': 'set_variable', 'label': 'Set value', 'category': 'Values'},
+    <String, dynamic>{'type': 'text_variable', 'label': 'Edit text value', 'category': 'Values'},
+    <String, dynamic>{'type': 'math_variable', 'label': 'Change number', 'category': 'Values'},
+    <String, dynamic>{'type': 'set_variables', 'label': 'Set multiple values', 'category': 'Values'},
+    <String, dynamic>{'type': 'if_variable', 'label': 'Check value', 'category': 'Values'},
+    <String, dynamic>{'type': 'random_number', 'label': 'Random number', 'category': 'Values'},
+    <String, dynamic>{'type': 'random_from_list', 'label': 'Choose random text', 'category': 'Values'},
+    <String, dynamic>{'type': 'device_variable', 'label': 'Read date or time', 'category': 'Values'},
+    <String, dynamic>{'type': 'execution_counter', 'label': 'Execution counter', 'category': 'Values'},
+    <String, dynamic>{'type': 'task_counter', 'label': 'Task counter', 'category': 'Values'},
+    <String, dynamic>{'type': 'time_counter', 'label': 'Time counter', 'category': 'Values'},
+
+    <String, dynamic>{'type': 'launch_app', 'label': 'Open app', 'category': 'Apps'},
+    <String, dynamic>{'type': 'open_url', 'label': 'Open link', 'category': 'Apps'},
+    <String, dynamic>{'type': 'search_web', 'label': 'Search the web', 'category': 'Apps'},
+    <String, dynamic>{'type': 'open_dialer', 'label': 'Open dialer', 'category': 'Apps'},
+    <String, dynamic>{'type': 'open_app_settings', 'label': 'Open app settings', 'category': 'Apps'},
+    <String, dynamic>{'type': 'open_contacts', 'label': 'Open contacts', 'category': 'Apps'},
+    <String, dynamic>{'type': 'take_screenshot', 'label': 'Take screenshot', 'category': 'Device'},
+    <String, dynamic>{'type': 'wait_input', 'label': 'Wait for input field', 'category': 'Text'},
+
+    <String, dynamic>{'type': 'jump_group', 'label': 'Jump to action group', 'category': 'Flow'},
+    <String, dynamic>{'type': 'loop_jump', 'label': 'Jump within repeat', 'category': 'Flow'},
   ];
 
   static Future<Map<String, dynamic>> dashboard() async {
