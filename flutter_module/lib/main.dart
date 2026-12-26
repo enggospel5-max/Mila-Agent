@@ -2439,9 +2439,7 @@ class _AutoClickerPageState extends State<_AutoClickerPage> {
         await _chooseTarget();
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Saved. Open the target app, then use Mila bubble → Tasks to start this clicker.'),
-          ),
+          const SnackBar(content: Text('Saved')),
         );
       }
     } catch (error) {
@@ -2451,130 +2449,88 @@ class _AutoClickerPageState extends State<_AutoClickerPage> {
     }
   }
 
-  Widget _numberField(String label, TextEditingController controller, String suffix) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF6F6A82),
-          ),
-        ),
-        const SizedBox(height: 5),
-        TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          onChanged: (_) => setState(() => _saved = false),
-          decoration: InputDecoration(
-            suffixText: suffix,
-            isDense: true,
-            filled: true,
-            fillColor: const Color(0xFFF8F7FC),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _section(String title, IconData icon, Widget child) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(icon, color: const Color(0xFF6558CC), size: 19),
-            const SizedBox(width: 8),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-          ]),
-          const SizedBox(height: 12),
-          child,
-        ]),
-      ),
-    );
-  }
-
   Widget _pointList() {
+    final scheme = Theme.of(context).colorScheme;
     if (_points.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF7F5FC),
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: const Color(0xFFE9E6F2)),
+      return Card(
+        color: scheme.surfaceContainer,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+          child: Row(
+            children: [
+              Icon(Icons.ads_click_rounded, color: scheme.primary, size: 24),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text('No points selected', style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
         ),
-        child: const Column(children: [
-          Icon(Icons.ads_click_rounded, size: 27, color: Color(0xFF8A83A5)),
-          SizedBox(height: 8),
-          Text('No click points yet', style: TextStyle(fontWeight: FontWeight.w700)),
-          SizedBox(height: 3),
-          Text('Capture points over your target app with the floating Mila button',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF817D95), fontSize: 11)),
-        ]),
       );
     }
-    return Column(children: List<Widget>.generate(_points.length, (index) {
-      final point = _points[index];
-      return Container(
-        key: ValueKey('clicker-point-' + index.toString()),
-        margin: const EdgeInsets.only(bottom: 7),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: const Color(0xFFEAE8F1)),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: ListTile(
-          dense: true,
-          leading: CircleAvatar(
-            radius: 15,
-            backgroundColor: const Color(0xFFEAE7FF),
-            child: Text((index + 1).toString(),
-              style: const TextStyle(color: Color(0xFF6558CC), fontWeight: FontWeight.w800, fontSize: 11)),
+    return Column(
+      children: List<Widget>.generate(_points.length, (index) {
+        final point = _points[index];
+        return Card(
+          key: ValueKey('clicker-point-' + index.toString()),
+          margin: const EdgeInsets.only(bottom: 6),
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: scheme.primaryContainer,
+              foregroundColor: scheme.onPrimaryContainer,
+              child: Text((index + 1).toString()),
+            ),
+            title: Text('Point ' + (index + 1).toString()),
+            trailing: Wrap(
+              spacing: 0,
+              children: [
+                IconButton(
+                  tooltip: 'Move up',
+                  onPressed: index == 0 ? null : () => _movePoint(index, -1),
+                  icon: const Icon(Icons.keyboard_arrow_up_rounded),
+                ),
+                IconButton(
+                  tooltip: 'Move down',
+                  onPressed: index == _points.length - 1 ? null : () => _movePoint(index, 1),
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                ),
+                IconButton(
+                  tooltip: 'Remove point',
+                  onPressed: () => setState(() {
+                    _points.removeAt(index);
+                    _saved = false;
+                  }),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
           ),
-          title: Text('Point ' + (index + 1).toString(),
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-          subtitle: Text('X ' + point['x'].toString() + ' · Y ' + point['y'].toString() + ' px',
-            style: const TextStyle(fontSize: 11, color: Color(0xFF817D95))),
-          trailing: Wrap(spacing: 0, children: [
-            IconButton(
-              tooltip: 'Move point up',
-              visualDensity: VisualDensity.compact,
-              onPressed: index == 0 ? null : () => _movePoint(index, -1),
-              icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 20),
-            ),
-            IconButton(
-              tooltip: 'Move point down',
-              visualDensity: VisualDensity.compact,
-              onPressed: index == _points.length - 1 ? null : () => _movePoint(index, 1),
-              icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
-            ),
-            IconButton(
-              tooltip: 'Remove point',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => setState(() {
-                _points.removeAt(index);
-                _saved = false;
-              }),
-              icon: const Icon(Icons.close_rounded, size: 18),
-            ),
-          ]),
-        ),
-      );
-    }));
+        );
+      }),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final mode = _areaMode ? 'area' : 'points';
+    final count = _areaMode ? (_area == null ? 0 : 1) : _points.length;
+    final speed = int.tryParse(_interval.text) ?? 90;
+    final selectedSpeed = speed <= 60 ? 'Fast' : speed >= 150 ? 'Slow' : 'Normal';
+    final cycleOptions = <String>['1', '3', '5', '10', '∞'];
+    final selectedCycles = _continuous ? '∞' : cycleOptions.contains(_cycles.text) ? _cycles.text : '1';
+    final runtimeValue = int.tryParse(_runtime.text) ?? 3600;
+    final selectedRuntime = runtimeValue == 0
+        ? 'No limit'
+        : runtimeValue <= 300
+            ? '5 min'
+            : runtimeValue <= 900
+                ? '15 min'
+                : '1 hour';
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F5FA),
       appBar: AppBar(
-        title: const Text('Auto Clicker', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Auto Clicker'),
         actions: [
           IconButton(
             tooltip: 'Floating controls',
@@ -2583,260 +2539,269 @@ class _AutoClickerPageState extends State<_AutoClickerPage> {
               if (result['requiresAccessibility'] == true && mounted) {
                 setState(() {
                   _needsAccessibility = true;
-                  _error = 'Enable Mila Accessibility to use floating controls';
+                  _error = 'Enable Accessibility';
                 });
               }
             },
             icon: const Icon(Icons.open_in_full_rounded),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
         ],
       ),
-      body: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 6, 14, 18),
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF7466D6), Color(0xFF4F469D)],
-                    ),
-                    borderRadius: BorderRadius.circular(21),
-                  ),
-                  child: Row(children: [
-                    Container(
-                      width: 45,
-                      height: 45,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .16),
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: const Icon(Icons.ads_click_rounded, color: Colors.white, size: 25),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('CLICK WORKSPACE',
-                          style: TextStyle(color: Color(0xFFDCD7FF), fontSize: 10,
-                            fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-                        const SizedBox(height: 3),
-                        Text(_areaMode ? 'Random area taps' : 'Multi-point clicker',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 19)),
-                        const SizedBox(height: 3),
-                        Text(_saved ? 'Saved · ready in floating Tasks' : 'Configure targets and tap behavior',
-                          style: const TextStyle(color: Color(0xFFE8E5FF), fontSize: 11)),
-                      ],
-                    )),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .17),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Column(children: [
-                        Text(_areaMode ? (_area == null ? '0' : '1') : _points.length.toString(),
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 19)),
-                        Text(_areaMode ? 'AREA' : 'POINTS',
-                          style: const TextStyle(color: Color(0xFFE8E5FF), fontSize: 9, fontWeight: FontWeight.w800)),
-                      ]),
-                    ),
-                  ]),
-                ),
-                const SizedBox(height: 12),
-                _section('Target app', Icons.apps_rounded, Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Open the app you want to control. Its screen stays behind Mila while you capture click targets.',
-                      style: TextStyle(color: Color(0xFF77738E), fontSize: 11),
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: _busy ? null : _chooseTarget,
-                      icon: const Icon(Icons.launch_rounded),
-                      label: const Text('Choose and open target app'),
-                    ),
-                    const Text(
-                      'Over the target app: Mila bubble → More → capture targets. After saving, open the bubble → Tasks → choose Auto Clicker → Run.',
-                      style: TextStyle(color: Color(0xFF817D95), fontSize: 10),
-                    ),
-                  ],
-                )),
-                _section('Click mode', Icons.tune_rounded, Wrap(spacing: 8, children: [
-                  ChoiceChip(
-                    label: const Text('Multi-point'),
-                    selected: !_areaMode,
-                    onSelected: (_) => setState(() {
-                      _areaMode = false;
-                      _saved = false;
-                    }),
-                  ),
-                  ChoiceChip(
-                    label: const Text('Random area'),
-                    selected: _areaMode,
-                    onSelected: (_) => setState(() {
-                      _areaMode = true;
-                      _saved = false;
-                    }),
-                  ),
-                ])),
-                _section(_areaMode ? 'Random click area' : 'Ordered click points',
-                  _areaMode ? Icons.crop_free_rounded : Icons.ads_click_rounded,
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (!_areaMode) ...[
-                        _pointList(),
-                        const SizedBox(height: 9),
-                        OutlinedButton.icon(
-                          onPressed: _busy ? null : () => _select('point'),
-                          icon: const Icon(Icons.add_location_alt_rounded),
-                          label: const Text('Pick point on this screen'),
-                        ),
-                      ] else ...[
-                        if (_area == null)
-                          const Text('No region selected. Draw a rectangle over the part of the screen that should receive taps.',
-                            style: TextStyle(color: Color(0xFF77738E), fontSize: 12))
-                        else
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF7F5FC),
-                              borderRadius: BorderRadius.circular(13),
-                            ),
-                            child: Row(children: [
-                              const Icon(Icons.crop_free_rounded, color: Color(0xFF6558CC)),
-                              const SizedBox(width: 9),
-                              Expanded(child: Text(
-                                'Left ' + _area!['left'].toString() + ' · Top ' +
-                                _area!['top'].toString() + ' · Right ' +
-                                _area!['right'].toString() + ' · Bottom ' +
-                                _area!['bottom'].toString(),
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                              )),
-                              IconButton(
-                                tooltip: 'Clear area',
-                                onPressed: () => setState(() {
-                                  _area = null;
-                                  _saved = false;
-                                }),
-                                icon: const Icon(Icons.close_rounded),
-                              ),
-                            ]),
-                          ),
-                        OutlinedButton.icon(
-                          onPressed: _busy ? null : () => _select('area'),
-                          icon: const Icon(Icons.crop_free_rounded),
-                          label: Text(_area == null ? 'Select click area on screen' : 'Change click area'),
-                        ),
-                      ],
-                    ],
-                  )),
-                _section('Tap timing', Icons.timer_outlined, Column(children: [
-                  Row(children: [
-                    Expanded(child: _numberField('Taps per point / area', _taps, 'taps')),
-                    const SizedBox(width: 9),
-                    Expanded(child: _numberField('Tap interval', _interval, 'ms')),
-                  ]),
-                  const SizedBox(height: 10),
-                  Row(children: [
-                    Expanded(child: _numberField('Tap duration', _duration, 'ms')),
-                    const SizedBox(width: 9),
-                    Expanded(child: _numberField('Random offset', _offset, 'px')),
-                  ]),
-                  const SizedBox(height: 6),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Tap interval is measured between gesture starts.',
-                      style: TextStyle(color: Color(0xFF817D95), fontSize: 10)),
-                  ),
-                ])),
-                _section('Repeat', Icons.repeat_rounded, Column(children: [
-                  _numberField('Full sequence cycles', _cycles, 'cycles'),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Repeat until Stop',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-                    subtitle: const Text('Cycles through all click points until stopped',
-                      style: TextStyle(fontSize: 10)),
-                    value: _continuous,
-                    onChanged: (value) => setState(() {
-                      _continuous = value;
-                      _saved = false;
-                    }),
-                  ),
-                  _numberField('Maximum runtime', _runtime, 'seconds'),
-                ])),
-                if (_error != null)
-                  Container(
-                    margin: const EdgeInsets.only(top: 2),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFEDEF),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Row(children: [
-                      const Icon(Icons.error_outline_rounded, color: Color(0xFFC64B69)),
-                      const SizedBox(width: 9),
-                      Expanded(child: Text(_error!,
-                        style: const TextStyle(color: Color(0xFFAB3954), fontSize: 11))),
-                      IconButton(onPressed: () => setState(() => _error = null),
-                        icon: const Icon(Icons.close_rounded, size: 18)),
-                    ]),
-                  ),
-                if (_needsAccessibility)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => MilaNative.openSystemSettings('accessibility'),
-                      icon: const Icon(Icons.security_rounded, size: 17),
-                      label: const Text('Open Accessibility settings'),
-                    ),
-                  ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Safety: Android Accessibility controls clicks. Floating Stop remains available. Run limit: 50,000 actions.',
-                  style: TextStyle(color: Color(0xFF817D95), fontSize: 10),
-                ),
-              ],
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+        children: [
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.apps_rounded, color: scheme.primary),
+              title: const Text('Target app'),
+              subtitle: Text(_saved ? 'Clicker saved' : 'Choose the app to control'),
+              trailing: IconButton(
+                tooltip: 'Choose app',
+                onPressed: _busy ? null : _chooseTarget,
+                icon: const Icon(Icons.open_in_new_rounded),
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text('Targets', style: TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                      Text(count.toString(), style: Theme.of(context).textTheme.titleMedium),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'points', icon: Icon(Icons.ads_click_rounded), label: Text('Points')),
+                      ButtonSegment(value: 'area', icon: Icon(Icons.crop_free_rounded), label: Text('Area')),
+                    ],
+                    selected: <String>{mode},
+                    onSelectionChanged: (values) => setState(() {
+                      _areaMode = values.first == 'area';
+                      _saved = false;
+                    }),
+                  ),
+                  const SizedBox(height: 12),
+                  if (_areaMode) ...[
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        _area == null ? Icons.crop_free_rounded : Icons.check_circle_rounded,
+                        color: _area == null ? scheme.onSurfaceVariant : scheme.primary,
+                      ),
+                      title: Text(_area == null ? 'No area selected' : 'Area selected'),
+                      trailing: _area == null
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear',
+                              onPressed: () => setState(() {
+                                _area = null;
+                                _saved = false;
+                              }),
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: _busy ? null : () => _select('area'),
+                      icon: const Icon(Icons.crop_free_rounded),
+                      label: Text(_area == null ? 'Pick' : 'Adjust'),
+                    ),
+                  ] else ...[
+                    _pointList(),
+                    const SizedBox(height: 8),
+                    FilledButton.tonalIcon(
+                      onPressed: _busy ? null : () => _select('point'),
+                      icon: const Icon(Icons.add_location_alt_rounded),
+                      label: const Text('Pick'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Tap', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'Fast', label: Text('Fast')),
+                      ButtonSegment(value: 'Normal', label: Text('Normal')),
+                      ButtonSegment(value: 'Slow', label: Text('Slow')),
+                    ],
+                    selected: <String>{selectedSpeed},
+                    onSelectionChanged: (values) {
+                      const timing = <String, List<String>>{
+                        'Fast': ['60', '40'],
+                        'Normal': ['90', '45'],
+                        'Slow': ['180', '65'],
+                      };
+                      final choice = timing[values.first]!;
+                      setState(() {
+                        _interval.text = choice[0];
+                        _duration.text = choice[1];
+                        _saved = false;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('Taps per target', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: '1', label: Text('1')),
+                      ButtonSegment(value: '3', label: Text('3')),
+                      ButtonSegment(value: '5', label: Text('5')),
+                      ButtonSegment(value: '10', label: Text('10')),
+                    ],
+                    selected: <String>{<String>['1', '3', '5', '10'].contains(_taps.text) ? _taps.text : '1'},
+                    onSelectionChanged: (values) => setState(() {
+                      _taps.text = values.first;
+                      _saved = false;
+                    }),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('Tap variation', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'None', label: Text('None')),
+                      ButtonSegment(value: 'Low', label: Text('Low')),
+                      ButtonSegment(value: 'High', label: Text('High')),
+                    ],
+                    selected: <String>{
+                      (int.tryParse(_offset.text) ?? 0) >= 10
+                          ? 'High'
+                          : (int.tryParse(_offset.text) ?? 0) > 0
+                              ? 'Low'
+                              : 'None'
+                    },
+                    onSelectionChanged: (values) => setState(() {
+                      _offset.text = <String, String>{'None': '0', 'Low': '5', 'High': '12'}[values.first]!;
+                      _saved = false;
+                    }),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Repeat', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: '1', label: Text('1')),
+                      ButtonSegment(value: '3', label: Text('3')),
+                      ButtonSegment(value: '5', label: Text('5')),
+                      ButtonSegment(value: '10', label: Text('10')),
+                      ButtonSegment(value: '∞', label: Text('∞')),
+                    ],
+                    selected: <String>{selectedCycles},
+                    onSelectionChanged: (values) => setState(() {
+                      _continuous = values.first == '∞';
+                      if (!_continuous) _cycles.text = values.first;
+                      _saved = false;
+                    }),
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedRuntime,
+                    decoration: const InputDecoration(
+                      labelText: 'Stop after',
+                      prefixIcon: Icon(Icons.timer_outlined),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'No limit', child: Text('No limit')),
+                      DropdownMenuItem(value: '5 min', child: Text('5 minutes')),
+                      DropdownMenuItem(value: '15 min', child: Text('15 minutes')),
+                      DropdownMenuItem(value: '1 hour', child: Text('1 hour')),
+                    ],
+                    onChanged: (value) => setState(() {
+                      const runtime = <String, String>{
+                        'No limit': '0',
+                        '5 min': '300',
+                        '15 min': '900',
+                        '1 hour': '3600',
+                      };
+                      _runtime.text = runtime[value ?? '1 hour']!;
+                      _saved = false;
+                    }),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Card(
+              color: scheme.errorContainer,
+              child: ListTile(
+                leading: Icon(Icons.error_outline_rounded, color: scheme.onErrorContainer),
+                title: Text(_error!, style: TextStyle(color: scheme.onErrorContainer)),
+                trailing: IconButton(
+                  tooltip: 'Clear',
+                  onPressed: () => setState(() => _error = null),
+                  icon: Icon(Icons.close_rounded, color: scheme.onErrorContainer),
+                ),
+              ),
+            ),
+          ],
+          if (_needsAccessibility)
+            TextButton.icon(
+              onPressed: () => MilaNative.openSystemSettings('accessibility'),
+              icon: const Icon(Icons.security_rounded),
+              label: const Text('Enable Accessibility'),
+            ),
+        ],
       ),
       bottomNavigationBar: SafeArea(
         top: false,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: Color(0xFFEAE8F1))),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _save(),
+                  icon: const Icon(Icons.save_outlined),
+                  label: Text(_saved ? 'Saved' : 'Save'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _busy ? null : () => _save(openTarget: true),
+                  icon: const Icon(Icons.open_in_new_rounded),
+                  label: const Text('Save & open'),
+                ),
+              ),
+            ],
           ),
-          child: Row(children: [
-            Expanded(child: OutlinedButton(
-              onPressed: _busy ? null : () => _save(),
-              child: Text(_saved ? 'Saved' : 'Save'),
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: FilledButton.icon(
-              onPressed: _busy ? null : () => _save(openTarget: true),
-              icon: const Icon(Icons.launch_rounded, size: 17),
-              label: const Text('Save & open app', maxLines: 1),
-            )),
-          ]),
         ),
       ),
     );
   }
 }
-
 class _AutomationEditorPage extends StatefulWidget {
   const _AutomationEditorPage({this.task, this.initialActionType});
 
