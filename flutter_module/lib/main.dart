@@ -4172,7 +4172,6 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   }
 
   @override
-  void dispose() {  @override
   void dispose() {
     _selectionSubscription?.cancel();
     for (final controller in _controllers.values) {
