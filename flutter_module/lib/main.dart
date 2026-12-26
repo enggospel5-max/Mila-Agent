@@ -3582,77 +3582,77 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
 
   static const Map<String, String> _fieldLabels = <String, String>{
-    'target': 'Target · text · URL · package · task ID',
-    'x': 'X / left',
-    'y': 'Y / top',
-    'x2': 'End X / right',
-    'y2': 'End Y / bottom',
-    'before_delay_ms': 'Delay before action · ms',
-    'delay_ms': 'Delay after action · ms',
-    'duration_ms': 'Duration · ms',
-    'repeat_count': 'Action repeat count',
-    'prompt_timeout_seconds': 'Manual prompt timeout · seconds',
-    'min_ms': 'Minimum interval · ms',
-    'max_ms': 'Maximum interval · ms',
-    'count': 'Repeat / loop count',
-    'var_name': 'Variable name',
-    'value': 'Value · text · JSON or notification body',
+    'target': 'Target',
+    'x': 'Selected point',
+    'y': 'Selected point',
+    'x2': 'Selected area',
+    'y2': 'Selected area',
+    'before_delay_ms': 'Wait before',
+    'delay_ms': 'Wait after',
+    'duration_ms': 'Duration',
+    'repeat_count': 'Repeat',
+    'prompt_timeout_seconds': 'Time limit',
+    'min_ms': 'Shortest wait',
+    'max_ms': 'Longest wait',
+    'count': 'Repeat',
+    'var_name': 'Name',
+    'value': 'Text',
     'choice_source_variable': 'Options source variable',
     'builtin_name': 'Built-in variable',
-    'counter_key': 'Counter name',
-    'counter_operation': 'Counter operation',
-    'counter_scope': 'Counter scope · task / global',
-    'counter_unit': 'Counter unit',
-    'counter_amount_expression': 'Counter amount expression',
-    'color': 'Color · hex or source selector',
-    'tolerance': 'Color tolerance',
+    'counter_key': 'Counter',
+    'counter_operation': 'Change',
+    'counter_scope': 'Save count in',
+    'counter_unit': 'Unit',
+    'counter_amount_expression': 'Amount',
+    'color': 'Colour',
+    'tolerance': 'Similarity',
     'width': 'Width',
     'height': 'Height',
-    'image_uri': 'Image template URI',
-    'threshold': 'Image match threshold',
-    'recognition_precision': 'Recognition precision',
-    'recognition_script': 'Recognition script',
-    'recognition_repeat_mode': 'Recognition repeat mode',
-    'recognition_repeat_count': 'Recognition repeat count',
-    'view_id': 'Button resource ID',
-    'description': 'Accessibility content description',
-    'target_package': 'Target app package',
-    'target_class': 'Target widget class',
-    'match_index': 'Match index',
-    'match_mode': 'Match mode',
-    'operator': 'Comparison operator',
+    'image_uri': 'Image',
+    'threshold': 'Accuracy',
+    'recognition_precision': 'Accuracy',
+    'recognition_script': 'Language',
+    'recognition_repeat_mode': 'Repeat matching',
+    'recognition_repeat_count': 'Match count',
+    'view_id': 'Control ID',
+    'description': 'Control label',
+    'target_package': 'App',
+    'target_class': 'Control type',
+    'match_index': 'Which match',
+    'match_mode': 'Match',
+    'operator': 'Compare',
     'value_type': 'Value type',
-    'on_fail': 'Failure handling',
-    'success_skip': 'Success skip count',
-    'fail_skip': 'Failure skip count',
-    'to_step': 'Jump destination step',
-    'success_to_step': 'Success destination step',
-    'fail_to_step': 'Failure destination step',
-    'retry_count': 'Retry count',
-    'retry_delay_ms': 'Retry delay · ms',
-    'random_offset': 'Random offset · pixels',
-    'interval_ms': 'Interval / polling · ms',
-    'notification_title': 'Notification title',
-    'duration_seconds': 'Duration · seconds',
-    'timeout_ms': 'Timeout · ms',
-    'poll_ms': 'Polling interval · ms',
-    'status_var': 'HTTP status output variable',
-    'http_method': 'HTTP method',
-    'http_headers': 'HTTP headers · JSON object',
-    'package': 'Target package',
-    'group_name': 'Action group',
-    'points': 'Multi-touch points · JSON array',
-    'fingers': 'Multi-finger paths · JSON array',
-    'recognition_region': 'Recognition region · JSON object',
-    'microtask_steps': 'Inline action sequence · JSON array',
-    'retry_actions': 'Retry actions · JSON array',
-    'on_success_actions': 'Follow-up on success · JSON array',
-    'on_failure_actions': 'Follow-up on failure · JSON array',
-    'else_actions': 'Else actions · JSON array',
-    'branches': 'Conditional branches · JSON array',
-    'reference_warning': 'Reference warning',
+    'on_fail': 'On failure',
+    'success_skip': 'Skip after success',
+    'fail_skip': 'Skip after failure',
+    'to_step': 'Go to step',
+    'success_to_step': 'Next step',
+    'fail_to_step': 'Go to step',
+    'retry_count': 'Retry times',
+    'retry_delay_ms': 'Wait before retry',
+    'random_offset': 'Randomise tap',
+    'interval_ms': 'Repeat interval',
+    'notification_title': 'Notification',
+    'duration_seconds': 'Duration',
+    'timeout_ms': 'Wait limit',
+    'poll_ms': 'Check every',
+    'status_var': 'Result name',
+    'http_method': 'Request type',
+    'http_headers': 'Request options',
+    'package': 'App',
+    'group_name': 'Group',
+    'points': 'Touch path',
+    'fingers': 'Finger paths',
+    'recognition_region': 'Selected area',
+    'microtask_steps': 'Group actions',
+    'retry_actions': 'Retry actions',
+    'on_success_actions': 'After success',
+    'on_failure_actions': 'After failure',
+    'else_actions': 'Otherwise',
+    'branches': 'Conditions',
+    'reference_warning': 'Review needed',
     'jump_mode': 'Paste order',
-    'skip_on_failure': 'Skip failed items and continue',
+    'skip_on_failure': 'Skip if it fails',
   };
 
   static const List<String> _fieldKeys = <String>[
@@ -3935,35 +3935,23 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   }
 
   List<Widget> _fields(Iterable<String> keys) {
-    return keys.map((key) {
-      final isJson = _jsonKeys.contains(key);
-      final multiline = isJson || key == 'value' || key == 'target' || key == 'http_headers';
+    return keys.where((key) => !_jsonKeys.contains(key)).map((key) {
+      final multiline = key == 'value' || key == 'target';
       final label = _actionFieldLabel(key);
       return Padding(
         padding: const EdgeInsets.only(bottom: 9),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF6F6A82),
-              ),
-            ),
-            const SizedBox(height: 5),
-            TextField(
-              controller: _controllers[key],
-              minLines: multiline ? 2 : 1,
-              maxLines: multiline ? 5 : 1,
-              keyboardType: _numberKeys.contains(key) ? const TextInputType.numberWithOptions(decimal: true, signed: true) : TextInputType.text,
-              decoration: InputDecoration(
-                alignLabelWithHint: multiline,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-          ],
+        child: TextField(
+          controller: _controllers[key],
+          minLines: multiline ? 2 : 1,
+          maxLines: multiline ? 4 : 1,
+          keyboardType: _numberKeys.contains(key)
+              ? const TextInputType.numberWithOptions(decimal: true, signed: true)
+              : TextInputType.text,
+          decoration: InputDecoration(
+            labelText: label,
+            alignLabelWithHint: multiline,
+            border: const OutlineInputBorder(),
+          ),
         ),
       );
     }).toList();
@@ -4673,9 +4661,9 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   Widget build(BuildContext context) {
     final basic = <String>['group_name', 'prompt_timeout_seconds'];
     // Coordinates and tap counts are controlled by the shared picker and visual presets.
-    final gesture = <String>['fingers'];
-    final variables = <String>['var_name', 'value', 'choice_source_variable', 'builtin_name', 'variable_persistent', 'counter_key', 'counter_operation', 'counter_scope', 'counter_unit', 'counter_amount_expression'];
-    final integrations = <String>['notification_title', 'duration_seconds', 'http_method', 'http_headers', 'status_var', 'package'];
+    final gesture = <String>[];
+    final variables = <String>['var_name', 'value'];
+    final integrations = <String>['notification_title', 'duration_seconds', 'package'];
     final needsPicker = _type.contains('tap') || _type.contains('click') || _type.contains('press') ||
         _type.contains('swipe') || _type.contains('drag') || _type.contains('scroll') ||
         _type.contains('image') || _type.contains('color') || _type.contains('ocr') ||
@@ -4864,8 +4852,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                     ),
                     ..._switches(['preview_only']),
                   ]),
-                  ExpansionTile(title: const Text('Variables'), children: [
-                    ..._fields(variables.where((key) => key != 'variable_persistent')),
+                  ExpansionTile(title: const Text('Values'), children: [
+                    ..._fields(variables),
                     ..._switches(['variable_persistent', 'use_variable_options']),
                   ]),
                   ExpansionTile(title: const Text('If success / If failed'), children: [
