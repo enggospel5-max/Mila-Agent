@@ -1230,6 +1230,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
                 JSONObject group = TaskStore.textGroup(this, target);
                 JSONArray items = group == null ? null : group.optJSONArray("items");
                 if (items == null || items.length() == 0) { afterCondition(step, false, delay, "Text group not found: " + target); return; }
+                if (items.length() > TextGroupCursorPolicy.MAX_ITEMS) {
+                    afterCondition(step, false, delay, "Text group exceeds the 500 item limit");
+                    return;
+                }
                 String value;
                 int sequentialIndex = -1;
                 String cursorVariable = "";
@@ -1238,16 +1242,11 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     for (int i = 0; i < items.length(); i++) { if (i > 0) all.append('\n'); all.append(items.optString(i, "")); }
                     value = all.toString();
                 } else if (step.optBoolean("sequential", false)) {
-                    cursorVariable = step.optString("cursor_variable", "text_group_index").trim();
-                    if (cursorVariable.isEmpty()) cursorVariable = "text_group_index";
-                    if (cursorVariable.length() > 80) cursorVariable = cursorVariable.substring(0, 80);
-                    try {
-                        sequentialIndex = Integer.parseInt(TaskStore.variable(this, cursorVariable, "0").trim());
-                    } catch (Exception invalidCursor) {
-                        sequentialIndex = 0;
-                    }
-                    sequentialIndex = Math.max(0, sequentialIndex);
-                    if (sequentialIndex >= items.length()) {
+                    cursorVariable = TextGroupCursorPolicy.variableName(
+                            step.optString("cursor_variable", ""), target);
+                    sequentialIndex = TextGroupCursorPolicy.normalizeIndex(
+                            TaskStore.variable(this, cursorVariable, "0"), items.length());
+                    if (TextGroupCursorPolicy.exhausted(sequentialIndex, items.length())) {
                         // A text group can be shorter than its surrounding loop count.
                         // Exit the innermost loop cleanly when the checkpoint reaches the end.
                         if (!loopFrames.isEmpty() && runningSteps != null) {
@@ -1274,8 +1273,9 @@ public class AutomationAccessibilityService extends AccessibilityService {
                         : setFocusedText(expandedValue, true);
                 if (sequentialIndex >= 0) {
                     if (pasted || step.optBoolean("skip_on_failure", false)) {
-                        TaskStore.setVariable(this, cursorVariable, String.valueOf(sequentialIndex + 1), "number");
-                        setStepVariable(step, cursorVariable + "_progress", String.valueOf(sequentialIndex + 1), "number");
+                        int nextIndex = TextGroupCursorPolicy.nextIndex(sequentialIndex, items.length());
+                        TaskStore.setVariable(this, cursorVariable, String.valueOf(nextIndex), "number");
+                        setStepVariable(step, cursorVariable + "_progress", String.valueOf(nextIndex), "number");
                     }
                 }
                 afterCondition(step, pasted, delay, inputViewIndex >= 0
