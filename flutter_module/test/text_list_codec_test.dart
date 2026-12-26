@@ -68,7 +68,7 @@ void main() {
       }
     });
 
-    test('rejects empty content, unsupported types and more than 500 items', () {
+    test('accepts 500 texts and longer lists without an artificial ceiling', () {
       expect(
         () => TextListCodec.decode(fileName: 'list.txt', content: '\n  \n'),
         throwsFormatException,
@@ -77,19 +77,28 @@ void main() {
         () => TextListCodec.decode(fileName: 'list.pdf', content: 'test'),
         throwsFormatException,
       );
+      final fiveHundred = List<String>.generate(500, (index) => 'item$index');
+      final fiveHundredOne = List<String>.generate(501, (index) => 'item$index');
       expect(
-        () => TextListCodec.decode(
-          fileName: 'large.txt',
-          content: List<String>.generate(501, (index) => 'item$index').join('\n'),
-        ),
-        throwsFormatException,
+        TextListCodec.decode(
+          fileName: 'paste.txt',
+          content: fiveHundred.join('\n'),
+        ).length,
+        500,
       );
       expect(
-        () => TextListCodec.encode(
-          List<String>.generate(501, (index) => 'item$index'),
-          format: 'json',
-        ),
-        throwsFormatException,
+        TextListCodec.decode(
+          fileName: 'paste.txt',
+          content: fiveHundredOne.join('\n'),
+        ).length,
+        501,
+      );
+      expect(
+        TextListCodec.decode(
+          fileName: 'paste.json',
+          content: TextListCodec.encode(fiveHundredOne, format: 'json'),
+        ).length,
+        501,
       );
     });
   });
