@@ -182,18 +182,42 @@ if not all(token in overlay_host_source for token in [
     fail("Flutter overlay host is not connected to the Android window service")
 print("PASS: Flutter-owned floating controls, status, menu, automation/app pickers and clock")
 
-# Reference-mapped Flutter app navigation and task-editor flow.
+# Mila Agent product-spec navigation and task-editor flow.
 if not all(token in flutter_main for token in [
-    "const <String>['Home', 'Auto', 'Settings', 'About'][_tab]",
-    "label: 'Home'", "label: 'Auto'", "label: 'Settings'", "label: 'About'",
-    "Widget _homePage()", "Widget _automationsPage()", "Widget _settingsPage()", "Widget _aboutPage()",
-    "Task record", "Start now", "Create task", "_AutomationEditorPage",
+    "const <String>['Home', 'Automation', 'AI Chat', 'Settings'][_tab]",
+    "label: 'Home'", "label: 'Automation'", "label: 'AI Chat'", "label: 'Settings'",
+    "Widget _homePage()", "Widget _automationsPage()", "Widget _settingsPage()",
+    "class _AiChatPage", "Task record", "Create task", "_AutomationEditorPage",
     "Coordinates and gesture paths", "Task configuration", "Configure actions",
     "class _TaskConfigListPage", "ReorderableListView.builder", "Import action group",
+    "_automationFavoritesOnly", "Folders and schedules", "Import and export",
+    "showControls: false",
 ]):
-    fail("Flutter app navigation and task/action editing do not follow the reference page structure")
+    fail("Flutter app navigation and task/action editing do not follow the Mila product specification")
+home_page_source = flutter_main[
+    flutter_main.index("Widget _homePage()"):
+    flutter_main.index("Widget _automationsPage()")
+]
+if any(token in home_page_source for token in ["Start now", "Record", "Pause", "Resume", "Stop", "Auto Clicker"]):
+    fail("Home must be an overview-only page without automation execution controls")
 if "_AutoClickerBuilderDialog" in flutter_main:
     fail("The cramped Auto Clicker modal must not return")
+if not all(token in flutter_main for token in [
+    "getAiChatSettings", "saveAiChatSettings", "sendAiChatMessage",
+    "step['needs_target'] = true", "step['enabled'] = false",
+    "Review in Automation",
+]):
+    fail("AI Chat must edit the shared action model and require review for unselected targets")
+flutter_activity_source = (ROOT / "app/src/main/java/com/mila/agent/MilaFlutterActivity.java").read_text(encoding="utf-8")
+for token in ['case "getAiChatSettings"', 'case "saveAiChatSettings"', 'case "sendAiChatMessage"']:
+    if token not in flutter_activity_source:
+        fail(f"AI Chat native bridge is missing {token}")
+ai_client_source = (ROOT / "app/src/main/java/com/mila/agent/AiChatClient.java").read_text(encoding="utf-8")
+if not all(token in ai_client_source for token in [
+    "https://", "HttpsURLConnection", "MAX_REQUEST_BYTES", "MAX_RESPONSE_BYTES",
+    "SecurePrefs.get(context, TOKEN_KEY", "setInstanceFollowRedirects(false)",
+]):
+    fail("AI Chat must use a bounded HTTPS client with encrypted token storage")
 if not all(token in flutter_main for token in [
     "class _AutoClickerPage", "CLICK WORKSPACE", "Choose and open target app",
     "Pick point on this screen", "Random area", "Tap interval", "Tap duration",
@@ -905,27 +929,29 @@ if not all(token in workflow_source for token in [
     fail("Android emulator matrix must cover API 30, 32, 35 and 37 after the APK build")
 smoke_source = (ROOT / "tools/android_emulator_smoke.sh").read_text(encoding="utf-8")
 for token in [
-    "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app", "Home", "Create task", "Start now", "Task configuration", "Configure actions",
-    'tap_button "Auto Clicker"', "CLICK WORKSPACE", 'tap_button "Pick point on this screen"',
-    "Pick click point", 'tap_button "Use point"', "Point 1", "07-auto-clicker-multipoint",
+    "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app",
+    "Home", "Automation", "AI Chat", "Settings", "Create task", "Task configuration", "Configure actions",
+    'tap_button "Quick clicker"', "CLICK WORKSPACE", 'tap_button "Pick point on this screen"',
+    "MILA_POINT_PICKER_SHOWN", "MILA_POINT_PICKER_SELECTED", "Pick click point",
+    "tap_overlay_use_button", "Point 1", "07-point-picker-open",
     'tap_button "Random area"', 'tap_button "Select click area on screen"',
-    'tap_button "Use area"', "08-auto-clicker-area",
+    "MILA_AREA_PICKER_SHOWN", "MILA_AREA_PICKER_SELECTED", "MILA_OVERLAY_DART_READY",
+    "08-auto-clicker-area-picker-open", "Random click area",
     'search_action_catalog "repeat_click"', "Repeat clicks", "Repeat click settings", "Number of clicks", "Click duration",
     "Click interval", "Random offset", 'tap_button "Area click · repeated random taps inside rectangle"', "Area click settings",
-    "Select click area on screen", "Select screen area", "Drag to draw",
-    'adb shell input swipe 60 420 240 650 500', 'tap_button "Use area"', "Area left",
+    'adb shell input swipe 60 420 240 650 500', "Area left",
     "Save action", 'tap_button "Done"', "Task record", "if x2-x1 >= 8 and y2-y1 >= 8:",
-    "tap_button \"More\"", "tap_button \"Variables\"",
+    "wait_for_log()", "tap_overlay_use_button()", "tap_button \"More\"", "tap_button \"Variables\"",
     "Add action", 'tap_button "Save"', "My automation", "Execution history", "Appearance and floating panel",
-    'tap_button "Home"', 'tap_button "Auto"', 'tap_button "Settings"', 'tap_button "About"', 'tap_button "Floating panel"',
-    "Task record", "Start now", "04-task-saved", "05-home-persisted",
-    "07-auto-clicker-multipoint", "08-auto-clicker-area",
-    "06-reference-home", "07-reference-auto", "08-reference-settings", "09-reference-about",
+    'tap_button "Home"', 'tap_button "Automation"', 'tap_button "AI Chat"', 'tap_button "Settings"', 'tap_button "Floating panel"',
+    "Describe an automation", "Connect an AI model", "Task record", "04-task-saved", "05-home-persisted",
+    "07-point-picker-open", "08-auto-clicker-area-picker-open",
+    "09-reference-home", "10-reference-automation", "11-reference-ai-chat", "12-reference-settings",
     "10-flutter-floating-bubble", "11-flutter-floating-panel",
 ]:
     if token not in smoke_source:
         fail(f"Android emulator UI smoke coverage is missing: {token}")
-print("PASS: Android 11/API30, Android 12L/API32, Android 15/API35 and Android 17/API37 emulator matrix; API24 minimum; UI creation/persistence/history/settings flow")
+print("PASS: Android 11/API30, Android 12L/API32, Android 15/API35 and Android 17/API37 emulator matrix; API24 minimum; four-tab UI, overlay selection, task persistence/history/settings flow")
 
 
 print("PASS: Android 7+ packaging, Flutter-supported ARMv7/ARM64/x86_64 APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")
