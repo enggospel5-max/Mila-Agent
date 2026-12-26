@@ -9,7 +9,9 @@ import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 
 /**
@@ -27,6 +29,7 @@ class MediaProjectionService : Service() {
     }
 
     private var projection: MediaProjection? = null
+    private var projectionCallback: MediaProjection.Callback? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -104,14 +107,33 @@ class MediaProjectionService : Service() {
             ?: throw IllegalStateException("Android did not provide screen access.")
 
         projection = grantedProjection
+        val callback = object : MediaProjection.Callback() {
+            override fun onStop() {
+                projection = null
+                projectionCallback = null
+                MediaProjectionSession.clearProjection(grantedProjection)
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }
+        projectionCallback = callback
+        grantedProjection.registerCallback(callback, Handler(Looper.getMainLooper()))
         MediaProjectionSession.setProjection(grantedProjection)
         MediaProjectionSession.notifyReady(grantedProjection)
     }
 
     private fun stopProjection() {
         val active = projection
+        val callback = projectionCallback
         projection = null
+        projectionCallback = null
         if (active != null) {
+            if (callback != null) {
+                try {
+                    active.unregisterCallback(callback)
+                } catch (_: Exception) {
+                }
+            }
             MediaProjectionSession.clearProjection(active)
             try {
                 active.stop()
