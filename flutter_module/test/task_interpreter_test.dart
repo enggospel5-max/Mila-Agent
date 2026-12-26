@@ -109,6 +109,67 @@ void main() {
     expect(result.completedActions, 4);
   });
 
+  test('one flat sequence executes tap, jump, then the selected tap in order', () async {
+    final executor = _FakeExecutor();
+    final task = _task(
+      <MilaStep>[
+        MilaStep(id: 'tap-before-jump', type: 'tap', label: 'First tap'),
+        MilaStep(
+          id: 'jump-forward',
+          type: 'jump',
+          label: 'Jump',
+          fields: <String, dynamic>{'to_step': 'tap-after-jump'},
+        ),
+        MilaStep(id: 'skipped-tap', type: 'tap', label: 'Skipped tap'),
+        MilaStep(id: 'tap-after-jump', type: 'tap', label: 'Next tap'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(executor.calls, <String>['tap-before-jump', 'tap-after-jump']);
+    expect(result.status, MilaRunStatus.completed);
+    expect(result.completedActions, 2);
+  });
+
+  test('a single Repeat row runs its nested ordered actions before continuing', () async {
+    final executor = _FakeExecutor();
+    final task = _task(
+      <MilaStep>[
+        MilaStep(
+          id: 'repeat-group',
+          type: 'loop',
+          label: 'Repeat',
+          fields: <String, dynamic>{'count': 3},
+          sequences: <String, List<MilaStep>>{
+            'microtask_steps': <MilaStep>[
+              MilaStep(id: 'tap-in-repeat', type: 'tap', label: 'Tap'),
+              MilaStep(id: 'wait-in-repeat', type: 'wait', label: 'Wait'),
+            ],
+          },
+        ),
+        MilaStep(id: 'after-repeat', type: 'back', label: 'After repeat'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(
+      executor.calls,
+      <String>[
+        'tap-in-repeat',
+        'wait-in-repeat',
+        'tap-in-repeat',
+        'wait-in-repeat',
+        'tap-in-repeat',
+        'wait-in-repeat',
+        'after-repeat',
+      ],
+    );
+    expect(result.status, MilaRunStatus.completed);
+    expect(result.completedActions, 7);
+  });
+
   test('break loop exits the nearest loop without running remaining body steps', () async {
     final executor = _FakeExecutor();
     final task = _task(
