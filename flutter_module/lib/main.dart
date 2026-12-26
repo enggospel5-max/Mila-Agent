@@ -1700,6 +1700,25 @@ class MilaNative {
     );
   }
 
+  static Future<int> textGroupCursor(String taskId, String listId) async {
+    final database = await _database();
+    return database.textGroupCursor(taskId, listId);
+  }
+
+  static Future<void> setTextGroupCursor(
+    String taskId,
+    String listId,
+    int nextIndex,
+  ) async {
+    final database = await _database();
+    await database.setTextGroupCursor(taskId, listId, nextIndex);
+  }
+
+  static Future<void> resetTextGroupCursor(String taskId, String listId) async {
+    final database = await _database();
+    await database.resetTextGroupCursor(taskId, listId);
+  }
+
   static Future<void> deleteTextGroup(String id) async {
     final database = await _database();
     await database.deleteTextGroup(id);
@@ -1995,6 +2014,97 @@ class _MilaAndroidStepExecutor implements MilaStepExecutor {
     MilaStep step, {
     required int attempt,
   }) async {
+    if (step.type == 'paste_text_group' || step.type == 'paste_text_group_all') {
+      return _pasteOneSavedText(task, step);
+    }
+    return _executeAndroidPrimitive(task, step);
+  }
+
+  Future<MilaStepResult> _pasteOneSavedText(
+    MilaTask task,
+    MilaStep step,
+  ) async {
+    final reference = _text(step.fields['target']).trim();
+    if (reference.isEmpty) {
+      return MilaStepResult.fail('Choose a saved list first');
+    }
+
+    final database = await MilaNative._database();
+    final groups = await database.textGroups();
+    Map<String, dynamic>? group;
+    for (final candidate in groups) {
+      if (_text(candidate['id']) == reference ||
+          _text(candidate['name']).toLowerCase() == reference.toLowerCase()) {
+        group = candidate;
+        break;
+      }
+    }
+    if (group == null) {
+      return MilaStepResult.fail('Saved list not found');
+    }
+
+    final items = (group['items'] is List ? group['items'] as List : const <dynamic>[])
+        .map((item) => _text(item).trim())
+        .where((item) => item.isNotEmpty)
+        .take(MilaDatabase.maxTextItems)
+        .toList(growable: false);
+    if (items.isEmpty) return MilaStepResult.fail('Saved list is empty');
+
+    final listId = _text(group['id'], reference);
+    final randomSelection = step.fields['random_selection'] == true ||
+        _int(step.fields['match_index'], 0) < 0;
+    final jumpEnabled = step.fields['jump_enabled'] == true;
+    final jumpCount = jumpEnabled
+        ? _int(step.fields['jump_count'], 1).clamp(0, MilaDatabase.maxTextItems - 1).toInt()
+        : 0;
+
+    var selectedIndex = 0;
+    var storedCursor = 0;
+    if (randomSelection) {
+      selectedIndex = math.Random.secure().nextInt(items.length);
+    } else {
+      storedCursor = await database.textGroupCursor(task.id, listId);
+      selectedIndex = MilaDatabase.textGroupSelectionIndex(
+        storedCursor,
+        items.length,
+        jumpCount,
+      );
+      if (selectedIndex >= items.length) {
+        return const MilaStepResult.ok('Saved list completed');
+      }
+    }
+
+    final selectedText = items[selectedIndex];
+    final primitive = step.copyWith(
+      type: 'paste_text',
+      fields: <String, dynamic>{
+        ...step.fields,
+        'target': selectedText,
+        'enabled': true,
+      },
+      sequences: const <String, List<MilaStep>>{},
+      branches: const <MilaActionBranch>[],
+    );
+    final result = await _executeAndroidPrimitive(task, primitive);
+    final skipFailure = step.fields['skip_on_failure'] == true;
+    if (!randomSelection && (result.success || skipFailure)) {
+      final nextIndex = MilaDatabase.textGroupNextIndex(
+        selectedIndex,
+        items.length,
+        jumpCount,
+      );
+      await database.setTextGroupCursor(task.id, listId, nextIndex);
+    }
+    if (!result.success && skipFailure) {
+      return MilaStepResult.ok('Skipped failed list item');
+    }
+    return result;
+  }
+
+  Future<MilaStepResult> _executeAndroidPrimitive(
+    MilaTask task,
+    MilaStep step,
+  ) async {
     final requestId = _requestId();
     final completion = Completer<MilaStepResult>();
     StreamSubscription<Map<dynamic, dynamic>>? subscription;
@@ -4802,7 +4912,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     }
     final cursorName = _textGroupCursorName(groupId);
     try {
-      await MilaNative.resetVariable(cursorName);
+      await MilaNative.resetTextGroupCursor(widget.taskId, groupId);
       if (mounted) _showMessage(context, 'Saved text-group progress reset');
     } catch (error) {
       if (mounted) _showMessage(context, 'Could not reset progress: ' + error.toString());
