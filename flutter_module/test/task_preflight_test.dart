@@ -370,6 +370,51 @@ void main() {
       );
     });
 
+    test('requires a saved automation for Run another automation', () {
+      final missing = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{'type': 'run_subtask'},
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+        availableTaskIds: <String>{'child'},
+      );
+      expect(missing.canRun, isFalse);
+
+      final removed = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{
+              'type': 'run_subtask',
+              'task_id': 'deleted-task',
+            },
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+        availableTaskIds: <String>{'child'},
+      );
+      expect(removed.canRun, isFalse);
+      expect(removed.blockers.any((issue) => issue.code == 'missing_target'), isTrue);
+
+      final valid = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{
+              'type': 'run_subtask',
+              'task_id': 'child',
+            },
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+        availableTaskIds: <String>{'child'},
+      );
+      expect(valid.canRun, isTrue);
+    });
+
     test('blocks imported actions that need review', () {
       final report = TaskPreflight.inspect(
         <String, dynamic>{
