@@ -482,14 +482,12 @@ class MilaDatabase {
     });
   }
 
-  static List<int> availableRandomTextGroupIndices(
-    int itemCount,
-    Set<int> alreadySelected,
-  ) {
+  /// Random still consumes one shared Paste position; only the selected
+  /// message is random. All paste steps for this task/list read this cursor.
+  static int textGroupNextRandomCursor(int storedCursor, int itemCount) {
     final count = itemCount < 0 ? 0 : itemCount;
-    return List<int>.generate(count, (index) => index)
-        .where((index) => !alreadySelected.contains(index))
-        .toList(growable: false);
+    final cursor = storedCursor < 0 ? 0 : storedCursor;
+    return (cursor + 1).clamp(0, count).toInt();
   }
 
   /// Returns the next zero-based text position for sequential, Jump 1 or
