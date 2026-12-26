@@ -100,6 +100,7 @@ class MilaTaskInterpreter {
   Stopwatch? _stopwatch;
   int _maxRuntimeMs = 0;
   int _maxActionAttempts = 0;
+  int _activeLoopDepth = 0;
 
   MilaRunSnapshot? get snapshot => _snapshot;
   bool get isRunning => _running;
@@ -144,6 +145,7 @@ class MilaTaskInterpreter {
     );
 
     try {
+      _activeLoopDepth = 0;
       final repeatUntilStopped = task.fields['repeat_until_stopped'] == true;
       final repeats = _bounded(
         task.fields['repeat'],
@@ -257,6 +259,7 @@ class MilaTaskInterpreter {
     List<MilaStep> steps, {
     required int depth,
     required Set<String> subtaskStack,
+    int loopDepth = 0,
   }) async {
     if (depth > maxNestedDepth) {
       return const _SequenceOutcome.fatal('Action group nesting is too deep.');
@@ -284,26 +287,51 @@ class MilaTaskInterpreter {
             subtaskStack,
           );
         }
-        final rawCount = _bounded(
+        final total = _bounded(
           step.fields['count'],
-          min: 0,
-          max: maxActionExecutions,
+          min: 1,
+          max: maxTaskRepeats,
           fallback: 1,
         );
         final infinite = step.fields['infinite'] == true ||
             step.fields['repeat_until_stopped'] == true;
-        final iterations = infinite
-            ? maxActionExecutions
-            : (rawCount == 0 ? 1 : rawCount);
+        final iterations = infinite ? maxActionExecutions : total;
+        final loopVariable = _text(step.fields['var_name']).trim().isEmpty
+            ? 'loop_index'
+            : _text(step.fields['var_name']).trim();
+        final initialized = await _writeLoopVariables(task, loopVariable, 1, total);
+        if (!initialized.success) {
+          return _SequenceOutcome.fatal(
+            initialized.message.isEmpty ? 'Could not start the loop' : initialized.message,
+          );
+        }
         var jumped = false;
         for (var iteration = 0; iteration < iterations; iteration++) {
           await _checkpoint();
-          final body = await _runSequence(
+          final updated = await _writeLoopVariables(
             task,
-            steps.sublist(index + 1, end),
-            depth: depth + 1,
-            subtaskStack: subtaskStack,
+            loopVariable,
+            iteration + 1,
+            total,
           );
+          if (!updated.success) {
+            return _SequenceOutcome.fatal(
+              updated.message.isEmpty ? 'Could not update the loop counter' : updated.message,
+            );
+          }
+          _activeLoopDepth++;
+          late _SequenceOutcome body;
+          try {
+            body = await _runSequence(
+              task,
+              steps.sublist(index + 1, end),
+              depth: depth + 1,
+              subtaskStack: subtaskStack,
+              loopDepth: loopDepth + 1,
+            );
+          } finally {
+            _activeLoopDepth--;
+          }
           if (body.fatal) return body;
           if (body.breakLoop) break;
           if (body.jumpTarget != null) {
@@ -331,13 +359,70 @@ class MilaTaskInterpreter {
         continue;
       }
       if (type == 'break_loop') {
+        if (loopDepth == 0) {
+          return _handleStepFailure(
+            task, step, 'There is no active loop to break', depth, subtaskStack,
+          );
+        }
         return const _SequenceOutcome.breaking();
       }
       if (type == 'continue_loop') {
+        if (loopDepth == 0) {
+          return _handleStepFailure(
+            task, step, 'There is no active loop to continue', depth, subtaskStack,
+          );
+        }
         return const _SequenceOutcome.continuing();
       }
+      if (type == 'loop_jump') {
+        if (loopDepth == 0) {
+          return _handleStepFailure(
+            task, step, 'There is no active loop to jump within', depth, subtaskStack,
+          );
+        }
+        return _text(step.fields['target']).trim().toLowerCase() == 'end'
+            ? const _SequenceOutcome.breaking()
+            : const _SequenceOutcome.continuing();
+      }
 
-      if (type == 'jump' || type == 'loop_jump') {
+      if (type == 'jump_group') {
+        final wanted = _text(
+          step.fields['target'] ?? step.fields['group_name'],
+        ).trim();
+        var destination = -1;
+        if (wanted.isNotEmpty) {
+          for (var candidate = index + 1; candidate < steps.length; candidate++) {
+            if (_text(steps[candidate].fields['group_name']).trim() == wanted) {
+              destination = candidate;
+              break;
+            }
+          }
+        }
+        if (destination < 0) {
+          final failed = await _handleStepFailure(
+            task,
+            step,
+            wanted.isEmpty ? 'Choose an action group' : 'Action group not found',
+            depth,
+            subtaskStack,
+          );
+          if (failed.fatal) return failed;
+          if (failed.jumpTarget != null) {
+            final fallback = _resolveStepIndex(steps, failed.jumpTarget!);
+            if (fallback == null) {
+              return _SequenceOutcome.fatal('Jump destination was not found');
+            }
+            index = fallback;
+          } else {
+            index++;
+          }
+          continue;
+        }
+        index = destination;
+        continue;
+      }
+
+      if (type == 'jump') {
         final target = _jumpTarget(step);
         if (target == null || target.isEmpty) {
           final outcome = await _handleStepFailure(
@@ -455,6 +540,7 @@ class MilaTaskInterpreter {
           subtask.steps,
           depth: depth + 1,
           subtaskStack: nextStack,
+          loopDepth: _activeLoopDepth,
         );
         if (nested.fatal) {
           final failed = await _handleStepFailure(
@@ -752,7 +838,40 @@ class MilaTaskInterpreter {
       nested,
       depth: depth + 1,
       subtaskStack: subtaskStack,
+      loopDepth: _activeLoopDepth,
     );
+  }
+
+  Future<MilaStepResult> _writeLoopVariables(
+    MilaTask task,
+    String variableName,
+    int current,
+    int total,
+  ) async {
+    final values = <String, int>{
+      variableName: current,
+      'loop_count': total,
+    };
+    for (final entry in values.entries) {
+      final action = MilaStep(
+        type: 'set_variable',
+        label: '',
+        fields: <String, dynamic>{
+          'var_name': entry.key,
+          'value': entry.value.toString(),
+          'value_type': 'number',
+          'enabled': true,
+          '_mila_internal': true,
+        },
+      );
+      try {
+        final result = await _executor.execute(task, action, attempt: 0);
+        if (!result.success) return result;
+      } catch (error) {
+        return MilaStepResult.fail(_safeMessage(error));
+      }
+    }
+    return MilaStepResult.ok();
   }
 
   int _findLoopEnd(List<MilaStep> steps, int start) {
