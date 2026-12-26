@@ -2,47 +2,25 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
+import 'package:mila_flutter_module/mila_database.dart';
+import 'package:mila_flutter_module/mila_runtime.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(
-    const MethodChannel('mila.agent/native'),
-    (call) async {
-      if (call.method == 'getDashboard') {
-        return <String, Object?>{
-          'tasks': <Object?>[],
-          'history': <Object?>[],
-          'variables': <Object?>[],
-          'folders': <Object?>[],
-          'textGroups': <Object?>[],
-          'recognitionAssets': <Object?>[],
-          'assetGroups': <Object?>['Default'],
-          'actionGroupTemplates': <Object?>[],
-          'actionCatalog': <Object?>[<String, Object?>{'type': 'tap', 'label': 'Tap'}, <String, Object?>{'type': 'wait', 'label': 'Wait'}],
-          'applicationSettings': <String, Object?>{},
-          'appearanceSettings': <String, Object?>{},
-          'paletteOptions': <Object?>[],
-          'accessibilityEnabled': false,
-          'notificationListenerEnabled': false,
-          'screenCaptureRunning': false,
-          'totalExecutions': 0,
-          'totalRuntimeMs': 0,
-          'pendingCount': 0,
-        };
-      }
-      if (call.method == 'getAiChatSettings') {
-        return <String, Object?>{
-          'configured': false,
-          'endpoint': '',
-          'model': '',
-          'tokenConfigured': false,
-        };
-      }
-      return null;
-    },
-  );
+  setUpAll(() {
+    sqfliteFfiInit();
+  });
+
+  setUp(() async {
+    await MilaNative.configureDatabaseForTesting(
+      MilaDatabase(
+        factory: databaseFactoryFfiNoIsolate,
+        databasePath: inMemoryDatabasePath,
+      ),
+    );
+  });
 
   testWidgets('Home is overview-only and exposes exactly the four product tabs', (tester) async {
     await tester.pumpWidget(const MilaApp());
@@ -56,7 +34,7 @@ void main() {
     expect(find.text('Start now'), findsNothing);
     expect(find.text('Record'), findsNothing);
     expect(find.text('Auto Clicker'), findsNothing);
-    expect(find.text('Create task'), findsNothing);
+    expect(find.text('Add task'), findsNothing);
   });
 
   testWidgets('Contextual help walks through steps and closes', (tester) async {
@@ -91,7 +69,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Search'), findsOneWidget);
-    expect(find.text('Create task'), findsWidgets);
+    expect(find.text('Add task'), findsWidgets);
     expect(find.text('All tasks'), findsOneWidget);
     expect(find.text('Favourites'), findsOneWidget);
 
@@ -116,7 +94,7 @@ void main() {
 
     await tester.tap(find.text('Automation').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Create task').last);
+    await tester.tap(find.text('Add task').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Add your first step'), findsOneWidget);
@@ -148,7 +126,7 @@ void main() {
 
     await tester.tap(find.text('Automation').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Create task').last);
+    await tester.tap(find.text('Add task').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
