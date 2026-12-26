@@ -164,7 +164,7 @@ jobs:
           PREVIEW="app/build/outputs/apk/preview"
           RELEASE="app/build/outputs/apk/release"
           for abi in armeabi-v7a arm64-v8a x86_64; do
-            apk="$(find "$PREVIEW" -maxdepth 1 -name "app-\${abi}-preview.apk" -print -quit)"
+            apk="$(find "$PREVIEW" -maxdepth 1 -name "app-${abi}-preview.apk" -print -quit)"
             test -n "$apk" && test -s "$apk"
             "$AAPT" dump badging "$apk" | grep -q "sdkVersion:'24'"
             echo "Verified $(basename "$apk")"
