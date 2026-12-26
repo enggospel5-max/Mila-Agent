@@ -176,14 +176,40 @@ void main() {
     expect(cursor, 9);
   });
 
-  test('Jump 1 resumes from the shared cursor after a normal paste', () {
-    final cursorAfterNormal = MilaDatabase.textGroupNextIndex(0, 10, 'none');
-    final selected = MilaDatabase.textGroupSelectionIndex(
-      cursorAfterNormal,
+  test('Jump 1 and Jump 2 maintain independent progress for one TXT list', () async {
+    const taskId = 'task-shared';
+    const listId = 'list-shared';
+
+    final jump1First = MilaDatabase.textGroupSelectionIndex(
+      await database.textGroupCursor(taskId, listId, mode: 'jump1'),
       10,
       'jump1',
     );
-    expect(selected + 1, 2);
+    expect(jump1First + 1, 1);
+    await database.setTextGroupCursor(
+      taskId,
+      listId,
+      MilaDatabase.textGroupNextIndex(jump1First, 10, 'jump1'),
+      mode: 'jump1',
+    );
+
+    final jump1Second = MilaDatabase.textGroupSelectionIndex(
+      await database.textGroupCursor(taskId, listId, mode: 'jump1'),
+      10,
+      'jump1',
+    );
+    expect(jump1Second + 1, 3);
+
+    final jump2First = MilaDatabase.textGroupSelectionIndex(
+      await database.textGroupCursor(taskId, listId, mode: 'jump2'),
+      10,
+      'jump2',
+    );
+    expect(jump2First + 1, 2);
+
+    await database.setTextGroupCursor(taskId, listId, 0);
+    expect(await database.textGroupCursor(taskId, listId, mode: 'jump1'), 0);
+    expect(await database.textGroupCursor(taskId, listId, mode: 'jump2'), 1);
   });
 
   test('Random list candidate selection never repeats a used item', () {
