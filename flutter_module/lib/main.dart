@@ -1071,7 +1071,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
               FilledButton.icon(
                 onPressed: () => _openBuilder(),
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Create task'),
+                label: const Text('Add task'),
               ),
             ],
           ),
@@ -1116,7 +1116,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
               icon: Icons.search_off_rounded,
               title: _query.isEmpty ? 'No automations yet' : 'No matches found',
               detail: _query.isEmpty ? 'Your saved tasks will appear here' : 'Try another automation name',
-              buttonLabel: _query.isEmpty ? 'Create task' : null,
+              buttonLabel: _query.isEmpty ? 'Add task' : null,
               onPressed: _query.isEmpty ? () => _openBuilder() : null,
             )
           else
@@ -3369,33 +3369,37 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
 
   String _summary(Map<String, dynamic> step) {
     final type = _text(step['type']).toLowerCase();
+    String value;
     if (type == 'paste_text_group' || type == 'paste_text_group_all') {
-      return _text(step['target']).trim().isNotEmpty ? 'Text list selected' : 'Choose a saved list';
+      value = _text(step['target']).trim().isNotEmpty ? 'Text list selected' : 'Choose a saved list';
+    } else {
+      final target = _text(step['target']).trim();
+      final hasPoint = step['x'] is num && step['y'] is num;
+      final hasArea = hasPoint && step['x2'] is num && step['y2'] is num;
+      if (target.isNotEmpty) {
+        value = target;
+      } else if (type == 'area_click' || type == 'random_tap') {
+        value = hasArea ? 'Screen area selected' : 'Pick an area';
+      } else if (type == 'swipe' || type == 'drag') {
+        value = hasArea ? 'Path selected' : 'Pick a path';
+      } else if (type == 'tap' || type == 'double_tap' || type == 'long_press' || type == 'repeat_click') {
+        value = hasPoint ? 'Target selected' : 'Pick a target';
+      } else {
+        final count = _int(step['count'], _int(step['repeat_count']));
+        final duration = _int(step['duration_ms']);
+        if (count > 1) {
+          value = count.toString() + ' repeats';
+        } else if (type == 'wait' || type == 'delay') {
+          value = duration >= 1000
+              ? 'Wait ' + (duration / 1000).toStringAsFixed(duration % 1000 == 0 ? 0 : 1) + ' s'
+              : 'Wait';
+        } else {
+          value = 'Ready';
+        }
+      }
     }
-    final target = _text(step['target']).trim();
-    if (target.isNotEmpty) return target;
-    final hasPoint = step['x'] is num && step['y'] is num;
-    final hasArea = hasPoint && step['x2'] is num && step['y2'] is num;
-    if (type == 'area_click' || type == 'random_tap') {
-      return hasArea ? 'Screen area selected' : 'Pick an area';
-    }
-    if (type == 'swipe' || type == 'drag') {
-      return hasArea ? 'Path selected' : 'Pick a path';
-    }
-    if (type == 'tap' || type == 'double_tap' || type == 'long_press' || type == 'repeat_click') {
-      return hasPoint ? 'Target selected' : 'Pick a target';
-    }
-    final count = _int(step['count'], _int(step['repeat_count']));
-    if (count > 1) return count.toString() + ' repeats';
-    final duration = _int(step['duration_ms']);
-    if (type == 'wait' || type == 'delay') {
-      if (duration >= 1000) return 'Wait ' + (duration / 1000).toStringAsFixed(duration % 1000 == 0 ? 0 : 1) + ' s';
-      if (duration > 0) return 'Short wait';
-    }
-    final delay = _int(step['delay_ms']);
-    if (delay >= 1000) return 'Wait ' + (delay / 1000).toStringAsFixed(delay % 1000 == 0 ? 0 : 1) + ' s';
-    if (delay > 0) return 'Short wait';
-    return 'Ready';
+    final group = _text(step['group_name']).trim();
+    return group.isEmpty ? value : group + ' · ' + value;
   }
 
   IconData _actionIcon(String type) {
@@ -3631,12 +3635,107 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   }
 
   void _toggleSelected(int index) {
+    if (index < 0 || index >= _steps.length) return;
     setState(() {
       if (_selected.contains(index)) {
         _selected.remove(index);
       } else {
         _selected.add(index);
       }
+    });
+  }
+
+  void _duplicateSelected() {
+    if (_selected.isEmpty) return;
+    final indexes = _selected.toList()..sort();
+    final originals = indexes
+        .where((index) => index >= 0 && index < _steps.length)
+        .map((index) => _copyMap(_steps[index]))
+        .toList();
+    if (originals.isEmpty) return;
+    final next = DateTime.now().microsecondsSinceEpoch;
+    final copies = <Map<String, dynamic>>[];
+    for (var i = 0; i < originals.length; i++) {
+      final copy = originals[i];
+      copy['id'] = 'duplicate-$next-$i';
+      copies.add(copy);
+    }
+    final insertAt = (indexes.last + 1).clamp(0, _steps.length);
+    setState(() {
+      _recordUndo();
+      _steps.insertAll(insertAt, copies);
+      _selected
+        ..clear()
+        ..addAll(List<int>.generate(copies.length, (i) => insertAt + i));
+    });
+  }
+
+  void _moveSelected(int direction) {
+    if (_selected.isEmpty || direction == 0) return;
+    final selectedIds = _selected
+        .where((index) => index >= 0 && index < _steps.length)
+        .map((index) => _text(_steps[index]['id']))
+        .toSet();
+    if (selectedIds.isEmpty) return;
+    final order = List<int>.generate(_steps.length, (index) => index);
+    var changed = false;
+    if (direction < 0) {
+      for (var i = 1; i < order.length; i++) {
+        final isSelected = selectedIds.contains(_text(_steps[order[i]]['id']));
+        final previousSelected = selectedIds.contains(_text(_steps[order[i - 1]]['id']));
+        if (isSelected && !previousSelected) {
+          final value = order[i - 1];
+          order[i - 1] = order[i];
+          order[i] = value;
+          changed = true;
+        }
+      }
+    } else {
+      for (var i = order.length - 2; i >= 0; i--) {
+        final isSelected = selectedIds.contains(_text(_steps[order[i]]['id']));
+        final nextSelected = selectedIds.contains(_text(_steps[order[i + 1]]['id']));
+        if (isSelected && !nextSelected) {
+          final value = order[i + 1];
+          order[i + 1] = order[i];
+          order[i] = value;
+          changed = true;
+        }
+      }
+    }
+    if (!changed) return;
+    setState(() {
+      _recordUndo();
+      _steps = order.map((index) => _steps[index]).toList(growable: true);
+      _selected
+        ..clear()
+        ..addAll(List<int>.generate(_steps.length, (i) => i)
+            .where((i) => selectedIds.contains(_text(_steps[i]['id']))));
+    });
+  }
+
+  Future<void> _replaceSelected() async {
+    if (_selected.isEmpty) return;
+    final type = await _chooseActionType();
+    if (type == null || !mounted) return;
+    final indexes = _selected.toList()..sort();
+    setState(() {
+      _recordUndo();
+      for (final index in indexes) {
+        if (index < 0 || index >= _steps.length) continue;
+        final previous = _steps[index];
+        _steps[index] = <String, dynamic>{
+          'id': _text(previous['id']),
+          'type': type,
+          'enabled': _bool(previous['enabled'], true),
+          'repeat_count': 1,
+          'delay_ms': 250,
+          'on_fail': 'continue',
+          if (_text(previous['group_name']).isNotEmpty)
+            'group_name': _text(previous['group_name']),
+          ..._defaultValuesForAction(type),
+        };
+      }
+      _selected.clear();
     });
   }
 
@@ -3795,28 +3894,45 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
 
   Future<void> _saveGroupTemplate() async {
     final name = _groupName.text.trim();
-    if (name.isEmpty || _selected.isEmpty) {
+    final indexes = _selected.where((i) => i >= 0 && i < _steps.length).toList()..sort();
+    if (name.isEmpty || indexes.isEmpty) {
       _showMessage(context, 'Select actions and enter a group name first');
       return;
     }
-    final actions = <Map<String, dynamic>>[];
-    for (final index in _selected) {
-      if (index >= 0 && index < _steps.length) {
-        final copy = _copyMap(_steps[index]);
-        copy['group_name'] = name;
-        actions.add(copy);
-      }
+    final selectedSet = indexes.toSet();
+    final selectedSteps = indexes.map((index) {
+      final copy = _copyMap(_steps[index]);
+      copy['group_name'] = name;
+      return copy;
+    }).toList();
+    final remaining = <Map<String, dynamic>>[];
+    var insertAt = 0;
+    for (var i = 0; i < _steps.length; i++) {
+      if (i < indexes.first && !selectedSet.contains(i)) insertAt++;
+      if (!selectedSet.contains(i)) remaining.add(_copyMap(_steps[i]));
     }
-    await MilaNative.saveActionGroupTemplate(name, actions);
-    if (!mounted) return;
-    final data = await MilaNative.dashboard();
-    if (!mounted) return;
+    final reordered = <Map<String, dynamic>>[
+      ...remaining.take(insertAt),
+      ...selectedSteps,
+      ...remaining.skip(insertAt),
+    ];
     setState(() {
-      _templates = _mapList(data['actionGroupTemplates']);
+      _recordUndo();
+      _steps = reordered;
       _selected.clear();
       _groupName.clear();
     });
-    _showMessage(context, 'Action group saved');
+    try {
+      await MilaNative.saveActionGroupTemplate(name, selectedSteps);
+      final data = await MilaNative.dashboard();
+      if (!mounted) return;
+      setState(() {
+        _templates = _mapList(data['actionGroupTemplates']);
+      });
+      _showMessage(context, 'Action group created');
+    } catch (_) {
+      if (mounted) _showMessage(context, 'Group added to this task; template could not be saved');
+    }
   }
 
   void _finish() => Navigator.of(context).pop(_steps.map(_copyMap).toList());
@@ -3856,14 +3972,19 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
         if (selectedCount > 0)
           Material(
             color: scheme.secondaryContainer,
-            child: Padding(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Row(
                 children: [
-                  Expanded(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Text(
-                      selectedCount.toString() + ' selected',
-                      style: TextStyle(color: scheme.onSecondaryContainer, fontWeight: FontWeight.w700),
+                      selectedCount.toString(),
+                      style: TextStyle(
+                        color: scheme.onSecondaryContainer,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -3872,9 +3993,29 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                     icon: const Icon(Icons.copy_rounded),
                   ),
                   IconButton(
+                    tooltip: 'Duplicate',
+                    onPressed: _duplicateSelected,
+                    icon: const Icon(Icons.control_point_duplicate_rounded),
+                  ),
+                  IconButton(
                     tooltip: 'Paste',
                     onPressed: _copiedSteps.isEmpty ? null : _pasteCopied,
                     icon: const Icon(Icons.content_paste_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Move up',
+                    onPressed: () => _moveSelected(-1),
+                    icon: const Icon(Icons.arrow_upward_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Move down',
+                    onPressed: () => _moveSelected(1),
+                    icon: const Icon(Icons.arrow_downward_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Replace',
+                    onPressed: _replaceSelected,
+                    icon: const Icon(Icons.swap_horiz_rounded),
                   ),
                   IconButton(
                     tooltip: 'Enable',
@@ -3887,14 +4028,14 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                     icon: const Icon(Icons.do_not_disturb_on_outlined),
                   ),
                   IconButton(
-                    tooltip: 'Delete',
-                    onPressed: _deleteSelected,
-                    icon: const Icon(Icons.delete_outline_rounded),
-                  ),
-                  IconButton(
                     tooltip: 'Create group',
                     onPressed: _createGroupFromSelection,
                     icon: const Icon(Icons.create_new_folder_outlined),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete',
+                    onPressed: _deleteSelected,
+                    icon: const Icon(Icons.delete_outline_rounded),
                   ),
                 ],
               ),
@@ -3946,13 +4087,25 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                         },
                         tilePadding: const EdgeInsetsDirectional.fromSTEB(12, 6, 8, 6),
                         childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                        leading: CircleAvatar(
-                          radius: 17,
-                          backgroundColor: selected ? scheme.secondaryContainer : scheme.primaryContainer,
-                          foregroundColor: selected ? scheme.onSecondaryContainer : scheme.onPrimaryContainer,
-                          child: Text(
-                            (index + 1).toString(),
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                        leading: Semantics(
+                          button: true,
+                          selected: selected,
+                          label: selected ? 'Deselect step ' + (index + 1).toString() : 'Select step ' + (index + 1).toString(),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(24),
+                            onTap: () => _toggleSelected(index),
+                            onLongPress: () => _toggleSelected(index),
+                            child: CircleAvatar(
+                              radius: 19,
+                              backgroundColor: selected ? scheme.secondaryContainer : scheme.primaryContainer,
+                              foregroundColor: selected ? scheme.onSecondaryContainer : scheme.onPrimaryContainer,
+                              child: selected
+                                  ? const Icon(Icons.check_rounded, size: 20)
+                                  : Text(
+                                      (index + 1).toString(),
+                                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                                    ),
+                            ),
                           ),
                         ),
                         title: Row(
@@ -5362,7 +5515,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
               if (_type == 'paste_text_group' || _type == 'paste_text_group_all')
                 ExpansionTile(
                   title: const Text('Paste options'),
-                  initiallyExpanded: true,
+                  initiallyExpanded: false,
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
