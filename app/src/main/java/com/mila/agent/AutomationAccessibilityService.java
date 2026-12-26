@@ -190,6 +190,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
 
     @Override public void onServiceConnected() {
         super.onServiceConnected();
+        android.util.Log.i("MilaAccessibility", "MILA_ACCESSIBILITY_CONNECTED");
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         overlayDragLocked = MilaTheme.panelDragLocked(this);
         IntentFilter filter = new IntentFilter();
@@ -421,7 +422,9 @@ public class AutomationAccessibilityService extends AccessibilityService {
         state.put("panelInk", palette.panelInk);
         try {
             flutterSelectionOverlayHost.show("areaPicker", state, -1, -1, 0, 0);
+            android.util.Log.i("MilaAccessibility", "MILA_AREA_PICKER_SHOWN");
         } catch (Exception failure) {
+            android.util.Log.e("MilaAccessibility", "MILA_AREA_PICKER_FAILED", failure);
             dismissFlutterSelectionOverlay();
             toast("Could not open the Flutter area selector");
         }
@@ -461,6 +464,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
             return;
         }
         if ("areaSelected".equals(action)) {
+            android.util.Log.i("MilaAccessibility", "MILA_AREA_PICKER_SELECTED");
             float density = getResources().getDisplayMetrics().density;
             int left = Math.round(numberArgument(arguments, "left", 0f) * density);
             int top = Math.round(numberArgument(arguments, "top", 0f) * density);
