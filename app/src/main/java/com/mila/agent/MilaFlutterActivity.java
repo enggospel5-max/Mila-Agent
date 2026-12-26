@@ -319,6 +319,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
         filter.addAction(AutomationAccessibilityService.ACTION_PICK_FAILED);
         filter.addAction(AutomationAccessibilityService.ACTION_SINGLE_STEP_RESULT);
         filter.addAction(AutomationAccessibilityService.ACTION_SINGLE_BRANCH_RESULT);
+        filter.addAction(AutomationAccessibilityService.ACTION_FLOATING_CONTROL);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(selectionReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(selectionReceiver, filter);
     }
@@ -347,6 +348,10 @@ public final class MilaFlutterActivity extends FlutterActivity {
         if (pendingColorFrameResult != null) {
             pendingColorFrameResult.error("CANCELLED", "Screen color picker closed", null);
             pendingColorFrameResult = null;
+        }
+        if (pendingScreenCapturePermission != null) {
+            pendingScreenCapturePermission.error("CANCELLED", "Screen access request closed", null);
+            pendingScreenCapturePermission = null;
         }
         mainHandler.removeCallbacksAndMessages(null);
         pendingCmmbkReports.clear();
@@ -416,6 +421,22 @@ public final class MilaFlutterActivity extends FlutterActivity {
                     TaskStore.saveTask(this, task);
                     TaskScheduler.refresh(this, task);
                     result.success(mapOf("saved", true, "id", task.optString("id", "")));
+                    return;
+                }
+                case "updateDartRunState": {
+                    Intent state = new Intent(AutomationAccessibilityService.ACTION_UPDATE_DART_RUN_STATE)
+                            .setPackage(getPackageName())
+                            .putExtra("running", booleanArgument(call, "running", false))
+                            .putExtra("paused", booleanArgument(call, "paused", false))
+                            .putExtra("task_id", stringArgument(call, "taskId"))
+                            .putExtra("task_name", stringArgument(call, "taskName"))
+                            .putExtra("current_step", stringArgument(call, "currentStep"))
+                            .putExtra("completed_actions", parseInt(argumentValue(call, "completedActions"), 0))
+                            .putExtra("failed_actions", parseInt(argumentValue(call, "failedActions"), 0))
+                            .putExtra("retry_count", parseInt(argumentValue(call, "retryCount"), 0))
+                            .putExtra("elapsed_ms", Math.max(0L, parseLong(argumentValue(call, "elapsedMs"), 0L)));
+                    sendBroadcast(state);
+                    result.success(null);
                     return;
                 }
                 case "executeSingleStep": {
@@ -1433,6 +1454,10 @@ public final class MilaFlutterActivity extends FlutterActivity {
 
     private static int parseInt(Object value, int fallback) {
         try { return Integer.parseInt(String.valueOf(value)); } catch (Exception ignored) { return fallback; }
+    }
+
+    private static long parseLong(Object value, long fallback) {
+        try { return Long.parseLong(String.valueOf(value)); } catch (Exception ignored) { return fallback; }
     }
 
     private static Map<String, Object> mapOf(Object... values) {
