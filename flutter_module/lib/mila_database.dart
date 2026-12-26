@@ -18,7 +18,7 @@ class MilaDatabase {
   })  : _factory = factory,
         _databasePath = databasePath;
 
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
 
   final DatabaseFactory? _factory;
   final String? _databasePath;
@@ -73,6 +73,28 @@ class MilaDatabase {
               'ALTER TABLE text_group_cursors_v2 RENAME TO text_group_cursors',
             );
           }
+          if (oldVersion < 3) {
+            await database.execute('''
+              CREATE TABLE text_group_cursors_v3 (
+                task_id TEXT NOT NULL,
+                list_id TEXT NOT NULL,
+                next_index INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL,
+                PRIMARY KEY (task_id, list_id)
+              )
+            ''');
+            await database.execute('''
+              INSERT INTO text_group_cursors_v3
+                (task_id, list_id, next_index, updated_at)
+              SELECT task_id, list_id, MAX(next_index), MAX(updated_at)
+              FROM text_group_cursors
+              GROUP BY task_id, list_id
+            ''');
+            await database.execute('DROP TABLE text_group_cursors');
+            await database.execute(
+              'ALTER TABLE text_group_cursors_v3 RENAME TO text_group_cursors',
+            );
+          }
         },
         onConfigure: (database) async {
           await database.execute('PRAGMA foreign_keys = ON');
@@ -107,10 +129,9 @@ class MilaDatabase {
       CREATE TABLE text_group_cursors (
         task_id TEXT NOT NULL,
         list_id TEXT NOT NULL,
-        mode TEXT NOT NULL DEFAULT 'sequential',
         next_index INTEGER NOT NULL DEFAULT 0,
         updated_at INTEGER NOT NULL,
-        PRIMARY KEY (task_id, list_id, mode)
+        PRIMARY KEY (task_id, list_id)
       )
     ''');
     await db.execute('''
@@ -505,17 +526,15 @@ class MilaDatabase {
     return next > count ? count : next;
   }
 
-  Future<int> textGroupCursor(
-    String taskId,
-    String listId, {
-    String mode = 'sequential',
-  }) async {
+  /// One saved-list cursor is shared by every Paste step and paste mode
+  /// in the same task. Jump 1 and Jump 2 change the stride, not the progress.
+  Future<int> textGroupCursor(String taskId, String listId) async {
     final db = await database;
     final rows = await db.query(
       'text_group_cursors',
       columns: <String>['next_index'],
-      where: 'task_id = ? AND list_id = ? AND mode = ?',
-      whereArgs: <Object>[taskId, listId, mode],
+      where: 'task_id = ? AND list_id = ?',
+      whereArgs: <Object>[taskId, listId],
       limit: 1,
     );
     return rows.isEmpty ? 0 : _number(rows.single['next_index'], 0);
@@ -524,9 +543,8 @@ class MilaDatabase {
   Future<void> setTextGroupCursor(
     String taskId,
     String listId,
-    int nextIndex, {
-    String mode = 'sequential',
-  }) async {
+    int nextIndex,
+  ) async {
     if (nextIndex < 0) throw ArgumentError.value(nextIndex, 'nextIndex');
     final db = await database;
     await db.insert(
@@ -534,7 +552,6 @@ class MilaDatabase {
       <String, Object?>{
         'task_id': taskId,
         'list_id': listId,
-        'mode': mode,
         'next_index': nextIndex,
         'updated_at': DateTime.now().millisecondsSinceEpoch,
       },

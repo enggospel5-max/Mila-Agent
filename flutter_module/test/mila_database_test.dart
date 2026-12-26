@@ -176,40 +176,46 @@ void main() {
     expect(cursor, 9);
   });
 
-  test('Jump 1 and Jump 2 maintain independent progress for one TXT list', () async {
+  test('all Paste actions share one cursor across sequential and jump modes', () async {
     const taskId = 'task-shared';
     const listId = 'list-shared';
 
-    final jump1First = MilaDatabase.textGroupSelectionIndex(
-      await database.textGroupCursor(taskId, listId, mode: 'jump1'),
+    final first = MilaDatabase.textGroupSelectionIndex(
+      await database.textGroupCursor(taskId, listId),
       10,
       'jump1',
     );
-    expect(jump1First + 1, 1);
+    expect(first + 1, 1);
     await database.setTextGroupCursor(
       taskId,
       listId,
-      MilaDatabase.textGroupNextIndex(jump1First, 10, 'jump1'),
-      mode: 'jump1',
+      MilaDatabase.textGroupNextIndex(first, 10, 'jump1'),
     );
 
-    final jump1Second = MilaDatabase.textGroupSelectionIndex(
-      await database.textGroupCursor(taskId, listId, mode: 'jump1'),
-      10,
-      'jump1',
-    );
-    expect(jump1Second + 1, 3);
-
-    final jump2First = MilaDatabase.textGroupSelectionIndex(
-      await database.textGroupCursor(taskId, listId, mode: 'jump2'),
+    // A second Paste step can use a different mode, but it continues from
+    // the same saved cursor rather than restarting at the beginning.
+    final second = MilaDatabase.textGroupSelectionIndex(
+      await database.textGroupCursor(taskId, listId),
       10,
       'jump2',
     );
-    expect(jump2First + 1, 2);
+    expect(second + 1, 3);
+    await database.setTextGroupCursor(
+      taskId,
+      listId,
+      MilaDatabase.textGroupNextIndex(second, 10, 'jump2'),
+    );
 
-    await database.setTextGroupCursor(taskId, listId, 0);
-    expect(await database.textGroupCursor(taskId, listId, mode: 'jump1'), 0);
-    expect(await database.textGroupCursor(taskId, listId, mode: 'jump2'), 1);
+    final third = MilaDatabase.textGroupSelectionIndex(
+      await database.textGroupCursor(taskId, listId),
+      10,
+      'sequential',
+    );
+    expect(third + 1, 5);
+    expect(await database.textGroupCursor(taskId, listId), 4);
+
+    await database.resetTextGroupCursor(taskId, listId);
+    expect(await database.textGroupCursor(taskId, listId), 0);
   });
 
   test('Random list candidate selection never repeats a used item', () {

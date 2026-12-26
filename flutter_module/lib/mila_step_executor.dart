@@ -399,7 +399,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     var selectedIndex = 0;
     var cursor = mode == 'random'
         ? 0
-        : await database.textGroupCursor(task.id, listId, mode: mode);
+        : await database.textGroupCursor(task.id, listId);
 
     if (mode == 'random') {
       final used = _randomUsed.putIfAbsent(
@@ -426,7 +426,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
 
     if (result.success || skipOnFailure) {
       cursor = MilaDatabase.textGroupNextIndex(selectedIndex, items.length, mode);
-      await database.setTextGroupCursor(task.id, listId, cursor, mode: mode);
+      await database.setTextGroupCursor(task.id, listId, cursor);
       if (!result.success) return MilaStepResult.ok('Skipped one TXT item after failure');
     }
     return result;
