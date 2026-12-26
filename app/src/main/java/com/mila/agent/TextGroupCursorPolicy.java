@@ -1,6 +1,6 @@
 package com.mila.agent;
 
-/** Pure bounds and naming policy for persisted one-item text-group progress. */
+/** Pure bounds and cursor-selection policy for one-item saved text groups. */
 final class TextGroupCursorPolicy {
     static final int MAX_ITEMS = 500;
 
@@ -17,13 +17,29 @@ final class TextGroupCursorPolicy {
         return clamp(parsed, 0, safeCount);
     }
 
+    /**
+     * Returns the zero-based item to paste. Jump N skips N items before the first paste
+     * and after every successful paste: Jump 1 therefore yields items 2, 4, 6, ...
+     * The stored cursor is the next unconsumed base index, shared by all paste actions.
+     */
+    static int selectionIndex(String storedValue, int itemCount, int jumpCount) {
+        int safeCount = clamp(itemCount, 0, MAX_ITEMS);
+        int cursor = normalizeIndex(storedValue, safeCount);
+        if (cursor >= safeCount) return safeCount;
+        int jump = clamp(jumpCount, 0, MAX_ITEMS - 1);
+        return Math.min(safeCount, cursor + jump);
+    }
+
     static boolean exhausted(int index, int itemCount) {
         return normalizeIndex(String.valueOf(index), itemCount) >= clamp(itemCount, 0, MAX_ITEMS);
     }
 
-    static int nextIndex(int index, int itemCount) {
+    /** Cursor advances to the item immediately after the one actually pasted. */
+    static int nextIndex(int selectedIndex, int itemCount) {
         int safeCount = clamp(itemCount, 0, MAX_ITEMS);
-        return Math.min(safeCount, normalizeIndex(String.valueOf(index), safeCount) + 1);
+        if (safeCount == 0) return 0;
+        int safeSelected = clamp(selectedIndex, 0, safeCount - 1);
+        return Math.min(safeCount, safeSelected + 1);
     }
 
     static String variableName(String requested, String groupReference) {
