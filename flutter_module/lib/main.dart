@@ -405,6 +405,11 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     }
   }
 
+  Future<void> _showGuide() => showDialog<void>(
+        context: context,
+        builder: (_) => _MilaGuideDialog(tab: _tab),
+      );
+
   Future<void> _openAutoClicker() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => const _AutoClickerPage()),
@@ -641,6 +646,11 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
         ),
         actions: [
           IconButton(
+            tooltip: 'Guide',
+            onPressed: _showGuide,
+            icon: const Icon(Icons.help_outline_rounded),
+          ),
+          IconButton(
             tooltip: 'Refresh',
             onPressed: _refresh,
             icon: const Icon(Icons.refresh_rounded),
@@ -790,6 +800,16 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
       final matchesFavorite = !_automationFavoritesOnly || _bool(task['favorite']);
       return matchesName && matchesFavorite;
     }).toList();
+    final sortMode = _text(_data['taskSortMode'], 'order');
+    if (sortMode == 'name') {
+      filtered.sort((a, b) => _text(a['name']).toLowerCase().compareTo(_text(b['name']).toLowerCase()));
+    } else if (sortMode == 'priority') {
+      filtered.sort((a, b) => _int(b['priority']).compareTo(_int(a['priority'])));
+    } else if (sortMode == 'favorites') {
+      filtered.sort((a, b) => _bool(b['favorite']) == _bool(a['favorite'])
+          ? _text(a['name']).toLowerCase().compareTo(_text(b['name']).toLowerCase())
+          : (_bool(b['favorite']) ? 1 : -1));
+    }
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
@@ -805,12 +825,18 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                   if (value == 'folders') _openTool('foldersAndSchedules');
                   if (value == 'backup') _openTool('backup');
                   if (value == 'daily') _openTool('dailyTasks');
+                  if (value.startsWith('sort:')) _setAppSetting('task_sort_mode', value.substring(5));
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'history', child: Text('Task history')),
-                  PopupMenuItem(value: 'folders', child: Text('Folders and schedules')),
-                  PopupMenuItem(value: 'backup', child: Text('Import and export')),
-                  PopupMenuItem(value: 'daily', child: Text('Daily checklist')),
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'history', child: Text('Task history')),
+                  const PopupMenuItem(value: 'folders', child: Text('Folders and schedules')),
+                  const PopupMenuItem(value: 'backup', child: Text('Import and export')),
+                  const PopupMenuItem(value: 'daily', child: Text('Daily checklist')),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(value: 'sort:order', child: Text(sortMode == 'order' ? '✓ Custom order' : 'Custom order')),
+                  PopupMenuItem(value: 'sort:name', child: Text(sortMode == 'name' ? '✓ Name A–Z' : 'Name A–Z')),
+                  PopupMenuItem(value: 'sort:priority', child: Text(sortMode == 'priority' ? '✓ Priority' : 'Priority')),
+                  PopupMenuItem(value: 'sort:favorites', child: Text(sortMode == 'favorites' ? '✓ Favourites first' : 'Favourites first')),
                 ],
                 icon: const Icon(Icons.more_horiz_rounded),
               ),
@@ -1425,6 +1451,130 @@ class MilaNative {
     return value ?? <String, dynamic>{};
   }
 
+}
+
+class _MilaGuideStep {
+  const _MilaGuideStep(this.icon, this.title, this.detail);
+  final IconData icon;
+  final String title;
+  final String detail;
+}
+
+class _MilaGuideDialog extends StatefulWidget {
+  const _MilaGuideDialog({required this.tab});
+  final int tab;
+
+  @override
+  State<_MilaGuideDialog> createState() => _MilaGuideDialogState();
+}
+
+class _MilaGuideDialogState extends State<_MilaGuideDialog> {
+  int _index = 0;
+
+  List<_MilaGuideStep> get _steps {
+    switch (widget.tab) {
+      case 0:
+        return const [
+          _MilaGuideStep(Icons.verified_user_outlined, 'Check access', 'Use the permission status to enable Mila when Android asks for Accessibility access.'),
+          _MilaGuideStep(Icons.touch_app_outlined, 'Open a task', 'Tap a recent task to open its action list. Home never starts a task.'),
+          _MilaGuideStep(Icons.history_rounded, 'Review activity', 'Open Task record to inspect previous runs and their outcomes.'),
+        ];
+      case 1:
+        return const [
+          _MilaGuideStep(Icons.add_circle_outline_rounded, 'Create a task', 'Create one task, then add actions to its numbered list.'),
+          _MilaGuideStep(Icons.ads_click_rounded, 'Choose a target', 'For a tap or recognition action, use Pick and select the visible item or area.'),
+          _MilaGuideStep(Icons.tune_rounded, 'Set behavior', 'Expand an action for timing, retry, condition, success and failure settings.'),
+          _MilaGuideStep(Icons.play_circle_outline_rounded, 'Review and run', 'Check missing targets and permissions before running. Folders, favourites, import and history are available here.'),
+        ];
+      case 2:
+        return const [
+          _MilaGuideStep(Icons.settings_input_component_rounded, 'Connect a model', 'AI is optional. Add your HTTPS endpoint, model and key in AI Chat settings.'),
+          _MilaGuideStep(Icons.chat_bubble_outline_rounded, 'Describe a task', 'Ask for an automation or choose an existing task to edit.'),
+          _MilaGuideStep(Icons.fact_check_outlined, 'Review the plan', 'AI-generated actions are checked against Mila’s action list. Targets that need picking stay disabled until you review them.'),
+        ];
+      default:
+        return const [
+          _MilaGuideStep(Icons.security_rounded, 'Permissions', 'Grant Accessibility, screen capture, notification and overlay access only when the feature needs them.'),
+          _MilaGuideStep(Icons.timer_outlined, 'Defaults', 'Set common delays, gesture timing, retries and task safety limits.'),
+          _MilaGuideStep(Icons.palette_outlined, 'Appearance', 'Choose a palette and adjust the floating controller size and position.'),
+          _MilaGuideStep(Icons.privacy_tip_outlined, 'Privacy', 'Screen frames are processed locally by default. Remote requests require your configured endpoint and consent.'),
+        ];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = _steps;
+    final step = steps[_index];
+    return AlertDialog(
+      titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 0),
+      contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+      title: Row(
+        children: [
+          const Expanded(child: Text('Guide')),
+          IconButton(
+            tooltip: 'Close guide',
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close_rounded),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 320,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Icon(step.icon, size: 34, color: Theme.of(context).colorScheme.onSecondaryContainer),
+            ),
+            const SizedBox(height: 16),
+            Text(step.title, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            const SizedBox(height: 7),
+            Text(step.detail, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, height: 1.4)),
+            const SizedBox(height: 18),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List<Widget>.generate(steps.length, (i) => Container(
+                width: i == _index ? 18 : 6,
+                height: 6,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  color: i == _index
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              )),
+            ),
+            const SizedBox(height: 4),
+            Text('\${_index + 1} / \${steps.length}', style: Theme.of(context).textTheme.labelSmall),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _index == 0 ? null : () => setState(() => _index--),
+          child: const Text('Back'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_index == steps.length - 1) {
+              Navigator.pop(context);
+            } else {
+              setState(() => _index++);
+            }
+          },
+          child: Text(_index == steps.length - 1 ? 'Done' : 'Next'),
+        ),
+      ],
+    );
+  }
 }
 
 class _AiChatPage extends StatefulWidget {
@@ -6214,13 +6364,20 @@ class _TaskCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_text(task['name'], 'Untitled automation'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 3),
-                      Text(steps.length.toString() + ' actions  ·  ' + triggers.length.toString() + ' triggers', style: const TextStyle(color: Color(0xFF817D95), fontSize: 11)),
-                    ],
+                  child: InkWell(
+                    onTap: onEdit,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_text(task['name'], 'Untitled automation'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 3),
+                          Text(steps.length.toString() + ' actions  ·  ' + triggers.length.toString() + ' triggers', style: const TextStyle(color: Color(0xFF817D95), fontSize: 11)),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
                 PopupMenuButton<String>(
