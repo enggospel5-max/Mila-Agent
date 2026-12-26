@@ -1072,7 +1072,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
                 if (output == null) throw new java.io.IOException("Could not open the destination file");
                 output.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 output.flush();
-                runOnUiThread(() -> response.success(mapOf("saved", true)));
+                runOnUiThread(() -> response.success(null));
             } catch (Exception error) {
                 String message = error.getMessage() == null
                         ? "Could not save the text-list file"
