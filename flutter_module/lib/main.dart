@@ -8,6 +8,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'task_preflight.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   if (const bool.fromEnvironment('mila.overlayEntrypoint')) {
@@ -449,12 +451,122 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
 
   Future<void> _run(Map<String, dynamic> task) async {
     try {
+      final current = await MilaNative.dashboard();
+      if (!mounted) return;
+      setState(() => _data = current);
+
+      final report = TaskPreflight.inspect(
+        task,
+        accessibilityEnabled: _bool(current['accessibilityEnabled']),
+        notificationListenerEnabled: _bool(current['notificationListenerEnabled']),
+      );
+      if (!report.canRun) {
+        final hasAccessibilityIssue = report.issues.any(
+          (issue) => issue.code == 'accessibility_access' ||
+              issue.code == 'notification_access',
+        );
+        final hasStepIssue = report.issues.any(
+          (issue) => issue.code != 'accessibility_access' &&
+              issue.code != 'notification_access',
+        );
+        final choice = await showDialog<String>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Check automation'),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('\${report.blockers.length} item(s) need attention before this task can run.'),
+                  const SizedBox(height: 10),
+                  ...report.blockers.take(5).map((issue) => Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          issue.code == 'accessibility_access' || issue.code == 'notification_access'
+                              ? Icons.lock_outline_rounded
+                              : Icons.warning_amber_rounded,
+                          size: 18,
+                          color: Theme.of(dialogContext).colorScheme.error,
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(issue.stepName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                              Text(issue.message, style: Theme.of(dialogContext).textTheme.bodySmall),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  )),
+                  if (report.blockers.length > 5)
+                    Text('+ \${report.blockers.length - 5} more', style: Theme.of(dialogContext).textTheme.labelSmall),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, 'cancel'),
+                child: const Text('Cancel'),
+              ),
+              if (hasAccessibilityIssue)
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'permissions'),
+                  child: const Text('Open permissions'),
+                ),
+              if (hasStepIssue)
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'fix'),
+                  child: const Text('Fix steps'),
+                ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (choice == 'permissions') {
+          await _openTool('permissions');
+        } else if (choice == 'fix') {
+          await _openBuilder(task);
+        }
+        return;
+      }
+
+      if (report.requiresScreenCapture && !_bool(current['screenCaptureRunning'])) {
+        final continueToConsent = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Screen access needed'),
+            content: const Text(
+              'This automation uses image, colour or text recognition. Android will ask you to approve screen capture before it starts.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Continue'),
+              ),
+            ],
+          ),
+        );
+        if (continueToConsent != true || !mounted) return;
+      }
+
       final response = await MilaNative.run(_text(task['id']));
       final message = _text(response['message'], 'Run request sent');
       await _refresh();
       if (mounted) _showMessage(context, message);
-    } catch (_) {
-      if (mounted) _showMessage(context, 'Could not start this automation');
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not start this automation: $error');
     }
   }
 
