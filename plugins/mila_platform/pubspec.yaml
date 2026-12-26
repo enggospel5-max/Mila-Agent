@@ -1,0 +1,19 @@
+name: mila_platform
+description: Minimal Android platform actions used by Mila Agent.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: '>=3.12.0 <4.0.0'
+  flutter: '>=3.10.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.mila.platform
+        pluginClass: MilaPlatformPlugin
