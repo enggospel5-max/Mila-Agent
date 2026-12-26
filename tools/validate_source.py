@@ -306,8 +306,8 @@ if "java.util.Map;" not in store_source:
 gradle_source = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 version_code_match = re.search(r"versionCode\s+(\d+)", gradle_source)
 version_name_match = re.search(r"versionName\s+'([^']+)'", gradle_source)
-if not version_code_match or not version_name_match or version_code_match.group(1) != "62" or version_name_match.group(1) != "2.10.19":
-    fail("Version metadata must match 2.10.19 / versionCode 62")
+if not version_code_match or not version_name_match or version_code_match.group(1) != "63" or version_name_match.group(1) != "2.10.20":
+    fail("Version metadata must match 2.10.20 / versionCode 63")
 if not all(token in main_source for token in ["save_result_screenshot", "Save a local screenshot when this run ends", "View screenshot", "showAutomationScreenshot"]):
     fail("Opt-in run-result screenshot configuration or history viewer is missing")
 if not all(token in service_source for token in ["save_result_screenshot", "saveRunScreenshot", "pruneRunScreenshots", "resultScreenshot"]):
@@ -957,7 +957,7 @@ print("PASS: Android 11/API30, Android 12L/API32, Android 15/API35 and Android 1
 
 print("PASS: Android 7+ packaging, Flutter-supported ARMv7/ARM64/x86_64 APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")
 
-# v2.10.19 reference-based home and stateful floating panel guards.
+# v2.10.20 reference-based home and stateful floating panel guards.
 main_source = MAIN.read_text(encoding="utf-8")
 for token in [
     "private void showHome()", "private void showAutomations()", "private void showMore()",
