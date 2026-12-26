@@ -152,7 +152,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         return MilaStepResult.fail('That control is no longer available');
       }
       final success = await FlutterAccessibilityService.performAction(
-        node,
+        node.nodeId!,
         action,
         argument,
       );
