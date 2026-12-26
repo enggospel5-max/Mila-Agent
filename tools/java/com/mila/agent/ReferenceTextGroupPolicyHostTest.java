@@ -11,8 +11,8 @@ public final class ReferenceTextGroupPolicyHostTest {
                 "single-item paste groups remain supported");
         check(ReferenceTextGroupPolicy.isSupported(4, false, "paste", true),
                 "explicitly random multi-item paste groups are supported");
-        check(!ReferenceTextGroupPolicy.isSupported(4, false, "paste", false),
-                "non-random multi-item ordering must not be guessed");
+        check(ReferenceTextGroupPolicy.isSupported(4, false, "paste", false),
+                "non-random multi-item paste groups use sequential order");
         check(!ReferenceTextGroupPolicy.isSupported(4, false, "copy", true),
                 "random multi-item clipboard behavior is not implemented");
         check(!ReferenceTextGroupPolicy.isSupported(2, true, "paste", true),
