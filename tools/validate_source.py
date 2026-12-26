@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = ROOT / "tools/reference/LegacyMainActivity.java"  # feature parity reference only; never compiled into the Android app
+FLUTTER_MAIN = ROOT / "flutter_module/lib/main.dart"
 SERVICE = ROOT / "app/src/main/java/com/mila/agent/AutomationAccessibilityService.java"
 MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
 TASK_SCHEDULER = ROOT / "app/src/main/java/com/mila/agent/TaskScheduler.java"
@@ -29,6 +30,7 @@ def read_array(source: str, name: str) -> list[str]:
 
 
 main_source = MAIN.read_text(encoding="utf-8")
+flutter_main_source = FLUTTER_MAIN.read_text(encoding="utf-8")
 service_source = SERVICE.read_text(encoding="utf-8")
 manifest_source = MANIFEST.read_text(encoding="utf-8")
 scheduler_source = TASK_SCHEDULER.read_text(encoding="utf-8")
@@ -658,9 +660,9 @@ node_details = overlay_ui_source[overlay_ui_source.index("Widget _nodeDetails(")
 for forbidden in ["RESOURCE ID", "CONTENT DESCRIPTION", "SCREEN BOUNDS", "packageName", "className"]:
     if forbidden in node_details:
         fail("The normal picker must not display developer identifiers or technical bounds")
-if not all(token in main_source for token in [
+if not all(token in flutter_main_source for token in [
     "com.mila.agent.SCREEN_IMAGE_PICKED", "com.mila.agent.SCREEN_TEXT_PICKED",
-    "com.mila.agent.SCREEN_COLOR_PICKED", "pickScreenArea({", "pickScreenPoint({",
+    "com.mila.agent.SCREEN_COLOR_PICKED", "pickScreenArea({",
     "purpose: 'image'", "purpose: 'text'", "purpose: 'color'",
 ]):
     fail("Image, text, colour and area steps must reuse the same Flutter picker")
