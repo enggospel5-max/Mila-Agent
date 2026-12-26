@@ -218,20 +218,26 @@ void main() {
     expect(await database.textGroupCursor(taskId, listId), 0);
   });
 
-  test('Random list candidate selection never repeats a used item', () {
-    final used = <int>{};
-    final first = MilaDatabase.availableRandomTextGroupIndices(4, used);
-    expect(first, <int>[0, 1, 2, 3]);
-    used.add(2);
-    expect(
-      MilaDatabase.availableRandomTextGroupIndices(4, used),
-      <int>[0, 1, 3],
+  test('Random Paste advances the same persistent task/list cursor once', () async {
+    final list = await database.saveTextGroup('Random list', <String>[
+      'one', 'two', 'three', 'four',
+    ]);
+    final listId = list['id'] as String;
+    expect(await database.textGroupCursor('task-random', listId), 0);
+
+    final next = MilaDatabase.textGroupNextRandomCursor(
+      await database.textGroupCursor('task-random', listId),
+      4,
     );
-    used.addAll(<int>[0, 1, 3]);
-    expect(
-      MilaDatabase.availableRandomTextGroupIndices(4, used),
-      isEmpty,
+    await database.setTextGroupCursor('task-random', listId, next);
+    expect(await database.textGroupCursor('task-random', listId), 1);
+
+    final jump1Next = MilaDatabase.textGroupNextIndex(
+      MilaDatabase.textGroupSelectionIndex(1, 4, 'jump1'),
+      4,
+      'jump1',
     );
+    expect(jump1Next, 3);
   });
 
   test('normal saved-list mode consumes sequential items and clamps at the end', () {
