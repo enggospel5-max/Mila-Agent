@@ -15,7 +15,7 @@ class TextListCodec {
     List<String> values;
 
     if (extension == 'txt' || extension == 'text') {
-      values = normalized.split(RegExp(r'\\r\\n|\\n|\\r'));
+      values = normalized.split(RegExp(r'\r\n|\n|\r'));
     } else if (extension == 'csv') {
       values = _decodeCsv(normalized);
     } else if (extension == 'json') {
