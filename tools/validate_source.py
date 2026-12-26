@@ -119,9 +119,10 @@ for secret_marker in ("BEGIN PRIVATE KEY", "ghp_", "AIza", "Bearer ", "sk-"):
         fail("README contains a secret-looking value")
 
 gradle_properties = read(ROOT / "gradle.properties")
-for flag in ("android.newDsl=false", "android.builtInKotlin=false"):
-    if flag not in gradle_properties:
-        fail("Android Gradle compatibility flag is missing: " + flag)
+if "android.newDsl=false" not in gradle_properties:
+    fail("Android new DSL compatibility flag is missing")
+if "android.builtInKotlin=false" in gradle_properties:
+    fail("AGP 9 built-in Kotlin must remain enabled for Kotlin platform adapters")
 
 workflow = read(ROOT / ".github/workflows/bootstrap.yml")
 if not re.search(r"api-level:\s*\$\{\{\s*matrix\.api_level\s*\}\}", workflow):
