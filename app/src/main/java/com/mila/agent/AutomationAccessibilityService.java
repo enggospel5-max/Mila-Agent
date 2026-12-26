@@ -594,7 +594,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
         pendingAreaTitle = title == null || title.trim().isEmpty() ? "Select screen area" : title;
         clearPendingSelectionFrame();
         dismissFlutterSelectionOverlay();
-        if (!"image".equals(pendingAreaPurpose) && !"text".equals(pendingAreaPurpose)) {
+        if (!"image".equals(pendingAreaPurpose) && !"text".equals(pendingAreaPurpose)
+                && !"color".equals(pendingAreaPurpose)) {
             showAreaPickSurface();
             return;
         }
@@ -683,6 +684,24 @@ public class AutomationAccessibilityService extends AccessibilityService {
             try { windowManager.getDefaultDisplay().getRealMetrics(display); } catch (Exception ignored) { }
             int displayWidth = Math.max(1, display.widthPixels);
             int displayHeight = Math.max(1, display.heightPixels);
+            if ("color".equals(purpose)) {
+                if (frame == null || frame.isRecycled()) {
+                    sendPickUnavailable("color", "Colour preview is unavailable on this screen.");
+                    return;
+                }
+                int sampleX = left + Math.max(0, (right - left) / 2);
+                int sampleY = top + Math.max(0, (bottom - top) / 2);
+                String color = ScreenRecognition.sampleColor(
+                        frame, sampleX, sampleY, displayWidth, displayHeight);
+                if (!frame.isRecycled()) frame.recycle();
+                if (color == null || color.trim().isEmpty()) {
+                    sendPickUnavailable("color", "Could not sample that colour. Adjust the selected area and try again.");
+                } else {
+                    sendBroadcast(new Intent(ACTION_COLOR_PICKED).setPackage(getPackageName())
+                            .putExtra("color", color));
+                }
+                return;
+            }
             if ("image".equals(purpose)) {
                 String imageUri = ScreenRecognition.saveImageTemplate(this, frame, left, top, right, bottom,
                         displayWidth, displayHeight);
