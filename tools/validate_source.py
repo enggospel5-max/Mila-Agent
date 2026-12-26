@@ -119,12 +119,15 @@ for secret_marker in ("BEGIN PRIVATE KEY", "ghp_", "AIza", "Bearer ", "sk-"):
 workflow = read(ROOT / ".github/workflows/bootstrap.yml")
 if not re.search(r"api-level:\s*\$\{\{\s*matrix\.api_level\s*\}\}", workflow):
     fail("Emulator job does not use the new API matrix")
-for api in ("28", "29", "31", "33", "36"):
+for api in ("30", "32", "35", "37"):
     if not re.search(rf"api_level:\s*{api}\b", workflow):
-        fail("New emulator matrix is missing API " + api)
-for api in ("24", "30", "32", "35", "37"):
+        fail("Emulator matrix is missing API " + api)
+for api in ("28", "29", "31", "33", "36"):
     if re.search(rf"api_level:\s*{api}\b", workflow):
-        fail("Old emulator API " + api + " remains in the matrix")
+        fail("Retired emulator API " + api + " remains in the matrix")
+for profile in ("pixel_4", "pixel_5", "pixel_7", "pixel_9"):
+    if profile not in workflow:
+        fail("New emulator device profile is missing: " + profile)
 if "javac " in workflow or "java -cp " in workflow:
     fail("Build workflow still compiles or runs Java host tests")
 
@@ -136,4 +139,4 @@ if "capture_screen" not in smoke:
 if "Create task" in smoke:
     fail("Emulator script still expects the obsolete Create task label")
 
-print("PASS: Flutter/Dart app ownership, typed task model, SQLite storage, ordered interpreter, plugin platform adapters, clean README, and API 28/29/31/33/36 emulator matrix.")
+print("PASS: Flutter/Dart app ownership, typed task model, SQLite storage, ordered interpreter, plugin platform adapters, clean README, and API 30/32/35/37 emulator matrix.")
