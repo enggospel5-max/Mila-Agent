@@ -150,7 +150,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Create task').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add step'));
+    await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tap').last);
     await tester.pumpAndSettle();
