@@ -3282,6 +3282,14 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
         _steps[index] = updated;
         _pickerStepIndex = null;
       });
+    } else if (eventName == 'com.mila.agent.SCREEN_POINT_PICKED') {
+      _controllers['x']?.text = _text(event['screen_x']);
+      _controllers['y']?.text = _text(event['screen_y']);
+      final pending = _pointPickCompleter;
+      if (pending != null && !pending.isCompleted) {
+        pending.complete(Map<dynamic, dynamic>.from(event));
+      }
+      if (mounted) setState(() => _error = null);
     } else if (eventName == 'com.mila.agent.SCREEN_AREA_PICKED') {
       final updated = _copyMap(_steps[index]);
       updated['x'] = _int(event['area_left']);
@@ -4177,6 +4185,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
   late List<String> _recognitionGroups;
   String? _error;
   StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
+  Completer<Map<dynamic, dynamic>>? _pointPickCompleter;
 
   static const Map<String, String> _fieldLabels = <String, String>{
     'target': 'Target · text · URL · package · task ID',
@@ -4690,20 +4699,59 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
   }
 
   Future<void> _pickScreenColor() async {
+    if (_pointPickCompleter != null) return;
+    final pending = Completer<Map<dynamic, dynamic>>();
+    _pointPickCompleter = pending;
+    ui.Image? image;
+    ui.Codec? codec;
     try {
-      final bytes = await MilaNative.pickScreenColorFrame();
-      if (bytes == null || bytes.isEmpty || !mounted) return;
-      final sampled = await showDialog<String>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => _ScreenColorPickerDialog(pngBytes: bytes),
-      );
-      if (sampled != null && mounted) {
-        _controllers['color']?.text = sampled;
-        _showMessage(context, 'Selected screen color $sampled');
+      final request = await MilaNative.pickScreenPoint();
+      if (request['requiresAccessibility'] == true) {
+        if (mounted) _showMessage(context, 'Enable Accessibility to Pick a colour');
+        return;
       }
+      final selected = await pending.future.timeout(const Duration(seconds: 45));
+      if (!mounted) return;
+      final bytes = await MilaNative.pickScreenColorFrame();
+      if (bytes == null || bytes.isEmpty) {
+        _showMessage(context, 'Colour preview is unavailable on this screen');
+        return;
+      }
+      codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      image = frame.image;
+      final pixels = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      if (pixels == null) {
+        _showMessage(context, 'Could not sample the selected colour');
+        return;
+      }
+      final sourceWidth = _int(selected['screen_width_px'], image.width).clamp(1, 1000000);
+      final sourceHeight = _int(selected['screen_height_px'], image.height).clamp(1, 1000000);
+      final sourceX = _int(selected['screen_x'], -1);
+      final sourceY = _int(selected['screen_y'], -1);
+      if (sourceX < 0 || sourceY < 0) {
+        _showMessage(context, 'No colour point was selected');
+        return;
+      }
+      final x = (sourceX * image.width / sourceWidth).floor().clamp(0, image.width - 1);
+      final y = (sourceY * image.height / sourceHeight).floor().clamp(0, image.height - 1);
+      final offset = (y * image.width + x) * 4;
+      final red = pixels.getUint8(offset);
+      final green = pixels.getUint8(offset + 1);
+      final blue = pixels.getUint8(offset + 2);
+      final hex = '#' + red.toRadixString(16).padLeft(2, '0')
+          + green.toRadixString(16).padLeft(2, '0')
+          + blue.toRadixString(16).padLeft(2, '0');
+      _controllers['color']?.text = hex.toUpperCase();
+      if (mounted) _showMessage(context, 'Colour selected');
+    } on TimeoutException {
+      if (mounted) _showMessage(context, 'Colour selection timed out');
     } catch (error) {
-      if (mounted) _showMessage(context, 'Could not sample the screen color: ' + error.toString());
+      if (mounted) _showMessage(context, 'Could not sample the selected colour: ' + error.toString());
+    } finally {
+      _pointPickCompleter = null;
+      image?.dispose();
+      codec?.dispose();
     }
   }
 
