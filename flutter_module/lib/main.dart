@@ -1981,8 +1981,6 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
   late final TextEditingController _maxActions;
   late final TextEditingController _successVariable;
   late final TextEditingController _successValue;
-  late final TextEditingController _successActions;
-  late final TextEditingController _failureActions;
 
   bool _favorite = false;
   bool _retainVariables = true;
@@ -2021,8 +2019,6 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     _maxActions = TextEditingController(text: _text(_task['max_action_executions'], '0'));
     _successVariable = TextEditingController(text: _text(_task['success_check_var']));
     _successValue = TextEditingController(text: _text(_task['success_check_value'], 'true'));
-    _successActions = TextEditingController(text: _pretty(_task['on_task_success_actions'] ?? <dynamic>[]));
-    _failureActions = TextEditingController(text: _pretty(_task['on_task_failure_actions'] ?? <dynamic>[]));
     _favorite = _bool(_task['favorite']);
     _repeatUntilStopped = _bool(_task['repeat_until_stopped']);
     _retainVariables = _bool(_task['retain_variables'], true);
@@ -2047,8 +2043,6 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     _maxActions.dispose();
     _successVariable.dispose();
     _successValue.dispose();
-    _successActions.dispose();
-    _failureActions.dispose();
     super.dispose();
   }
 
@@ -2121,15 +2115,6 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
       _showMessage(context, 'Add at least one action first');
       return;
     }
-    List<dynamic> successActions;
-    List<dynamic> failureActions;
-    try {
-      successActions = jsonDecode(_successActions.text) as List<dynamic>;
-      failureActions = jsonDecode(_failureActions.text) as List<dynamic>;
-    } catch (_) {
-      _showMessage(context, 'Task success/failure actions must be valid JSON arrays');
-      return;
-    }
     setState(() => _saving = true);
     _task['name'] = _name.text.trim();
     _task['folder'] = _folder.text.trim();
@@ -2148,8 +2133,8 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     _task['enabled'] = _enabled;
     _task['steps'] = _steps;
     _task['triggers'] = _triggers;
-    _task['on_task_success_actions'] = successActions;
-    _task['on_task_failure_actions'] = failureActions;
+    _task['on_task_success_actions'] ??= <dynamic>[];
+    _task['on_task_failure_actions'] ??= <dynamic>[];
     _task['success_check_type'] = _successCheckType;
     _task['success_check_var'] = _successVariable.text.trim();
     _task['success_check_value'] = _successValue.text;
