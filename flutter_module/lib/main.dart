@@ -12,6 +12,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 
 import 'task_preflight.dart';
+import 'mila_database.dart';
+import 'task_models.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1346,6 +1348,42 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
 }
 
 class MilaNative {
+  static MilaDatabase? _localDatabase;
+
+  static Future<MilaDatabase> _database() async {
+    final current = _localDatabase;
+    if (current != null) {
+      await current.database;
+      return current;
+    }
+    final created = MilaDatabase();
+    _localDatabase = created;
+    await created.database;
+    return created;
+  }
+
+  /// Allows tests and alternate hosts to inject an isolated SQLite database.
+  static Future<void> configureDatabase(MilaDatabase database) async {
+    final previous = _localDatabase;
+    _localDatabase = database;
+    if (previous != null && !identical(previous, database)) {
+      await previous.close();
+    }
+    await database.database;
+  }
+
+  static Future<void> _mergeImportedLegacyData() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('getDashboard');
+    final legacy = result ?? <String, dynamic>{};
+    final database = await _database();
+    await database.mergeImportedTasks(
+      _mapList(legacy['tasks']),
+    );
+    await database.mergeImportedTextGroups(
+      _mapList(legacy['textGroups']),
+    );
+  }
+
   static const MethodChannel _channel = MethodChannel('mila.agent/native');
   static const EventChannel _events = EventChannel('mila.agent/events');
   static final Stream<Map<dynamic, dynamic>> _eventStream = _events
@@ -1407,7 +1445,13 @@ class MilaNative {
 
   static Future<Map<String, dynamic>> dashboard() async {
     final result = await _channel.invokeMapMethod<String, dynamic>('getDashboard');
-    return result ?? <String, dynamic>{};
+    final nativeData = result ?? <String, dynamic>{};
+    final database = await _database();
+    await database.importInitialSnapshot(nativeData);
+    final combined = Map<String, dynamic>.from(nativeData);
+    combined['tasks'] = await database.tasks();
+    combined['textGroups'] = await database.textGroups();
+    return combined;
   }
 
   static Future<Map<String, dynamic>> run(String id) async {
@@ -1418,27 +1462,48 @@ class MilaNative {
     return result ?? <String, dynamic>{};
   }
 
-  static Future<void> setEnabled(String id, bool enabled) {
-    return _channel.invokeMethod<void>(
+  static Future<void> setEnabled(String id, bool enabled) async {
+    final database = await _database();
+    await database.setTaskEnabled(id, enabled);
+    await _channel.invokeMethod<void>(
       'setTaskEnabled',
       <String, dynamic>{'taskId': id, 'enabled': enabled},
     );
   }
 
-  static Future<void> deleteTask(String id) {
-    return _channel.invokeMethod<void>('deleteTask', <String, dynamic>{'taskId': id});
+  static Future<void> deleteTask(String id) async {
+    final database = await _database();
+    await database.deleteTask(id);
+    await _channel.invokeMethod<void>('deleteTask', <String, dynamic>{'taskId': id});
   }
 
   static Future<Map<String, dynamic>> duplicateTask(String id) async {
-    final result = await _channel.invokeMapMethod<String, dynamic>(
-      'duplicateTask',
-      <String, dynamic>{'taskId': id},
+    final database = await _database();
+    final duplicate = await database.duplicateTask(id);
+    await _channel.invokeMethod<void>(
+      'saveTask',
+      <String, dynamic>{'task': duplicate},
     );
-    return result ?? <String, dynamic>{};
+    return duplicate;
   }
 
-  static Future<void> saveTask(Map<String, dynamic> task) {
-    return _channel.invokeMethod<void>('saveTask', <String, dynamic>{'task': task});
+  static Future<void> saveTask(Map<String, dynamic> task) async {
+    final currentId = _text(task['id']).trim();
+    if (currentId.isEmpty) {
+      task['id'] = 'task-' + DateTime.now().microsecondsSinceEpoch.toString();
+    }
+    final typed = MilaTask.fromJson(task).toJson();
+    task
+      ..clear()
+      ..addAll(typed);
+    final database = await _database();
+    await database.saveTask(typed);
+    // Temporary platform mirror: native alarms and the existing Android
+    // execution service still consume the same serialized task payload.
+    await _channel.invokeMethod<void>(
+      'saveTask',
+      <String, dynamic>{'task': typed},
+    );
   }
 
   static Future<void> saveVariable(Map<String, dynamic> variable) {
@@ -1453,12 +1518,22 @@ class MilaNative {
     return _channel.invokeMethod<void>('resetVariable', <String, dynamic>{'name': name});
   }
 
-  static Future<void> saveTextGroup(String name, List<String> items) {
-    return _channel.invokeMethod<void>('saveTextGroup', <String, dynamic>{'name': name, 'items': items});
+  static Future<void> saveTextGroup(String name, List<String> items) async {
+    final database = await _database();
+    await database.saveTextGroup(name, items);
+    await _channel.invokeMethod<void>(
+      'saveTextGroup',
+      <String, dynamic>{'name': name, 'items': items},
+    );
   }
 
-  static Future<void> deleteTextGroup(String id) {
-    return _channel.invokeMethod<void>('deleteTextGroup', <String, dynamic>{'id': id});
+  static Future<void> deleteTextGroup(String id) async {
+    final database = await _database();
+    await database.deleteTextGroup(id);
+    await _channel.invokeMethod<void>(
+      'deleteTextGroup',
+      <String, dynamic>{'id': id},
+    );
   }
 
   static Future<void> saveAssetGroup(String name) {
@@ -1540,12 +1615,13 @@ class MilaNative {
     Map<String, dynamic> task,
     List<Map<String, dynamic>> assets,
     List<String> groups,
-  ) {
-    return _channel.invokeMethod<void>('importSharedTask', <String, dynamic>{
+  ) async {
+    await _channel.invokeMethod<void>('importSharedTask', <String, dynamic>{
       'task': task,
       'recognitionAssets': assets,
       'assetGroups': groups,
     });
+    await _mergeImportedLegacyData();
   }
 
   static Future<Map<String, dynamic>?> pickCmmbkArchive() {
@@ -1576,6 +1652,7 @@ class MilaNative {
       'importCmmbkReport',
       <String, dynamic>{'token': token},
     );
+    await _mergeImportedLegacyData();
     return result ?? <String, dynamic>{};
   }
 
@@ -1583,8 +1660,12 @@ class MilaNative {
     return await _channel.invokeMethod<String>('exportBackup') ?? '';
   }
 
-  static Future<void> importBackup(Map<String, dynamic> backup) {
-    return _channel.invokeMethod<void>('importBackup', <String, dynamic>{'backup': backup});
+  static Future<void> importBackup(Map<String, dynamic> backup) async {
+    await _channel.invokeMethod<void>(
+      'importBackup',
+      <String, dynamic>{'backup': backup},
+    );
+    await _mergeImportedLegacyData();
   }
 
   static Future<Map<String, dynamic>> setApplicationSetting(String key, dynamic value) async {
