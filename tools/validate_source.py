@@ -162,9 +162,9 @@ if not re.search(r"api-level:\s*\$\{\{\s*matrix\.api_level\s*\}\}", workflow):
 for api in ("30", "32", "35", "37"):
     if not re.search(rf"api_level:\s*{api}\b", workflow):
         fail("Emulator matrix is missing API " + api)
-if not re.search(r'api_level:\\s*"37\\.0"', workflow):
+if not re.search(r'api_level:\s*"37\.0"', workflow):
     fail("Android 17 must use the versioned android-37.0 SDK package")
-if not re.search(r'smoke_api_level:\\s*"37"', workflow):
+if not re.search(r'smoke_api_level:\s*"37"', workflow):
     fail("Android 17 smoke checks must validate runtime API 37")
 for api in ("28", "29", "31", "33", "34", "36"):
     if re.search(rf"api_level:\s*{api}\b", workflow):
