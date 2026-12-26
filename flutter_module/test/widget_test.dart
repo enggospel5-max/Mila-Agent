@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
 
@@ -23,6 +22,7 @@ void main() {
           'actionCatalog': <Object?>[],
           'applicationSettings': <String, Object?>{},
           'appearanceSettings': <String, Object?>{},
+          'paletteOptions': <Object?>[],
           'accessibilityEnabled': false,
           'notificationListenerEnabled': false,
           'screenCaptureRunning': false,
@@ -31,56 +31,63 @@ void main() {
           'pendingCount': 0,
         };
       }
+      if (call.method == 'getAiChatSettings') {
+        return <String, Object?>{
+          'configured': false,
+          'endpoint': '',
+          'model': '',
+          'tokenConfigured': false,
+        };
+      }
       return null;
     },
   );
 
-  testWidgets('Reference navigation exposes Home, Auto, Settings and About', (tester) async {
+  testWidgets('Home is overview-only and exposes exactly the four product tabs', (tester) async {
     await tester.pumpWidget(const MilaApp());
     await tester.pumpAndSettle();
 
     expect(find.text('Home'), findsWidgets);
-    expect(find.text('Record'), findsOneWidget);
-    expect(find.text('Start now'), findsOneWidget);
-    expect(find.text('Auto Clicker'), findsOneWidget);
-    await tester.tap(find.text('Auto Clicker'));
-    await tester.pumpAndSettle();
-    expect(find.text('CLICK WORKSPACE'), findsOneWidget);
-    expect(find.text('Choose and open target app'), findsOneWidget);
-    expect(find.text('Pick point on this screen'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Tap interval'),
-      240,
-      scrollable: find.byType(Scrollable).last,
-    );
-    expect(find.text('Tap interval'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Repeat until Stop'),
-      240,
-      scrollable: find.byType(Scrollable).last,
-    );
-    expect(find.text('Repeat until Stop'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Task record'),
-      260,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Task record'), findsOneWidget);
+    expect(find.text('Automation'), findsWidgets);
+    expect(find.text('AI Chat'), findsOneWidget);
+    expect(find.text('Settings'), findsWidgets);
 
-    await tester.tap(find.text('Auto').last);
+    expect(find.text('Start now'), findsNothing);
+    expect(find.text('Record'), findsNothing);
+    expect(find.text('Auto Clicker'), findsNothing);
+  });
+
+  testWidgets('Automation owns task creation and the quick-clicker entry', (tester) async {
+    await tester.pumpWidget(const MilaApp());
     await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Automation').last);
+    await tester.pumpAndSettle();
+
     expect(find.text('Search automations'), findsOneWidget);
+    expect(find.text('Create task'), findsOneWidget);
+    expect(find.text('Quick clicker'), findsOneWidget);
+  });
+
+  testWidgets('AI Chat has an explicit unconfigured state rather than a fake response', (tester) async {
+    await tester.pumpWidget(const MilaApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('AI Chat').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Describe an automation'), findsOneWidget);
+    expect(find.text('Connect an AI model'), findsOneWidget);
+    expect(find.text('Set up'), findsOneWidget);
+  });
+
+  testWidgets('Settings keeps Android permissions and About information', (tester) async {
+    await tester.pumpWidget(const MilaApp());
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Settings').last);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Floating panel'),
-      220,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Floating panel'), findsOneWidget);
+
     await tester.scrollUntilVisible(
       find.text('Android permissions'),
       220,
@@ -88,9 +95,15 @@ void main() {
     );
     expect(find.text('Android permissions'), findsOneWidget);
 
-    await tester.tap(find.text('About').last);
+    await tester.scrollUntilVisible(
+      find.text('About Mila'),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('About Mila'));
     await tester.pumpAndSettle();
-    expect(find.text('Mila Agent'), findsOneWidget);
-    expect(find.text('User-controlled automation'), findsOneWidget);
+
+    expect(find.text('Mila Agent'), findsWidgets);
+    expect(find.text('User-controlled automation runs locally after Android permissions are granted.'), findsOneWidget);
   });
 }
