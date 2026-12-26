@@ -3712,6 +3712,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
   static const Map<String, String> _fieldLabels = <String, String>{
     'target': 'Target',
+    'task_id': 'Saved automation',
+    'task_name': 'Automation name',
     'x': 'Selected point',
     'y': 'Selected point',
     'x2': 'Selected area',
@@ -3786,7 +3788,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   };
 
   static const List<String> _fieldKeys = <String>[
-    'target', 'x', 'y', 'x2', 'y2', 'before_delay_ms', 'delay_ms',
+    'target', 'task_id', 'task_name', 'x', 'y', 'x2', 'y2', 'before_delay_ms', 'delay_ms',
     'duration_ms', 'repeat_count', 'prompt_timeout_seconds', 'min_ms',
     'max_ms', 'count', 'var_name', 'value', 'choice_source_variable',
     'builtin_name', 'counter_key', 'counter_operation', 'counter_scope',
@@ -4287,6 +4289,56 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       if (mounted) _showMessage(context, 'Text list selected');
     } catch (error) {
       if (mounted) _showMessage(context, 'Could not load text groups: ' + error.toString());
+    }
+  }
+
+  Future<void> _chooseSubtask() async {
+    try {
+      final data = await MilaNative.dashboard();
+      if (!mounted) return;
+      final currentId = _text(_step['id']);
+      final tasks = _mapList(data['tasks'])
+          .where((task) =>
+              _text(task['id']).isNotEmpty &&
+              _text(task['id']) != widget.taskId &&
+              _text(task['id']) != currentId &&
+              task['enabled'] != false)
+          .toList()
+        ..sort((a, b) => _text(a['name']).toLowerCase().compareTo(
+              _text(b['name']).toLowerCase(),
+            ));
+      if (tasks.isEmpty) {
+        _showMessage(context, 'Create another automation first');
+        return;
+      }
+
+      final selected = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: const Text('Choose automation'),
+          children: tasks.map((task) => SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, task),
+            child: ListTile(
+              dense: true,
+              leading: const Icon(Icons.playlist_play_rounded),
+              title: Text(_text(task['name'], 'Automation')),
+              subtitle: Text(
+                _mapList(task['steps']).length.toString() + ' steps',
+              ),
+            ),
+          )).toList(growable: false),
+        ),
+      );
+      if (selected == null || !mounted) return;
+      setState(() {
+        _controllers['task_id']?.text = _text(selected['id']);
+        _controllers['task_name']?.text = _text(selected['name']);
+        _error = null;
+      });
+    } catch (error) {
+      if (mounted) {
+        _showMessage(context, 'Could not load saved automations: ' + error.toString());
+      }
     }
   }
 
@@ -5065,6 +5117,20 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                     prefixIcon: Icon(Icons.text_fields_rounded),
                   ),
                 ),
+              ],
+              if (_type == 'run_subtask') ...[
+                OutlinedButton.icon(
+                  onPressed: _chooseSubtask,
+                  icon: const Icon(Icons.playlist_play_rounded),
+                  label: const Text('Choose automation'),
+                ),
+                if (_controllers['task_name']?.text.trim().isNotEmpty == true)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.check_circle_rounded),
+                    title: Text(_controllers['task_name']!.text),
+                  ),
               ],
               if (_type == 'jump') ...[
                 const SizedBox(height: 8),
