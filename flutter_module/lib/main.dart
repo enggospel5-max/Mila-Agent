@@ -3,19 +3,12 @@ import 'text_list_codec.dart';
 import 'overlay.dart' show milaOverlayMain;
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 import 'dart:io';
-import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 
 import 'task_preflight.dart';
-import 'mila_database.dart';
-import 'task_models.dart';
-import 'task_interpreter.dart';
-import 'mila_step_executor.dart';
 import 'mila_runtime.dart';
 
 void main() {
@@ -267,6 +260,67 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
     });
   }
 
+  Future<void> _runFromFloatingController(String taskId) async {
+    var response = await MilaNative.run(taskId);
+    if (response['requiresScreenCapture'] == true) {
+      final approved = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Screen access needed'),
+          content: const Text(
+            'This automation needs screen recognition. Android will ask you to approve screen access.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      );
+      if (approved != true || !mounted) return;
+      final capture = await MilaNative.startScreenCapture();
+      if (capture['granted'] != true) {
+        _showMessage(context, _text(capture['message'], 'Screen access was not granted'));
+        return;
+      }
+      response = await MilaNative.run(taskId);
+    }
+    if (!mounted) return;
+    if (response['started'] != true) {
+      final issues = response['issues'] is List
+          ? (response['issues'] as List)
+              .whereType<Map>()
+              .map((issue) => _text(issue['message']))
+              .where((message) => message.isNotEmpty)
+              .toList(growable: false)
+          : const <String>[];
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Check automation'),
+          content: Text(
+            issues.isEmpty
+                ? _text(response['message'], 'This automation is not ready')
+                : issues.take(5).join('\n'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    _showMessage(context, _text(response['message'], 'Automation finished'));
+  }
+
   Future<void> _handleOverlayAction(
     String action,
     Map<String, dynamic> values,
@@ -277,16 +331,7 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
         case 'runLast':
           final taskId = _text(values['taskId'] ?? values['id'] ?? values['task_id']);
           if (taskId.isNotEmpty) {
-            final latest = await MilaNative.dashboard();
-            final matchingTasks = _mapList(latest['tasks'])
-                .where((item) => _text(item['id']) == taskId)
-                .toList(growable: false);
-            final task = matchingTasks.isEmpty ? null : matchingTasks.first;
-            if (task == null) {
-              if (mounted) _showMessage(context, 'Automation not found');
-            } else {
-              await _run(task);
-            }
+            await _runFromFloatingController(taskId);
           }
           break;
         case 'pause':
