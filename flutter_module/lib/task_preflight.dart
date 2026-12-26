@@ -176,6 +176,137 @@ class TaskPreflight {
         );
         return;
       }
+      final stepIds = <String>{
+        for (final raw in steps.whereType<Map>())
+          if ((raw['id'] ?? '').toString().trim().isNotEmpty)
+            (raw['id'] ?? '').toString().trim(),
+      };
+      final loopStarts = <int>[];
+
+      bool destinationExists(String destination) {
+        final clean = destination.trim();
+        if (clean.isEmpty) return false;
+        if (stepIds.contains(clean)) return true;
+        final numeric = int.tryParse(clean);
+        return numeric != null && numeric >= 0 && numeric < steps.length;
+      }
+
+      for (var index = 0; index < steps.length; index++) {
+        final candidate = steps[index];
+        if (candidate is! Map || candidate['enabled'] == false) continue;
+        final candidateStep = Map<String, dynamic>.from(candidate);
+        final candidateType = value(candidateStep, 'type');
+        if (candidateType == 'loop') {
+          final inlineBody = candidateStep['microtask_steps'];
+          if (inlineBody is List && inlineBody.isNotEmpty) {
+            continue;
+          }
+          loopStarts.add(index);
+        } else if (candidateType == 'loop_end') {
+          if (loopStarts.isEmpty) {
+            addIssue(
+              code: 'unmatched_loop_end',
+              message: 'This End repeat has no matching Repeat above it.',
+              name: value(candidateStep, 'label').isEmpty ? 'End repeat' : value(candidateStep, 'label'),
+              index: index,
+              blocking: true,
+            );
+          } else {
+            loopStarts.removeLast();
+          }
+        } else if ((candidateType == 'break_loop' ||
+                candidateType == 'continue_loop' ||
+                candidateType == 'loop_jump') &&
+            loopStarts.isEmpty) {
+          addIssue(
+            code: 'loop_control_outside_repeat',
+            message: 'Move this action inside a Repeat group.',
+            name: value(candidateStep, 'label').isEmpty ? candidateType : value(candidateStep, 'label'),
+            index: index,
+            blocking: true,
+          );
+        }
+      }
+      for (final unmatched in loopStarts) {
+        addIssue(
+          code: 'missing_loop_end',
+          message: 'Add an End repeat after this Repeat group.',
+          name: value(Map<String, dynamic>.from(steps[unmatched] as Map), 'label').isEmpty
+              ? 'Repeat steps'
+              : value(Map<String, dynamic>.from(steps[unmatched] as Map), 'label'),
+          index: unmatched,
+          blocking: true,
+        );
+      }
+
+      for (var index = 0; index < steps.length; index++) {
+        final candidate = steps[index];
+        if (candidate is! Map || candidate['enabled'] == false) continue;
+        final candidateStep = Map<String, dynamic>.from(candidate);
+        final type = value(candidateStep, 'type');
+        final label = value(candidateStep, 'label').isEmpty
+            ? type.replaceAll('_', ' ')
+            : value(candidateStep, 'label');
+        final jump = type == 'jump';
+        final jumpTarget = value(candidateStep, 'target').isNotEmpty
+            ? value(candidateStep, 'target')
+            : (value(candidateStep, 'to_step').isNotEmpty
+                ? value(candidateStep, 'to_step')
+                : value(candidateStep, 'to_index'));
+        if (jump && !destinationExists(jumpTarget)) {
+          addIssue(
+            code: 'invalid_jump_destination',
+            message: jumpTarget.isEmpty
+                ? 'Choose the step this action should jump to.'
+                : 'Choose a step that still exists in this action list.',
+            name: label,
+            index: index,
+            blocking: true,
+          );
+        }
+
+        for (final routeKey in <String>['success_to_step', 'fail_to_step']) {
+          final route = value(candidateStep, routeKey);
+          if (route.isNotEmpty && !destinationExists(route)) {
+            addIssue(
+              code: 'invalid_step_route',
+              message: 'Choose a valid step for this outcome.',
+              name: label,
+              index: index,
+              blocking: true,
+            );
+          }
+        }
+        if (value(candidateStep, 'on_fail') == 'jump' &&
+            value(candidateStep, 'fail_to_step').isEmpty) {
+          addIssue(
+            code: 'missing_failure_destination',
+            message: 'Choose where to continue when this action fails.',
+            name: label,
+            index: index,
+            blocking: true,
+          );
+        }
+        if (type == 'jump_group') {
+          final groupName = value(candidateStep, 'target').isNotEmpty
+              ? value(candidateStep, 'target')
+              : value(candidateStep, 'group_name');
+          final foundLaterGroup = groupName.isNotEmpty &&
+              steps.skip(index + 1).whereType<Map>().any(
+                    (item) => (item['group_name'] ?? '').toString().trim() == groupName,
+                  );
+          if (!foundLaterGroup) {
+            addIssue(
+              code: 'invalid_group_destination',
+              message: 'Choose an action group later in this list.',
+              name: label,
+              index: index,
+              blocking: true,
+            );
+          }
+        }
+      }
+
       for (var index = 0; index < steps.length; index++) {
         final raw = steps[index];
         if (raw is! Map) continue;
