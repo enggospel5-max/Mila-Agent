@@ -2694,85 +2694,20 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     return Icons.bolt_rounded;
   }
 
-  Future<String?> _chooseActionType() async {
-    final search = TextEditingController();
-    try {
-      return await showModalBottomSheet<String>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (sheetContext) => StatefulBuilder(
-          builder: (context, setSheetState) {
-            final filtered = _catalog.where((item) {
-              final label = _text(item['label']).toLowerCase();
-              final type = _text(item['type']).toLowerCase();
-              final query = search.text.trim().toLowerCase();
-              return query.isEmpty || label.contains(query) || type.contains(query);
-            }).toList();
-            return SafeArea(
-              child: SizedBox(
-                height: MediaQuery.of(context).size.height * .78,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text('Add', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        key: const ValueKey<String>('action-library-search'),
-                        controller: search,
-                        onChanged: (_) => setSheetState(() {}),
-                        decoration: InputDecoration(
-                          hintText: 'Search actions',
-                          prefixIcon: const Icon(Icons.search_rounded),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Expanded(
-                        child: filtered.isEmpty
-                            ? const Center(child: Text('No matching actions'))
-                            : ListView.separated(
-                                itemCount: filtered.length,
-                                separatorBuilder: (_, __) => const Divider(height: 1),
-                                itemBuilder: (context, index) {
-                                  final item = filtered[index];
-                                  final type = _text(item['type']);
-                                  return ListTile(
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                    leading: CircleAvatar(
-                                      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                                      child: Icon(
-                                        _actionIcon(type),
-                                        color: Theme.of(context).colorScheme.onPrimaryContainer,
-                                        size: 19,
-                                      ),
-                                    ),
-                                    title: Text(_text(item['label'], type),
-                                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                                    trailing: const Icon(Icons.add_circle_outline_rounded),
-                                    onTap: () => Navigator.of(sheetContext).pop(type),
-                                  );
-                                },
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      );
-    } finally {
-      search.dispose();
-    }
+  Future<String?> _chooseActionType() {
+    return showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => _ActionTypePickerSheet(
+        catalog: _catalog,
+        labelFor: _label,
+        iconFor: _actionIcon,
+        searchFieldKey: const ValueKey<String>('action-library-search'),
+        heightFactor: .78,
+        title: 'Add',
+      ),
+    );
   }
 
   Map<String, dynamic> _defaultValuesForAction(String type) {
@@ -5311,6 +5246,124 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 }
 
 
+class _ActionTypePickerSheet extends StatefulWidget {
+  const _ActionTypePickerSheet({
+    required this.catalog,
+    required this.labelFor,
+    required this.iconFor,
+    required this.searchFieldKey,
+    required this.heightFactor,
+    required this.title,
+  });
+
+  final List<Map<String, dynamic>> catalog;
+  final String Function(String type) labelFor;
+  final IconData Function(String type) iconFor;
+  final Key searchFieldKey;
+  final double heightFactor;
+  final String title;
+
+  @override
+  State<_ActionTypePickerSheet> createState() => _ActionTypePickerSheetState();
+}
+
+class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
+  late final TextEditingController _search;
+
+  @override
+  void initState() {
+    super.initState();
+    _search = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _search.text.trim().toLowerCase();
+    final filtered = widget.catalog.where((item) {
+      final label = _text(item['label']).toLowerCase();
+      final type = _text(item['type']).toLowerCase();
+      return query.isEmpty || label.contains(query) || type.contains(query);
+    }).toList(growable: false);
+
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * widget.heightFactor,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Column(
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  widget.title,
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: widget.searchFieldKey,
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Search actions',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: filtered.isEmpty
+                    ? const Center(child: Text('No matching actions'))
+                    : ListView.separated(
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final item = filtered[index];
+                          final type = _text(item['type']);
+                          return ListTile(
+                            dense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 1,
+                            ),
+                            leading: CircleAvatar(
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primaryContainer,
+                              child: Icon(
+                                widget.iconFor(type),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimaryContainer,
+                                size: 19,
+                              ),
+                            ),
+                            title: Text(
+                              widget.labelFor(type),
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            trailing: const Icon(Icons.add_circle_outline_rounded),
+                            onTap: () => Navigator.of(context).pop(type),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _NestedActionSequenceEditor extends StatefulWidget {
   const _NestedActionSequenceEditor({
     super.key,
@@ -5364,65 +5417,20 @@ class _NestedActionSequenceEditorState
     widget.onChanged(_steps.map(_copyMap).toList(growable: false));
   }
 
-  Future<String?> _chooseType() async {
-    final search = TextEditingController();
-    try {
-      return await showModalBottomSheet<String>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (sheetContext) => StatefulBuilder(
-          builder: (context, setSheetState) {
-            final query = search.text.trim().toLowerCase();
-            final filtered = widget.catalog.where((item) {
-              final label = _text(item['label']).toLowerCase();
-              final type = _text(item['type']).toLowerCase();
-              return query.isEmpty || label.contains(query) || type.contains(query);
-            }).toList(growable: false);
-            return SafeArea(
-              child: SizedBox(
-                height: MediaQuery.of(context).size.height * .68,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: Column(
-                    children: [
-                      TextField(
-                        controller: search,
-                        onChanged: (_) => setSheetState(() {}),
-                        decoration: const InputDecoration(
-                          hintText: 'Search actions',
-                          prefixIcon: Icon(Icons.search_rounded),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Expanded(
-                        child: ListView.separated(
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final item = filtered[index];
-                            final type = _text(item['type']);
-                            return ListTile(
-                              dense: true,
-                              leading: Icon(widget.iconFor(type)),
-                              title: Text(widget.labelFor(type)),
-                              trailing: const Icon(Icons.add_rounded),
-                              onTap: () => Navigator.pop(sheetContext, type),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      );
-    } finally {
-      search.dispose();
-    }
+  Future<String?> _chooseType() {
+    return showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => _ActionTypePickerSheet(
+        catalog: widget.catalog,
+        labelFor: widget.labelFor,
+        iconFor: widget.iconFor,
+        searchFieldKey: const ValueKey<String>('nested-action-library-search'),
+        heightFactor: .68,
+        title: 'Add action',
+      ),
+    );
   }
 
   void _add(String type) {
