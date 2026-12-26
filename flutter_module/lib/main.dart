@@ -614,25 +614,1574 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                          _ActionEditorDialog(
-                            key: ValueKey<String>(
-                              'editor-' + stepId + '-' + jsonEncode(step),
-                            ),
-                            inline: true,
-                            taskId: widget.taskId,
-                            catalog: _catalog,
-                            recognitionAssets: _recognitionAssets,
-                            recognitionGroups: _recognitionGroups,
-                            initial: _copyMap(step),
-                            initialType: type,
-                            onSaved: (updated) {
-                              setState(() {
-                                _recordUndo();
-                                _steps[index] = _copyMap(updated);
-                              });
-                            },
+                              Text(issue.stepName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                              Text(issue.message, style: Theme.of(dialogContext).textTheme.bodySmall),
+                            ],
                           ),
-                        ],
+                        ),
+                      ],
+                    ),
+                  )),
+                  if (report.blockers.length > 5)
+                    Text('+ ${report.blockers.length - 5} more', style: Theme.of(dialogContext).textTheme.labelSmall),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, 'cancel'),
+                child: const Text('Cancel'),
+              ),
+              if (hasAccessibilityIssue)
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'permissions'),
+                  child: const Text('Open permissions'),
+                ),
+              if (hasStepIssue)
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'fix'),
+                  child: const Text('Fix steps'),
+                ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (choice == 'permissions') {
+          await _openTool('permissions');
+        } else if (choice == 'fix') {
+          await _openBuilder(task);
+        }
+        return;
+      }
+
+      if (report.requiresScreenCapture && !_bool(current['screenCaptureRunning'])) {
+        final continueToConsent = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Screen access needed'),
+            content: const Text(
+              'This automation uses image, colour or text recognition. Android will ask you to approve screen capture before it starts.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Continue'),
+              ),
+            ],
+          ),
+        );
+        if (continueToConsent != true || !mounted) return;
+      }
+
+      final response = await MilaNative.run(_text(task['id']));
+      final message = _text(response['message'], 'Run request sent');
+      await _refresh();
+      if (mounted) _showMessage(context, message);
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not start this automation: $error');
+    }
+  }
+
+  Future<void> _setAppSetting(String key, dynamic value) async {
+    try {
+      final next = await MilaNative.setApplicationSetting(key, value);
+      if (mounted) setState(() => _data = next);
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not save setting: ' + error.toString());
+    }
+  }
+
+  Future<void> _setTaskEnabled(Map<String, dynamic> task, bool value) async {
+    try {
+      await MilaNative.setEnabled(_text(task['id']), value);
+      await _refresh();
+    } catch (_) {
+      if (mounted) _showMessage(context, 'Could not update this automation');
+    }
+  }
+
+  Future<void> _shareTask(Map<String, dynamic> task) async {
+    final password = TextEditingController();
+    final confirm = TextEditingController();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Password-protect task'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('The recipient needs this password to unlock the task. Mila will not store it.'),
+              const SizedBox(height: 10),
+              TextField(
+                controller: password,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Password · at least 8 characters'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: confirm,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Confirm password'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Encrypt and share')),
+        ],
+      ),
+    );
+    if (accepted == true) {
+      if (password.text.length < 8 || password.text != confirm.text) {
+        _showMessage(context, 'Passwords must match and contain at least 8 characters');
+      } else {
+        try {
+          final encrypted = await MilaNative.createTaskShare(_text(task['id']), password.text);
+          await MilaNative.shareText(encrypted);
+        } catch (error) {
+          _showMessage(context, 'Could not encrypt this task: ' + error.toString());
+        }
+      }
+    }
+    password.clear();
+    confirm.clear();
+    password.dispose();
+    confirm.dispose();
+  }
+
+  Future<void> _duplicateTask(Map<String, dynamic> task) async {
+    try {
+      final response = await MilaNative.duplicateTask(_text(task['id']));
+      await _refresh();
+      if (mounted && _text(response['id']).isNotEmpty) {
+        _showMessage(context, 'Automation duplicated');
+      }
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not duplicate automation: ' + error.toString());
+    }
+  }
+
+  Future<void> _deleteTask(Map<String, dynamic> task) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete automation?'),
+        content: Text('Delete "' + _text(task['name'], 'this automation') + '" from Mila?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await MilaNative.deleteTask(_text(task['id']));
+    await _refresh();
+  }
+
+  Future<void> _record() async {
+    try {
+      final response = await MilaNative.record();
+      if (response['requiresAccessibility'] == true) {
+        _showMessage(context, 'Enable Mila accessibility access first');
+        await _openTool('permissions');
+      } else {
+        _showMessage(context, 'Recording started');
+      }
+    } catch (_) {
+      _showMessage(context, 'Could not start recording');
+    }
+  }
+
+  Future<void> _floating() async {
+    try {
+      final response = await MilaNative.floating();
+      if (response['requiresAccessibility'] == true) {
+        _showMessage(context, 'Enable Mila accessibility access first');
+        await _openTool('permissions');
+      } else {
+        _showMessage(context, 'Floating controls requested');
+      }
+    } catch (_) {
+      _showMessage(context, 'Could not open floating controls');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = <Widget>[
+      _homePage(),
+      _automationsPage(),
+      _AiChatPage(
+        tasks: _tasks,
+        actionCatalog: _mapList(_data['actionCatalog']),
+        onApply: _openBuilder,
+      ),
+      _settingsPage(),
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAE7FF),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.ads_click_rounded, color: Color(0xFF6558CC)),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              const <String>['Home', 'Automation', 'AI Chat', 'Settings'][_tab],
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Guide',
+            onPressed: _showGuide,
+            icon: const Icon(Icons.help_outline_rounded),
+          ),
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+          const SizedBox(width: 5),
+        ],
+      ),
+      body: _loading && _data.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : IndexedStack(index: _tab, children: pages),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (index) {
+          setState(() => _tab = index);
+          if (index != 0) _refresh();
+        },
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.touch_app_outlined), selectedIcon: Icon(Icons.touch_app_rounded), label: 'Automation'),
+          NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome_rounded), label: 'AI Chat'),
+          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: 'Settings'),
+        ],
+      ),
+    );
+  }
+
+  Widget _homePage() {
+    final tasks = _tasks;
+    final recent = tasks.take(4).toList();
+    final enabled = _bool(_data['accessibilityEnabled']);
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+        children: [
+          if (!enabled)
+            Card(
+              color: const Color(0xFFF1EFFA),
+              child: ListTile(
+                dense: true,
+                leading: const Icon(Icons.accessibility_new_rounded, color: Color(0xFF6558CC)),
+                title: const Text('Accessibility is off', style: TextStyle(fontWeight: FontWeight.w700)),
+                trailing: TextButton(
+                  onPressed: () => MilaNative.openSystemSettings('accessibility'),
+                  child: const Text('Enable'),
+                ),
+              ),
+            ),
+          Row(
+            children: [
+              _stat('Tasks', tasks.length.toString(), Icons.touch_app_rounded),
+              const SizedBox(width: 8),
+              _stat('Runs', _text(_data['totalExecutions'], '0'), Icons.play_circle_outline_rounded),
+              const SizedBox(width: 8),
+              _stat('Time', _duration(_int(_data['totalRuntimeMs'])), Icons.timer_outlined),
+            ],
+          ),
+          const SizedBox(height: 18),
+          _sectionHeader('Recent tasks', 'All', () => setState(() => _tab = 1)),
+          const SizedBox(height: 8),
+          if (recent.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                child: Row(
+                  children: [
+                    const Icon(Icons.playlist_add_rounded, size: 25, color: Color(0xFF6558CC)),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text('No tasks yet', style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => _tab = 1),
+                      child: const Text('Create'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            ...recent.map(
+              (task) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _TaskCard(
+                  task: task,
+                  onRun: () => _run(task),
+                  showControls: false,
+                  showMenu: false,
+                  onEdit: () => _openBuilder(task),
+                  onToggle: (value) => _setTaskEnabled(task, value),
+                  onDelete: () => _deleteTask(task),
+                  onShare: () => _shareTask(task),
+                  onDuplicate: () => _duplicateTask(task),
+                ),
+              ),
+            ),
+          const SizedBox(height: 10),
+          _sectionHeader('Activity', 'All', _openTaskHistory),
+          const SizedBox(height: 8),
+          if (_history.isEmpty)
+            Card(
+              child: ListTile(
+                dense: true,
+                leading: const Icon(Icons.history_rounded, color: Color(0xFF817D95)),
+                title: const Text('No recent activity', style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            )
+          else
+            ..._history.take(4).map((item) => Card(
+              margin: const EdgeInsets.only(bottom: 6),
+              child: ListTile(
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                leading: Icon(
+                  _text(item['status']) == 'success'
+                      ? Icons.check_circle_rounded
+                      : Icons.history_rounded,
+                  color: _text(item['status']) == 'success'
+                      ? const Color(0xFF27836A)
+                      : const Color(0xFF817D95),
+                ),
+                title: Text(
+                  _text(item['message'], 'Task run'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(_text(item['status'], 'info')),
+                onTap: _openTaskHistory,
+              ),
+            )),
+        ],
+      ),
+    );
+  }
+
+  Widget _stat(String label, String value, IconData icon) {
+    return Expanded(
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 11, 8, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 18, color: const Color(0xFF6558CC)),
+              const SizedBox(height: 7),
+              Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF77738E))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _automationsPage() {
+    final filtered = _tasks.where((task) {
+      final name = _text(task['name']).toLowerCase();
+      final matchesName = name.contains(_query.trim().toLowerCase());
+      final matchesFavorite = !_automationFavoritesOnly || _bool(task['favorite']);
+      return matchesName && matchesFavorite;
+    }).toList();
+    final sortMode = _text(_data['taskSortMode'], 'order');
+    if (sortMode == 'name') {
+      filtered.sort((a, b) => _text(a['name']).toLowerCase().compareTo(_text(b['name']).toLowerCase()));
+    } else if (sortMode == 'priority') {
+      filtered.sort((a, b) => _int(b['priority']).compareTo(_int(a['priority'])));
+    } else if (sortMode == 'favorites') {
+      filtered.sort((a, b) => _bool(b['favorite']) == _bool(a['favorite'])
+          ? _text(a['name']).toLowerCase().compareTo(_text(b['name']).toLowerCase())
+          : (_bool(b['favorite']) ? 1 : -1));
+    }
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: [
+          Row(
+            children: [
+              const Expanded(child: Text('Automation', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+              PopupMenuButton<String>(
+                tooltip: 'Automation tools',
+                onSelected: (value) {
+                  if (value == 'history') _openTaskHistory();
+                  if (value == 'textGroups') _openTool('textGroups');
+                  if (value == 'folders') _openTool('foldersAndSchedules');
+                  if (value == 'backup') _openTool('backup');
+                  if (value == 'daily') _openTool('dailyTasks');
+                  if (value == 'record') _record();
+                  if (value.startsWith('sort:')) _setAppSetting('task_sort_mode', value.substring(5));
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'history', child: Text('Task history')),
+                  const PopupMenuItem(value: 'textGroups', child: Text('Text groups')),
+                  const PopupMenuItem(value: 'folders', child: Text('Folders and schedules')),
+                  const PopupMenuItem(value: 'backup', child: Text('Import and export')),
+                  const PopupMenuItem(value: 'daily', child: Text('Daily checklist')),
+                  const PopupMenuItem(value: 'record', child: Text('Record actions')),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(value: 'sort:order', child: Text(sortMode == 'order' ? '✓ Custom order' : 'Custom order')),
+                  PopupMenuItem(value: 'sort:name', child: Text(sortMode == 'name' ? '✓ Name A–Z' : 'Name A–Z')),
+                  PopupMenuItem(value: 'sort:priority', child: Text(sortMode == 'priority' ? '✓ Priority' : 'Priority')),
+                  PopupMenuItem(value: 'sort:favorites', child: Text(sortMode == 'favorites' ? '✓ Favourites first' : 'Favourites first')),
+                ],
+                icon: const Icon(Icons.more_horiz_rounded),
+              ),
+              FilledButton.icon(
+                onPressed: () => _openBuilder(),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Create task'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('All tasks'),
+                selected: !_automationFavoritesOnly,
+                onSelected: (_) => setState(() => _automationFavoritesOnly = false),
+              ),
+              ChoiceChip(
+                avatar: const Icon(Icons.favorite_rounded, size: 15),
+                label: const Text('Favourites'),
+                selected: _automationFavoritesOnly,
+                onSelected: (_) => setState(() => _automationFavoritesOnly = true),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _search,
+            onChanged: (value) => setState(() => _query = value),
+            decoration: InputDecoration(
+              hintText: 'Search automations',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        _search.clear();
+                        setState(() => _query = '');
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+          ),
+          const SizedBox(height: 14),
+          _QuickAction(
+            icon: Icons.ads_click_rounded,
+            title: 'Quick clicker',
+            subtitle: 'Multi-point taps, intervals and random screen areas',
+            color: const Color(0xFFFFF0D9),
+            iconColor: const Color(0xFFB87518),
+            horizontal: true,
+            onTap: _openAutoClicker,
+          ),
+          const SizedBox(height: 14),
+          if (filtered.isEmpty)
+            _EmptyCard(
+              icon: Icons.search_off_rounded,
+              title: _query.isEmpty ? 'No automations yet' : 'No matches found',
+              detail: _query.isEmpty ? 'Your saved tasks will appear here' : 'Try another automation name',
+              buttonLabel: _query.isEmpty ? 'Create task' : null,
+              onPressed: _query.isEmpty ? () => _openBuilder() : null,
+            )
+          else
+            ...filtered.map(
+              (task) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _TaskCard(
+                  task: task,
+                  onRun: () => _run(task),
+                  onEdit: () => _openBuilder(task),
+                  onToggle: (value) => _setTaskEnabled(task, value),
+                  onDelete: () => _deleteTask(task),
+                  onShare: () => _shareTask(task),
+                  onDuplicate: () => _duplicateTask(task),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _historyPage() {
+    final filtered = _history.where((item) {
+      final status = _text(item['status'], 'info');
+      final message = _text(item['message']).toLowerCase();
+      final matchesStatus = _historyStatus == 'All' || status.toLowerCase() == _historyStatus.toLowerCase();
+      final matchesText = _query.trim().isEmpty || message.contains(_query.trim().toLowerCase());
+      return matchesStatus && matchesText;
+    }).toList();
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: [
+          Row(
+            children: [
+              const Expanded(child: Text('Execution history', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+              IconButton(
+                tooltip: 'Clear history',
+                onPressed: _history.isEmpty ? null : () async {
+                  final ok = await _confirm(context, 'Clear execution history?', 'Lifetime totals are kept separately');
+                  if (ok) {
+                    await MilaNative.clearHistory();
+                    await _refresh();
+                  }
+                },
+                icon: const Icon(Icons.delete_sweep_outlined),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            onChanged: (value) => setState(() => _query = value),
+            decoration: InputDecoration(
+              hintText: 'Search run history',
+              prefixIcon: const Icon(Icons.search_rounded),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+          ),
+          const SizedBox(height: 9),
+          DropdownButtonFormField<String>(
+            value: _historyStatus,
+            items: const ['All', 'success', 'failed', 'stopped', 'queued', 'info']
+                .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+                .toList(),
+            onChanged: (value) => setState(() => _historyStatus = value ?? 'All'),
+            decoration: const InputDecoration(labelText: 'Outcome', border: OutlineInputBorder()),
+          ),
+          const SizedBox(height: 12),
+          if (filtered.isEmpty)
+            const _EmptyCard(
+              icon: Icons.history_rounded,
+              title: 'No matching runs',
+              detail: 'Automation results appear here after you run a task',
+            )
+          else
+            ...filtered.take(250).map((item) {
+              final status = _text(item['status'], 'info');
+              final color = _statusColor(status);
+              final time = item['time'] is num
+                  ? DateTime.fromMillisecondsSinceEpoch((item['time'] as num).toInt())
+                  : null;
+              return Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: color.withValues(alpha: 0.12),
+                    child: Icon(_statusIcon(status), color: color),
+                  ),
+                  title: Text(_text(item['message'], 'Automation event'), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  subtitle: Text((time == null ? '' : _dateLabel(time) + '  ·  ') + status),
+                  onTap: () => _showJsonDetail(context, 'Run details', item),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _settingsPage() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      children: [
+        const Text('Settings', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 14),
+        _toolGroup('Automation tools', [
+          _ToolItem(Icons.tune_rounded, 'Variables', 'Create and manage task variables', () => _openTool('variables')),
+          _ToolItem(Icons.text_fields_rounded, 'Text groups', 'Reusable text and paste groups', () => _openTool('textGroups')),
+          _ToolItem(Icons.center_focus_strong_rounded, 'Recognition library', 'Image, color and text resources', () => _openTool('recognitionLibrary')),
+          _ToolItem(Icons.folder_open_rounded, 'Folders and schedules', 'Organize and schedule automations', () => _openTool('foldersAndSchedules')),
+          _ToolItem(Icons.checklist_rounded, 'Daily checklist', 'Review automations marked for daily use', () => _openTool('dailyTasks')),
+        ]),
+        const SizedBox(height: 12),
+        _toolGroup('Device and app', [
+          _ToolItem(Icons.open_in_full_rounded, 'Floating panel', 'Show Run, Pause, Stop and Record controls over other apps', _floating),
+          _ToolItem(Icons.backup_rounded, 'Backup and import', 'Export or restore your tasks and settings', () => _openTool('backup')),
+          _ToolItem(Icons.settings_rounded, 'Automation defaults', 'Timing, display and execution options', () => _openTool('settings')),
+          _ToolItem(Icons.security_rounded, 'Android permissions', 'Accessibility, notifications and screen capture', () => _openTool('permissions')),
+        ]),
+        _toolGroup('Information', [
+          _ToolItem(Icons.info_outline_rounded, 'About Mila', 'App information and privacy details', () => showAboutDialog(
+            context: context,
+            applicationName: 'Mila Agent',
+            applicationVersion: '2.10.20',
+            applicationIcon: const Icon(Icons.ads_click_rounded),
+            children: const [
+              Text('User-controlled automation runs locally after Android permissions are granted.'),
+              SizedBox(height: 8),
+              Text('Mila does not silently grant permissions or bypass the lock screen.'),
+            ],
+          )),
+        ]),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  Widget _aboutPage() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              children: [
+                Container(
+                  width: 66,
+                  height: 66,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAE7FF),
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: const Icon(Icons.ads_click_rounded, size: 34, color: Color(0xFF6558CC)),
+                ),
+                const SizedBox(height: 14),
+                const Text('Mila Agent', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                const Text('Screen automation and task runner', style: TextStyle(color: Color(0xFF77738E))),
+                const SizedBox(height: 16),
+                const Divider(),
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.touch_app_outlined),
+                  title: Text('User-controlled automation'),
+                  subtitle: Text('Clicks, gestures, task sequences and screen recognition run locally after Android permissions are granted'),
+                ),
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.privacy_tip_outlined),
+                  title: Text('Privacy'),
+                  subtitle: Text('Android permission prompts remain under your control. Mila does not silently grant permissions or bypass the lock screen'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _toolGroup(String title, List<_ToolItem> items) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(15, 13, 15, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF77738E))),
+            const SizedBox(height: 5),
+            ...items.map(
+              (item) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  backgroundColor: const Color(0xFFF0EEFA),
+                  child: Icon(item.icon, color: const Color(0xFF6558CC)),
+                ),
+                title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(item.detail, style: const TextStyle(fontSize: 11)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: item.onTap,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionHeader(String title, String action, VoidCallback onTap) {
+    return Row(
+      children: [
+        Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+        TextButton(onPressed: onTap, child: Text(action)),
+      ],
+    );
+  }
+}
+
+class MilaNative {
+  static const MethodChannel _channel = MethodChannel('mila.agent/native');
+  static const EventChannel _events = EventChannel('mila.agent/events');
+  static final Stream<Map<dynamic, dynamic>> _eventStream = _events
+      .receiveBroadcastStream()
+      .where((value) => value is Map)
+      .map((value) => Map<dynamic, dynamic>.from(value as Map))
+      .asBroadcastStream();
+  static Stream<Map<dynamic, dynamic>> get events => _eventStream;
+  static Stream<Map<dynamic, dynamic>> get selections => _eventStream.where((value) {
+    final event = _text(value['event']);
+    return event == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED'
+        || event == 'com.mila.agent.SCREEN_AREA_PICKED'
+        || event == 'com.mila.agent.SCREEN_POINT_PICKED';
+  });
+
+  static Future<Map<String, dynamic>> getAiChatSettings() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('getAiChatSettings');
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> saveAiChatSettings(
+    String endpoint,
+    String model,
+    String token,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'saveAiChatSettings',
+      <String, dynamic>{'endpoint': endpoint, 'model': model, 'token': token},
+    );
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> sendAiChatMessage(
+    String prompt,
+    Map<String, dynamic> task,
+    List<Map<String, dynamic>> actionCatalog,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'sendAiChatMessage',
+      <String, dynamic>{
+        'prompt': prompt,
+        'task': task,
+        'actionCatalog': actionCatalog,
+      },
+    );
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<void> submitPromptResult(String variable, String value) {
+    return _channel.invokeMethod<void>('submitPromptResult', <String, dynamic>{
+      'variable': variable,
+      'value': value,
+    });
+  }
+
+  static Future<Map<String, dynamic>> dashboard() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('getDashboard');
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> run(String id) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'runTask',
+      <String, dynamic>{'taskId': id},
+    );
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<void> setEnabled(String id, bool enabled) {
+    return _channel.invokeMethod<void>(
+      'setTaskEnabled',
+      <String, dynamic>{'taskId': id, 'enabled': enabled},
+    );
+  }
+
+  static Future<void> deleteTask(String id) {
+    return _channel.invokeMethod<void>('deleteTask', <String, dynamic>{'taskId': id});
+  }
+
+  static Future<Map<String, dynamic>> duplicateTask(String id) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'duplicateTask',
+      <String, dynamic>{'taskId': id},
+    );
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<void> saveTask(Map<String, dynamic> task) {
+    return _channel.invokeMethod<void>('saveTask', <String, dynamic>{'task': task});
+  }
+
+  static Future<void> saveVariable(Map<String, dynamic> variable) {
+    return _channel.invokeMethod<void>('saveVariable', <String, dynamic>{'variable': variable});
+  }
+
+  static Future<void> deleteVariable(String name) {
+    return _channel.invokeMethod<void>('deleteVariable', <String, dynamic>{'name': name});
+  }
+
+  static Future<void> resetVariable(String name) {
+    return _channel.invokeMethod<void>('resetVariable', <String, dynamic>{'name': name});
+  }
+
+  static Future<void> saveTextGroup(String name, List<String> items) {
+    return _channel.invokeMethod<void>('saveTextGroup', <String, dynamic>{'name': name, 'items': items});
+  }
+
+  static Future<void> deleteTextGroup(String id) {
+    return _channel.invokeMethod<void>('deleteTextGroup', <String, dynamic>{'id': id});
+  }
+
+  static Future<void> saveAssetGroup(String name) {
+    return _channel.invokeMethod<void>('saveAssetGroup', <String, dynamic>{'name': name});
+  }
+
+  static Future<void> renameAssetGroup(String oldName, String newName) {
+    return _channel.invokeMethod<void>('renameAssetGroup', <String, dynamic>{'oldName': oldName, 'newName': newName});
+  }
+
+  static Future<void> deleteAssetGroup(String name) {
+    return _channel.invokeMethod<void>('deleteAssetGroup', <String, dynamic>{'name': name});
+  }
+
+  static Future<void> saveRecognitionAsset(String name, String kind, String value, String group) {
+    return _channel.invokeMethod<void>('saveRecognitionAsset', <String, dynamic>{
+      'name': name, 'kind': kind, 'value': value, 'group': group,
+    });
+  }
+
+  static Future<void> deleteRecognitionAsset(String id) {
+    return _channel.invokeMethod<void>('deleteRecognitionAsset', <String, dynamic>{'id': id});
+  }
+
+  static Future<void> moveRecognitionAsset(String assetId, String group) {
+    return _channel.invokeMethod<void>('moveRecognitionAsset', <String, dynamic>{'assetId': assetId, 'group': group});
+  }
+
+  static Future<void> saveFolder(String name) {
+    return _channel.invokeMethod<void>('saveFolder', <String, dynamic>{'name': name});
+  }
+
+  static Future<void> deleteFolder(String name) {
+    return _channel.invokeMethod<void>('deleteFolder', <String, dynamic>{'name': name});
+  }
+
+  static Future<Map<String, dynamic>> runFolder(String name) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('runFolder', <String, dynamic>{'name': name});
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<void> saveActionGroupTemplate(String name, List<Map<String, dynamic>> steps) {
+    return _channel.invokeMethod<void>('saveActionGroupTemplate', <String, dynamic>{'name': name, 'steps': steps});
+  }
+
+  static Future<void> deleteActionGroupTemplate(String id) {
+    return _channel.invokeMethod<void>('deleteActionGroupTemplate', <String, dynamic>{'id': id});
+  }
+
+  static Future<void> clearHistory() {
+    return _channel.invokeMethod<void>('clearHistory');
+  }
+
+  static Future<void> resetCounters() {
+    return _channel.invokeMethod<void>('resetCounters');
+  }
+
+  static Future<String> createTaskShare(String taskId, String password) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'createTaskShare',
+      <String, dynamic>{'taskId': taskId, 'password': password},
+    );
+    return _text(result?['encrypted']);
+  }
+
+  static Future<void> shareText(String text) {
+    return _channel.invokeMethod<void>('shareText', <String, dynamic>{'text': text});
+  }
+
+  static Future<Map<String, dynamic>> previewSharedTask(String content, String password) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'previewSharedTask',
+      <String, dynamic>{'content': content, 'password': password},
+    );
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<void> importSharedTask(
+    Map<String, dynamic> task,
+    List<Map<String, dynamic>> assets,
+    List<String> groups,
+  ) {
+    return _channel.invokeMethod<void>('importSharedTask', <String, dynamic>{
+      'task': task,
+      'recognitionAssets': assets,
+      'assetGroups': groups,
+    });
+  }
+
+  static Future<Map<String, dynamic>?> pickCmmbkArchive() {
+    return _channel.invokeMapMethod<String, dynamic>('pickCmmbkArchive');
+  }
+
+  static Future<Map<String, dynamic>?> pickTextListFile() {
+    return _channel.invokeMapMethod<String, dynamic>('pickTextListFile');
+  }
+
+  static Future<void> exportTextListFile(String fileName, String content) {
+    return _channel.invokeMethod<void>('exportTextListFile', <String, dynamic>{
+      'fileName': fileName,
+      'content': content,
+    });
+  }
+
+  static Future<Map<String, dynamic>> previewCmmbkUri(String uri) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'previewCmmbkUri',
+      <String, dynamic>{'uri': uri},
+    );
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> importCmmbkReport(String token) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'importCmmbkReport',
+      <String, dynamic>{'token': token},
+    );
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<String> exportBackup() async {
+    return await _channel.invokeMethod<String>('exportBackup') ?? '';
+  }
+
+  static Future<void> importBackup(Map<String, dynamic> backup) {
+    return _channel.invokeMethod<void>('importBackup', <String, dynamic>{'backup': backup});
+  }
+
+  static Future<Map<String, dynamic>> setApplicationSetting(String key, dynamic value) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'setApplicationSetting',
+      <String, dynamic>{'key': key, 'value': value},
+    );
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> saveOnlineRecognitionSettings(String endpoint, String token) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'saveOnlineRecognitionSettings',
+      <String, dynamic>{'endpoint': endpoint, 'token': token},
+    );
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> clearOnlineRecognitionSettings() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('clearOnlineRecognitionSettings');
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<Uint8List?> pickScreenColorFrame() {
+    return _channel.invokeMethod<Uint8List>('pickScreenColorFrame');
+  }
+
+  static Future<String?> pickImageTemplate() {
+    return _channel.invokeMethod<String>('pickImageTemplate');
+  }
+
+  static Future<Map<String, dynamic>> pickKeepAliveWallpaper() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('pickKeepAliveWallpaper');
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<void> openSystemSettings(String screen) {
+    return _channel.invokeMethod<void>('openSystemSettings', <String, dynamic>{'screen': screen});
+  }
+
+  static Future<Map<String, dynamic>> setAppearanceSetting(String key, dynamic value) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'setAppearanceSetting',
+      <String, dynamic>{'key': key, 'value': value},
+    );
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> record() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('startRecording');
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<void> stopRecording() {
+    return _channel.invokeMethod<void>('stopRecording');
+  }
+
+  static Future<Map<String, dynamic>> floating() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('toggleFloating');
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<void> stopAutomation() {
+    return _channel.invokeMethod<void>('stopAutomation');
+  }
+
+  static Future<void> pauseAutomation() {
+    return _channel.invokeMethod<void>('pauseAutomation');
+  }
+
+  static Future<void> refreshFloating() {
+    return _channel.invokeMethod<void>('refreshFloating');
+  }
+
+  static Future<Map<String, dynamic>> startScreenCapture() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('startScreenCapture');
+    return result ?? <String, dynamic>{};
+  }
+
+  static Future<void> stopScreenCapture() {
+    return _channel.invokeMethod<void>('stopScreenCapture');
+  }
+
+  static Future<void> pickAccessibilityNode() {
+    return _channel.invokeMethod<void>('pickAccessibilityNode');
+  }
+
+  static Future<Map<String, dynamic>> pickScreenArea() async {
+    final value = await _channel.invokeMapMethod<String, dynamic>('pickScreenArea');
+    return value ?? <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> pickScreenPoint() async {
+    final value = await _channel.invokeMapMethod<String, dynamic>('pickScreenPoint');
+    return value ?? <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> openTargetAppPicker() async {
+    final value = await _channel.invokeMapMethod<String, dynamic>('openTargetAppPicker');
+    return value ?? <String, dynamic>{};
+  }
+
+}
+
+class _MilaGuideStep {
+  const _MilaGuideStep(this.icon, this.title, this.detail);
+  final IconData icon;
+  final String title;
+  final String detail;
+}
+
+class _MilaGuideDialog extends StatefulWidget {
+  const _MilaGuideDialog({required this.tab});
+  final int tab;
+
+  @override
+  State<_MilaGuideDialog> createState() => _MilaGuideDialogState();
+}
+
+class _MilaGuideDialogState extends State<_MilaGuideDialog> {
+  int _index = 0;
+
+  List<_MilaGuideStep> get _steps {
+    switch (widget.tab) {
+      case 0:
+        return const [
+          _MilaGuideStep(Icons.verified_user_outlined, 'Check access', 'Use the permission status to enable Mila when Android asks for Accessibility access.'),
+          _MilaGuideStep(Icons.touch_app_outlined, 'Open a task', 'Tap a recent task to open its action list. Home never starts a task.'),
+          _MilaGuideStep(Icons.history_rounded, 'Review activity', 'Open Task record to inspect previous runs and their outcomes.'),
+        ];
+      case 1:
+        return const [
+          _MilaGuideStep(Icons.add_circle_outline_rounded, 'Create a task', 'Create one task, then add actions to its numbered list.'),
+          _MilaGuideStep(Icons.ads_click_rounded, 'Choose a target', 'For a tap or recognition action, use Pick and select the visible item or area.'),
+          _MilaGuideStep(Icons.tune_rounded, 'Set behavior', 'Expand an action for timing, retry, condition, success and failure settings.'),
+          _MilaGuideStep(Icons.play_circle_outline_rounded, 'Review and run', 'Check missing targets and permissions before running. Folders, favourites, import and history are available here.'),
+        ];
+      case 2:
+        return const [
+          _MilaGuideStep(Icons.settings_input_component_rounded, 'Connect a model', 'AI is optional. Add your HTTPS endpoint, model and key in AI Chat settings.'),
+          _MilaGuideStep(Icons.chat_bubble_outline_rounded, 'Describe a task', 'Ask for an automation or choose an existing task to edit.'),
+          _MilaGuideStep(Icons.fact_check_outlined, 'Review the plan', 'AI-generated actions are checked against Mila’s action list. Targets that need picking stay disabled until you review them.'),
+        ];
+      default:
+        return const [
+          _MilaGuideStep(Icons.security_rounded, 'Permissions', 'Grant Accessibility, screen capture, notification and overlay access only when the feature needs them.'),
+          _MilaGuideStep(Icons.timer_outlined, 'Defaults', 'Set common delays, gesture timing, retries and task safety limits.'),
+          _MilaGuideStep(Icons.palette_outlined, 'Appearance', 'Choose a palette and adjust the floating controller size and position.'),
+          _MilaGuideStep(Icons.privacy_tip_outlined, 'Privacy', 'Screen frames are processed locally by default. Remote requests require your configured endpoint and consent.'),
+        ];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = _steps;
+    final step = steps[_index];
+    return AlertDialog(
+      titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 0),
+      contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+      title: Row(
+        children: [
+          const Expanded(child: Text('Guide')),
+          IconButton(
+            tooltip: 'Close guide',
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close_rounded),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 320,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Icon(step.icon, size: 34, color: Theme.of(context).colorScheme.onSecondaryContainer),
+            ),
+            const SizedBox(height: 16),
+            Text(step.title, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            const SizedBox(height: 7),
+            Text(step.detail, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, height: 1.4)),
+            const SizedBox(height: 18),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List<Widget>.generate(steps.length, (i) => Container(
+                width: i == _index ? 18 : 6,
+                height: 6,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  color: i == _index
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              )),
+            ),
+            const SizedBox(height: 4),
+            Text('${_index + 1} / ${steps.length}', style: Theme.of(context).textTheme.labelSmall),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _index == 0 ? null : () => setState(() => _index--),
+          child: const Text('Back'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_index == steps.length - 1) {
+              Navigator.pop(context);
+            } else {
+              setState(() => _index++);
+            }
+          },
+          child: Text(_index == steps.length - 1 ? 'Done' : 'Next'),
+        ),
+      ],
+    );
+  }
+}
+
+class _AiChatPage extends StatefulWidget {
+  const _AiChatPage({
+    required this.tasks,
+    required this.actionCatalog,
+    required this.onApply,
+  });
+
+  final List<Map<String, dynamic>> tasks;
+  final List<Map<String, dynamic>> actionCatalog;
+  final Future<void> Function(Map<String, dynamic>) onApply;
+
+  @override
+  State<_AiChatPage> createState() => _AiChatPageState();
+}
+
+class _AiChatPageState extends State<_AiChatPage> {
+  final TextEditingController _composer = TextEditingController();
+  final List<Map<String, String>> _messages = <Map<String, String>>[];
+  Map<String, dynamic> _settings = <String, dynamic>{};
+  Map<String, dynamic>? _draft;
+  String? _selectedTaskId;
+  bool _loading = false;
+  bool _settingsLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  @override
+  void dispose() {
+    _composer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSettings() async {
+    try {
+      final value = await MilaNative.getAiChatSettings();
+      if (mounted) setState(() {
+        _settings = value;
+        _settingsLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _settingsLoading = false);
+    }
+  }
+
+  Future<void> _configure() async {
+    final endpoint = TextEditingController(
+      text: _text(_settings['endpoint'], 'https://api.openai.com/v1/chat/completions'),
+    );
+    final model = TextEditingController(text: _text(_settings['model']));
+    final token = TextEditingController();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('AI connection'),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: endpoint,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'HTTPS chat-completions endpoint',
+                    hintText: 'https://api.openai.com/v1/chat/completions',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: model,
+                  decoration: const InputDecoration(labelText: 'Model'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: token,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: _bool(_settings['tokenConfigured'])
+                        ? 'API key · saved · leave blank to keep'
+                        : 'API key',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'HTTPS only. The API key is encrypted with Android Keystore and is never returned to the app UI.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (accepted == true) {
+      try {
+        final saved = await MilaNative.saveAiChatSettings(
+          endpoint.text.trim(),
+          model.text.trim(),
+          token.text,
+        );
+        if (mounted) setState(() => _settings = saved);
+      } catch (error) {
+        if (mounted) _showMessage(context, 'Could not save AI settings: ' + error.toString());
+      }
+    }
+    endpoint.dispose();
+    model.dispose();
+    token.clear();
+    token.dispose();
+  }
+
+  Future<void> _send() async {
+    final prompt = _composer.text.trim();
+    if (prompt.isEmpty || _loading) return;
+    if (!_bool(_settings['configured'])) {
+      await _configure();
+      if (!_bool(_settings['configured'])) return;
+    }
+
+    final selected = widget.tasks.where((task) => _text(task['id']) == _selectedTaskId).firstOrNull;
+    final contextTask = selected == null
+        ? <String, dynamic>{
+            'id': 'task-' + DateTime.now().microsecondsSinceEpoch.toString(),
+            'name': 'New automation',
+            'enabled': true,
+            'repeat': 1,
+            'priority': 0,
+            'max_runtime_seconds': 0,
+            'max_action_executions': 0,
+            'steps': <dynamic>[],
+            'triggers': <dynamic>[],
+          }
+        : _copyMap(selected);
+
+    setState(() {
+      _messages.add(<String, String>{'role': 'user', 'content': prompt});
+      _composer.clear();
+      _loading = true;
+      _draft = null;
+    });
+
+    try {
+      final response = await MilaNative.sendAiChatMessage(
+        prompt,
+        contextTask,
+        widget.actionCatalog,
+      );
+      final reply = _text(response['reply'], 'The AI service returned no reply.');
+      Map<String, dynamic>? candidate;
+      if (response['task'] is Map) {
+        candidate = Map<String, dynamic>.from(response['task'] as Map);
+        final rawSteps = candidate['steps'];
+        if (rawSteps is! List) {
+          throw const FormatException('The AI task plan has no ordered action list.');
+        }
+        final allowedTypes = widget.actionCatalog.map((item) => _text(item['type'])).toSet();
+        final steps = <Map<String, dynamic>>[];
+        for (var i = 0; i < rawSteps.length; i++) {
+          if (rawSteps[i] is! Map) continue;
+          final step = Map<String, dynamic>.from(rawSteps[i] as Map);
+          final type = _text(step['type']);
+          if (!allowedTypes.contains(type)) {
+            throw FormatException('The AI returned an unsupported action type: ' + type);
+          }
+          step['id'] ??= 'ai-' + DateTime.now().microsecondsSinceEpoch.toString() + '-' + i.toString();
+          const targetTypes = <String>{
+            'tap', 'tap_text', 'tap_button', 'repeat_click', 'random_tap',
+            'area_click', 'if_image', 'tap_image', 'if_color', 'tap_color',
+            'if_ocr_text', 'tap_ocr_text',
+          };
+          final needsTarget = targetTypes.contains(type) &&
+              step['target'] == null && step['target_text'] == null && step['x'] == null;
+          if (needsTarget) {
+            step['needs_target'] = true;
+            step['enabled'] = false;
+          } else {
+            step['enabled'] ??= true;
+          }
+          steps.add(step);
+        }
+        if (steps.isEmpty) throw const FormatException('The AI plan contains no valid actions.');
+        candidate['steps'] = steps;
+        candidate['id'] ??= contextTask['id'];
+        candidate['name'] = _text(candidate['name'], _text(contextTask['name'], 'AI automation'));
+        candidate['enabled'] ??= true;
+        candidate['repeat'] ??= 1;
+        candidate['priority'] ??= 0;
+        candidate['max_runtime_seconds'] ??= 0;
+        candidate['max_action_executions'] ??= 0;
+        candidate['triggers'] ??= contextTask['triggers'] ?? <dynamic>[];
+        candidate['created_at'] ??= contextTask['created_at'] ?? DateTime.now().millisecondsSinceEpoch;
+      }
+      if (!mounted) return;
+      setState(() {
+        _messages.add(<String, String>{'role': 'assistant', 'content': reply});
+        _draft = candidate;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _messages.add(<String, String>{
+          'role': 'assistant',
+          'content': 'Could not create a verified task plan: ' + error.toString(),
+        }));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _applyDraft() async {
+    final draft = _draft;
+    if (draft == null) return;
+    await widget.onApply(_copyMap(draft));
+    if (mounted) setState(() => _draft = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final configured = _bool(_settings['configured']);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              IconButton(
+                tooltip: 'AI connection settings',
+                onPressed: _settingsLoading ? null : _configure,
+                icon: const Icon(Icons.tune_rounded),
+              ),
+              Icon(
+                configured ? Icons.verified_rounded : Icons.cloud_off_rounded,
+                color: configured ? const Color(0xFF27856F) : const Color(0xFF9D8A51),
+                size: 18,
+              ),
+            ],
+          ),
+        ),
+        if (!configured)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Card(
+              child: ListTile(
+                leading: const Icon(Icons.lock_outline_rounded),
+                title: const Text('Connect an AI model'),
+                subtitle: const Text('Use your own HTTPS endpoint and API key. Local automations do not need AI.'),
+                trailing: FilledButton(
+                  onPressed: _settingsLoading ? null : _configure,
+                  child: const Text('Set up'),
+                ),
+              ),
+            ),
+          ),
+        if (widget.tasks.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: DropdownButtonFormField<String?>(
+              value: _selectedTaskId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Automation to edit',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                const DropdownMenuItem<String?>(value: null, child: Text('Create a new automation')),
+                ...widget.tasks.map((task) => DropdownMenuItem<String?>(
+                  value: _text(task['id']),
+                  child: Text(_text(task['name'], 'Untitled automation'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                )),
+              ],
+              onChanged: (value) => setState(() => _selectedTaskId = value),
+            ),
+          ),
+        Expanded(
+          child: _messages.isEmpty
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.auto_awesome_rounded, size: 36, color: Color(0xFF7568D9)),
+                        SizedBox(height: 12),
+                        Text('Describe an automation', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        SizedBox(height: 6),
+                        Text(
+                          'AI can draft or edit the same ordered actions used by Automation. Review the plan before opening it in the editor.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Color(0xFF77738E)),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                  itemCount: _messages.length + (_draft == null ? 0 : 1),
+                  itemBuilder: (context, index) {
+                    if (_draft != null && index == _messages.length) {
+                      final steps = _mapList(_draft!['steps']);
+                      final needsPick = steps.where((step) {
+                        final type = _text(step['type']);
+                        const targetTypes = <String>{
+                          'tap', 'tap_text', 'tap_button', 'repeat_click', 'random_tap',
+                          'area_click', 'if_image', 'tap_image', 'if_color', 'tap_color',
+                          'if_ocr_text', 'tap_ocr_text',
+                        };
+                        return targetTypes.contains(type) &&
+                            step['target'] == null && step['target_text'] == null && step['x'] == null;
+                      }).length;
+                      return Card(
+                        margin: const EdgeInsets.only(top: 8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(children: [
+                                const Icon(Icons.fact_check_outlined, color: Color(0xFF6558CC)),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text(_text(_draft!['name']), style: const TextStyle(fontWeight: FontWeight.w800))),
+                              ]),
+                              const SizedBox(height: 8),
+                              Text(steps.length.toString() + ' actions · ' +
+                                  (needsPick == 0 ? 'targets configured' : needsPick.toString() + ' targets need picking')),
+                              const SizedBox(height: 10),
+                              ...steps.take(8).map((step) => ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(Icons.drag_indicator_rounded, size: 18),
+                                title: Text(_text(step['type']).replaceAll('_', ' ')),
+                                subtitle: Text(_text(step['target_text'], needsPick == 0 ? 'Review in editor' : 'Select target in editor')),
+                              )),
+                              SizedBox(
+                                width: double.infinity,
+                                child: FilledButton.icon(
+                                  onPressed: _applyDraft,
+                                  icon: const Icon(Icons.edit_note_rounded),
+                                  label: const Text('Review in Automation'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    final message = _messages[index];
+                    final isUser = message['role'] == 'user';
+                    return Align(
+                      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 340),
+                        margin: const EdgeInsets.only(bottom: 9),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isUser ? const Color(0xFFEAE7FF) : Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: Text(message['content'] ?? ''),
                       ),
                     );
                   },
@@ -1779,8 +3328,6 @@ class _TaskConfigListPage extends StatefulWidget {
 
 class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   late List<Map<String, dynamic>> _steps;
-  final Map<String, ExpansionTileController> _tileControllers = <String, ExpansionTileController>{};
-  String? _expandedStepId;
   StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
   int? _pickerStepIndex;
 
@@ -1903,37 +3450,6 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
       _pickerStepIndex = null;
       if (mounted) _showMessage(context, 'Could not open Pick');
     }
-  }
-
-  ExpansionTileController _tileControllerFor(String stepId) {
-    return _tileControllers.putIfAbsent(stepId, () => ExpansionTileController());
-  }
-
-  Future<void> _createGroupFromSelection() async {
-    if (_selected.isEmpty) {
-      _showMessage(context, 'Select steps first');
-      return;
-    }
-    final name = TextEditingController();
-    final value = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('New group'),
-        content: TextField(
-          controller: name,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Group name'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, name.text.trim()), child: const Text('Save')),
-        ],
-      ),
-    );
-    name.dispose();
-    if (value == null || value.trim().isEmpty || !mounted) return;
-    _groupName.text = value.trim();
-    await _saveGroupTemplate();
   }
 
   String _label(String type) {
@@ -2137,26 +3653,31 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     final type = initialType ?? await _chooseActionType();
     if (type == null || !mounted) return;
     final defaults = _defaultValuesForAction(type);
-    final stepId = 'step-' + DateTime.now().microsecondsSinceEpoch.toString();
-    final step = <String, dynamic>{
-      'id': stepId,
-      'type': type,
-      'enabled': true,
-      'repeat_count': 1,
-      'delay_ms': 250,
-      'on_fail': 'continue',
-      ...defaults,
-    };
-    final controller = ExpansionTileController();
-    setState(() {
-      _recordUndo();
-      _steps.add(step);
-      _tileControllers[stepId] = controller;
-      _expandedStepId = stepId;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) controller.expand();
-    });
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _ActionEditorDialog(
+        taskId: widget.taskId,
+        catalog: _catalog,
+        recognitionAssets: _recognitionAssets,
+        recognitionGroups: _recognitionGroups,
+        initial: <String, dynamic>{
+          'id': 'step-' + DateTime.now().microsecondsSinceEpoch.toString(),
+          'type': type,
+          'enabled': true,
+          'repeat_count': 1,
+          'delay_ms': 250,
+          ...defaults,
+          'on_fail': 'continue',
+        },
+        initialType: type,
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        _recordUndo();
+        _steps.add(result);
+      });
+    }
   }
 
   Future<void> _editAction(int index) async {
@@ -2184,6 +3705,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     if (oldIndex == newIndex || oldIndex < 0 || oldIndex >= _steps.length) return;
     setState(() {
       _recordUndo();
+      if (newIndex > oldIndex) newIndex -= 1;
       final item = _steps.removeAt(oldIndex);
       _steps.insert(newIndex, item);
       _selected.clear();
@@ -2204,9 +3726,6 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     if (index < 0 || index >= _steps.length) return;
     setState(() {
       _recordUndo();
-      final stepId = _text(_steps[index]['id']);
-      _tileControllers.remove(stepId);
-      if (_expandedStepId == stepId) _expandedStepId = null;
       _steps.removeAt(index);
       final updated = _selected
           .where((value) => value != index)
@@ -2224,12 +3743,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     setState(() {
       _recordUndo();
       for (final index in indexes) {
-        if (index >= 0 && index < _steps.length) {
-          final stepId = _text(_steps[index]['id']);
-          _tileControllers.remove(stepId);
-          if (_expandedStepId == stepId) _expandedStepId = null;
-          _steps.removeAt(index);
-        }
+        if (index >= 0 && index < _steps.length) _steps.removeAt(index);
       }
       _selected.clear();
     });
@@ -2425,7 +3939,6 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                 IconButton(tooltip: 'Enable', onPressed: () => _batchSet('enabled', true), icon: const Icon(Icons.check_circle_outline_rounded)),
                 IconButton(tooltip: 'Disable', onPressed: () => _batchSet('enabled', false), icon: const Icon(Icons.do_not_disturb_on_outlined)),
                 IconButton(tooltip: 'Delete', onPressed: _deleteSelected, icon: const Icon(Icons.delete_outline_rounded)),
-                IconButton(tooltip: 'Create group', onPressed: _createGroupFromSelection, icon: const Icon(Icons.create_new_folder_outlined)),
               ],
             ),
           ),
@@ -2445,39 +3958,23 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                   padding: const EdgeInsets.fromLTRB(10, 2, 10, 12),
                   buildDefaultDragHandles: false,
                   itemCount: _steps.length,
-                  onReorderItem: _moveAction,
+                  onReorder: _moveAction,
                   itemBuilder: (context, index) {
                     final step = _steps[index];
-                    final stepId = _text(step['id'], 'action-' + index.toString());
-                    final expansionController = _tileControllerFor(stepId);
                     final type = _text(step['type'], 'reference_unsupported');
                     final enabled = _bool(step['enabled'], true);
                     final selected = _selected.contains(index);
                     return Card(
-                      key: ValueKey(stepId),
+                      key: ValueKey(_text(step['id'], 'action-$index')),
                       margin: const EdgeInsets.only(bottom: 6),
                       clipBehavior: Clip.antiAlias,
                       child: ExpansionTile(
-                        key: PageStorageKey<String>('step-' + stepId),
-                        controller: expansionController,
-                        onExpansionChanged: (expanded) {
-                          if (expanded) {
-                            final previous = _expandedStepId;
-                            _expandedStepId = stepId;
-                            if (previous != null && previous != stepId) {
-                              _tileControllers[previous]?.collapse();
-                            }
-                          } else if (_expandedStepId == stepId) {
-                            _expandedStepId = null;
-                          }
-                        },
+                        key: PageStorageKey<String>('step-' + _text(step['id'], index.toString())),
                         tilePadding: const EdgeInsets.fromLTRB(10, 2, 8, 2),
                         childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
                         leading: CircleAvatar(
                           radius: 16,
-                          backgroundColor: selected
-                              ? Theme.of(context).colorScheme.secondaryContainer
-                              : Theme.of(context).colorScheme.primaryContainer,
+                          backgroundColor: const Color(0xFFEAE7FF),
                           child: Text(
                             (index + 1).toString(),
                             style: const TextStyle(color: Color(0xFF6558CC), fontWeight: FontWeight.w800, fontSize: 12),
@@ -2624,19 +4121,14 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
 
 class _ActionEditorDialog extends StatefulWidget {
   const _ActionEditorDialog({
-    super.key,
     required this.taskId,
     required this.catalog,
     required this.recognitionAssets,
     required this.recognitionGroups,
     required this.initial,
     required this.initialType,
-    this.inline = false,
-    this.onSaved,
   });
 
-  final bool inline;
-  final ValueChanged<Map<String, dynamic>>? onSaved;
   final String taskId;
   final List<Map<String, dynamic>> catalog;
   final List<Map<String, dynamic>> recognitionAssets;
@@ -3547,12 +5039,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
         return;
       }
     }
-    final onSaved = widget.onSaved;
-    if (onSaved != null) {
-      onSaved(changed);
-    } else {
-      Navigator.pop(context, changed);
-    }
+    Navigator.pop(context, changed);
   }
 
   @override
@@ -3626,48 +5113,31 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
         _type.contains('image') || _type.contains('color') || _type.contains('ocr') ||
         _type == 'find_text' || _type == 'text_recognition';
 
-    final form = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    return AlertDialog(
+      title: Text(_label(_type)),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               if (needsPicker) ...[
                 OutlinedButton.icon(
                   onPressed: _pickVisibleTarget,
                   icon: const Icon(Icons.center_focus_strong_rounded),
                   label: const Text('Pick'),
                 ),
-                Card(
-                  color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  child: ListTile(
-                    dense: true,
-                    leading: Icon(
-                      _type.contains('image')
-                          ? Icons.image_outlined
-                          : _type.contains('color')
-                              ? Icons.palette_outlined
-                              : _type.contains('text') || _type.contains('ocr')
-                                  ? Icons.text_fields_rounded
-                                  : Icons.touch_app_rounded,
-                    ),
-                    title: Text(
-                      _controllers['target']?.text.trim().isNotEmpty == true
-                          ? _controllers['target']!.text
-                          : _type.contains('image')
-                              ? (_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Image selected' : 'No image selected')
-                              : _type.contains('color')
-                                  ? (_controllers['color']?.text.trim().isNotEmpty == true ? 'Colour selected' : 'No colour selected')
-                                  : 'No target selected',
+                if (_text(_controllers['target']?.text).trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 8),
+                    child: Text(
+                      _controllers['target']!.text,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF77738E)),
                     ),
-                    trailing: _controllers['target']?.text.trim().isNotEmpty == true ||
-                            _controllers['image_uri']?.text.trim().isNotEmpty == true ||
-                            _controllers['color']?.text.trim().isNotEmpty == true
-                        ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary)
-                        : null,
                   ),
-                ),
               ],
               if (_type == 'paste_text_group' || _type == 'paste_text_group_all')
                 ExpansionTile(
@@ -3803,43 +5273,15 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                   child: Text(_error!, style: const TextStyle(color: Colors.red)),
                 ),
             ],
-    );
-    if (widget.inline) {
-      return Card(
-        margin: EdgeInsets.zero,
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              form,
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.icon(
-                  onPressed: _save,
-                  icon: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text('Done'),
-                ),
-              ),
-            ],
           ),
         ),
-      );
-    }
-    return AlertDialog(
-      title: Text(_label(_type)),
-      content: SizedBox(
-        width: 560,
-        child: SingleChildScrollView(child: form),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton.icon(
           onPressed: _save,
           icon: const Icon(Icons.check_rounded),
-          label: const Text('Done'),
+          label: const Text('Save'),
         ),
       ],
     );
