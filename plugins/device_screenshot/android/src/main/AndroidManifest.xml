@@ -2,7 +2,6 @@
   package="com.flutter.device_screenshot">
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.PROJECTION" />
 
     <application>
         <service
@@ -10,7 +9,6 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="mediaProjection"
-            android:permission="TODO"
             android:stopWithTask="false" />
     </application>
 </manifest>
