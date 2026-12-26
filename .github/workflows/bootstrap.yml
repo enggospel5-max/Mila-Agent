@@ -43,45 +43,7 @@ jobs:
           cp -a "$bootstrap_dir/mila_flutter_module/.android" .android
           cp "$bootstrap_dir/mila_flutter_module/.metadata" .metadata
 
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          root = Path(".android")
-          for path in root.rglob("*"):
-              if not path.is_file() or not (
-                  path.name.endswith(".gradle") or path.name.endswith(".gradle.kts")
-              ):
-                  continue
-              content = path.read_text(encoding="utf-8")
-              if path.name.endswith(".gradle.kts"):
-                  content = re.sub(
-                      r"\bmavenCentral\(\)",
-                      'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }\n'
-                      '        maven { url = uri("https://maven.aliyun.com/repository/central/") }',
-                      content,
-                  )
-                  content = content.replace(
-                      "gradlePluginPortal()",
-                      'maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin/") }\n'
-                      "        gradlePluginPortal()",
-                  )
-              else:
-                  content = re.sub(
-                      r"\bmavenCentral\(\)",
-                      "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }\n"
-                      "        maven { url 'https://maven.aliyun.com/repository/central/' }",
-                      content,
-                  )
-                  content = content.replace(
-                      "gradlePluginPortal()",
-                      "maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }\n"
-                      "        gradlePluginPortal()",
-                  )
-              if re.search(r"\bmavenCentral\(\)", content):
-                  raise SystemExit(f"Unmirrored Maven Central declaration remains in {path}")
-              path.write_text(content, encoding="utf-8")
-          PY
+          python3 ../tools/configure_flutter_gradle.py .android
 
       - name: Resolve dependencies
         working-directory: flutter_module
@@ -126,6 +88,7 @@ jobs:
           cp -a "$bootstrap_dir/mila_flutter_module/.android" .android
           cp "$bootstrap_dir/mila_flutter_module/.metadata" .metadata
           flutter pub get
+          python3 ../tools/configure_flutter_gradle.py .android
 
       - name: Set up Java 17 for Android Gradle
         uses: actions/setup-java@v4
