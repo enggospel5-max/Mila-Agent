@@ -794,11 +794,11 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
         children: [
           Row(
             children: [
-              const Expanded(child: Text('Auto', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+              const Expanded(child: Text('Automation', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
               FilledButton.icon(
                 onPressed: () => _openBuilder(),
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('New'),
+                label: const Text('Create task'),
               ),
             ],
           ),
