@@ -71,7 +71,7 @@ void main() {
     expect(find.text('Start now'), findsNothing);
     expect(find.text('Record'), findsNothing);
     expect(find.text('Auto Clicker'), findsNothing);
-    expect(find.text('Create task'), findsNothing);
+    expect(find.text('Add task'), findsNothing);
   });
 
   testWidgets('Contextual help walks through steps and closes', (tester) async {
@@ -106,7 +106,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Search'), findsOneWidget);
-    expect(find.text('Create task'), findsWidgets);
+    expect(find.text('Add task'), findsWidgets);
     expect(find.text('All tasks'), findsOneWidget);
     expect(find.text('Favourites'), findsOneWidget);
 
@@ -131,7 +131,7 @@ void main() {
 
     await tester.tap(find.text('Automation').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Create task').last);
+    await tester.tap(find.text('Add task').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Add your first step'), findsOneWidget);
@@ -163,7 +163,7 @@ void main() {
 
     await tester.tap(find.text('Automation').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Create task').last);
+    await tester.tap(find.text('Add task').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
