@@ -45,6 +45,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   final Future<void> Function(String name, dynamic value, bool persistent)? writeVariable;
   final List<AccessibilityEvent> _recentRoots = <AccessibilityEvent>[];
   final Map<String, Set<int>> _randomUsed = <String, Set<int>>{};
+  final Map<String, Stopwatch> _timeCounters = <String, Stopwatch>{};
   StreamSubscription<AccessibilityEvent>? _accessSubscription;
   Object? _lastStreamError;
   bool _cancelled = false;
@@ -444,6 +445,502 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       if (!result.success) return MilaStepResult.ok('Skipped one TXT item after failure');
     }
     return result;
+  }
+
+
+  String _variableName(MilaTask task, MilaStep step) {
+    final raw = _value(
+      step.fields['var_name'] ??
+          step.fields['counter_key'] ??
+          step.fields['status_var'],
+    ).trim();
+    if (raw.isEmpty) return '';
+    final scope = _value(step.fields['counter_scope'] ?? step.fields['scope'])
+        .trim()
+        .toLowerCase();
+    return scope == 'task' ? task.id + '::' + raw : raw;
+  }
+
+  Future<dynamic> _readVariable(MilaTask task, MilaStep step) async {
+    final name = _variableName(task, step);
+    return name.isEmpty || readVariable == null
+        ? null
+        : readVariable!(name);
+  }
+
+  Future<void> _writeVariable(
+    MilaTask task,
+    MilaStep step,
+    dynamic value,
+  ) async {
+    final name = _variableName(task, step);
+    if (name.isEmpty || writeVariable == null) {
+      throw StateError('Choose a value name first');
+    }
+    await writeVariable!(
+      name,
+      value,
+      _bool(step.fields['variable_persistent']),
+    );
+  }
+
+  double? _number(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(_value(value).trim());
+  }
+
+  bool _compareValues(dynamic left, dynamic right, String operator) {
+    final a = _number(left);
+    final b = _number(right);
+    final op = operator.trim().toLowerCase();
+    if (a != null && b != null) {
+      switch (op) {
+        case '>':
+        case 'greater':
+        case 'greater_than':
+          return a > b;
+        case '>=':
+        case 'at_least':
+          return a >= b;
+        case '<':
+        case 'less':
+        case 'less_than':
+          return a < b;
+        case '<=':
+        case 'at_most':
+          return a <= b;
+        case '!=':
+        case 'not_equal':
+          return a != b;
+        default:
+          return a == b;
+      }
+    }
+    switch (op) {
+      case '!=':
+      case 'not_equal':
+      case 'not':
+        return _value(left) != _value(right);
+      case 'contains':
+        return _value(left).toLowerCase().contains(_value(right).toLowerCase());
+      case 'starts_with':
+        return _value(left).toLowerCase().startsWith(_value(right).toLowerCase());
+      case 'ends_with':
+        return _value(left).toLowerCase().endsWith(_value(right).toLowerCase());
+      default:
+        return _value(left) == _value(right);
+    }
+  }
+
+  Future<MilaStepResult> _setVariableAction(
+    MilaTask task,
+    MilaStep step,
+  ) async {
+    final name = _variableName(task, step);
+    if (name.isEmpty) return MilaStepResult.fail('Choose a value name');
+    final operation = _value(step.fields['counter_operation'], 'set')
+        .trim()
+        .toLowerCase();
+    final existing = await _readVariable(task, step);
+    final raw = step.fields['counter_amount_expression'] ??
+        step.fields['value'] ??
+        step.fields['target'] ??
+        '';
+    final amount = _number(raw);
+    final current = _number(existing);
+    dynamic next = raw;
+    if (step.type == 'math_variable') {
+      final a = current ?? 0;
+      final b = amount ?? 0;
+      switch (operation) {
+        case 'add':
+        case 'increment':
+        case '+':
+          next = a + b;
+          break;
+        case 'subtract':
+        case 'decrement':
+        case '-':
+          next = a - b;
+          break;
+        case 'multiply':
+        case '*':
+          next = a * b;
+          break;
+        case 'divide':
+        case '/':
+          if (b == 0) return MilaStepResult.fail('Cannot divide by zero');
+          next = a / b;
+          break;
+        case 'reset':
+          next = 0;
+          break;
+        default:
+          next = b;
+      }
+    } else if (step.type == 'execution_counter' ||
+        step.type == 'task_counter') {
+      final delta = amount ?? 1;
+      next = operation == 'decrement' || operation == 'subtract'
+          ? (current ?? 0) - delta
+          : operation == 'set'
+              ? delta
+              : (current ?? 0) + delta;
+    }
+    await _writeVariable(task, step, next);
+    return MilaStepResult.ok('Value updated', next);
+  }
+
+  Future<MilaStepResult> _randomNumber(MilaTask task, MilaStep step) async {
+    final min = _number(step.fields['min_value'] ?? step.fields['min']) ?? 1;
+    final max = _number(step.fields['max_value'] ?? step.fields['max']) ?? 100;
+    if (max < min) return MilaStepResult.fail('Maximum must be greater than minimum');
+    final low = min.ceil();
+    final high = max.floor();
+    final value = low + math.Random.secure().nextInt(math.max(1, high - low + 1));
+    await _writeVariable(task, step, value);
+    return MilaStepResult.ok('Random value created', value);
+  }
+
+  Future<MilaStepResult> _randomFromList(MilaTask task, MilaStep step) async {
+    final raw = step.fields['options'] ?? step.fields['value'];
+    List<dynamic> options;
+    if (raw is List) {
+      options = raw;
+    } else {
+      final text = _value(raw);
+      try {
+        final decoded = jsonDecode(text);
+        options = decoded is List ? decoded : text.split('\n');
+      } catch (_) {
+        options = text.split('\n');
+      }
+    }
+    final available = options
+        .map((item) => item.toString().trim())
+        .where((item) => item.isNotEmpty)
+        .toList(growable: false);
+    if (available.isEmpty) return MilaStepResult.fail('Add at least one choice');
+    final value = available[math.Random.secure().nextInt(available.length)];
+    await _writeVariable(task, step, value);
+    return MilaStepResult.ok('Choice selected', value);
+  }
+
+  Future<img.Image?> _captureFrame() async {
+    final capture = captureFrame;
+    if (capture == null) return null;
+    try {
+      final bytes = await capture();
+      if (bytes == null || bytes.isEmpty) return null;
+      return img.decodeImage(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<TextBlock>> _readFrameText(img.Image frame) async {
+    final file = File(
+      (await getTemporaryDirectory()).path + '/mila-ocr-' +
+          DateTime.now().microsecondsSinceEpoch.toString() + '.jpg',
+    );
+    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+    try {
+      await file.writeAsBytes(img.encodeJpg(frame, quality: 92), flush: true);
+      final result = await recognizer.processImage(InputImage.fromFilePath(file.path));
+      return result.blocks;
+    } finally {
+      await recognizer.close();
+      await file.delete().catchError((Object _) => file);
+    }
+  }
+
+  Future<MilaStepResult> _screenText(
+    MilaTask task,
+    MilaStep step, {
+    bool tap = false,
+    bool anyText = false,
+  }) async {
+    final frame = await _captureFrame();
+    if (frame == null) return MilaStepResult.fail('Allow screen access first');
+    try {
+      final blocks = await _readFrameText(frame);
+      final expected = _value(step.fields['target'] ?? step.fields['value']).trim();
+      final mode = _value(step.fields['match_mode'], 'contains');
+      final matches = blocks.where((block) {
+        if (anyText && block.text.trim().isNotEmpty) return true;
+        return _textMatches(block.text, expected, mode);
+      }).toList(growable: false);
+      if (matches.isEmpty) return MilaStepResult.fail('Text not found');
+      if (tap) {
+        final bounds = matches.first.boundingBox;
+        return _gesture(<GestureStroke>[
+          GestureStroke(
+            path: <GesturePoint>[
+              GesturePoint(bounds.center.dx, bounds.center.dy),
+            ],
+            startTime: 0,
+            duration: _bounded(step.fields['duration_ms'], 65, 1, 2000),
+          ),
+        ]);
+      }
+      final text = matches.map((block) => block.text.trim()).join('\n');
+      if (_variableName(task, step).isNotEmpty && writeVariable != null) {
+        await _writeVariable(task, step, text);
+      }
+      return MilaStepResult.ok('Text found', text);
+    } catch (error) {
+      return MilaStepResult.fail('Text recognition failed: ' + _friendlyError(error));
+    }
+  }
+
+  bool _textMatches(String actual, String expected, String mode) {
+    final text = actual.trim().toLowerCase();
+    final wanted = expected.trim().toLowerCase();
+    switch (mode.toLowerCase()) {
+      case 'any':
+        return text.isNotEmpty;
+      case 'exact':
+        return wanted.isNotEmpty && text == wanted;
+      case 'starts_with':
+        return wanted.isNotEmpty && text.startsWith(wanted);
+      case 'ends_with':
+        return wanted.isNotEmpty && text.endsWith(wanted);
+      default:
+        return wanted.isNotEmpty && text.contains(wanted);
+    }
+  }
+
+  ({int left, int top, int right, int bottom}) _visualRegion(
+    MilaStep step,
+    img.Image frame,
+  ) {
+    final raw = step.fields['recognition_region'];
+    if (raw is Map) {
+      final left = _bounded(raw['left'], 0, 0, frame.width - 1);
+      final top = _bounded(raw['top'], 0, 0, frame.height - 1);
+      final right = _bounded(raw['right'], frame.width, left + 1, frame.width);
+      final bottom = _bounded(raw['bottom'], frame.height, top + 1, frame.height);
+      return (left: left, top: top, right: right, bottom: bottom);
+    }
+    return (left: 0, top: 0, right: frame.width, bottom: frame.height);
+  }
+
+  (int, int, int)? _rgb(String value) {
+    var hex = value.trim().replaceFirst('#', '');
+    if (hex.length == 8) hex = hex.substring(2);
+    if (hex.length != 6) return null;
+    final parsed = int.tryParse(hex, radix: 16);
+    if (parsed == null) return null;
+    return ((parsed >> 16) & 255, (parsed >> 8) & 255, parsed & 255);
+  }
+
+  Future<MilaStepResult> _screenColor(
+    MilaStep step, {
+    bool tap = false,
+  }) async {
+    final wanted = _rgb(_value(step.fields['color'] ?? step.fields['target']));
+    if (wanted == null) return MilaStepResult.fail('Pick a colour first');
+    final frame = await _captureFrame();
+    if (frame == null) return MilaStepResult.fail('Allow screen access first');
+    final area = _visualRegion(step, frame);
+    final tolerance = _bounded(step.fields['tolerance'], 24, 0, 255);
+    final strideX = math.max(1, (area.right - area.left) ~/ 64);
+    final strideY = math.max(1, (area.bottom - area.top) ~/ 64);
+    var bestDistance = double.infinity;
+    var bestX = -1;
+    var bestY = -1;
+    for (var y = area.top; y < area.bottom; y += strideY) {
+      for (var x = area.left; x < area.right; x += strideX) {
+        final pixel = frame.getPixel(x, y);
+        final distance = ((pixel.r.toInt() - wanted.$1).abs() +
+                (pixel.g.toInt() - wanted.$2).abs() +
+                (pixel.b.toInt() - wanted.$3).abs()) /
+            3;
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestX = x;
+          bestY = y;
+        }
+      }
+    }
+    if (bestX < 0 || bestDistance > tolerance) {
+      return MilaStepResult.fail('The selected colour is not visible');
+    }
+    if (!tap) return MilaStepResult.ok('Colour found');
+    return _tapPoint(GesturePoint(bestX.toDouble(), bestY.toDouble()));
+  }
+
+  Future<Uint8List?> _templateBytes(MilaStep step) async {
+    final raw = _value(step.fields['image_uri']).trim();
+    if (raw.isEmpty) return null;
+    try {
+      if (raw.startsWith('data:image/')) {
+        final comma = raw.indexOf(',');
+        if (comma < 0) return null;
+        return Uint8List.fromList(base64Decode(raw.substring(comma + 1)));
+      }
+      final uri = Uri.tryParse(raw);
+      final file = uri != null && uri.scheme == 'file'
+          ? File.fromUri(uri)
+          : File(raw);
+      if (!await file.exists()) return null;
+      return file.readAsBytes();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<double> _imageSignature(img.Image image, {int size = 10}) {
+    final signature = <double>[];
+    for (var y = 0; y < size; y++) {
+      for (var x = 0; x < size; x++) {
+        final sx = ((x + 0.5) * image.width / size).floor().clamp(0, image.width - 1);
+        final sy = ((y + 0.5) * image.height / size).floor().clamp(0, image.height - 1);
+        final pixel = image.getPixel(sx, sy);
+        signature
+          ..add(pixel.r.toDouble())
+          ..add(pixel.g.toDouble())
+          ..add(pixel.b.toDouble());
+      }
+    }
+    return signature;
+  }
+
+  double _imageSimilarity(List<double> a, List<double> b) {
+    if (a.length != b.length || a.isEmpty) return 0;
+    var difference = 0.0;
+    for (var i = 0; i < a.length; i++) {
+      difference += (a[i] - b[i]).abs();
+    }
+    return 1 - difference / (a.length * 255);
+  }
+
+  Future<MilaStepResult> _screenImage(
+    MilaStep step, {
+    bool tap = false,
+  }) async {
+    final bytes = await _templateBytes(step);
+    final frame = await _captureFrame();
+    if (bytes == null) return MilaStepResult.fail('Pick an image first');
+    if (frame == null) return MilaStepResult.fail('Allow screen access first');
+    final template = img.decodeImage(bytes);
+    if (template == null) return MilaStepResult.fail('The selected image could not be read');
+    final area = _visualRegion(step, frame);
+    final reference = _imageSignature(template);
+    const scales = <double>[0.7, 0.85, 1.0, 1.15, 1.3];
+    var best = 0.0;
+    var bestX = -1;
+    var bestY = -1;
+    var bestWidth = 0;
+    var bestHeight = 0;
+    for (final scale in scales) {
+      final width = (template.width * scale).round();
+      final height = (template.height * scale).round();
+      if (width < 8 || height < 8 ||
+          width > area.right - area.left ||
+          height > area.bottom - area.top) continue;
+      final stepX = math.max(2, width ~/ 6);
+      final stepY = math.max(2, height ~/ 6);
+      for (var y = area.top; y + height <= area.bottom; y += stepY) {
+        for (var x = area.left; x + width <= area.right; x += stepX) {
+          final sample = img.copyCrop(frame, x: x, y: y, width: width, height: height);
+          final score = _imageSimilarity(reference, _imageSignature(sample));
+          if (score > best) {
+            best = score;
+            bestX = x;
+            bestY = y;
+            bestWidth = width;
+            bestHeight = height;
+          }
+        }
+      }
+    }
+    final precision = _value(step.fields['recognition_precision']).toLowerCase();
+    final threshold = precision == 'exact' ? 0.92 : precision == 'flexible' ? 0.62 : 0.78;
+    if (bestX < 0 || best < threshold) return MilaStepResult.fail('The selected image is not visible');
+    if (!tap) return MilaStepResult.ok('Image found');
+    return _tapPoint(
+      GesturePoint(
+        (bestX + bestWidth / 2).toDouble(),
+        (bestY + bestHeight / 2).toDouble(),
+      ),
+    );
+  }
+
+  Future<MilaStepResult> _multiTap(MilaStep step) async {
+    final raw = step.fields['points'];
+    if (raw is! List || raw.isEmpty) {
+      return MilaStepResult.fail('Pick at least one touch point');
+    }
+    final strokes = <GestureStroke>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final x = _int(item['x'], -1);
+      final y = _int(item['y'], -1);
+      if (x < 0 || y < 0) continue;
+      strokes.add(
+        GestureStroke(
+          path: <GesturePoint>[GesturePoint(x.toDouble(), y.toDouble())],
+          startTime: 0,
+          duration: _bounded(step.fields['duration_ms'], 60, 1, 5000),
+        ),
+      );
+    }
+    if (strokes.isEmpty) return MilaStepResult.fail('Pick at least one touch point');
+    return _gesture(strokes);
+  }
+
+  Future<MilaStepResult> _areaTap(
+    MilaTask task,
+    MilaStep step, {
+    required bool randomPoint,
+  }) async {
+    final left = _int(step.fields['x'], -1);
+    final top = _int(step.fields['y'], -1);
+    final right = _int(step.fields['x2'], -1);
+    final bottom = _int(step.fields['y2'], -1);
+    if (left < 0 || top < 0 || right <= left || bottom <= top) {
+      return MilaStepResult.fail('Pick a screen area first');
+    }
+    final count = randomPoint ? 1 : _bounded(step.fields['count'] ?? step.fields['repeat_count'], 1, 1, 10000);
+    final interval = _bounded(step.fields['interval_ms'], 120, 0, 60000);
+    for (var i = 0; i < count; i++) {
+      if (_cancelled) return MilaStepResult.fail('Automation stopped');
+      final x = left + math.Random.secure().nextInt(math.max(1, right - left));
+      final y = top + math.Random.secure().nextInt(math.max(1, bottom - top));
+      final result = await _tapPoint(GesturePoint(x.toDouble(), y.toDouble()));
+      if (!result.success) return result;
+      if (i + 1 < count && interval > 0) {
+        await Future<void>.delayed(Duration(milliseconds: interval));
+      }
+    }
+    return MilaStepResult.ok();
+  }
+
+  Future<MilaStepResult> _launchUrl(String raw) async {
+    final value = raw.trim();
+    if (value.isEmpty) return MilaStepResult.fail('Choose a link first');
+    final uri = Uri.tryParse(value.contains(':') ? value : 'https://' + value);
+    if (uri == null ||
+        !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      return MilaStepResult.fail('Could not open that link');
+    }
+    return MilaStepResult.ok();
+  }
+
+  Future<MilaStepResult> _launchApp(String packageName) async {
+    final clean = packageName.trim();
+    if (clean.isEmpty) return MilaStepResult.fail('Choose an app first');
+    try {
+      await AndroidIntent(
+        action: 'android.intent.action.MAIN',
+        category: 'android.intent.category.LAUNCHER',
+        package: clean,
+      ).launch();
+      return MilaStepResult.ok();
+    } catch (_) {
+      return MilaStepResult.fail('Could not open that app');
+    }
   }
 
   @override
