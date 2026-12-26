@@ -405,7 +405,9 @@ public class AutomationAccessibilityService extends AccessibilityService {
         state.put("panelInk", palette.panelInk);
         try {
             flutterSelectionOverlayHost.show("pointPicker", state, -1, -1, 0, 0);
+            android.util.Log.i("MilaAccessibility", "MILA_POINT_PICKER_SHOWN");
         } catch (Exception failure) {
+            android.util.Log.e("MilaAccessibility", "MILA_POINT_PICKER_FAILED", failure);
             dismissFlutterSelectionOverlay();
             toast("Could not open the Flutter click-point selector");
         }
@@ -436,6 +438,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
             return;
         }
         if ("pointSelected".equals(action)) {
+            android.util.Log.i("MilaAccessibility", "MILA_POINT_PICKER_SELECTED");
             int x = Math.max(0, Math.round(numberArgument(arguments, "x", 0f)));
             int y = Math.max(0, Math.round(numberArgument(arguments, "y", 0f)));
             android.util.DisplayMetrics display = new android.util.DisplayMetrics();
