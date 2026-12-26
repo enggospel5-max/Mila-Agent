@@ -48,6 +48,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   StreamSubscription<AccessibilityEvent>? _accessSubscription;
   Object? _lastStreamError;
   bool _cancelled = false;
+  Completer<void>? _cancelSignal;
 
   void _rememberAccessibilityEvent(AccessibilityEvent event) {
     _recentRoots.add(event);
@@ -148,10 +149,20 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       if (found != null) completer.complete(found);
     });
     try {
-      return await completer.future.timeout(
-        timeout ?? defaultWaitTimeout,
-        onTimeout: () => null,
-      );
+      final signal = _cancelSignal;
+      if (signal == null) {
+        return await completer.future.timeout(
+          timeout ?? defaultWaitTimeout,
+          onTimeout: () => null,
+        );
+      }
+      return await Future.any<AccessibilityEvent?>(<Future<AccessibilityEvent?>>[
+        completer.future.timeout(
+          timeout ?? defaultWaitTimeout,
+          onTimeout: () => null,
+        ),
+        signal.future.then<AccessibilityEvent?>((_) => null),
+      ]);
     } finally {
       await subscription.cancel();
     }
@@ -251,7 +262,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       if (node == null) return MilaStepResult.fail('Pick a target first');
       final first = await _nodeAction(node, NodeAction.actionClick);
       if (!first.success) return first;
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      if (!await _interruptibleDelay(const Duration(milliseconds: 120))) {
+        return MilaStepResult.fail('Automation stopped');
+      }
       return _nodeAction(node, NodeAction.actionClick);
     }
     final duration = _bounded(step.fields['duration_ms'], 70, 1, 1000);
@@ -332,6 +345,27 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         : defaultWaitTimeout;
   }
 
+  /// Waits for a duration but wakes immediately when Stop cancels the current
+  /// action. No runner or native timer is required.
+  Future<bool> _interruptibleDelay(Duration duration) async {
+    if (_cancelled) return false;
+    if (duration <= Duration.zero) return !_cancelled;
+    final signal = _cancelSignal ??= Completer<void>();
+    final timerFinished = Completer<void>();
+    final timer = Timer(duration, () {
+      if (!timerFinished.isCompleted) timerFinished.complete();
+    });
+    try {
+      await Future.any<void>(<Future<void>>[
+        timerFinished.future,
+        signal.future,
+      ]);
+      return !_cancelled;
+    } finally {
+      timer.cancel();
+    }
+  }
+
   Future<MilaStepResult> _wait(MilaStep step) async {
     final duration = _bounded(
       step.fields['duration_ms'] ?? step.fields['delay_ms'],
@@ -339,16 +373,20 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       0,
       3600000,
     );
-    await Future<void>.delayed(Duration(milliseconds: duration));
-    return _cancelled ? MilaStepResult.fail('Automation stopped') : MilaStepResult.ok();
+    final completed = await _interruptibleDelay(Duration(milliseconds: duration));
+    return completed
+        ? MilaStepResult.ok()
+        : MilaStepResult.fail('Automation stopped');
   }
 
   Future<MilaStepResult> _randomWait(MilaStep step) async {
     final min = _bounded(step.fields['min_ms'], 250, 0, 3600000);
     final max = _bounded(step.fields['max_ms'], 1000, min, 3600000);
     final duration = min == max ? min : min + math.Random().nextInt(max - min + 1);
-    await Future<void>.delayed(Duration(milliseconds: duration));
-    return _cancelled ? MilaStepResult.fail('Automation stopped') : MilaStepResult.ok();
+    final completed = await _interruptibleDelay(Duration(milliseconds: duration));
+    return completed
+        ? MilaStepResult.ok()
+        : MilaStepResult.fail('Automation stopped');
   }
 
   Future<MilaStepResult> _repeatClick(MilaTask task, MilaStep step) async {
@@ -358,8 +396,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       if (_cancelled) return MilaStepResult.fail('Automation stopped');
       final result = await _tap(task, step);
       if (!result.success) return result;
-      if (i + 1 < count && interval > 0) {
-        await Future<void>.delayed(Duration(milliseconds: interval));
+      if (i + 1 < count && interval > 0 &&
+          !await _interruptibleDelay(Duration(milliseconds: interval))) {
+        return MilaStepResult.fail('Automation stopped');
       }
     }
     return MilaStepResult.ok();
@@ -935,8 +974,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       final y = top + math.Random.secure().nextInt(math.max(1, bottom - top));
       final result = await _tapPoint(GesturePoint(x.toDouble(), y.toDouble()));
       if (!result.success) return result;
-      if (i + 1 < count && interval > 0) {
-        await Future<void>.delayed(Duration(milliseconds: interval));
+      if (i + 1 < count && interval > 0 &&
+          !await _interruptibleDelay(Duration(milliseconds: interval))) {
+        return MilaStepResult.fail('Automation stopped');
       }
     }
     return MilaStepResult.ok();
@@ -975,6 +1015,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     required int attempt,
   }) async {
     _cancelled = false;
+    _cancelSignal = Completer<void>();
     if (!step.enabled) return MilaStepResult.ok('Skipped');
     if (_bool(step.fields['preview_only'])) return MilaStepResult.ok('Preview only');
 
@@ -1311,6 +1352,8 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   @override
   Future<void> cancelCurrentStep() async {
     _cancelled = true;
+    final signal = _cancelSignal;
+    if (signal != null && !signal.isCompleted) signal.complete();
   }
 
   Future<void> dispose() async {
