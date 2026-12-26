@@ -1,8 +1,9 @@
 package com.mila.agent;
 
 /**
- * Evidence-bounded rules for imported AutoClicker+ text groups.
- * Multiple items are only executable when the source explicitly marks a paste group random.
+ * Rules for imported AutoClicker+ text groups.
+ * Multi-item paste groups now use Mila's shared sequential cursor by default;
+ * random paste remains available when the source explicitly requests it.
  */
 final class ReferenceTextGroupPolicy {
     private ReferenceTextGroupPolicy() { }
@@ -12,9 +13,9 @@ final class ReferenceTextGroupPolicy {
         boolean paste = "paste".equalsIgnoreCase(sourceAction);
         boolean copy = "copy".equalsIgnoreCase(sourceAction) || "clipboard".equalsIgnoreCase(sourceAction);
         if (!paste && !copy) return false;
-        // The runner has an explicit random-item path for paste_text_group. It has no proven
-        // random clipboard operation, and non-random multi-item ordering is not in the fixture.
-        return itemCount == 1 || (randomSelection && paste);
+        // Paste supports all saved items one at a time. Random mode changes item selection;
+        // it does not change the one-item-per-action contract. Copy remains single-item only.
+        return paste || itemCount == 1;
     }
 
     /** -1 is the existing runner's explicit random-item sentinel; otherwise use item zero. */
