@@ -76,7 +76,10 @@ for token in (
     if token not in main:
         fail("Missing Flutter product UI: " + token)
 
-destinations = re.findall(r"NavigationDestination\([^)]*label:\s*'([^']+)'", main)
+destinations = re.findall(
+    r"NavigationDestination\([\s\S]*?label:\s*'([^']+)'",
+    main,
+)
 if destinations != ["Home", "Automation", "AI Chat", "Settings"]:
     fail("Expected exactly four product tabs in the required order; found " + repr(destinations))
 
