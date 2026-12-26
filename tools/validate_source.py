@@ -579,10 +579,10 @@ if not all(token in service_source for token in [
 ]):
     fail("Accessibility picker service bridge is missing start, timeout or result handling")
 if not all(token in overlay_ui_source for token in [
-    "Widget _nodePicker(", "PICK BUTTON / CONTROL", "PICK INPUT FIELD",
-    "nodeCancel", "secondsRemaining",
+    "Widget _nodePicker(", "Pick button or control", "Pick input field",
+    "nodeCancel", "secondsRemaining", "_nodePickDeadline",
 ]):
-    fail("Flutter must render the non-modal button/input picker with countdown and cancellation")
+    fail("Flutter must render the Material 3 button/input picker with countdown and cancellation")
 print("PASS: Flutter button/input picker, 60-second timeout, cancel and cleanup")
 
 
