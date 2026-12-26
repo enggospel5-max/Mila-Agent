@@ -241,12 +241,25 @@ class TaskPreflight {
           for (final branch in branches) {
             if (branch is! Map) continue;
             final condition = Map<String, dynamic>.from(branch);
-            final conditionType = value(condition, 'type');
+            final conditionType = value(condition, 'type').trim().toLowerCase();
             final conditionTarget = value(condition, 'target').isNotEmpty
                 ? value(condition, 'target')
                 : value(condition, 'condition');
+            final hasConditionTarget = switch (conditionType) {
+              'image' => value(condition, 'image_uri').isNotEmpty ||
+                  value(condition, 'asset_id').isNotEmpty ||
+                  conditionTarget.isNotEmpty,
+              'color' => value(condition, 'color').isNotEmpty ||
+                  value(condition, 'asset_id').isNotEmpty ||
+                  conditionTarget.isNotEmpty,
+              'text' => conditionTarget.isNotEmpty,
+              _ => conditionTarget.isNotEmpty ||
+                  value(condition, 'image_uri').isNotEmpty ||
+                  value(condition, 'color').isNotEmpty ||
+                  value(condition, 'asset_id').isNotEmpty,
+            };
 
-            if (conditionTarget.isEmpty) {
+            if (!hasConditionTarget) {
               addIssue(
                 code: 'missing_condition_target',
                 message: 'Pick what this condition should look for.',
