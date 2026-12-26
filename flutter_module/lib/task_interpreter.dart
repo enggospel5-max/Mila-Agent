@@ -571,7 +571,8 @@ class MilaTaskInterpreter {
     int depth,
     Set<String> subtaskStack,
   ) async {
-    final retryPolicy = _text(step.fields['on_fail'], 'continue');
+    final rawRetryPolicy = _text(step.fields['on_fail']).trim();
+    final retryPolicy = rawRetryPolicy.isEmpty ? 'continue' : rawRetryPolicy;
     final retryLimit = retryPolicy == 'retry'
         ? _bounded(step.fields['retry_count'], min: 0, max: maxRetries, fallback: 1)
         : 0;
@@ -690,7 +691,8 @@ class MilaTaskInterpreter {
       currentStepId: step.id,
       message: message,
     );
-    final retryPolicy = _text(step.fields['on_fail'], 'continue');
+    final rawRetryPolicy = _text(step.fields['on_fail']).trim();
+    final retryPolicy = rawRetryPolicy.isEmpty ? 'continue' : rawRetryPolicy;
     if (retryPolicy == 'stop') return _SequenceOutcome.fatal(message);
     if (retryPolicy == 'jump') {
       final target = _text(step.fields['fail_to_step']).trim();
