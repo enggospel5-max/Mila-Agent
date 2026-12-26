@@ -23,6 +23,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   Map<String, dynamic> _state = <String, dynamic>{'mode': 'bubble'};
   Timer? _clockTimer;
   DateTime _now = DateTime.now();
+  DateTime? _nodePickDeadline;
   DateTime _recordingElapsedAnchor = DateTime.now();
   int _recordingElapsedBaseSeconds = 0;
   Offset? _pointPickerLocal;
@@ -35,6 +36,12 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     _milaOverlayChannel.setMethodCallHandler((call) async {
       if (call.method == 'updateState' && call.arguments is Map && mounted) {
         final next = Map<String, dynamic>.from(call.arguments as Map);
+        if (next['mode'] == 'nodePicker') {
+          final seconds = (next['secondsRemaining'] as num?)?.toInt() ?? 60;
+          _nodePickDeadline = DateTime.now().add(Duration(seconds: seconds.clamp(1, 60)));
+        } else {
+          _nodePickDeadline = null;
+        }
         final elapsed = next['elapsedSeconds'];
         if (elapsed is num) {
           _recordingElapsedBaseSeconds = elapsed.toInt();
@@ -45,7 +52,11 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     });
     _milaOverlayChannel.invokeMethod<void>('ready');
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && (_state['mode'] == 'clock' || _state['mode'] == 'recording')) {
+      if (mounted && (
+          _state['mode'] == 'clock' ||
+          _state['mode'] == 'recording' ||
+          _state['mode'] == 'nodePicker'
+      )) {
         setState(() => _now = DateTime.now());
       }
     });
@@ -461,6 +472,9 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   Widget _nodePicker(Color panel, Color ink) {
     final inputOnly = _state['inputOnly'] == true;
+    final remaining = _nodePickDeadline == null
+        ? ((_state['secondsRemaining'] as num?)?.toInt() ?? 60)
+        : _nodePickDeadline!.difference(_now).inSeconds.clamp(0, 60);
     return Align(
       alignment: Alignment.topCenter,
       child: Padding(
@@ -480,14 +494,34 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Pick', style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 14)),
                       Text(
-                        inputOnly ? 'Tap the field to select it' : 'Tap the button or control to select it',
+                        inputOnly ? 'Pick input field' : 'Pick button or control',
+                        style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 14),
+                      ),
+                      Text(
+                        inputOnly ? 'Tap the field to select it' : 'Tap a button or control to select it',
                         style: TextStyle(color: ink.withValues(alpha: .76), fontSize: 12),
                       ),
                     ],
                   ),
                 ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: ink.withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    remaining.toString() + 's',
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
                 IconButton(
                   tooltip: 'Cancel',
                   onPressed: () => _action('nodeCancel'),
