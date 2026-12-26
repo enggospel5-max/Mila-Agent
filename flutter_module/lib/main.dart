@@ -3437,6 +3437,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _ActionEditorDialog(
+        taskId: widget.taskId,
         catalog: _catalog,
         recognitionAssets: _recognitionAssets,
         recognitionGroups: _recognitionGroups,
@@ -3465,6 +3466,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _ActionEditorDialog(
+        taskId: widget.taskId,
         catalog: _catalog,
         recognitionAssets: _recognitionAssets,
         recognitionGroups: _recognitionGroups,
@@ -4084,6 +4086,7 @@ class _ScreenColorPickerDialogState extends State<_ScreenColorPickerDialog> {
 
 class _ActionEditorDialog extends StatefulWidget {
   const _ActionEditorDialog({
+    required this.taskId,
     required this.catalog,
     required this.recognitionAssets,
     required this.recognitionGroups,
@@ -4091,6 +4094,7 @@ class _ActionEditorDialog extends StatefulWidget {
     required this.initialType,
   });
 
+  final String taskId;
   final List<Map<String, dynamic>> catalog;
   final List<Map<String, dynamic>> recognitionAssets;
   final List<String> recognitionGroups;
@@ -4184,6 +4188,9 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     'reference_warning': 'Reference warning',
     'cursor_variable': 'Progress variable name',
     'sequential': 'Process one item per loop and save progress',
+    'random_selection': 'Random message',
+    'jump_enabled': 'Enable jump',
+    'jump_count': 'Jump',
     'skip_on_failure': 'Skip failed items and continue',
   };
 
@@ -4200,7 +4207,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     'fail_skip', 'to_step', 'success_to_step', 'fail_to_step', 'retry_count',
     'retry_delay_ms', 'random_offset', 'interval_ms', 'notification_title',
     'duration_seconds', 'timeout_ms', 'poll_ms', 'status_var', 'http_method',
-    'http_headers', 'package', 'group_name', 'cursor_variable', 'points', 'fingers',
+    'http_headers', 'package', 'group_name', 'cursor_variable', 'jump_count', 'points', 'fingers',
     'recognition_region', 'microtask_steps', 'retry_actions',
     'on_success_actions', 'on_failure_actions', 'else_actions', 'branches',
   ];
@@ -4209,7 +4216,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     'enabled', 'preview_only', 'allow_network', 'allow_broadcast',
     'allow_intent_uri', 'variable_persistent', 'use_variable_options',
     'save_failure_screenshot', 'sound', 'vibrate', 'is_random',
-    'sequential', 'skip_on_failure',
+    'sequential', 'random_selection', 'jump_enabled', 'skip_on_failure',
   ];
 
   static const Set<String> _numberKeys = <String>{
@@ -4218,7 +4225,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     'tolerance', 'width', 'height', 'threshold', 'recognition_repeat_count',
     'match_index', 'success_skip', 'fail_skip', 'to_step', 'success_to_step',
     'fail_to_step', 'retry_count', 'retry_delay_ms', 'random_offset',
-    'interval_ms', 'duration_seconds', 'timeout_ms', 'poll_ms',
+    'interval_ms', 'duration_seconds', 'timeout_ms', 'poll_ms', 'jump_count',
   };
 
   static const Set<String> _jsonKeys = <String>{
@@ -4247,7 +4254,12 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       _controllers[key] = TextEditingController(text: display);
     }
     for (final key in _boolKeys) {
-      _switchValues[key] = _bool(_step[key], key == 'enabled' || key == 'variable_persistent');
+      _switchValues[key] = _bool(
+        _step[key],
+        key == 'enabled' ||
+            key == 'variable_persistent' ||
+            (key == 'sequential' && (_type == 'paste_text_group' || _type == 'paste_text_group_all')),
+      );
     }
     _selectionSubscription = MilaNative.selections.listen(_handleSelection);
     final extra = <String, dynamic>{};
@@ -4356,7 +4368,16 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       contentPadding: EdgeInsets.zero,
       title: Text(_fieldLabels[key] ?? key),
       value: _switchValues[key] ?? false,
-      onChanged: (value) => setState(() => _switchValues[key] = value),
+      onChanged: (value) => setState(() {
+        _switchValues[key] = value;
+        if (key == 'random_selection' && value) {
+          _switchValues['jump_enabled'] = false;
+        } else if (key == 'jump_enabled' && value) {
+          _switchValues['random_selection'] = false;
+          final jump = _controllers['jump_count'];
+          if (jump != null && jump.text.trim().isEmpty) jump.text = '1';
+        }
+      }),
     )).toList();
   }
 
@@ -4629,12 +4650,23 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     }
   }
 
+  String _textGroupCursorName(String groupId) {
+    String slug(String value, String fallback) {
+      final normalized = value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+          .replaceAll(RegExp(r'^_+|_+$'), '');
+      return normalized.isEmpty ? fallback : normalized;
+    }
+    final generated = 'mila_text_${slug(widget.taskId, 'task')}_${slug(groupId, 'group')}_index';
+    return generated.length > 80 ? generated.substring(0, 80) : generated;
+  }
+
   Future<void> _resetTextGroupProgress() async {
-    final cursorName = _controllers['cursor_variable']?.text.trim() ?? '';
-    if (cursorName.isEmpty) {
-      _showMessage(context, 'Choose a text group to create its progress variable');
+    final groupId = _controllers['target']?.text.trim() ?? '';
+    if (groupId.isEmpty) {
+      _showMessage(context, 'Choose a saved text group first');
       return;
     }
+    final cursorName = _textGroupCursorName(groupId);
     try {
       await MilaNative.resetVariable(cursorName);
       if (mounted) _showMessage(context, 'Saved text-group progress reset');
@@ -4668,13 +4700,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       if (selected == null || !mounted) return;
       final id = _text(selected['id'], _text(selected['name']));
       _controllers['target']?.text = id;
-      final currentCursor = _controllers['cursor_variable']?.text.trim() ?? '';
-      if (currentCursor.isEmpty || currentCursor == 'text_group_index') {
-        final slug = id.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
-        final generated = 'mila_text_${slug}_index';
-        _controllers['cursor_variable']?.text =
-            generated.length > 80 ? generated.substring(0, 80) : generated;
-      }
+      _controllers['cursor_variable']?.text = _textGroupCursorName(id);
       if (mounted) _showMessage(context, 'Text group selected · ${_mapList(selected['items']).length} items');
     } catch (error) {
       if (mounted) _showMessage(context, 'Could not load text groups: ' + error.toString());
@@ -4863,20 +4889,29 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
         return;
       }
     }
-    if (_type == 'paste_text_group' && changed['sequential'] == true) {
+    if (_type == 'paste_text_group' || _type == 'paste_text_group_all') {
       final target = _text(changed['target']).trim();
       if (target.isEmpty) {
         setState(() => _error = 'Choose a saved text group first');
         return;
       }
-      var cursorName = _text(changed['cursor_variable']).trim();
-      if (cursorName.isEmpty) {
-        final slug = target.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
-        cursorName = 'mila_text_${slug}_index';
+      changed['cursor_variable'] = _textGroupCursorName(target);
+      changed['sequential'] = true;
+      final jump = changed['jump_count'];
+      if (changed['jump_enabled'] == true) {
+        final jumpCount = jump is num ? jump.toInt() : 1;
+        if (jumpCount < 0 || jumpCount > 499) {
+          setState(() => _error = 'Jump must be between 0 and 499');
+          return;
+        }
+        changed['jump_count'] = jumpCount;
+      } else {
+        changed['jump_count'] = 0;
       }
-      changed['cursor_variable'] = cursorName.length > 80
-          ? cursorName.substring(0, 80)
-          : cursorName;
+      if (changed['random_selection'] == true) {
+        changed['jump_enabled'] = false;
+        changed['jump_count'] = 0;
+      }
     }
     if (_type == 'send_broadcast' && changed['allow_broadcast'] != true) {
       setState(() => _error = 'Enable broadcast consent before saving this action');
@@ -5050,9 +5085,9 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                 ),
                 ..._switches(['preview_only']),
               ]),
-              if (_type == 'paste_text_group')
+              if (_type == 'paste_text_group' || _type == 'paste_text_group_all')
                 ExpansionTile(
-                  title: const Text('Text group processing'),
+                  title: const Text('Paste options'),
                   initiallyExpanded: true,
                   children: [
                     Padding(
@@ -5065,15 +5100,23 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                             icon: const Icon(Icons.list_alt_rounded),
                             label: const Text('Choose saved text group'),
                           ),
-                          ..._fields(const <String>['cursor_variable']),
-                          ..._switches(const <String>['sequential', 'skip_on_failure']),
+                          _switches(const <String>['random_selection']),
+                          _switches(const <String>['jump_enabled']),
+                          if (_switchValues['jump_enabled'] == true) ...[
+                            _fields(const <String>['jump_count']),
+                            const Text(
+                              '1 Jump → 2, 4, 6, 8 …',
+                              style: TextStyle(fontSize: 11, color: Color(0xFF77738E)),
+                            ),
+                          ],
+                          _switches(const <String>['skip_on_failure']),
                           OutlinedButton.icon(
                             onPressed: _resetTextGroupProgress,
                             icon: const Icon(Icons.restart_alt_rounded, size: 17),
                             label: const Text('Reset progress'),
                           ),
                           const Text(
-                            'For one-by-one processing, place this action inside a Loop and Loop end. Each successful paste saves the next item index. Stop and resume the task to continue at the saved item.',
+                            'Each non-empty line is one message. Paste inserts one message; other steps never reset its position.',
                             style: TextStyle(fontSize: 11, color: Color(0xFF77738E)),
                           ),
                         ],
