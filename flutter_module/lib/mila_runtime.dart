@@ -458,6 +458,7 @@ class MilaNative {
     <String, dynamic>{'type': 'double_tap', 'label': 'Double tap', 'category': 'Touch'},
     <String, dynamic>{'type': 'long_press', 'label': 'Long press', 'category': 'Touch'},
     <String, dynamic>{'type': 'swipe', 'label': 'Swipe', 'category': 'Touch'},
+    <String, dynamic>{'type': 'multi_swipe', 'label': 'Multi-finger swipe', 'category': 'Touch'},
     <String, dynamic>{'type': 'scroll', 'label': 'Scroll', 'category': 'Touch'},
     <String, dynamic>{'type': 'repeat_click', 'label': 'Repeat taps', 'category': 'Touch'},
     <String, dynamic>{'type': 'wait', 'label': 'Wait', 'category': 'Timing'},
@@ -475,14 +476,12 @@ class MilaNative {
     <String, dynamic>{'type': 'back', 'label': 'Back', 'category': 'Device'},
     <String, dynamic>{'type': 'home', 'label': 'Home', 'category': 'Device'},
     <String, dynamic>{'type': 'recents', 'label': 'Recent apps', 'category': 'Device'},
+    <String, dynamic>{'type': 'notifications_panel', 'label': 'Notifications', 'category': 'Device'},
+    <String, dynamic>{'type': 'quick_settings', 'label': 'Quick settings', 'category': 'Device'},
     <String, dynamic>{'type': 'microtask', 'label': 'Action group', 'category': 'Flow'},
     <String, dynamic>{'type': 'jump', 'label': 'Jump to', 'category': 'Flow'},
     <String, dynamic>{'type': 'jump_group', 'label': 'Jump to action group', 'category': 'Flow'},
     <String, dynamic>{'type': 'loop', 'label': 'Repeat steps', 'category': 'Flow'},
-    <String, dynamic>{'type': 'loop_end', 'label': 'End repeat', 'category': 'Flow'},
-    <String, dynamic>{'type': 'break_loop', 'label': 'Exit repeat', 'category': 'Flow'},
-    <String, dynamic>{'type': 'continue_loop', 'label': 'Next repeat', 'category': 'Flow'},
-    <String, dynamic>{'type': 'loop_jump', 'label': 'Jump within repeat', 'category': 'Flow'},
     <String, dynamic>{'type': 'run_subtask', 'label': 'Run another automation', 'category': 'Flow'},
     <String, dynamic>{'type': 'conditional_branch_group', 'label': 'If / Else', 'category': 'Flow'},
     <String, dynamic>{'type': 'pause', 'label': 'Pause', 'category': 'Flow'},
@@ -530,7 +529,6 @@ class MilaNative {
     <String, dynamic>{'type': 'wait_input', 'label': 'Wait for input field', 'category': 'Text'},
 
     <String, dynamic>{'type': 'jump_group', 'label': 'Jump to action group', 'category': 'Flow'},
-    <String, dynamic>{'type': 'loop_jump', 'label': 'Jump within repeat', 'category': 'Flow'},
   ];
 
   static Future<Map<String, dynamic>> dashboard() async {
