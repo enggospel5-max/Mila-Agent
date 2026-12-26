@@ -14,6 +14,25 @@ capture_screen() {
   local name="$1"
   adb exec-out screencap -p > "$SCREENSHOT_DIR/$name.png"
 }
+
+# Capture a screenshot immediately after every emulator tap, swipe, key event or text entry.
+# The command wrapper leaves all non-input adb operations unchanged.
+ANDROID_ADB_BIN="$(command -v adb)"
+INTERACTION_SEQUENCE=0
+adb() {
+  "$ANDROID_ADB_BIN" "$@"
+  local status=$?
+  if [[ "$status" -eq 0 && "${1:-}" == "shell" && "${2:-}" == "input" ]]; then
+    sleep 1
+    INTERACTION_SEQUENCE=$((INTERACTION_SEQUENCE + 1))
+    local image_name
+    printf -v image_name 'interaction-%04d' "$INTERACTION_SEQUENCE"
+    capture_screen "$image_name"
+    printf '%04d\\t%s\\n' "$INTERACTION_SEQUENCE" "${*:3}" >> "$SCREENSHOT_DIR/interactions.tsv"
+    echo "SCREENSHOT: $image_name.png after adb shell input ${*:3}"
+  fi
+  return "$status"
+}
 trap 'capture_screen "99-final-state" >/dev/null 2>&1 || true' EXIT
 
 if [[ ! -s "$APK" ]]; then
@@ -358,7 +377,8 @@ if [[ "$ACCESSIBILITY_ENABLED" != *"com.mila.agent"* ]]; then
   echo "Mila AccessibilityService was not enabled in the emulator" >&2
   exit 1
 fi
-sleep 4
+sleep 2
+wait_for_log "MilaAccessibility" "MILA_ACCESSIBILITY_CONNECTED"
 
 # Configure an area-click action using the Flutter rectangle selector.
 tap_button "Add action"
@@ -366,6 +386,9 @@ tap_button "Area click · repeated random taps inside rectangle"
 assert_ui_text "Area click settings"
 adb logcat -c
 tap_button "Select click area on screen"
+wait_for_log "MilaFlutterActivity" "MILA_PICK_AREA_REQUEST"
+wait_for_log "MilaFlutterActivity" "MILA_PICK_AREA_BROADCAST_SENT"
+wait_for_log "MilaAccessibility" "MILA_PICK_AREA_COMMAND_RECEIVED"
 wait_for_log "MilaAccessibility" "MILA_AREA_PICKER_SHOWN"
 wait_for_log "MilaOverlay" "MILA_OVERLAY_DART_READY"
 capture_screen "03-area-picker-open"
