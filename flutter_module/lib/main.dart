@@ -5508,9 +5508,8 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
     _emit();
   }
 
-  Color? _branchColor(String value) {
-    final hex = value.trim().replaceFirst('#', '');
-    if (!RegExp(r'^[0-9A-Fa-f]{6}
+  @override
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.only(top: 8),
@@ -5597,60 +5596,18 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
                             },
                           ),
                           const SizedBox(height: 8),
-                          if (const <String>['image', 'color']
-                              .contains(_text(_branches[index]['type']))) ...[
-                            ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              leading: _text(_branches[index]['type']) == 'image'
-                                  ? const Icon(Icons.image_outlined)
-                                  : Container(
-                                      width: 28,
-                                      height: 28,
-                                      decoration: BoxDecoration(
-                                        color: _branchColor(_text(_branches[index]['color'])) ??
-                                            scheme.tertiaryContainer,
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: scheme.outlineVariant),
-                                      ),
-                                    ),
-                              title: Text(
-                                _text(_branches[index]['type']) == 'image'
-                                    ? (_text(_branches[index]['image_uri']).isEmpty
-                                        ? 'No image selected'
-                                        : 'Image selected')
-                                    : (_branchColor(_text(_branches[index]['color'])) == null
-                                        ? 'No colour selected'
-                                        : 'Colour selected'),
-                              ),
+                          TextFormField(
+                            key: ValueKey<String>(
+                              'branch-target-$index-' + _text(_branches[index]['target']),
                             ),
-                            if (_text(_branches[index]['type']) == 'image' &&
-                                _text(_branches[index]['image_uri']).startsWith('file:'))
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: Image.file(
-                                  File.fromUri(Uri.parse(_text(_branches[index]['image_uri']))),
-                                  height: 88,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const SizedBox(
-                                    height: 40,
-                                    child: Icon(Icons.broken_image_outlined),
-                                  ),
-                                ),
-                              ),
-                          ] else
-                            TextFormField(
-                              key: ValueKey<String>(
-                                'branch-target-$index-' + _text(_branches[index]['target']),
-                              ),
-                              initialValue: _text(_branches[index]['target']),
-                              onChanged: (value) => _updateBranch(index, 'target', value),
-                              decoration: InputDecoration(
-                                labelText: _text(_branches[index]['type']) == 'app'
-                                    ? 'App package or name'
-                                    : 'What to look for',
-                              ),
+                            initialValue: _text(_branches[index]['target']),
+                            onChanged: (value) => _updateBranch(index, 'target', value),
+                            decoration: InputDecoration(
+                              labelText: _text(_branches[index]['type']) == 'app'
+                                  ? 'App package or name'
+                                  : 'What to look for',
                             ),
+                          ),
                           if (_text(_branches[index]['type']) != 'app') ...[
                             const SizedBox(height: 6),
                             Align(
