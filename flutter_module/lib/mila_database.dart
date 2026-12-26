@@ -445,6 +445,30 @@ class MilaDatabase {
     });
   }
 
+  static int textGroupSelectionIndex(
+    int storedCursor,
+    int itemCount,
+    int jumpCount,
+  ) {
+    final count = itemCount.clamp(0, maxTextItems).toInt();
+    final cursor = storedCursor.clamp(0, count).toInt();
+    if (cursor >= count) return count;
+    final jump = jumpCount.clamp(0, maxTextItems - 1).toInt();
+    return cursor == 0 ? jump.clamp(0, count).toInt() : cursor;
+  }
+
+  static int textGroupNextIndex(
+    int selectedIndex,
+    int itemCount,
+    int jumpCount,
+  ) {
+    final count = itemCount.clamp(0, maxTextItems).toInt();
+    if (count == 0) return 0;
+    final selected = selectedIndex.clamp(0, count - 1).toInt();
+    final jump = jumpCount.clamp(0, maxTextItems - 1).toInt();
+    return (selected + 1 + jump).clamp(0, count).toInt();
+  }
+
   Future<int> textGroupCursor(String taskId, String listId) async {
     final db = await database;
     final rows = await db.query(
