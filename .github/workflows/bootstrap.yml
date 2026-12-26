@@ -229,6 +229,25 @@ jobs:
         with:
           packages: platform-tools
 
+      - name: Prepare Android 17 command-line tools and packages
+        if: matrix.api_level == '37.0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+          CURRENT_SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          "$CURRENT_SDKMANAGER" --install "cmdline-tools;22.0" >/dev/null
+          test -x "$SDK/cmdline-tools/22.0/bin/sdkmanager"
+          rm -rf "$SDK/cmdline-tools/latest"
+          ln -s "$SDK/cmdline-tools/22.0" "$SDK/cmdline-tools/latest"
+          echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-37.0" \
+            "system-images;android-37.0;google_apis;x86_64" \
+            "build-tools;37.0.0" \
+            "emulator" >/dev/null
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --version
+
       - name: Run on Android ${{ matrix.android_release }} API ${{ matrix.api_level }}
         uses: reactivecircus/android-emulator-runner@v2
         with:

@@ -166,6 +166,8 @@ if not re.search(r'api_level:\s*"37\.0"', workflow):
     fail("Android 17 must use the versioned android-37.0 SDK package")
 if not re.search(r'smoke_api_level:\s*"37"', workflow):
     fail("Android 17 smoke checks must validate runtime API 37")
+if "cmdline-tools;22.0" not in workflow or "cmdline-tools/22.0" not in workflow:
+    fail("Android 17 requires current command-line tools for versioned SDK package IDs")
 for api in ("28", "29", "31", "33", "34", "36"):
     if re.search(rf"api_level:\s*{api}\b", workflow):
         fail("Retired emulator API " + api + " remains in the matrix")
