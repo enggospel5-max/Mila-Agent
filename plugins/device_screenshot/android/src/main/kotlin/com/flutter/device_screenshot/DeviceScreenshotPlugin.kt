@@ -20,6 +20,7 @@ import android.view.Display
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import com.flutter.device_screenshot.src.MediaProjectionService
+import com.flutter.device_screenshot.src.MediaProjectionSession
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
