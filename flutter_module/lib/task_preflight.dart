@@ -101,7 +101,7 @@ class TaskPreflight {
       required int? index,
       required bool blocking,
     }) {
-      final key = '$group|$code|$name|$index';
+      final key = '$code|$name|$index|${issues.length}';
       if (visited.add(key)) {
         issues.add(TaskPreflightIssue(
           code: code,
