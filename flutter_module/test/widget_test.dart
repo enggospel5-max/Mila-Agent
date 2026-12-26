@@ -125,7 +125,7 @@ void main() {
     expect(find.textContaining('Maximum runtime'), findsNothing);
     expect(find.byTooltip('Task settings'), findsOneWidget);
 
-    await tester.tap(find.text('Add step').last);
+    await tester.tap(find.text('Add').last);
     await tester.pumpAndSettle();
     expect(find.text('Search actions'), findsOneWidget);
     await tester.tap(find.text('Wait').last);
