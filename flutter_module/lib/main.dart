@@ -3391,6 +3391,8 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
         controller: expansionController,
+        initiallyExpanded: _expandedStepId == stepId,
+        maintainState: true,
         onExpansionChanged: (expanded) {
           if (expanded) {
             final previous = _expandedStepId;
