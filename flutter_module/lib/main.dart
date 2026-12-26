@@ -3781,6 +3781,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'reference_warning': 'Review needed',
     'jump_mode': 'Paste order',
     'skip_on_failure': 'Skip if it fails',
+    'infinite': 'Repeat until stopped',
   };
 
   static const List<String> _fieldKeys = <String>[
@@ -4533,14 +4534,17 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   }
 
   Widget? _friendlyTapCountPreset() {
-    if (_type != 'repeat_click' && _type != 'area_click') return null;
+    if (_type != 'repeat_click' && _type != 'area_click' && _type != 'loop') return null;
     final raw = int.tryParse(_controllers['count']?.text ?? '') ?? 1;
     final options = const <int>[1, 3, 5, 10];
     final selected = options.contains(raw) ? raw : 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Taps per target', style: TextStyle(fontWeight: FontWeight.w600)),
+        Text(
+          _type == 'loop' ? 'Repeat' : 'Taps per target',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
         const SizedBox(height: 8),
         SegmentedButton<int>(
           segments: const [
@@ -4562,7 +4566,9 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     final current = int.tryParse(_controllers[key]?.text ?? '');
     final items = <DropdownMenuItem<int?>>[
       const DropdownMenuItem<int?>(value: null, child: Text('Continue normally')),
-      ...widget.availableSteps.asMap().entries.map((entry) {
+      ...widget.availableSteps.asMap().entries
+          .where((entry) => _text(entry.value['id']) != _text(_step['id']))
+          .map((entry) {
         final stepType = _text(entry.value['type'], 'Step');
         final stepLabel = _label(stepType);
         return DropdownMenuItem<int?>(
@@ -5109,6 +5115,19 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
               if (_type == 'microtask') ...[
                 const SizedBox(height: 8),
                 _sequenceEditor('microtask_steps', 'Actions in this group'),
+              ],
+              if (_type == 'loop') ...[
+                const SizedBox(height: 8),
+                _switches(const <String>['infinite']),
+                _sequenceEditor('microtask_steps', 'Actions to repeat'),
+              ],
+              if (_type == 'jump') ...[
+                const SizedBox(height: 8),
+                _stepDestination('to_step', 'Jump to step'),
+              ],
+              if (_type == 'jump_group') ...[
+                const SizedBox(height: 8),
+                _groupDestination(),
               ],
               if (_type == 'conditional_branch_group') ...[
                 const SizedBox(height: 8),
