@@ -217,14 +217,14 @@ preflight_source = (ROOT / "flutter_module/lib/task_preflight.dart").read_text(e
 for token in [
     "class TaskPreflight", "accessibility_access", "notification_access",
     "missing_target", "unsupported_import", "requiresScreenCapture",
-    "on_success_actions", "on_failure_actions", "branches",
+    "on_success_actions", "on_failure_actions", "on_task_success_actions", "on_task_failure_actions", "branches",
 ]:
     if token not in preflight_source:
         fail(f"Task preflight is missing {token}")
 if "TaskPreflight.inspect(" not in flutter_main or "Check automation" not in flutter_main or "Screen access needed" not in flutter_main:
     fail("Automation execution must run the user-facing target/permission preflight before starting")
 flutter_activity_source = (ROOT / "app/src/main/java/com/mila/agent/MilaFlutterActivity.java").read_text(encoding="utf-8")
-for token in ["requiresScreenCaptureSteps", "on_success_actions", "on_failure_actions", "retry_actions", "else_actions", "branches"]:
+for token in ["requiresScreenCaptureSteps", "on_success_actions", "on_failure_actions", "on_task_success_actions", "on_task_failure_actions", "retry_actions", "else_actions", "branches"]:
     if token not in flutter_activity_source:
         fail(f"Native screen capture consent gate is not recursive: {token}")
 preflight_tests = (ROOT / "flutter_module/test/task_preflight_test.dart").read_text(encoding="utf-8")
