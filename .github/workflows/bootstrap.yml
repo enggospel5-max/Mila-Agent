@@ -250,6 +250,8 @@ jobs:
 
       - name: Run on Android ${{ matrix.android_release }} API ${{ matrix.api_level }}
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: ${{ matrix.api_level }}
           target: google_apis
