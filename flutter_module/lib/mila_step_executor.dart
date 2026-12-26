@@ -163,11 +163,11 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     dynamic argument,
   ]) async {
     try {
-      if (node.nodeId == null || node.nodeId!.isEmpty) {
+      if (node.mapId == null || node.mapId!.isEmpty) {
         return MilaStepResult.fail('That control is no longer available');
       }
       final success = await FlutterAccessibilityService.performAction(
-        node.nodeId!,
+        node,
         action,
         argument,
       );
