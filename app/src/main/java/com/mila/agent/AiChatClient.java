@@ -142,7 +142,7 @@ final class AiChatClient {
 
     private static JSONObject parsePlan(String raw) throws JSONException {
         String value = raw == null ? "" : raw.trim();
-        String fence = String.valueOf((char) 96).repeat(3);
+        String fence = "```";
         if (value.startsWith(fence)) {
             int newline = value.indexOf('\n');
             int close = value.lastIndexOf(fence);
