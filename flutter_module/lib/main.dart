@@ -4629,6 +4629,20 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     }
   }
 
+  Future<void> _resetTextGroupProgress() async {
+    final cursorName = _controllers['cursor_variable']?.text.trim() ?? '';
+    if (cursorName.isEmpty) {
+      _showMessage(context, 'Choose a text group to create its progress variable');
+      return;
+    }
+    try {
+      await MilaNative.resetVariable(cursorName);
+      if (mounted) _showMessage(context, 'Saved text-group progress reset');
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not reset progress: ' + error.toString());
+    }
+  }
+
   Future<void> _chooseTextGroup() async {
     try {
       final data = await MilaNative.dashboard();
@@ -5053,8 +5067,13 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                           ),
                           ..._fields(const <String>['cursor_variable']),
                           ..._switches(const <String>['sequential', 'skip_on_failure']),
+                          OutlinedButton.icon(
+                            onPressed: _resetTextGroupProgress,
+                            icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                            label: const Text('Reset progress'),
+                          ),
                           const Text(
-                            'For one-by-one processing, place this action inside a Loop and Loop end. Each successful paste saves the next item index. To restart, set the progress variable to 0 in Variables.',
+                            'For one-by-one processing, place this action inside a Loop and Loop end. Each successful paste saves the next item index. Stop and resume the task to continue at the saved item.',
                             style: TextStyle(fontSize: 11, color: Color(0xFF77738E)),
                           ),
                         ],
