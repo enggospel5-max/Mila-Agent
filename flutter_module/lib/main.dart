@@ -2104,6 +2104,9 @@ class MilaNative {
 class _MilaAndroidStepExecutor implements MilaStepExecutor {
   _MilaAndroidStepExecutor();
 
+  final Map<String, Set<int>> _randomConsumedByTaskList =
+      <String, Set<int>>{};
+
   String _requestId() {
     MilaNative._nativeActionSequence++;
     return 'mila-' +
@@ -2186,10 +2189,22 @@ class _MilaAndroidStepExecutor implements MilaStepExecutor {
         ? _int(step.fields['jump_count'], 1).clamp(0, MilaDatabase.maxTextItems - 1).toInt()
         : 0;
 
+    final randomKey = task.id + '::' + listId;
+    final randomConsumed = _randomConsumedByTaskList.putIfAbsent(
+      randomKey,
+      () => <int>{},
+    );
     var selectedIndex = 0;
     var storedCursor = 0;
     if (randomSelection) {
-      selectedIndex = math.Random.secure().nextInt(items.length);
+      final candidates = MilaDatabase.availableRandomTextGroupIndices(
+        items.length,
+        randomConsumed,
+      );
+      if (candidates.isEmpty) {
+        return MilaStepResult.ok('All saved list items processed');
+      }
+      selectedIndex = candidates[math.Random.secure().nextInt(candidates.length)];
     } else {
       storedCursor = await database.textGroupCursor(task.id, listId);
       selectedIndex = MilaDatabase.textGroupSelectionIndex(
@@ -2215,7 +2230,9 @@ class _MilaAndroidStepExecutor implements MilaStepExecutor {
     );
     final result = await _executeAndroidPrimitive(task, primitive);
     final skipFailure = step.fields['skip_on_failure'] == true;
-    if (!randomSelection && (result.success || skipFailure)) {
+    if (randomSelection && (result.success || skipFailure)) {
+      randomConsumed.add(selectedIndex);
+    } else if (!randomSelection && (result.success || skipFailure)) {
       final nextIndex = MilaDatabase.textGroupNextIndex(
         selectedIndex,
         items.length,
