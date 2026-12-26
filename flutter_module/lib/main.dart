@@ -3726,6 +3726,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
         catalog: _catalog,
         recognitionAssets: _recognitionAssets,
         recognitionGroups: _recognitionGroups,
+        availableSteps: _steps,
         initial: _copyMap(_steps[index]),
         initialType: _text(_steps[index]['type'], 'tap'),
       ),
@@ -4123,6 +4124,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                             catalog: _catalog,
                             recognitionAssets: _recognitionAssets,
                             recognitionGroups: _recognitionGroups,
+                            availableSteps: _steps,
                             initial: _copyMap(step),
                             initialType: type,
                             onSaved: (updated) {
@@ -4162,6 +4164,7 @@ class _ActionEditorDialog extends StatefulWidget {
     required this.catalog,
     required this.recognitionAssets,
     required this.recognitionGroups,
+    required this.availableSteps,
     required this.initial,
     required this.initialType,
     this.inline = false,
@@ -4174,6 +4177,7 @@ class _ActionEditorDialog extends StatefulWidget {
   final List<Map<String, dynamic>> catalog;
   final List<Map<String, dynamic>> recognitionAssets;
   final List<String> recognitionGroups;
+  final List<Map<String, dynamic>> availableSteps;
   final Map<String, dynamic> initial;
   final String initialType;
 
@@ -5012,6 +5016,183 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     );
   }
 
+  Widget? _friendlyMatchPreset() {
+    if (_type.contains('image')) {
+      final raw = num.tryParse(_controllers['threshold']?.text ?? '') ?? 0.82;
+      final selected = raw < 0.75 ? 'Flexible' : raw < 0.9 ? 'Balanced' : 'Exact';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Match', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'Flexible', label: Text('Flexible')),
+              ButtonSegment(value: 'Balanced', label: Text('Balanced')),
+              ButtonSegment(value: 'Exact', label: Text('Exact')),
+            ],
+            selected: <String>{selected},
+            onSelectionChanged: (values) {
+              const thresholds = <String, String>{
+                'Flexible': '0.68',
+                'Balanced': '0.82',
+                'Exact': '0.94',
+              };
+              _controllers['threshold']?.text = thresholds[values.first]!;
+              setState(() {});
+            },
+          ),
+        ],
+      );
+    }
+    if (_type.contains('color')) {
+      final raw = _int(_controllers['tolerance']?.text, 20);
+      final selected = raw >= 35 ? 'Similar' : raw >= 12 ? 'Balanced' : 'Exact';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Colour match', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'Similar', label: Text('Similar')),
+              ButtonSegment(value: 'Balanced', label: Text('Balanced')),
+              ButtonSegment(value: 'Exact', label: Text('Exact')),
+            ],
+            selected: <String>{selected},
+            onSelectionChanged: (values) {
+              const tolerances = <String, String>{
+                'Similar': '45',
+                'Balanced': '20',
+                'Exact': '6',
+              };
+              _controllers['tolerance']?.text = tolerances[values.first]!;
+              setState(() {});
+            },
+          ),
+        ],
+      );
+    }
+    if (_type.contains('text') || _type.contains('ocr')) {
+      final raw = (_controllers['match_mode']?.text ?? 'contains').toLowerCase();
+      final selected = raw == 'exact' ? 'Exact' : raw == 'any' ? 'Any text' : 'Contains';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Text match', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'Contains', label: Text('Contains')),
+              ButtonSegment(value: 'Exact', label: Text('Exact')),
+              ButtonSegment(value: 'Any text', label: Text('Any text')),
+            ],
+            selected: <String>{selected},
+            onSelectionChanged: (values) {
+              const modes = <String, String>{
+                'Contains': 'contains',
+                'Exact': 'exact',
+                'Any text': 'any',
+              };
+              _controllers['match_mode']?.text = modes[values.first]!;
+              setState(() {});
+            },
+          ),
+        ],
+      );
+    }
+    return null;
+  }
+
+  Widget _stepDestination(String key, String label) {
+    final current = int.tryParse(_controllers[key]?.text ?? '');
+    final items = <DropdownMenuItem<int?>>[
+      const DropdownMenuItem<int?>(value: null, child: Text('Continue normally')),
+      ...widget.availableSteps.asMap().entries.map((entry) {
+        final stepType = _text(entry.value['type'], 'Step');
+        final stepLabel = _label(stepType);
+        return DropdownMenuItem<int?>(
+          value: entry.key,
+          child: Text('Step ' + (entry.key + 1).toString() + ' · ' + stepLabel,
+              overflow: TextOverflow.ellipsis),
+        );
+      }),
+    ];
+    return DropdownButtonFormField<int?>(
+      initialValue: current,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: items,
+      onChanged: (value) => setState(() {
+        if (value == null) {
+          _controllers[key]?.clear();
+        } else {
+          _controllers[key]?.text = value.toString();
+        }
+      }),
+    );
+  }
+
+  Widget _stepOutcomeSettings() {
+    const failureOptions = <String, String>{
+      'continue': 'Continue',
+      'stop': 'Stop',
+      'retry': 'Retry',
+      'jump': 'Jump to',
+    };
+    var selectedFailure = failureOptions.containsKey(_controllers['on_fail']?.text)
+        ? _controllers['on_fail']!.text
+        : 'continue';
+    final retryCount = int.tryParse(_controllers['retry_count']?.text ?? '') ?? 1;
+    return StatefulBuilder(
+      builder: (context, setOutcomeState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('If success', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          _stepDestination('success_to_step', 'Next step'),
+          const SizedBox(height: 14),
+          const Text('If failed', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          DropdownButtonFormField<String>(
+            initialValue: selectedFailure,
+            decoration: const InputDecoration(labelText: 'When a step fails'),
+            items: failureOptions.entries.map((entry) => DropdownMenuItem(
+              value: entry.key,
+              child: Text(entry.value),
+            )).toList(),
+            onChanged: (value) {
+              if (value == null) return;
+              setOutcomeState(() => selectedFailure = value);
+              _controllers['on_fail']?.text = value;
+              setState(() {});
+            },
+          ),
+          if (selectedFailure == 'retry') ...[
+            const SizedBox(height: 8),
+            DropdownButtonFormField<int>(
+              initialValue: <int>[1, 2, 3, 5, 10].contains(retryCount) ? retryCount : 1,
+              decoration: const InputDecoration(labelText: 'Retry times'),
+              items: const [1, 2, 3, 5, 10].map((value) => DropdownMenuItem(
+                value: value,
+                child: Text(value.toString()),
+              )).toList(),
+              onChanged: (value) {
+                if (value == null) return;
+                _controllers['retry_count']?.text = value.toString();
+                setState(() {});
+              },
+            ),
+          ],
+          if (selectedFailure == 'jump') ...[
+            const SizedBox(height: 8),
+            _stepDestination('fail_to_step', 'Jump to'),
+          ],
+        ],
+      ),
+    );
+  }
+
   void _save() {
     final changed = _copyMap(_step);
     changed['type'] = _type;
@@ -5219,13 +5400,10 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
         ],
       );
     }
-    final basic = <String>['target', 'group_name', 'delay_ms', 'before_delay_ms', 'repeat_count', 'prompt_timeout_seconds'];
+    final basic = <String>['group_name', 'repeat_count', 'prompt_timeout_seconds'];
     // Coordinates are never entered manually; the shared picker owns target geometry.
     final gesture = <String>['count', 'fingers'];
     final variables = <String>['var_name', 'value', 'choice_source_variable', 'builtin_name', 'variable_persistent', 'counter_key', 'counter_operation', 'counter_scope', 'counter_unit', 'counter_amount_expression'];
-    final recognition = <String>['view_id', 'description', 'target_package', 'target_class', 'match_index', 'match_mode', 'color', 'tolerance', 'width', 'height', 'image_uri', 'threshold', 'recognition_precision', 'recognition_script', 'recognition_repeat_mode', 'recognition_repeat_count', 'recognition_region'];
-    final logic = <String>['operator', 'value_type', 'on_fail', 'success_skip', 'fail_skip', 'to_step', 'success_to_step', 'fail_to_step', 'retry_count', 'retry_delay_ms', 'timeout_ms', 'poll_ms'];
-    final followups = <String>['microtask_steps', 'retry_actions', 'on_success_actions', 'on_failure_actions', 'else_actions', 'branches'];
     final integrations = <String>['notification_title', 'duration_seconds', 'http_method', 'http_headers', 'status_var', 'package'];
     final needsPicker = _type.contains('tap') || _type.contains('click') || _type.contains('press') ||
         _type.contains('swipe') || _type.contains('drag') || _type.contains('scroll') ||
@@ -5255,6 +5433,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
         _controllers['color']?.text.trim().isNotEmpty == true;
 
     final friendlyTiming = _friendlyTimingPreset();
+    final friendlyMatch = _friendlyMatchPreset();
     final form = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -5294,6 +5473,10 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
               if (friendlyTiming != null) ...[
                 const SizedBox(height: 12),
                 friendlyTiming,
+              ],
+              if (friendlyMatch != null) ...[
+                const SizedBox(height: 12),
+                friendlyMatch,
               ],
               if (_type == 'paste_text_group' || _type == 'paste_text_group_all')
                 ExpansionTile(
@@ -5337,7 +5520,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                   ExpansionTile(title: const Text('Timing and repeat'), children: _fields(basic)),
                   ExpansionTile(title: const Text('Gesture settings'), children: _fields(gesture)),
                   ExpansionTile(title: const Text('Recognition settings'), children: [
-                    ..._fields(recognition),
+                    if (friendlyMatch != null) friendlyMatch,
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
@@ -5367,8 +5550,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                     ..._switches(['variable_persistent', 'use_variable_options']),
                   ]),
                   ExpansionTile(title: const Text('If success / If failed'), children: [
-                    ..._fields(logic),
-                    ..._fields(followups),
+                    _stepOutcomeSettings(),
                   ]),
                   ExpansionTile(title: const Text('App and network'), children: [
                     ..._fields(integrations),
