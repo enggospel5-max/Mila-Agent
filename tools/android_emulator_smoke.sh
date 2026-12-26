@@ -383,7 +383,8 @@ sleep 4
 capture_screen "06-accessibility-enabled"
 
 # Exercise the full-screen Auto Clicker and point capture returning through EventChannel.
-tap_button "Auto Clicker"
+tap_button "Automation"
+tap_button "Quick clicker"
 assert_ui_text "CLICK WORKSPACE"
 assert_ui_text "Choose and open target app"
 adb logcat -c
