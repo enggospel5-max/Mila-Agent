@@ -572,7 +572,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
               : (current ?? 0) + delta;
     }
     await _writeVariable(task, step, next);
-    return MilaStepResult.ok('Value updated', next);
+    return MilaStepResult.ok('Value updated');
   }
 
   Future<MilaStepResult> _randomNumber(MilaTask task, MilaStep step) async {
@@ -583,7 +583,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     final high = max.floor();
     final value = low + math.Random.secure().nextInt(math.max(1, high - low + 1));
     await _writeVariable(task, step, value);
-    return MilaStepResult.ok('Random value created', value);
+    return MilaStepResult.ok('Random value created');
   }
 
   Future<MilaStepResult> _randomFromList(MilaTask task, MilaStep step) async {
@@ -607,7 +607,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     if (available.isEmpty) return MilaStepResult.fail('Add at least one choice');
     final value = available[math.Random.secure().nextInt(available.length)];
     await _writeVariable(task, step, value);
-    return MilaStepResult.ok('Choice selected', value);
+    return MilaStepResult.ok('Choice selected');
   }
 
   Future<img.Image?> _captureFrame() async {
@@ -698,7 +698,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       if (_variableName(task, step).isNotEmpty && writeVariable != null) {
         await _writeVariable(task, step, text);
       }
-      return MilaStepResult.ok('Text found', text);
+      return MilaStepResult.ok('Text found');
     } catch (error) {
       return MilaStepResult.fail('Text recognition failed: ' + _friendlyError(error));
     }
@@ -899,6 +899,19 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     }
     if (strokes.isEmpty) return MilaStepResult.fail('Pick at least one touch point');
     return _gesture(strokes);
+  }
+
+  Future<MilaStepResult> _tapPoint(
+    GesturePoint point, {
+    int durationMs = 65,
+  }) {
+    return _gesture(<GestureStroke>[
+      GestureStroke(
+        path: <GesturePoint>[point],
+        startTime: 0,
+        duration: _bounded(durationMs, 65, 1, 2000),
+      ),
+    ]);
   }
 
   Future<MilaStepResult> _areaTap(
@@ -1117,7 +1130,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
           _ => now.toIso8601String(),
         };
         await _writeVariable(task, step, value);
-        return MilaStepResult.ok('Device value read', value);
+        return MilaStepResult.ok('Device value read');
       case 'time_counter':
         final counterName = _variableName(task, step);
         if (counterName.isEmpty) return MilaStepResult.fail('Choose a counter name');
@@ -1223,7 +1236,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         if (_variableName(task, step).isNotEmpty && writeVariable != null) {
           await _writeVariable(task, step, savedPath);
         }
-        return MilaStepResult.ok('Screenshot saved', savedPath);
+        return MilaStepResult.ok('Screenshot saved');
       case 'wait_input':
         final input = await _waitForNode(
           editable: true,
