@@ -1,9 +1,9 @@
-group 'com.flutter.device_screenshot'
-version '1.0-SNAPSHOT'
-
 plugins {
     id 'com.android.library'
 }
+
+group 'com.flutter.device_screenshot'
+version '1.0-SNAPSHOT'
 
 android {
     namespace 'com.flutter.device_screenshot'
