@@ -1,17 +1,27 @@
-# Mila Agent 2.10.17 build status — ABI-specific Android release
+# Mila Agent 2.10.20 build status — full Flutter product rebuild
 
-- Current source version: v2.10.17 (versionCode 60)
+- Current source version: v2.10.20 (versionCode 63)
 - Android package: `com.mila.agent`
 - Minimum Android: API 24 (Android 7.0)
-- Compile SDK / target SDK: 35 / 35
+- Compile SDK / target SDK: 36 / 35
 - Java target: 17
-- Supported ABIs: `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`
+- Supported ABI outputs configured: `armeabi-v7a`, `arm64-v8a`, `x86_64`
 - All 108 registered automation action types and their matching service handlers are retained.
 - All five bundled offline OCR language packages remain included.
-- R8 and resource shrinking remain enabled; the project emits per-ABI APKs and no universal APK.
-- The release source includes the Base64 task-shortcut extra used by the emulator's local automation runner.
-- Release verification is pending the v2.10.17 GitHub Actions build and API 24/30/32/35/37 emulator matrix. Signed release APKs must be created from the same tested commit using the private Box keystore.
-- The private signing key and passwords are not stored in GitHub or the repository.
+- R8 and resource shrinking remain enabled; the project emits ABI-specific APKs and no universal APK.
+- Flutter owns the main app screens, action editor, AI Chat, app navigation and floating overlay UI. Android services are the platform boundary for AccessibilityService, MediaProjection, scheduling, notifications, overlays and native gestures.
+- Product navigation is Home, Automation, AI Chat and Settings. Home is overview-only and contains no run/record/pause/stop controls.
+- The optional AI Chat uses an HTTPS endpoint selected by the user. Tokens are stored using Android Keystore-backed encryption. AI plans are checked against the action catalogue and reviewed in the shared Automation editor before use.
+- The GitHub Actions build, source validation, Flutter tests, ABI packaging and API 30/32/35/37 emulator matrix are currently pending verification for this commit. Do not publish this revision until those checks pass and the picker/floating-controller runtime tests have been inspected.
+- No private signing key is committed to this branch. Release signing and final release publication remain separate from this draft PR.
+
+## Size and parity policy
+
+- Keep all reference-derived feature families and all registered automation handlers.
+- Keep Latin, Chinese, Devanagari, Japanese and Korean OCR in every supported device build.
+- Ship only the matching CPU ABI APK to each device; do not bundle all ABIs in one download.
+- Use R8 and resource shrinking only when emulator tests confirm required components still work.
+- Record actual APK sizes. Never claim a target size without measured artifacts.
 
 ## Size and parity policy
 
