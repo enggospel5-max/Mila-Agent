@@ -1,4 +1,5 @@
 import 'action_history.dart';
+import 'text_list_codec.dart';
 import 'overlay.dart' show milaOverlayMain;
 import 'dart:async';
 import 'dart:convert';
@@ -1420,6 +1421,17 @@ class MilaNative {
 
   static Future<Map<String, dynamic>?> pickCmmbkArchive() {
     return _channel.invokeMapMethod<String, dynamic>('pickCmmbkArchive');
+  }
+
+  static Future<Map<String, dynamic>?> pickTextListFile() {
+    return _channel.invokeMapMethod<String, dynamic>('pickTextListFile');
+  }
+
+  static Future<void> exportTextListFile(String fileName, String content) {
+    return _channel.invokeMethod<void>('exportTextListFile', <String, dynamic>{
+      'fileName': fileName,
+      'content': content,
+    });
   }
 
   static Future<Map<String, dynamic>> previewCmmbkUri(String uri) async {
