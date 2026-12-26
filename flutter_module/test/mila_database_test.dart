@@ -146,6 +146,22 @@ void main() {
     expect(selected + 1, 2);
   });
 
+  test('Random list candidate selection never repeats a used item', () {
+    final used = <int>{};
+    final first = MilaDatabase.availableRandomTextGroupIndices(4, used);
+    expect(first, <int>[0, 1, 2, 3]);
+    used.add(2);
+    expect(
+      MilaDatabase.availableRandomTextGroupIndices(4, used),
+      <int>[0, 1, 3],
+    );
+    used.addAll(<int>[0, 1, 3]);
+    expect(
+      MilaDatabase.availableRandomTextGroupIndices(4, used),
+      isEmpty,
+    );
+  });
+
   test('normal saved-list mode consumes sequential items and clamps at the end', () {
     var cursor = 0;
     final selected = <int>[];
