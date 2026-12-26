@@ -4742,6 +4742,26 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     );
   }
 
+  Widget _branchEditor() {
+    return _NestedBranchEditor(
+      key: ValueKey<String>('branches-' + _text(_step['id'])),
+      taskId: widget.taskId,
+      catalog: widget.catalog,
+      recognitionAssets: _recognitionAssets,
+      recognitionGroups: _recognitionGroups,
+      initial: _mapList(_step['branches']),
+      defaultValues: _defaultValuesForNested,
+      labelFor: _label,
+      iconFor: _actionIconForEditor,
+      onChanged: (branches) {
+        setState(() {
+          _step['branches'] = branches;
+          _controllers['branches']?.text = _pretty(branches);
+        });
+      },
+    );
+  }
+
   Map<String, dynamic> _defaultValuesForNested(String type) {
     switch (type) {
       case 'tap':
@@ -4917,6 +4937,11 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
               if (_type == 'microtask') ...[
                 const SizedBox(height: 8),
                 _sequenceEditor('microtask_steps', 'Actions in this group'),
+              ],
+              if (_type == 'conditional_branch_group') ...[
+                const SizedBox(height: 8),
+                _branchEditor(),
+                _sequenceEditor('else_actions', 'Otherwise'),
               ],
               if (_type == 'paste_text_group' || _type == 'paste_text_group_all')
                 ExpansionTile(
@@ -5298,6 +5323,281 @@ class _NestedActionSequenceEditorState
               },
               icon: const Icon(Icons.add_rounded),
               label: const Text('Add action'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+class _NestedBranchEditor extends StatefulWidget {
+  const _NestedBranchEditor({
+    super.key,
+    required this.taskId,
+    required this.catalog,
+    required this.recognitionAssets,
+    required this.recognitionGroups,
+    required this.initial,
+    required this.defaultValues,
+    required this.labelFor,
+    required this.iconFor,
+    required this.onChanged,
+  });
+
+  final String taskId;
+  final List<Map<String, dynamic>> catalog;
+  final List<Map<String, dynamic>> recognitionAssets;
+  final List<String> recognitionGroups;
+  final List<Map<String, dynamic>> initial;
+  final Map<String, dynamic> Function(String type) defaultValues;
+  final String Function(String type) labelFor;
+  final IconData Function(String type) iconFor;
+  final ValueChanged<List<Map<String, dynamic>>> onChanged;
+
+  @override
+  State<_NestedBranchEditor> createState() => _NestedBranchEditorState();
+}
+
+class _NestedBranchEditorState extends State<_NestedBranchEditor> {
+  late List<Map<String, dynamic>> _branches;
+  StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _branches = widget.initial.map(_copyMap).toList(growable: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant _NestedBranchEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.initial, widget.initial)) {
+      _branches = widget.initial.map(_copyMap).toList(growable: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _selectionSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _emit() {
+    widget.onChanged(_branches.map(_copyMap).toList(growable: false));
+  }
+
+  void _addBranch() {
+    final next = <String, dynamic>{
+      'id': 'condition-' + DateTime.now().microsecondsSinceEpoch.toString(),
+      'label': 'Condition ' + (_branches.length + 1).toString(),
+      'condition': '',
+      'type': 'text',
+      'target': '',
+      'actions': <dynamic>[],
+    };
+    setState(() => _branches.add(next));
+    _emit();
+  }
+
+  void _removeBranch(int index) {
+    if (index < 0 || index >= _branches.length) return;
+    setState(() => _branches.removeAt(index));
+    _emit();
+  }
+
+  Future<void> _pickTarget(int index) async {
+    if (index < 0 || index >= _branches.length) return;
+    final branch = _branches[index];
+    final type = _text(branch['type'], 'text');
+    final completer = Completer<String?>();
+    await _selectionSubscription?.cancel();
+    _selectionSubscription = MilaNative.selections.listen((event) {
+      final name = _text(event['event']);
+      if (name == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED') {
+        completer.complete(
+          _text(event['node_text']).trim().isNotEmpty
+              ? _text(event['node_text'])
+              : _text(event['node_label']),
+        );
+      } else if (name == 'com.mila.agent.SCREEN_TEXT_PICKED') {
+        completer.complete(_text(event['text']));
+      } else if (name == 'com.mila.agent.SCREEN_PICK_FAILED') {
+        completer.completeError(StateError(_text(event['message'], 'Pick failed')));
+      }
+    });
+    try {
+      if (type == 'button') {
+        await MilaNative.pickAccessibilityNode();
+      } else if (type == 'text') {
+        await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
+      } else {
+        return;
+      }
+      final target = await completer.future.timeout(const Duration(minutes: 2));
+      if (target == null || target.trim().isEmpty || !mounted) return;
+      setState(() {
+        _branches[index]['target'] = target.trim();
+        _branches[index]['condition'] = target.trim();
+      });
+      _emit();
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not pick this condition: $error');
+    } finally {
+      await _selectionSubscription?.cancel();
+      _selectionSubscription = null;
+    }
+  }
+
+  void _updateBranch(int index, String key, dynamic value) {
+    if (index < 0 || index >= _branches.length) return;
+    setState(() {
+      _branches[index][key] = value;
+      if (key == 'target') _branches[index]['condition'] = value;
+    });
+    _emit();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      color: scheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Conditions', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                Text(
+                  _branches.length.toString(),
+                  style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+                ),
+              ],
+            ),
+            if (_branches.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  'No conditions',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+              ),
+            for (var index = 0; index < _branches.length; index++)
+              Card(
+                key: ValueKey<String>(_text(_branches[index]['id'], 'condition-$index')),
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                child: ExpansionTile(
+                  leading: CircleAvatar(
+                    radius: 15,
+                    backgroundColor: scheme.tertiaryContainer,
+                    child: Text(
+                      (index + 1).toString(),
+                      style: TextStyle(
+                        color: scheme.onTertiaryContainer,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  title: Text(
+                    _text(_branches[index]['label'], 'Condition ' + (index + 1).toString()),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    _text(_branches[index]['target'], 'Choose what to check'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Remove condition',
+                    onPressed: () => _removeBranch(index),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          DropdownButtonFormField<String>(
+                            initialValue: const <String>['text', 'button', 'app']
+                                    .contains(_text(_branches[index]['type']))
+                                ? _text(_branches[index]['type'])
+                                : 'text',
+                            decoration: const InputDecoration(labelText: 'When'),
+                            items: const [
+                              DropdownMenuItem(value: 'text', child: Text('Text appears')),
+                              DropdownMenuItem(value: 'button', child: Text('Button appears')),
+                              DropdownMenuItem(value: 'app', child: Text('App is open')),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) _updateBranch(index, 'type', value);
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            key: ValueKey<String>(
+                              'branch-target-$index-' + _text(_branches[index]['target']),
+                            ),
+                            controller: TextEditingController(
+                              text: _text(_branches[index]['target']),
+                            ),
+                            onChanged: (value) => _updateBranch(index, 'target', value),
+                            decoration: InputDecoration(
+                              labelText: _text(_branches[index]['type']) == 'app'
+                                  ? 'App name'
+                                  : 'What to look for',
+                            ),
+                          ),
+                          if (_text(_branches[index]['type']) != 'app') ...[
+                            const SizedBox(height: 6),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: OutlinedButton.icon(
+                                onPressed: () => _pickTarget(index),
+                                icon: const Icon(Icons.center_focus_strong_rounded),
+                                label: const Text('Pick'),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 6),
+                          _NestedActionSequenceEditor(
+                            key: ValueKey<String>(
+                              'branch-actions-' + _text(_branches[index]['id'], index.toString()),
+                            ),
+                            title: 'Then',
+                            taskId: widget.taskId,
+                            catalog: widget.catalog,
+                            recognitionAssets: widget.recognitionAssets,
+                            recognitionGroups: widget.recognitionGroups,
+                            initial: _mapList(_branches[index]['actions']),
+                            defaultValues: widget.defaultValues,
+                            labelFor: widget.labelFor,
+                            iconFor: widget.iconFor,
+                            onChanged: (actions) {
+                              setState(() => _branches[index]['actions'] = actions);
+                              _emit();
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            OutlinedButton.icon(
+              onPressed: _addBranch,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add condition'),
             ),
           ],
         ),
