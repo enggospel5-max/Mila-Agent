@@ -278,9 +278,10 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
           final taskId = _text(values['taskId'] ?? values['id'] ?? values['task_id']);
           if (taskId.isNotEmpty) {
             final latest = await MilaNative.dashboard();
-            final task = _mapList(latest['tasks']).where(
-              (item) => _text(item['id']) == taskId,
-            ).firstOrNull;
+            final matchingTasks = _mapList(latest['tasks'])
+                .where((item) => _text(item['id']) == taskId)
+                .toList(growable: false);
+            final task = matchingTasks.isEmpty ? null : matchingTasks.first;
             if (task == null) {
               if (mounted) _showMessage(context, 'Automation not found');
             } else {
@@ -5458,6 +5459,10 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
         );
       } else if (name == 'com.mila.agent.SCREEN_TEXT_PICKED') {
         completer.complete(_text(event['text']));
+      } else if (name == 'com.mila.agent.SCREEN_IMAGE_PICKED') {
+        completer.complete(_text(event['image_uri']));
+      } else if (name == 'com.mila.agent.SCREEN_COLOR_PICKED') {
+        completer.complete(_text(event['color']));
       } else if (name == 'com.mila.agent.SCREEN_PICK_FAILED') {
         completer.completeError(StateError(_text(event['message'], 'Pick failed')));
       }
@@ -5465,8 +5470,15 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
     try {
       if (type == 'button') {
         await MilaNative.pickAccessibilityNode();
-      } else if (type == 'text') {
-        await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
+      } else if (type == 'text' || type == 'image' || type == 'color') {
+        await MilaNative.pickScreenArea(
+          purpose: type,
+          title: type == 'text'
+              ? 'Pick text'
+              : type == 'image'
+                  ? 'Pick image'
+                  : 'Pick colour',
+        );
       } else {
         return;
       }
@@ -5475,6 +5487,8 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
       setState(() {
         _branches[index]['target'] = target.trim();
         _branches[index]['condition'] = target.trim();
+        if (type == 'image') _branches[index]['image_uri'] = target.trim();
+        if (type == 'color') _branches[index]['color'] = target.trim();
       });
       _emit();
     } catch (error) {
@@ -5564,14 +5578,17 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           DropdownButtonFormField<String>(
-                            initialValue: const <String>['text', 'button', 'app']
-                                    .contains(_text(_branches[index]['type']))
+                            initialValue: const <String>[
+                                      'text', 'button', 'image', 'color', 'app',
+                                    ].contains(_text(_branches[index]['type']))
                                 ? _text(_branches[index]['type'])
                                 : 'text',
                             decoration: const InputDecoration(labelText: 'When'),
                             items: const [
                               DropdownMenuItem(value: 'text', child: Text('Text appears')),
                               DropdownMenuItem(value: 'button', child: Text('Button appears')),
+                              DropdownMenuItem(value: 'image', child: Text('Image appears')),
+                              DropdownMenuItem(value: 'color', child: Text('Colour appears')),
                               DropdownMenuItem(value: 'app', child: Text('App is open')),
                             ],
                             onChanged: (value) {
