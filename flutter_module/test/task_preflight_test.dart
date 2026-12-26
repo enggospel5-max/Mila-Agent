@@ -114,7 +114,7 @@ void main() {
 
       expect(report.canRun, isFalse);
       expect(report.blockers.single.code, 'missing_target');
-      expect(report.blockers.single.stepName, 'delay');
+      expect(report.blockers.single.stepName, 'tap');
     });
 
     test('ignores disabled and preview-only actions', () {
