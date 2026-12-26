@@ -24,7 +24,7 @@ This document maps the product requirements in `mila_agent_updated_spec.md` to t
 | Variables and counters | String/number/boolean variables, operators, scopes, reset policies; Execution, Task and Time Counter actions | Implemented in source |
 | Folders, favourites, priorities and schedules | TaskStore and scheduler services, app-open/notification triggers and time-based schedules | Implemented in source; Android power-management behavior varies |
 | Task/action history | Persisted run/action outcomes, durations and messages; history filtering and paging | Implemented in source; original reference database/query model is not reproduced one-for-one |
-| Saved-list processing up to 500 items with clear safe resume | Existing text groups, list variables and bounded runner can support related workflows | Partial; the exact 500-item interruption/resume acceptance scenario is not yet verified |
+| Saved-list processing up to 500 items with clear safe resume | TXT/CSV/JSON import, blank-line filtering, one-message Paste, task/list-shared persistent cursor, Random mode, Jump stride, retry/skip advancement | Implemented in source; end-to-end 500-item progress display and interruption/resume verification remain pending |
 
 ## Target selection and recognition
 
@@ -79,7 +79,7 @@ The mature native action runner is being retained to avoid deleting working auto
 
 ## Other acceptance gaps
 
-- Saved text groups exist, but TXT/CSV/JSON saved-list import preview and the required one-at-a-time 500-item progress/checkpoint/skip/retry/resume workflow are not complete.
+- Saved text groups support TXT/CSV/JSON import, blank-line removal, one-message-per-Paste, task-scoped shared cursor, Random and Jump. The full 500-item progress summary (completed/failed/remaining) and emulator interruption/resume acceptance test remain incomplete.
 - Full visual target visibility checking, all jump-destination/outcome-route validation, image multi-target thumbnail management and a unified picker control strip across every selection type are not fully verified.
 - The complete sound/speech recognition step family and bundled local AI model are not included as completed features.
 - The first-run illustrated onboarding and sample-task walkthrough remains partial.
