@@ -523,6 +523,58 @@ class MilaDatabase {
     );
   }
 
+  Future<dynamic> snapshot(String bucket, [dynamic fallback]) async {
+    final db = await database;
+    final rows = await db.query(
+      'snapshots',
+      columns: <String>['payload'],
+      where: 'bucket = ?',
+      whereArgs: <Object>[bucket],
+      limit: 1,
+    );
+    if (rows.isEmpty) return fallback;
+    return jsonDecode(rows.single['payload']! as String);
+  }
+
+  Future<void> saveSnapshot(String bucket, dynamic value) async {
+    final db = await database;
+    await db.insert(
+      'snapshots',
+      <String, Object?>{
+        'bucket': bucket,
+        'payload': jsonEncode(value),
+        'updated_at': DateTime.now().millisecondsSinceEpoch,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<String?> metadata(String key) async {
+    final db = await database;
+    final rows = await db.query(
+      'metadata',
+      columns: <String>['value'],
+      where: 'key = ?',
+      whereArgs: <Object>[key],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.single['value'] as String;
+  }
+
+  Future<void> setMetadata(String key, String value) async {
+    final db = await database;
+    await db.insert(
+      'metadata',
+      <String, Object?>{'key': key, 'value': value},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> clearHistory() async {
+    final db = await database;
+    await db.delete('run_history');
+  }
+
   Future<void> appendRunHistory(Map<String, dynamic> entry) async {
     final db = await database;
     final now = DateTime.now().millisecondsSinceEpoch;
