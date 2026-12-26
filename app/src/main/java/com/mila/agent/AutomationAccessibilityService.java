@@ -1272,10 +1272,13 @@ public class AutomationAccessibilityService extends AccessibilityService {
                         ? pasteTextAtEditableIndex(expandedValue, inputViewIndex)
                         : setFocusedText(expandedValue, true);
                 if (sequentialIndex >= 0) {
-                    if (pasted || step.optBoolean("skip_on_failure", false)) {
+                    boolean skipFailedItem = !pasted && step.optBoolean("skip_on_failure", false);
+                    if (pasted || skipFailedItem) {
                         int nextIndex = TextGroupCursorPolicy.nextIndex(sequentialIndex, items.length());
-                        TaskStore.setVariable(this, cursorVariable, String.valueOf(nextIndex), "number");
-                        setStepVariable(step, cursorVariable + "_progress", String.valueOf(nextIndex), "number");
+                        TaskStore.setVariable(this, cursorVariable, String.valueOf(nextIndex), "number", true, "0", false);
+                    }
+                    if (skipFailedItem) {
+                        try { step.put("on_fail", "continue"); } catch (Exception ignored) { }
                     }
                 }
                 afterCondition(step, pasted, delay, inputViewIndex >= 0
