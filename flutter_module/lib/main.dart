@@ -4915,6 +4915,77 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     name.dispose();
   }
 
+  Widget? _friendlyTimingPreset() {
+    if (_type == 'wait' || _type == 'delay') {
+      final current = _int(_controllers['duration_ms']?.text, 1000);
+      final selected = current <= 1000
+          ? '1 s'
+          : current <= 2000
+              ? '2 s'
+              : current <= 5000
+                  ? '5 s'
+                  : '10 s';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Wait time', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: '1 s', label: Text('1 s')),
+              ButtonSegment(value: '2 s', label: Text('2 s')),
+              ButtonSegment(value: '5 s', label: Text('5 s')),
+              ButtonSegment(value: '10 s', label: Text('10 s')),
+            ],
+            selected: <String>{selected},
+            onSelectionChanged: (values) {
+              const milliseconds = <String, String>{
+                '1 s': '1000',
+                '2 s': '2000',
+                '5 s': '5000',
+                '10 s': '10000',
+              };
+              _controllers['duration_ms']?.text = milliseconds[values.first]!;
+              setState(() {});
+            },
+          ),
+        ],
+      );
+    }
+    final isClick = _type.contains('tap') || _type.contains('click') ||
+        _type.contains('press') || _type == 'swipe' || _type == 'drag';
+    if (!isClick) return null;
+    final intervalKey = _type == 'repeat_click' || _type == 'area_click'
+        ? 'interval_ms'
+        : 'delay_ms';
+    final current = _int(_controllers[intervalKey]?.text, 90);
+    final selected = current <= 60 ? 'Fast' : current >= 150 ? 'Slow' : 'Normal';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Speed', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'Fast', label: Text('Fast')),
+            ButtonSegment(value: 'Normal', label: Text('Normal')),
+            ButtonSegment(value: 'Slow', label: Text('Slow')),
+          ],
+          selected: <String>{selected},
+          onSelectionChanged: (values) {
+            const milliseconds = <String, String>{
+              'Fast': '45',
+              'Normal': '90',
+              'Slow': '180',
+            };
+            _controllers[intervalKey]?.text = milliseconds[values.first]!;
+            setState(() {});
+          },
+        ),
+      ],
+    );
+  }
+
   void _save() {
     final changed = _copyMap(_step);
     changed['type'] = _type;
@@ -5133,7 +5204,30 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
         _type.contains('swipe') || _type.contains('drag') || _type.contains('scroll') ||
         _type.contains('image') || _type.contains('color') || _type.contains('ocr') ||
         _type == 'find_text' || _type == 'text_recognition';
+    final hasSelectedPoint = _controllers['x']?.text.trim().isNotEmpty == true &&
+        _controllers['y']?.text.trim().isNotEmpty == true;
+    final hasSelectedArea = hasSelectedPoint &&
+        _controllers['x2']?.text.trim().isNotEmpty == true &&
+        _controllers['y2']?.text.trim().isNotEmpty == true;
+    final selectedTargetLabel = _controllers['target']?.text.trim().isNotEmpty == true
+        ? _controllers['target']!.text
+        : _type == 'area_click' || _type == 'random_tap'
+            ? (hasSelectedArea ? 'Screen area selected' : 'No area selected')
+            : _type == 'swipe' || _type == 'drag'
+                ? (hasSelectedArea ? 'Path selected' : 'No path selected')
+                : hasSelectedPoint
+                    ? 'Screen target selected'
+                    : _type.contains('image')
+                        ? (_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Image selected' : 'No image selected')
+                        : _type.contains('color')
+                            ? (_controllers['color']?.text.trim().isNotEmpty == true ? 'Colour selected' : 'No colour selected')
+                            : 'No target selected';
+    final hasSelectedTarget = hasSelectedPoint ||
+        _controllers['target']?.text.trim().isNotEmpty == true ||
+        _controllers['image_uri']?.text.trim().isNotEmpty == true ||
+        _controllers['color']?.text.trim().isNotEmpty == true;
 
+    final friendlyTiming = _friendlyTimingPreset();
     final form = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -5159,24 +5253,20 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                                   : Icons.touch_app_rounded,
                     ),
                     title: Text(
-                      _controllers['target']?.text.trim().isNotEmpty == true
-                          ? _controllers['target']!.text
-                          : _type.contains('image')
-                              ? (_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Image selected' : 'No image selected')
-                              : _type.contains('color')
-                                  ? (_controllers['color']?.text.trim().isNotEmpty == true ? 'Colour selected' : 'No colour selected')
-                                  : 'No target selected',
+                      selectedTargetLabel,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    trailing: _controllers['target']?.text.trim().isNotEmpty == true ||
-                            _controllers['image_uri']?.text.trim().isNotEmpty == true ||
-                            _controllers['color']?.text.trim().isNotEmpty == true
+                    trailing: hasSelectedTarget
                         ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary)
                         : null,
                   ),
                 ),
+              ],
+              if (friendlyTiming != null) ...[
+                const SizedBox(height: 12),
+                friendlyTiming,
               ],
               if (_type == 'paste_text_group' || _type == 'paste_text_group_all')
                 ExpansionTile(
@@ -5349,16 +5439,6 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
           onPressed: _save,
           icon: const Icon(Icons.check_rounded),
           label: const Text('Done'),
-        ),
-      ],
-    );
-  }
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton.icon(
-          onPressed: _save,
-          icon: const Icon(Icons.check_rounded),
-          label: const Text('Save'),
         ),
       ],
     );
