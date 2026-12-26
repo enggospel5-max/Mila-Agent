@@ -867,6 +867,7 @@ class _AreaSelectionSurfaceState extends State<_AreaSelectionSurface> {
   Rect? _preview;
   Offset? _start;
   int _mode = 0; // 1 draw, 2 move, 3 resize
+  int _tool = 1; // 1 Select, 2 Adjust, 3 Resize
   int _handle = -1;
   static const double _minSize = 8;
 
@@ -886,18 +887,20 @@ class _AreaSelectionSurfaceState extends State<_AreaSelectionSurface> {
   void _begin(DragStartDetails details) {
     final point = details.localPosition;
     _start = point;
-    if (_selected != null) {
+    if (_tool == 2 && _selected != null && _selected!.contains(point)) {
+      _mode = 2;
+      _preview = _selected;
+      return;
+    }
+    if (_tool == 3 && _selected != null) {
       _handle = _nearestHandle(_selected!, point);
       if (_handle >= 0) {
         _mode = 3;
         _preview = _selected;
-        return;
+      } else {
+        _start = null;
       }
-      if (_selected!.contains(point)) {
-        _mode = 2;
-        _preview = _selected;
-        return;
-      }
+      return;
     }
     _mode = 1;
     _handle = -1;
@@ -953,6 +956,23 @@ class _AreaSelectionSurfaceState extends State<_AreaSelectionSurface> {
     });
   }
 
+  Widget _toolButton(String label, IconData icon, int tool, bool enabled) {
+    final selected = _tool == tool;
+    return Expanded(
+      child: selected
+          ? FilledButton.tonalIcon(
+              onPressed: enabled ? () => setState(() => _tool = tool) : null,
+              icon: Icon(icon, size: 17),
+              label: Text(label),
+            )
+          : OutlinedButton.icon(
+              onPressed: enabled ? () => setState(() => _tool = tool) : null,
+              icon: Icon(icon, size: 17),
+              label: Text(label),
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final rect = _preview ?? _selected;
@@ -993,30 +1013,59 @@ class _AreaSelectionSurfaceState extends State<_AreaSelectionSurface> {
           ),
         ),
         Positioned(
-          bottom: 28,
-          left: 16,
-          right: 16,
+          bottom: 20,
+          left: 12,
+          right: 12,
           child: Material(
-            color: const Color(0xE6222335),
-            borderRadius: BorderRadius.circular(14),
+            color: Theme.of(context).colorScheme.surfaceContainer,
+            elevation: 10,
+            borderRadius: BorderRadius.circular(24),
             child: Padding(
-              padding: const EdgeInsets.all(7),
-              child: Row(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(child: OutlinedButton(onPressed: widget.onCancel, child: const Text('Cancel'))),
-                  const SizedBox(width: 6),
-                  Expanded(child: OutlinedButton(
-                    onPressed: _selected == null ? null : () {
-                      setState(() { _selected = null; _preview = null; });
-                      widget.onClear();
-                    },
-                    child: const Text('Clear'),
-                  )),
-                  const SizedBox(width: 6),
-                  Expanded(child: FilledButton(
-                    onPressed: _selected == null ? null : () => widget.onUse(_selected!),
-                    child: const Text('Done'),
-                  )),
+                  Row(
+                    children: [
+                      _toolButton('Select', Icons.crop_free_rounded, 1, true),
+                      const SizedBox(width: 6),
+                      _toolButton('Adjust', Icons.open_with_rounded, 2, _selected != null),
+                      const SizedBox(width: 6),
+                      _toolButton('Resize', Icons.aspect_ratio_rounded, 3, _selected != null),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: widget.onCancel,
+                          child: const Text('Cancel'),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _selected == null ? null : () {
+                            setState(() {
+                              _selected = null;
+                              _preview = null;
+                              _tool = 1;
+                            });
+                            widget.onClear();
+                          },
+                          child: const Text('Clear'),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: _selected == null ? null : () => widget.onUse(_selected!),
+                          child: const Text('Done'),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
