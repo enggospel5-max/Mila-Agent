@@ -194,18 +194,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - api_level: 30
-            android_release: "11"
-            device_profile: "pixel_4"
-            avd_name: "Mila_Pixel4_API30"
-          - api_level: 32
-            android_release: "12L"
-            device_profile: "pixel_5"
-            avd_name: "Mila_Pixel5_API32"
-          - api_level: 35
-            android_release: "15"
-            device_profile: "pixel_7"
-            avd_name: "Mila_Pixel7_API35"
+          - api_level: 33
+            android_release: "13"
+            device_profile: "pixel_6"
+            avd_name: "Mila_Pixel6_API33"
+          - api_level: 34
+            android_release: "14"
+            device_profile: "pixel_7a"
+            avd_name: "Mila_Pixel7a_API34"
+          - api_level: 36
+            android_release: "16"
+            device_profile: "pixel_8"
+            avd_name: "Mila_Pixel8_API36"
           - api_level: 37
             android_release: "17"
             device_profile: "pixel_9"
