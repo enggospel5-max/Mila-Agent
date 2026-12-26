@@ -428,6 +428,18 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     await _refresh();
   }
 
+  Future<void> _openTaskHistory() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Task history')),
+          body: _historyPage(),
+        ),
+      ),
+    );
+    await _refresh();
+  }
+
   Future<void> _openTool(String route) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => _FlutterToolScreen(route: route)),
