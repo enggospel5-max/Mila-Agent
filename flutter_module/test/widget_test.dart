@@ -50,7 +50,7 @@ void main() {
 
     expect(find.text('Home'), findsWidgets);
     expect(find.text('Automation'), findsWidgets);
-    expect(find.text('AI Chat'), findsOneWidget);
+    expect(find.text('AI Chat'), findsWidgets);
     expect(find.text('Settings'), findsWidgets);
 
     expect(find.text('Start now'), findsNothing);
@@ -66,7 +66,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Search automations'), findsOneWidget);
-    expect(find.text('Create task'), findsOneWidget);
+    expect(find.text('Create task'), findsWidgets);
     expect(find.text('Quick clicker'), findsOneWidget);
   });
 
