@@ -352,7 +352,7 @@ tap_button "Automation"
 assert_edit_text_present "automation search"
 tap_button "Create task"
 assert_ui_text "My automation"
-assert_ui_text "Add step"
+assert_ui_text "Add"
 if grep -E 'text="(Task details|Maximum runtime|Configure actions)"' <<<"$(dump_ui)"; then
   echo "The task editor must not show the old details/configuration form" >&2
   dump_ui >&2
@@ -361,7 +361,7 @@ fi
 capture_screen "02-single-page-task-editor"
 
 # Add a valid Wait step; timing is available under More.
-tap_button "Add step"
+tap_button "Add"
 search_action_catalog "wait"
 tap_button "Wait"
 assert_ui_text "More"
