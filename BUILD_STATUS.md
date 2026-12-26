@@ -1,6 +1,6 @@
-# Mila Agent 2.10.20 build status — full Flutter product rebuild
+# Mila Agent 2.10.21 build status — full Flutter product rebuild
 
-- Current source version: v2.10.20 (versionCode 63)
+- Current source version: v2.10.21 (versionCode 64)
 - Android package: `com.mila.agent`
 - Minimum Android: API 24 (Android 7.0)
 - Compile SDK / target SDK: 36 / 35
@@ -12,10 +12,12 @@
 - Flutter owns the main app screens, action editor, AI Chat, app navigation and floating overlay UI. Android services are the platform boundary for AccessibilityService, MediaProjection, scheduling, notifications, overlays and native gestures.
 - Product navigation is Home, Automation, AI Chat and Settings. Home is overview-only and contains no run/record/pause/stop controls.
 - The user-facing Flutter shell is implemented, but the task store/interpreter have not yet been migrated: `TaskStore.java` persists JSON in Android `SharedPreferences`, and `AutomationAccessibilityService.java` still runs the ordered action interpreter. The full Dart-owned interpreter, typed task models and Drift/SQLite storage in the MD remain unfinished.
+- Paste actions now insert exactly one saved message per execution. Normal mode uses a task-and-list shared persistent cursor; Random chooses one item; Jump N skips N items before each paste (Jump 1 selects 2, 4, 6, 8 …); blank lines are removed and legacy paste-all records follow the one-message contract.
+- The cursor advances only after paste succeeds, or after an explicitly enabled skip-on-failure. Intervening click, image, swipe, jump and other action steps do not reset it.
 - The optional AI Chat uses an HTTPS endpoint selected by the user. Tokens are stored using Android Keystore-backed encryption. AI plans are checked against the action catalogue and reviewed in the shared Automation editor before use.
 - The GitHub Actions build, source validation, Flutter tests, ABI packaging and API 30/32/35/37 emulator matrix are currently pending verification for this commit. Do not publish this revision until those checks pass and the picker/floating-controller runtime tests have been inspected.
 - A Dart preflight now checks enabled actions and nested follow-ups for missing target data, Accessibility/notification access and screen-capture needs before run. Native MediaProjection gating also walks nested action sequences.
-- The product-spec audit explicitly records remaining gaps: typed Dart task model/interpreter and Drift/SQLite migration, full 500-item resumable list workflow, complete first-run onboarding, global undo/redo, sound/speech family and full picker unification.
+- The product-spec audit explicitly records remaining gaps: typed Dart task model/interpreter and Drift/SQLite migration, full 500-item progress summary UI and end-to-end resume verification, complete first-run onboarding, global undo/redo, sound/speech family and full picker unification.
 - No private signing key is committed to this branch. Release signing and final release publication remain separate from this draft PR.
 
 ## Size and parity policy
