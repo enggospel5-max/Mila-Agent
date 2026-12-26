@@ -2177,17 +2177,18 @@ class _MilaAndroidStepExecutor implements MilaStepExecutor {
     final items = (group['items'] is List ? group['items'] as List : const <dynamic>[])
         .map((item) => _text(item).trim())
         .where((item) => item.isNotEmpty)
-        .take(MilaDatabase.maxTextItems)
         .toList(growable: false);
     if (items.isEmpty) return MilaStepResult.fail('Saved list is empty');
 
     final listId = _text(group['id'], reference);
     final randomSelection = step.fields['random_selection'] == true ||
         _int(step.fields['match_index'], 0) < 0;
-    final jumpEnabled = step.fields['jump_enabled'] == true;
-    final jumpCount = jumpEnabled
-        ? _int(step.fields['jump_count'], 1).clamp(0, MilaDatabase.maxTextItems - 1).toInt()
-        : 0;
+    final savedJumpMode = _text(step.fields['jump_mode']).trim();
+    final legacyJumpEnabled = step.fields['jump_enabled'] == true;
+    final legacyJumpCount = _int(step.fields['jump_count'], 1);
+    final jumpMode = savedJumpMode == 'jump1' || savedJumpMode == 'jump2'
+        ? savedJumpMode
+        : (legacyJumpEnabled && legacyJumpCount > 0 ? 'jump2' : 'none');
 
     final randomKey = task.id + '::' + listId;
     final randomConsumed = _randomConsumedByTaskList.putIfAbsent(
@@ -2210,7 +2211,7 @@ class _MilaAndroidStepExecutor implements MilaStepExecutor {
       selectedIndex = MilaDatabase.textGroupSelectionIndex(
         storedCursor,
         items.length,
-        jumpCount,
+        jumpMode,
       );
       if (selectedIndex >= items.length) {
         return MilaStepResult.ok('Saved list completed');
@@ -2236,7 +2237,7 @@ class _MilaAndroidStepExecutor implements MilaStepExecutor {
       final nextIndex = MilaDatabase.textGroupNextIndex(
         selectedIndex,
         items.length,
-        jumpCount,
+        jumpMode,
       );
       await database.setTextGroupCursor(task.id, listId, nextIndex);
     }
