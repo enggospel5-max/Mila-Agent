@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 
-const MethodChannel _milaOverlayChannel = MethodChannel('mila.agent/overlay');
+StreamSubscription<dynamic>? _overlayUpdates;
 
 @pragma('vm:entry-point')
 void milaOverlayMain() {
@@ -33,24 +33,23 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   @override
   void initState() {
     super.initState();
-    _milaOverlayChannel.setMethodCallHandler((call) async {
-      if (call.method == 'updateState' && call.arguments is Map && mounted) {
-        final next = Map<String, dynamic>.from(call.arguments as Map);
-        if (next['mode'] == 'nodePicker') {
-          final seconds = (next['secondsRemaining'] as num?)?.toInt() ?? 60;
-          _nodePickDeadline = DateTime.now().add(Duration(seconds: seconds.clamp(1, 60)));
-        } else {
-          _nodePickDeadline = null;
-        }
-        final elapsed = next['elapsedSeconds'];
-        if (elapsed is num) {
-          _recordingElapsedBaseSeconds = elapsed.toInt();
-          _recordingElapsedAnchor = DateTime.now();
-        }
-        setState(() => _state = next);
+    _overlayUpdates = FlutterScreenOverlay.overlayListener.listen((dynamic value) {
+      if (value is! Map || !mounted) return;
+      final next = Map<String, dynamic>.from(value);
+      if (next['kind'] != 'state') return;
+      if (next['mode'] == 'nodePicker') {
+        final seconds = (next['secondsRemaining'] as num?)?.toInt() ?? 60;
+        _nodePickDeadline = DateTime.now().add(Duration(seconds: seconds.clamp(1, 60)));
+      } else {
+        _nodePickDeadline = null;
       }
+      final elapsed = next['elapsedSeconds'];
+      if (elapsed is num) {
+        _recordingElapsedBaseSeconds = elapsed.toInt();
+        _recordingElapsedAnchor = DateTime.now();
+      }
+      setState(() => _state = next);
     });
-    _milaOverlayChannel.invokeMethod<void>('ready');
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && (
           _state['mode'] == 'clock' ||
@@ -65,15 +64,14 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   @override
   void dispose() {
     _clockTimer?.cancel();
-    _milaOverlayChannel.setMethodCallHandler(null);
+    _overlayUpdates?.cancel();
     super.dispose();
   }
 
   Future<void> _action(String action, [Map<String, dynamic> values = const {}]) async {
     try {
-      await _milaOverlayChannel.invokeMethod<void>(
-        'overlayAction',
-        <String, dynamic>{'action': action, ...values},
+      await FlutterScreenOverlay.shareData(
+        <String, dynamic>{'kind': 'action', 'action': action, ...values},
       );
     } catch (_) {}
   }
