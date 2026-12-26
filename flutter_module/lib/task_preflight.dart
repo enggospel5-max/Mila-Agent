@@ -138,6 +138,11 @@ class TaskPreflight {
     bool targetIsReady(String type, Map<String, dynamic> step) {
       if (step['needs_target'] == true) return false;
       if (type == 'reference_unsupported') return false;
+      if (type == 'multi_tap') {
+        return (step['points'] is List && (step['points'] as List).isNotEmpty) ||
+            hasNodeIdentity(step) ||
+            (isNumber(step['x']) && isNumber(step['y']));
+      }
       if (_coordinateTapTypes.contains(type)) {
         return hasNodeIdentity(step) ||
             (isNumber(step['x']) && isNumber(step['y']));
@@ -156,7 +161,8 @@ class TaskPreflight {
         return value(step, 'target').isNotEmpty;
       }
       if (_buttonTargetTypes.contains(type) || _nodeTargetTypes.contains(type)) {
-        return hasNodeIdentity(step);
+        return hasNodeIdentity(step) ||
+            (isNumber(step['x']) && isNumber(step['y']));
       }
       if (type == 'if_color' || type == 'tap_color') {
         return value(step, 'color').isNotEmpty ||
