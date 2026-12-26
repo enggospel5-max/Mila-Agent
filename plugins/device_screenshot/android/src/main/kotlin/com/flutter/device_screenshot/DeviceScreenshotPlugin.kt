@@ -56,6 +56,7 @@ class DeviceScreenshotPlugin : FlutterPlugin,
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingPermissionTimeout: Runnable? = null
     private var pendingCaptureResult: MethodChannel.Result? = null
     private var pendingCaptureTimeout: Runnable? = null
 
@@ -72,6 +73,12 @@ class DeviceScreenshotPlugin : FlutterPlugin,
         ) as? MediaProjectionManager
         channel = MethodChannel(binding.binaryMessenger, CHANNEL).also {
             it.setMethodCallHandler(this)
+        }
+        MediaProjectionSession.onReady = { projection ->
+            mainHandler.post { handleProjectionReady(projection) }
+        }
+        MediaProjectionSession.onError = { message ->
+            mainHandler.post { completePermissionError("SCREEN_CAPTURE_START_FAILED", message) }
         }
     }
 
@@ -141,58 +148,86 @@ class DeviceScreenshotPlugin : FlutterPlugin,
     ): Boolean {
         if (requestCode != REQUEST_MEDIA_PROJECTION) return false
 
-        val result = pendingPermissionResult
-        pendingPermissionResult = null
-
         if (resultCode != Activity.RESULT_OK || data == null) {
-            result?.success(false)
+            pendingPermissionResult?.success(false)
+            pendingPermissionResult = null
             return true
         }
 
         try {
-            // Android 14+ requires user consent before the mediaProjection
-            // foreground service is started, and the service must be in the
-            // foreground before getMediaProjection() is called.
-            startProjectionForegroundService()
-
-            val manager = projectionManager
-                ?: throw IllegalStateException("Screen access is unavailable.")
-            val projection = manager.getMediaProjection(resultCode, data)
-                ?: throw IllegalStateException("Android did not provide screen access.")
-
-            mediaProjection = projection
-            val callback = object : MediaProjection.Callback() {
-                override fun onStop() {
-                    releaseCaptureResources(stopProjection = false)
-                }
+            startProjectionForegroundService(resultCode, data)
+            val timeout = Runnable {
+                completePermissionError(
+                    "SCREEN_CAPTURE_START_FAILED",
+                    "Android did not start screen access."
+                )
             }
-            projectionCallback = callback
-            projection.registerCallback(callback, mainHandler)
-
-            createCaptureSurface(projection)
-            result?.success(true)
+            pendingPermissionTimeout = timeout
+            mainHandler.postDelayed(timeout, 15000L)
         } catch (error: Exception) {
-            releaseCaptureResources(stopProjection = true)
-            result?.error(
+            completePermissionError(
                 "SCREEN_CAPTURE_START_FAILED",
-                error.message ?: "Mila could not start screen access.",
-                null
+                error.message ?: "Mila could not start screen access."
             )
         }
         return true
     }
 
-    private fun startProjectionForegroundService() {
+    private fun startProjectionForegroundService(resultCode: Int, resultData: Intent) {
         val context = appContext
             ?: throw IllegalStateException("Mila is not attached to Android.")
         val intent = Intent(context, MediaProjectionService::class.java).apply {
             action = MediaProjectionService.ACTION_START_SERVICE
+            putExtra(MediaProjectionService.EXTRA_RESULT_CODE, resultCode)
+            putExtra(MediaProjectionService.EXTRA_RESULT_DATA, resultData)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             ContextCompat.startForegroundService(context, intent)
         } else {
             context.startService(intent)
         }
+    }
+
+    private fun handleProjectionReady(projection: MediaProjection) {
+        if (pendingPermissionResult == null) {
+            try {
+                projection.stop()
+            } catch (_: Exception) {
+            }
+            return
+        }
+        try {
+            mediaProjection = projection
+            val callback = object : MediaProjection.Callback() {
+                override fun onStop() {
+                    MediaProjectionSession.clearProjection(projection)
+                    releaseCaptureResources(stopProjection = false)
+                }
+            }
+            projectionCallback = callback
+            projection.registerCallback(callback, mainHandler)
+            createCaptureSurface(projection)
+
+            pendingPermissionTimeout?.let(mainHandler::removeCallbacks)
+            pendingPermissionTimeout = null
+            val result = pendingPermissionResult
+            pendingPermissionResult = null
+            result?.success(true)
+        } catch (error: Exception) {
+            completePermissionError(
+                "SCREEN_CAPTURE_START_FAILED",
+                error.message ?: "Mila could not prepare the screen capture."
+            )
+            releaseCaptureResources(stopProjection = true)
+        }
+    }
+
+    private fun completePermissionError(code: String, message: String) {
+        pendingPermissionTimeout?.let(mainHandler::removeCallbacks)
+        pendingPermissionTimeout = null
+        val result = pendingPermissionResult
+        pendingPermissionResult = null
+        result?.error(code, message, null)
     }
 
     @Suppress("DEPRECATION")
@@ -359,6 +394,8 @@ class DeviceScreenshotPlugin : FlutterPlugin,
             )
         }
         pendingCaptureResult = null
+        pendingPermissionTimeout?.let(mainHandler::removeCallbacks)
+        pendingPermissionTimeout = null
         captureInProgress.set(false)
 
         imageReader?.setOnImageAvailableListener(null, null)
@@ -371,6 +408,7 @@ class DeviceScreenshotPlugin : FlutterPlugin,
         val callback = projectionCallback
         mediaProjection = null
         projectionCallback = null
+        MediaProjectionSession.clearProjection(projection)
         if (projection != null && callback != null) {
             try {
                 projection.unregisterCallback(callback)
@@ -389,6 +427,7 @@ class DeviceScreenshotPlugin : FlutterPlugin,
             try {
                 context.stopService(
                     Intent(context, MediaProjectionService::class.java)
+                        .setAction(MediaProjectionService.ACTION_STOP_SERVICE)
                 )
             } catch (_: Exception) {
             }
@@ -419,8 +458,12 @@ class DeviceScreenshotPlugin : FlutterPlugin,
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         stopCaptureSession()
+        pendingPermissionTimeout?.let(mainHandler::removeCallbacks)
+        pendingPermissionTimeout = null
         pendingPermissionResult?.success(false)
         pendingPermissionResult = null
+        MediaProjectionSession.onReady = null
+        MediaProjectionSession.onError = null
         channel?.setMethodCallHandler(null)
         channel = null
         appContext = null
