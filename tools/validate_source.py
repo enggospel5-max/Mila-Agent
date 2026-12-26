@@ -88,7 +88,7 @@ executor = read(LIB / "mila_step_executor.dart")
 overlay = read(LIB / "overlay.dart")
 pubspec = read(FLUTTER / "pubspec.yaml")
 
-if not re.search(r"^  url_launcher_android:\\s*6\\.3\\.28\\s*$", pubspec, re.MULTILINE):
+if not re.search(r"^  url_launcher_android:\s*6\.3\.28\s*$", pubspec, re.MULTILINE):
     fail("Pin url_launcher_android to the compatible Gradle-script release")
 readme = read(ROOT / "README.md")
 
