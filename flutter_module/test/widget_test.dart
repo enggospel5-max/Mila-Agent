@@ -8,8 +8,11 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(() async {
+  setUpAll(() {
     sqfliteFfiInit();
+  });
+
+  setUp(() async {
     await MilaNative.configureDatabase(
       MilaDatabase(
         factory: databaseFactoryFfiNoIsolate,
