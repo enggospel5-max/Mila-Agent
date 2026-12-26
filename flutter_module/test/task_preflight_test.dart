@@ -249,6 +249,127 @@ void main() {
       );
     });
 
+    test('accepts a Jump whose destination is another ordered step', () {
+      final report = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{'id': 'first', 'type': 'tap', 'target': 'Open'},
+            <String, dynamic>{'id': 'jump', 'type': 'jump', 'target': '2'},
+            <String, dynamic>{'id': 'next', 'type': 'tap', 'target': 'Continue'},
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+
+      expect(report.canRun, isTrue);
+    });
+
+    test('blocks a Jump destination that no longer exists', () {
+      final report = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{'type': 'tap', 'target': 'Open'},
+            <String, dynamic>{'type': 'jump', 'target': '12'},
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+
+      expect(report.canRun, isFalse);
+      expect(
+        report.blockers.any((issue) => issue.code == 'invalid_jump_destination'),
+        isTrue,
+      );
+    });
+
+    test('blocks a success or failure route that points outside its ordered list', () {
+      final report = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{
+              'type': 'tap',
+              'target': 'Continue',
+              'success_to_step': 'step-missing',
+            },
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+
+      expect(report.canRun, isFalse);
+      expect(
+        report.blockers.any((issue) => issue.code == 'invalid_step_route'),
+        isTrue,
+      );
+    });
+
+    test('accepts Break inside an inline Repeat action group', () {
+      final report = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{
+              'id': 'repeat',
+              'type': 'loop',
+              'count': 3,
+              'microtask_steps': <dynamic>[
+                <String, dynamic>{'id': 'tap', 'type': 'tap', 'target': 'Continue'},
+                <String, dynamic>{'id': 'break', 'type': 'break_loop'},
+              ],
+            },
+            <String, dynamic>{'type': 'back'},
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+
+      expect(report.canRun, isTrue);
+    });
+
+    test('blocks an unmatched End repeat and a Repeat without an end marker', () {
+      final report = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{'type': 'loop_end'},
+            <String, dynamic>{'id': 'repeat', 'type': 'loop'},
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+
+      expect(report.canRun, isFalse);
+      expect(
+        report.blockers.any((issue) => issue.code == 'unmatched_loop_end'),
+        isTrue,
+      );
+      expect(
+        report.blockers.any((issue) => issue.code == 'missing_loop_end'),
+        isTrue,
+      );
+    });
+
+    test('blocks a loop control action outside any Repeat', () {
+      final report = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{'type': 'break_loop'},
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+
+      expect(report.canRun, isFalse);
+      expect(
+        report.blockers.any((issue) => issue.code == 'loop_control_outside_repeat'),
+        isTrue,
+      );
+    });
+
     test('blocks imported actions that need review', () {
       final report = TaskPreflight.inspect(
         <String, dynamic>{
