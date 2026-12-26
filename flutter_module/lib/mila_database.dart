@@ -485,6 +485,44 @@ class MilaDatabase {
     );
   }
 
+  Future<void> appendRunHistory(Map<String, dynamic> entry) async {
+    final db = await database;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final createdAt = _number(entry['time'], now);
+    final id = (entry['id'] ?? '').toString().trim().isEmpty
+        ? 'run-' + createdAt.toString() + '-' + _newId('event-')
+        : entry['id'].toString();
+    final payload = Map<String, dynamic>.from(
+      jsonDecode(jsonEncode(entry)) as Map,
+    );
+    payload['id'] = id;
+    payload['time'] = createdAt;
+    await db.insert(
+      'run_history',
+      <String, Object?>{
+        'id': id,
+        'task_id': (entry['task_id'] ?? '').toString(),
+        'created_at': createdAt,
+        'status': (entry['status'] ?? 'info').toString(),
+        'payload': jsonEncode(payload),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> history({int limit = 500}) async {
+    final db = await database;
+    final rows = await db.query(
+      'run_history',
+      columns: <String>['payload'],
+      orderBy: 'created_at DESC',
+      limit: limit.clamp(1, 5000),
+    );
+    return rows.map((row) => Map<String, dynamic>.from(
+      jsonDecode(row['payload']! as String) as Map,
+    )).toList(growable: false);
+  }
+
   Future<void> close() async {
     final db = _database;
     _database = null;
