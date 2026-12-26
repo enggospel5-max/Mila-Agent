@@ -1486,7 +1486,7 @@ class MilaNative {
     }
 
     final start = DateTime.now();
-    final executor = _MilaAndroidStepExecutor(task);
+    final executor = _MilaAndroidStepExecutor();
     final interpreter = MilaTaskInterpreter(
       executor: executor,
       onUpdate: _runUpdates.add,
@@ -1894,9 +1894,7 @@ class MilaNative {
 
 
 class _MilaAndroidStepExecutor implements MilaStepExecutor {
-  _MilaAndroidStepExecutor(this.rootTask);
-
-  final MilaTask rootTask;
+  _MilaAndroidStepExecutor();
 
   String _requestId() {
     MilaNative._nativeActionSequence++;
@@ -1967,12 +1965,12 @@ class _MilaAndroidStepExecutor implements MilaStepExecutor {
 
       final configured = _int(step.fields['timeout_ms'], 0);
       final durationMs = configured > 0
-          ? (configured + 30000).clamp(30000, 1800000)
+          ? (configured + 30000).clamp(30000, 1800000).toInt()
           : 1800000;
       return await completion.future.timeout(
         Duration(milliseconds: durationMs),
         onTimeout: () {
-          MilaNative.cancelSingleStep();
+          unawaited(MilaNative.cancelSingleStep());
           return MilaStepResult.fail('The Android action did not return a result');
         },
       );
