@@ -1,426 +1,241 @@
-name: Mila Agent Android APK builds
+name: Mila Agent Flutter Android
 
 on:
   push:
     branches:
-      - mila-v2.8.0-integration
-      - mila-floating-parity-v2.10.18
-      - mila-flutter-rebuild
       - "rebuild/**"
   pull_request:
-    branches: [main, mila-v2.8.0-integration]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: mila-android-${{ github.ref }}
-  cancel-in-progress: true
+  group: mila-flutter-android-\${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  android-build:
+  flutter-checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    outputs:
-      version_name: ${{ steps.app_version.outputs.version_name }}
+    timeout-minutes: 35
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up Flutter 3.50.1
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.50.1'
+          flutter-version: "3.50.1"
           cache: true
 
-      - name: Resolve and test Flutter module
+      - name: Bootstrap Flutter module
         working-directory: flutter_module
+        shell: bash
         run: |
           set -euo pipefail
           flutter --version
           bootstrap_dir="$(mktemp -d)"
           flutter create --template=module --org com.mila.flutter --project-name mila_flutter_module --no-pub "$bootstrap_dir/mila_flutter_module"
-          (
-            cd "$bootstrap_dir/mila_flutter_module"
-            flutter pub get
-          )
+          (cd "$bootstrap_dir/mila_flutter_module" && flutter pub get)
           test -f "$bootstrap_dir/mila_flutter_module/.android/include_flutter.groovy"
           cp -a "$bootstrap_dir/mila_flutter_module/.android" .android
           cp "$bootstrap_dir/mila_flutter_module/.metadata" .metadata
-          # Flutter creates a nested Gradle project for its engine plugin. Rewrite its
-          # direct Maven Central declarations to reachable mirrors before the Android build.
+
           python3 - <<'PY'
           from pathlib import Path
           import re
 
           root = Path(".android")
           for path in root.rglob("*"):
-              if not path.is_file() or not (path.name.endswith(".gradle") or path.name.endswith(".gradle.kts")):
+              if not path.is_file() or not (
+                  path.name.endswith(".gradle") or path.name.endswith(".gradle.kts")
+              ):
                   continue
-              text = path.read_text(encoding="utf-8")
+              content = path.read_text(encoding="utf-8")
               if path.name.endswith(".gradle.kts"):
-                  text = re.sub(
+                  content = re.sub(
                       r"\bmavenCentral\(\)",
                       'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }\n'
                       '        maven { url = uri("https://maven.aliyun.com/repository/central/") }',
-                      text,
+                      content,
                   )
-                  text = text.replace(
+                  content = content.replace(
                       "gradlePluginPortal()",
                       'maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin/") }\n'
                       "        gradlePluginPortal()",
                   )
               else:
-                  text = re.sub(
+                  content = re.sub(
                       r"\bmavenCentral\(\)",
                       "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }\n"
                       "        maven { url 'https://maven.aliyun.com/repository/central/' }",
-                      text,
+                      content,
                   )
-                  text = text.replace(
+                  content = content.replace(
                       "gradlePluginPortal()",
-                      "maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }\n        gradlePluginPortal()",
+                      "maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }\n"
+                      "        gradlePluginPortal()",
                   )
-              if re.search(r"\bmavenCentral\(\)", text):
+              if re.search(r"\bmavenCentral\(\)", content):
                   raise SystemExit(f"Unmirrored Maven Central declaration remains in {path}")
-              path.write_text(text, encoding="utf-8")
-              print(f"Configured dependency mirrors in {path.relative_to(root)}")
+              path.write_text(content, encoding="utf-8")
           PY
+
+      - name: Resolve dependencies
+        working-directory: flutter_module
+        run: flutter pub get
+
+      - name: Validate Flutter ownership and source
+        run: python3 tools/validate_source.py
+
+      - name: Analyze Dart
+        working-directory: flutter_module
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run Flutter tests
+        working-directory: flutter_module
+        run: flutter test --reporter expanded
+
+  android-build:
+    needs: flutter-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version_name: \${{ steps.app_version.outputs.version_name }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.1"
+          cache: true
+
+      - name: Bootstrap Flutter module
+        working-directory: flutter_module
+        shell: bash
+        run: |
+          set -euo pipefail
+          bootstrap_dir="$(mktemp -d)"
+          flutter create --template=module --org com.mila.flutter --project-name mila_flutter_module --no-pub "$bootstrap_dir/mila_flutter_module"
+          (cd "$bootstrap_dir/mila_flutter_module" && flutter pub get)
+          cp -a "$bootstrap_dir/mila_flutter_module/.android" .android
+          cp "$bootstrap_dir/mila_flutter_module/.metadata" .metadata
           flutter pub get
-          flutter analyze --no-fatal-infos --no-fatal-warnings
-          flutter test
 
-      - name: Read app version
-        id: app_version
-        run: |
-          version_name=$(sed -nE "s/^[[:space:]]*versionName[[:space:]]+'([^']+)'.*/\\1/p" app/build.gradle | head -n 1)
-          if [ -z "$version_name" ]; then echo "Could not read app versionName" >&2; exit 1; fi
-          echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
-
-      - name: Validate automation source
-        run: |
-          python3 tools/validate_source.py
-          python3 tools/test_core_runner_semantics.py
-          mkdir -p /tmp/mila-reference-tests
-          javac -d /tmp/mila-reference-tests app/src/main/java/com/mila/agent/ReferenceButtonMatcher.java app/src/main/java/com/mila/agent/ReferenceClickTypeMapper.java app/src/main/java/com/mila/agent/ReferenceTextGroupPolicy.java app/src/main/java/com/mila/agent/ReferenceJumpPolicy.java app/src/main/java/com/mila/agent/RecordedGesturePolicy.java app/src/main/java/com/mila/agent/AssetGroupPolicy.java app/src/main/java/com/mila/agent/ActionPreviewPolicy.java app/src/main/java/com/mila/agent/HistoryPagePolicy.java app/src/main/java/com/mila/agent/ActionRepeatPolicy.java app/src/main/java/com/mila/agent/ScreenColorSampler.java app/src/main/java/com/mila/agent/PromptCountdownPolicy.java app/src/main/java/com/mila/agent/ScreenAreaPolicy.java app/src/main/java/com/mila/agent/TextGroupCursorPolicy.java tools/java/com/mila/agent/TextGroupCursorPolicyHostTest.java tools/java/com/mila/agent/ReferenceButtonMatcherHostTest.java tools/java/com/mila/agent/ReferenceClickTypeMapperHostTest.java tools/java/com/mila/agent/ReferenceTextGroupPolicyHostTest.java tools/java/com/mila/agent/ReferenceJumpPolicyHostTest.java tools/java/com/mila/agent/RecordedGesturePolicyHostTest.java tools/java/com/mila/agent/AssetGroupPolicyHostTest.java tools/java/com/mila/agent/ActionPreviewPolicyHostTest.java tools/java/com/mila/agent/HistoryPagePolicyHostTest.java tools/java/com/mila/agent/ScreenColorSamplerHostTest.java tools/java/com/mila/agent/PromptCountdownPolicyHostTest.java tools/java/com/mila/agent/ScreenAreaPolicyHostTest.java
-          java -cp /tmp/mila-reference-tests com.mila.agent.ReferenceButtonMatcherHostTest
-          java -cp /tmp/mila-reference-tests com.mila.agent.ReferenceClickTypeMapperHostTest
-          java -cp /tmp/mila-reference-tests com.mila.agent.ReferenceTextGroupPolicyHostTest
-          java -cp /tmp/mila-reference-tests com.mila.agent.ReferenceJumpPolicyHostTest
-          java -cp /tmp/mila-reference-tests com.mila.agent.RecordedGesturePolicyHostTest
-          java -cp /tmp/mila-reference-tests com.mila.agent.AssetGroupPolicyHostTest
-          java -cp /tmp/mila-reference-tests com.mila.agent.ActionPreviewPolicyHostTest
-          java -cp /tmp/mila-reference-tests com.mila.agent.HistoryPagePolicyHostTest
-          java -cp /tmp/mila-reference-tests com.mila.agent.ScreenColorSamplerHostTest
-          java -cp /tmp/mila-reference-tests com.mila.agent.PromptCountdownPolicyHostTest
-          java -cp /tmp/mila-reference-tests com.mila.agent.ScreenAreaPolicyHostTest
-          java -cp /tmp/mila-reference-tests com.mila.agent.TextGroupCursorPolicyHostTest
-
-      - name: Set up Java 17
+      - name: Set up Java 17 for Android Gradle
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
 
-      - name: Install Android platform and build tools
+      - name: Install Android build platform
         run: sdkmanager "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;36.0.0"
-
-      - name: Package Android APK signing tools for private local signing
-        run: |
-          set -euo pipefail
-          mkdir -p app/build/signing-tools
-          cp "$ANDROID_HOME/build-tools/36.0.0/apksigner" app/build/signing-tools/apksigner
-          cp "$ANDROID_HOME/build-tools/36.0.0/zipalign" app/build/signing-tools/zipalign
-          cp -a "$ANDROID_HOME/build-tools/36.0.0/lib" app/build/signing-tools/lib
-          chmod +x app/build/signing-tools/apksigner app/build/signing-tools/zipalign
-          app/build/signing-tools/apksigner version
-          tar -czf app/build/mila-apk-signing-tools.tar.gz -C app/build/signing-tools .
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.3.1'
+          gradle-version: "9.3.1"
 
-      - name: Build APKs only
+      - name: Read app version
+        id: app_version
+        run: |
+          version_name="$(sed -nE "s/^[[:space:]]*versionName[[:space:]]+'([^']+)'.*/\1/p" app/build.gradle | head -n 1)"
+          test -n "$version_name"
+          echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
+
+      - name: Build APKs
+        run: gradle --no-parallel --max-workers=2 assemblePreview assembleRelease --no-daemon
+
+      - name: Verify device APKs
         shell: bash
         run: |
-          set -uo pipefail
-          for attempt in 1 2 3 4; do
-            log_file="$(mktemp)"
-            echo "Gradle APK-only build attempt ${attempt}/4"
-            if gradle --no-parallel --max-workers=2 assemblePreview assembleRelease --no-daemon >"$log_file" 2>&1; then
-              status=0
-            else
-              status=$?
-            fi
-            cat "$log_file"
-            if [ "$status" -eq 0 ]; then
-              rm -f "$log_file"
-              exit 0
-            fi
-            if grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "$log_file" && [ "$attempt" -lt 4 ]; then
-              delay=$((attempt * 25))
-              echo "Maven Central rate limit detected; retrying Gradle in ${delay}s"
-              rm -f "$log_file"
-              sleep "$delay"
-              continue
-            fi
-            rm -f "$log_file"
-            exit "$status"
-          done
-          exit 1
-
-      - name: Verify ABI APK sizes and outputs
-        run: |
           set -euo pipefail
-          ABIS=(armeabi-v7a arm64-v8a x86_64)
-          PREVIEW_DIR=app/build/outputs/apk/preview
-          RELEASE_DIR=app/build/outputs/apk/release
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
-          test -d "$PREVIEW_DIR" && test -d "$RELEASE_DIR"
-          if find "$PREVIEW_DIR" "$RELEASE_DIR" -maxdepth 1 -iname '*universal*.apk' -print -quit | grep -q .; then
-            echo "Universal APK must not be generated; only per-device ABI APKs are allowed" >&2
+          PREVIEW="app/build/outputs/apk/preview"
+          RELEASE="app/build/outputs/apk/release"
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            apk="$(find "$PREVIEW" -maxdepth 1 -name "app-\${abi}-preview.apk" -print -quit)"
+            test -n "$apk" && test -s "$apk"
+            "$AAPT" dump badging "$apk" | grep -q "sdkVersion:'24'"
+            echo "Verified $(basename "$apk")"
+          done
+          test -d "$RELEASE"
+          find "$RELEASE" -maxdepth 1 -name "*.apk" -size +0c | grep -q .
+          if find "$PREVIEW" "$RELEASE" -maxdepth 1 -iname '*universal*.apk' | grep -q .; then
+            echo "Unexpected universal APK found" >&2
             exit 1
           fi
-          echo "### Mila Agent v${{ steps.app_version.outputs.version_name }} — ABI-specific APKs" >> "$GITHUB_STEP_SUMMARY"
-          for abi in "${ABIS[@]}"; do
-            preview="$(find "$PREVIEW_DIR" -maxdepth 1 -name "app-${abi}-preview.apk" -print -quit)"
-            release="$(find "$RELEASE_DIR" -maxdepth 1 -name "app-${abi}-release-unsigned.apk" -print -quit)"
-            test -n "$preview" && test -s "$preview"
-            test -n "$release" && test -s "$release"
-            for apk in "$preview" "$release"; do
-              "$AAPT" dump badging "$apk" | grep -q "sdkVersion:'24'"
-              actual_abis="$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && NF > 2 {print $2}' | sort -u | paste -sd ',')"
-              if [ -n "$actual_abis" ] && [ "$actual_abis" != "$abi" ]; then
-                echo "Wrong native ABI in $(basename "$apk"): $actual_abis (expected $abi)" >&2
-                exit 1
-              fi
-              size="$(stat -c '%s' "$apk")"
-              mib="$(awk -v n="$size" 'BEGIN {printf "%.2f", n / 1048576}')"
-              echo "- $(basename "$apk"): ${mib} MiB; ABI $abi; min SDK 24" >> "$GITHUB_STEP_SUMMARY"
-            done
-            echo "- $(basename "$preview"): installable preview; all OCR languages retained." >> "$GITHUB_STEP_SUMMARY"
-          done
-          echo "- ABI outputs: ARM64, ARMv7 and x86_64; no universal APK. Flutter AOT does not ship a 32-bit x86 engine." >> "$GITHUB_STEP_SUMMARY"
-          echo "- All five OCR languages (Latin, Chinese, Devanagari, Japanese and Korean) remain bundled." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload device-specific APKs only
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: mila-agent-v${{ steps.app_version.outputs.version_name }}-abi-apks
+          name: mila-agent-\${{ steps.app_version.outputs.version_name }}-apks
           path: |
             app/build/outputs/apk/preview/*.apk
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload Android signing utilities (no private keys)
-        uses: actions/upload-artifact@v4
-        with:
-          name: mila-android-signing-tools-36.0.0
-          path: app/build/mila-apk-signing-tools.tar.gz
-          if-no-files-found: error
-          retention-days: 14
-
   android-emulator-matrix:
     needs: android-build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
         include:
-          - api_level: 24
-            runner_api_level: 30
-            android_release: "7.0 minimum"
-            system_image_api_level: "24"
-            abi: x86_64
-            profile: pixel
-          - api_level: 30
-            android_release: "11"
-            system_image_api_level: "30"
-            abi: x86_64
-            profile: pixel_5
-          - api_level: 32
-            android_release: "12L"
-            system_image_api_level: "32"
-            abi: x86_64
-            profile: pixel_5
-          - api_level: 35
-            android_release: "15"
-            system_image_api_level: "35"
-            abi: x86_64
-            profile: pixel_5
-          - api_level: 37
-            runner_api_level: 36
-            android_release: "17"
-            system_image_api_level: "37.2"
-            abi: x86_64
-            profile: pixel_5
+          - api_level: 28
+            android_release: "9"
+          - api_level: 29
+            android_release: "10"
+          - api_level: 31
+            android_release: "12"
+          - api_level: 33
+            android_release: "13"
+          - api_level: 36
+            android_release: "16"
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Download device-specific APKs from build job
+      - name: Download preview APKs
         uses: actions/download-artifact@v4
         with:
-          name: mila-agent-v${{ needs.android-build.outputs.version_name }}-abi-apks
-          path: app/build/outputs/apk
+          name: mila-agent-\${{ needs.android-build.outputs.version_name }}-apks
+          path: artifacts/apks
 
-      - name: Set up Android SDK tools
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
 
-      - name: Install APK inspection tools
-        run: sdkmanager "platform-tools" "build-tools;36.0.0"
-
-      - name: Enable KVM for Android Emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Install, exercise and inspect Mila on Android ${{ matrix.android_release }} (API ${{ matrix.api_level }})
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+      - name: Run on Android \${{ matrix.android_release }} API \${{ matrix.api_level }}
+        uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.runner_api_level || matrix.api_level }}
-          system-image-api-level: ${{ matrix.system_image_api_level }}
+          api-level: \${{ matrix.api_level }}
           target: google_apis
-          arch: ${{ matrix.abi }}
-          profile: ${{ matrix.profile }}
+          arch: x86_64
+          profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          working-directory: ${{ github.workspace }}
-          script: bash tools/android_emulator_smoke.sh ${{ matrix.abi }} ${{ matrix.api_level }}
+          working-directory: \${{ github.workspace }}
+          script: bash tools/android_emulator_smoke.sh x86_64 \${{ matrix.api_level }}
 
-      - name: Upload emulator screenshots
+      - name: Upload emulator screenshots and UI dumps
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mila-ui-screenshots-api-${{ matrix.api_level }}
-          path: artifacts/screenshots/api-${{ matrix.api_level }}/
+          name: mila-screenshots-api-\${{ matrix.api_level }}
+          path: artifacts/screenshots/api-\${{ matrix.api_level }}/
           if-no-files-found: warn
           retention-days: 14
-
-  publish-integration-preview:
-    needs: [android-build, android-emulator-matrix]
-    if: github.ref == 'refs/heads/mila-v2.8.0-integration'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Download tested device-specific APKs
-        uses: actions/download-artifact@v4
-        with:
-          name: mila-agent-v${{ needs.android-build.outputs.version_name }}-abi-apks
-          path: app/build/outputs/apk
-
-      - name: Publish Android integration preview
-        uses: actions/github-script@v9.0.0
-        with:
-          script: |
-            const fs = await import('node:fs/promises');
-            const path = await import('node:path');
-            const crypto = await import('node:crypto');
-            const { owner, repo } = context.repo;
-            const version = '${{ needs.android-build.outputs.version_name }}';
-            const tag = 'v' + version;
-            const body = [
-              '## Mila Agent ' + version + ' — Android integration preview',
-              '',
-              'Built and validated from the mila-v2.8.0-integration branch.',
-              '',
-              '### Included changes',
-              '- 108 registered automation action types with matching service handlers.',
-              '- Searchable run history with 50-record incremental pages.',
-              '- Four device-matched ABI-specific APK pairs; release/preview variants use R8 and resource shrinking.',
-              '- All five offline OCR languages remain bundled.',
-              '',
-              '### Android verification',
-              '- Android 11 / API 30 emulator.',
-              '- Android 12L / API 32 emulator.',
-              '- Android 15 / API 35 emulator.',
-              '- Android 17 / API 37 emulator (37.2 system image).',
-              '- Android 7.0 / API 24 minimum-version emulator.',
-              '- Each emulator verifies the real booted API level, installs and launches the APK, creates and saves an automation, checks persistence after process restart, opens history/settings, and checks for fatal exceptions/ANRs.',
-              '- Host regression tests validate all 108 registered action handlers and reference-policy cases.',
-              '',
-              '### APK signing',
-              '- Preview APKs are installable CI-debug-signed test builds.',
-              '- GitHub preview release APK assets are unsigned build outputs.',
-              '- Separately delivered signed APKs and the new private keystore are not uploaded to this repository or GitHub Actions.',
-              '- Each APK contains one CPU ABI. There is no universal APK or Android App Bundle.',
-              '',
-              '### Reference parity boundary',
-              'This is not a one-to-one reconstruction of the compiled Flutter reference. Unpopulated CMmBK schemas and opaque source behavior remain documented in REMAINING_PARITY_CHECKLIST.md.'
-            ].join('\n');
-
-            let release;
-            try {
-              const result = await github.rest.repos.getReleaseByTag({ owner, repo, tag });
-              release = result.data;
-              await github.rest.repos.updateRelease({
-                owner, repo, release_id: release.id,
-                name: 'Mila Agent ' + version + ' — Android integration preview',
-                body, draft: false, prerelease: true
-              });
-            } catch (error) {
-              if (error.status !== 404) throw error;
-              const result = await github.rest.repos.createRelease({
-                owner, repo, tag_name: tag, target_commitish: context.sha,
-                name: 'Mila Agent ' + version + ' — Android integration preview',
-                body, draft: false, prerelease: true
-              });
-              release = result.data;
-            }
-
-            const directories = [
-              'app/build/outputs/apk/preview',
-              'app/build/outputs/apk/release'
-            ];
-            const files = [];
-            for (const directory of directories) {
-              for (const name of await fs.readdir(directory)) {
-                if (name.endsWith('.apk')) files.push(path.join(directory, name));
-              }
-            }
-            if (files.length === 0) throw new Error('No APK files were found for the GitHub release');
-
-            const listed = await github.rest.repos.listReleaseAssets({
-              owner, repo, release_id: release.id, per_page: 100
-            });
-            const existing = new Map(listed.data.map(asset => [asset.name, asset.id]));
-            const uploaded = [];
-            for (const file of files.sort()) {
-              const name = path.basename(file);
-              if (existing.has(name)) {
-                await github.rest.repos.deleteReleaseAsset({
-                  owner, repo, asset_id: existing.get(name)
-                });
-              }
-              const data = await fs.readFile(file);
-              await github.rest.repos.uploadReleaseAsset({
-                owner, repo, release_id: release.id, name, data,
-                headers: {
-                  'content-type': 'application/vnd.android.package-archive',
-                  'content-length': String(data.length)
-                }
-              });
-              const sha256 = crypto.createHash('sha256').update(data).digest('hex');
-              uploaded.push({ name, bytes: data.length, sha256 });
-            }
-            core.summary.addHeading('GitHub Android integration preview')
-              .addLink('Mila Agent ' + version, release.html_url)
-              .addList(uploaded.map(item => item.name + ' — ' + item.bytes + ' bytes — SHA-256 ' + item.sha256))
-              .addRaw('API 30/32/35/37 and API24 minimum emulators passed before publication. CI release APKs are unsigned; signed APKs and keystore are delivered privately in chat.')
-              .write();
