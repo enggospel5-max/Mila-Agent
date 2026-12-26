@@ -251,6 +251,10 @@ class TaskPreflight {
     }
 
     walk(rootSteps, depth: 0);
+    final taskSuccess = task['on_task_success_actions'];
+    if (taskSuccess is List) walk(taskSuccess, depth: 0);
+    final taskFailure = task['on_task_failure_actions'];
+    if (taskFailure is List) walk(taskFailure, depth: 0);
 
     if (checked > 0 && !accessibilityEnabled) {
       issues.insert(
