@@ -563,6 +563,9 @@ class MilaTaskInterpreter {
           subtaskStack: nextStack,
           loopDepth: _activeLoopDepth,
         );
+        if (nested.breakLoop || nested.continueLoop) {
+          return nested;
+        }
         if (nested.fatal) {
           final failed = await _handleStepFailure(
             task,
