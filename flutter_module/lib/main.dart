@@ -5242,7 +5242,7 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: items,
                   builder: (context, value, _) => Text(
-                    '${value.text.split('\n').where((entry) => entry.trim().isNotEmpty).length} / 500 items',
+                    '${value.text.split('\n').where((entry) => entry.trim().isNotEmpty).length} text entries',
                     style: const TextStyle(fontSize: 11, color: Color(0xFF77738E)),
                   ),
                 ),
