@@ -364,7 +364,11 @@ void main() {
       ];
     executor.subtasks['child'] = _task(
       <MilaStep>[
-        MilaStep(id: 'child-check', type: 'if_text'),
+        MilaStep(
+          id: 'child-check',
+          type: 'if_text',
+          fields: <String, dynamic>{'on_fail': 'stop'},
+        ),
       ],
       onFailure: <MilaStep>[
         MilaStep(id: 'child-task-failure', type: 'back'),
