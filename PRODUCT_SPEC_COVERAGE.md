@@ -1,4 +1,4 @@
-# Mila Agent — product specification coverage (v2.10.22)
+# Mila Agent — product specification coverage (v2.10.23)
 
 This document maps the product requirements in `mila_agent_updated_spec.md` to the current Android/Flutter implementation. It separates source implementation, automated tests and Android runtime verification. A source handler or widget does not, by itself, prove that the feature works on every Android device.
 
@@ -10,7 +10,7 @@ This document maps the product requirements in `mila_agent_updated_spec.md` to t
 | Home is overview-only | Recent tasks, activity, statistics, permission state; task cards hide run/toggle controls | Implemented in source; widget test asserts no Start/Record/Auto Clicker controls |
 | Open a saved task from Home | Task name opens the same ordered task editor | Implemented in source |
 | Automation owns task management | Search, create, favourites, sorting, quick-clicker entry and menu routes for folders/schedules, history, import/export and daily checklist | Implemented in source; core widget test added |
-| One shared task editor | Ordered action list, action catalogue, reorder, action settings and follow-up sequences | Implemented in source |
+| One shared task editor | Single task-name/app-bar, task settings sheet and inline ordered action list; numbered expandable rows, reorder, per-step enable switch, Pick and More; one searchable Add library | Implemented in source; new widget and emulator checks pending |
 | Contextual `?` guide | Step-by-step, tab-specific guide for Home, Automation, AI Chat and Settings | Implemented in source; widget test added |
 
 ## Automation runtime
