@@ -3476,23 +3476,34 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   }
 
   String _summary(Map<String, dynamic> step) {
-    final parts = <String>[];
+    final type = _text(step['type']).toLowerCase();
+    if (type == 'paste_text_group' || type == 'paste_text_group_all') {
+      return _text(step['target']).trim().isNotEmpty ? 'Text list selected' : 'Choose a saved list';
+    }
     final target = _text(step['target']).trim();
-    if (target.isNotEmpty) {
-      parts.add(target);
-    } else if (step.containsKey('x') && step.containsKey('y')) {
-      parts.add('Target selected');
+    if (target.isNotEmpty) return target;
+    final hasPoint = step['x'] is num && step['y'] is num;
+    final hasArea = hasPoint && step['x2'] is num && step['y2'] is num;
+    if (type == 'area_click' || type == 'random_tap') {
+      return hasArea ? 'Screen area selected' : 'Pick an area';
+    }
+    if (type == 'swipe' || type == 'drag') {
+      return hasArea ? 'Path selected' : 'Pick a path';
+    }
+    if (type == 'tap' || type == 'double_tap' || type == 'long_press' || type == 'repeat_click') {
+      return hasPoint ? 'Target selected' : 'Pick a target';
     }
     final count = _int(step['count'], _int(step['repeat_count']));
-    if (count > 1) parts.add(count.toString() + ' taps');
-    final delay = _int(step['delay_ms']);
-    if (delay >= 1000) {
-      parts.add('Wait ' + (delay / 1000).toStringAsFixed(delay % 1000 == 0 ? 0 : 1) + ' s');
-    } else if (delay > 0) {
-      parts.add('Short wait');
+    if (count > 1) return count.toString() + ' repeats';
+    final duration = _int(step['duration_ms']);
+    if (type == 'wait' || type == 'delay') {
+      if (duration >= 1000) return 'Wait ' + (duration / 1000).toStringAsFixed(duration % 1000 == 0 ? 0 : 1) + ' s';
+      if (duration > 0) return 'Short wait';
     }
-    if (_text(step['group_name']).isNotEmpty) parts.add(_text(step['group_name']));
-    return parts.isEmpty ? 'Pick a target' : parts.join(' · ');
+    final delay = _int(step['delay_ms']);
+    if (delay >= 1000) return 'Wait ' + (delay / 1000).toStringAsFixed(delay % 1000 == 0 ? 0 : 1) + ' s';
+    if (delay > 0) return 'Short wait';
+    return 'Ready';
   }
 
   IconData _actionIcon(String type) {
@@ -4120,7 +4131,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
             child: FilledButton.icon(
               onPressed: _busy ? null : () => _addAction(),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Add step'),
+              label: const Text('Add'),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             ),
           ),
