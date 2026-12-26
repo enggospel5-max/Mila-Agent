@@ -2,6 +2,8 @@ package com.mila.agent;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.accessibilityservice.AccessibilityService.TakeScreenshotCallback;
+import android.accessibilityservice.AccessibilityService.ScreenshotResult;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -9,6 +11,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
+import android.graphics.ColorSpace;
+import android.hardware.HardwareBuffer;
 import android.graphics.Color;
 import android.graphics.Path;
 import android.graphics.Rect;
@@ -23,6 +27,7 @@ import android.app.KeyguardManager;
 import android.provider.AlarmClock;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.Display;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
@@ -62,6 +67,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
     static final String ACTION_AREA_PICKED = "com.mila.agent.SCREEN_AREA_PICKED";
     static final String ACTION_PICK_POINT = "com.mila.agent.PICK_SCREEN_POINT";
     static final String ACTION_POINT_PICKED = "com.mila.agent.SCREEN_POINT_PICKED";
+    static final String ACTION_IMAGE_PICKED = "com.mila.agent.SCREEN_IMAGE_PICKED";
+    static final String ACTION_TEXT_PICKED = "com.mila.agent.SCREEN_TEXT_PICKED";
+    static final String ACTION_COLOR_PICKED = "com.mila.agent.SCREEN_COLOR_PICKED";
+    static final String ACTION_PICK_FAILED = "com.mila.agent.SCREEN_PICK_FAILED";
     static final String ACTION_OPEN_LAUNCH_APP_PICKER = "com.mila.agent.OPEN_LAUNCH_APP_PICKER";
     static final String EXTRA_PICK_INPUT_ONLY = "pick_input_only";
     static final String ACTION_INPUT_RESULT = "com.mila.agent.INPUT_RESULT";
@@ -139,6 +148,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private Runnable nodePickTimeout;
     private Intent pendingNodePickResult;
     private boolean selectionDetailsPending;
+    private Bitmap pendingSelectionFrame;
+    private String pendingAreaPurpose = "area";
+    private String pendingAreaTitle = "Select screen area";
+    private String pendingPointPurpose = "point";
     private long lastAppTriggerAt;
     private long waitTextStartedAt;
     private int waitTextStep = -1;
@@ -212,10 +225,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
                 }
                 else if (ACTION_PICK_AREA.equals(action)) {
                     android.util.Log.i("MilaAccessibility", "MILA_PICK_AREA_COMMAND_RECEIVED");
-                    beginAreaPickMode(intent.getStringExtra("area_title"));
+                    beginAreaPickMode(intent.getStringExtra("area_title"), intent.getStringExtra("area_purpose"));
                 }
                 else if (ACTION_PICK_POINT.equals(action)) {
-                    beginScreenPointPickMode();
+                    beginScreenPointPickMode(intent.getStringExtra("point_purpose"));
                 }
                 else if (ACTION_OPEN_LAUNCH_APP_PICKER.equals(action)) {
                     showLaunchAppPicker();
@@ -367,6 +380,81 @@ public class AutomationAccessibilityService extends AccessibilityService {
         }
     }
 
+
+    private interface SelectionFrameCallback {
+        void onCaptured(Bitmap frame);
+    }
+
+    private void clearPendingSelectionFrame() {
+        Bitmap previous = pendingSelectionFrame;
+        pendingSelectionFrame = null;
+        if (previous != null && !previous.isRecycled()) previous.recycle();
+    }
+
+    /**
+     * API 30+ AccessibilityService screenshot. The selection overlay is displayed only
+     * after this callback, so the captured frame contains the target app, not Mila UI.
+     * A previously approved frame is a fallback when Android refuses the screenshot.
+     */
+    private void captureSelectionFrame(SelectionFrameCallback callback) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+                    @Override public void onSuccess(ScreenshotResult result) {
+                        callback.onCaptured(copyScreenshot(result));
+                    }
+                    @Override public void onFailure(int errorCode) {
+                        callback.onCaptured(ScreenRecognition.frameCopy());
+                    }
+                });
+                return;
+            } catch (Exception ignored) { }
+        }
+        callback.onCaptured(ScreenRecognition.frameCopy());
+    }
+
+    private Bitmap copyScreenshot(ScreenshotResult result) {
+        if (result == null) return null;
+        HardwareBuffer buffer = null;
+        Bitmap hardwareBitmap = null;
+        try {
+            buffer = result.getHardwareBuffer();
+            ColorSpace colorSpace = result.getColorSpace();
+            hardwareBitmap = Bitmap.wrapHardwareBuffer(buffer, colorSpace);
+            if (hardwareBitmap == null) return ScreenRecognition.frameCopy();
+            return hardwareBitmap.copy(Bitmap.Config.ARGB_8888, false);
+        } catch (Exception ignored) {
+            return ScreenRecognition.frameCopy();
+        } finally {
+            if (hardwareBitmap != null && !hardwareBitmap.isRecycled()) hardwareBitmap.recycle();
+            if (buffer != null) buffer.close();
+        }
+    }
+
+    private void sendPickUnavailable(String purpose, String message) {
+        sendBroadcast(new Intent(ACTION_PICK_FAILED).setPackage(getPackageName())
+                .putExtra("purpose", purpose == null ? "selection" : purpose)
+                .putExtra("message", message == null ? "Selection is unavailable on this screen" : message));
+    }
+
+    private void showAreaPickSurface() {
+        ensureFlutterSelectionOverlayHost();
+        Map<String, Object> state = new HashMap<>();
+        state.put("title", pendingAreaTitle);
+        MilaTheme.Palette palette = MilaTheme.load(this);
+        state.put("accent", palette.accent);
+        state.put("panel", palette.panel);
+        state.put("panelInk", palette.panelInk);
+        try {
+            flutterSelectionOverlayHost.show("areaPicker", state, -1, -1, 0, 0);
+            android.util.Log.i("MilaAccessibility", "MILA_AREA_PICKER_SHOWN");
+        } catch (Exception failure) {
+            clearPendingSelectionFrame();
+            dismissFlutterSelectionOverlay();
+            toast("Could not open the Flutter area selector");
+        }
+    }
+
     private void beginNodePickMode(boolean inputOnly) {
         clearNodePickMode();
         selectingNodeMode = true;
@@ -397,17 +485,40 @@ public class AutomationAccessibilityService extends AccessibilityService {
     }
 
     private void beginScreenPointPickMode() {
+        beginScreenPointPickMode("point");
+    }
+
+    private void beginScreenPointPickMode(String purpose) {
+        pendingPointPurpose = purpose == null || purpose.trim().isEmpty() ? "point" : purpose;
+        clearPendingSelectionFrame();
         dismissFlutterSelectionOverlay();
+        if (!"color".equals(pendingPointPurpose)) {
+            showScreenPointPickSurface();
+            return;
+        }
+        captureSelectionFrame(frame -> {
+            if (frame == null) {
+                sendPickUnavailable("color", "Colour sampling is unavailable on this screen. Try another visible point.");
+                return;
+            }
+            pendingSelectionFrame = frame;
+            showScreenPointPickSurface();
+        });
+    }
+
+    private void showScreenPointPickSurface() {
         ensureFlutterSelectionOverlayHost();
         Map<String, Object> state = new HashMap<>();
         MilaTheme.Palette palette = MilaTheme.load(this);
         state.put("accent", palette.accent);
         state.put("panel", palette.panel);
         state.put("panelInk", palette.panelInk);
+        state.put("purpose", pendingPointPurpose);
         try {
             flutterSelectionOverlayHost.show("pointPicker", state, -1, -1, 0, 0);
             android.util.Log.i("MilaAccessibility", "MILA_POINT_PICKER_SHOWN");
         } catch (Exception failure) {
+            clearPendingSelectionFrame();
             android.util.Log.e("MilaAccessibility", "MILA_POINT_PICKER_FAILED", failure);
             dismissFlutterSelectionOverlay();
             toast("Could not open the Flutter click-point selector");
@@ -415,26 +526,33 @@ public class AutomationAccessibilityService extends AccessibilityService {
     }
 
     private void beginAreaPickMode(String title) {
+        beginAreaPickMode(title, "area");
+    }
+
+    private void beginAreaPickMode(String title, String purpose) {
+        pendingAreaPurpose = purpose == null || purpose.trim().isEmpty() ? "area" : purpose;
+        pendingAreaTitle = title == null || title.trim().isEmpty() ? "Select screen area" : title;
+        clearPendingSelectionFrame();
         dismissFlutterSelectionOverlay();
-        ensureFlutterSelectionOverlayHost();
-        Map<String, Object> state = new HashMap<>();
-        state.put("title", title == null || title.trim().isEmpty() ? "Select screen area" : title);
-        MilaTheme.Palette palette = MilaTheme.load(this);
-        state.put("accent", palette.accent);
-        state.put("panel", palette.panel);
-        state.put("panelInk", palette.panelInk);
-        try {
-            flutterSelectionOverlayHost.show("areaPicker", state, -1, -1, 0, 0);
-            android.util.Log.i("MilaAccessibility", "MILA_AREA_PICKER_SHOWN");
-        } catch (Exception failure) {
-            android.util.Log.e("MilaAccessibility", "MILA_AREA_PICKER_FAILED", failure);
-            dismissFlutterSelectionOverlay();
-            toast("Could not open the Flutter area selector");
+        if (!"image".equals(pendingAreaPurpose) && !"text".equals(pendingAreaPurpose)) {
+            showAreaPickSurface();
+            return;
         }
+        captureSelectionFrame(frame -> {
+            if (frame == null) {
+                sendPickUnavailable(pendingAreaPurpose,
+                        "Visual selection is unavailable. Try an accessible control or choose an image from your device.");
+                return;
+            }
+            pendingSelectionFrame = frame;
+            showAreaPickSurface();
+        });
     }
 
     private void handleFlutterSelectionAction(String action, Map<String, Object> arguments) {
         if ("pointCancel".equals(action)) {
+            clearPendingSelectionFrame();
+            pendingPointPurpose = "point";
             dismissFlutterSelectionOverlay();
             return;
         }
@@ -444,11 +562,28 @@ public class AutomationAccessibilityService extends AccessibilityService {
             int y = Math.max(0, Math.round(numberArgument(arguments, "y", 0f)));
             android.util.DisplayMetrics display = new android.util.DisplayMetrics();
             try { windowManager.getDefaultDisplay().getRealMetrics(display); } catch (Exception ignored) { }
+            String purpose = pendingPointPurpose;
+            Bitmap frame = pendingSelectionFrame;
+            pendingSelectionFrame = null;
+            pendingPointPurpose = "point";
             dismissFlutterSelectionOverlay();
-            sendBroadcast(new Intent(ACTION_POINT_PICKED).setPackage(getPackageName())
-                    .putExtra("screen_x", x).putExtra("screen_y", y)
-                    .putExtra("screen_width_px", Math.max(1, display.widthPixels))
-                    .putExtra("screen_height_px", Math.max(1, display.heightPixels)));
+            if ("color".equals(purpose)) {
+                String color = ScreenRecognition.sampleColor(frame, x, y,
+                        Math.max(1, display.widthPixels), Math.max(1, display.heightPixels));
+                if (frame != null && !frame.isRecycled()) frame.recycle();
+                if (color.isEmpty()) {
+                    sendPickUnavailable("color", "Could not sample that colour. Pick another visible point.");
+                } else {
+                    sendBroadcast(new Intent(ACTION_COLOR_PICKED).setPackage(getPackageName())
+                            .putExtra("color", color));
+                }
+            } else {
+                if (frame != null && !frame.isRecycled()) frame.recycle();
+                sendBroadcast(new Intent(ACTION_POINT_PICKED).setPackage(getPackageName())
+                        .putExtra("screen_x", x).putExtra("screen_y", y)
+                        .putExtra("screen_width_px", Math.max(1, display.widthPixels))
+                        .putExtra("screen_height_px", Math.max(1, display.heightPixels)));
+            }
             return;
         }
         if ("areaCancel".equals(action)) {
@@ -474,17 +609,62 @@ public class AutomationAccessibilityService extends AccessibilityService {
             int top = Math.round(numberArgument(arguments, "top", 0f) * density);
             int right = Math.round(numberArgument(arguments, "right", 0f) * density);
             int bottom = Math.round(numberArgument(arguments, "bottom", 0f) * density);
+            String purpose = pendingAreaPurpose;
+            Bitmap frame = pendingSelectionFrame;
+            pendingSelectionFrame = null;
+            pendingAreaPurpose = "area";
             dismissFlutterSelectionOverlay();
-            if (right > left && bottom > top) {
-                android.util.DisplayMetrics display = new android.util.DisplayMetrics();
-                try { windowManager.getDefaultDisplay().getRealMetrics(display); } catch (Exception ignored) { }
-                sendBroadcast(new Intent(ACTION_AREA_PICKED).setPackage(getPackageName())
-                        .putExtra("area_left", left).putExtra("area_top", top)
-                        .putExtra("area_right", right).putExtra("area_bottom", bottom)
-                        .putExtra("screen_width_px", Math.max(1, display.widthPixels))
-                        .putExtra("screen_height_px", Math.max(1, display.heightPixels)));
-                toast("Screen area selected · review coordinates before saving");
-            } else toast("Select a larger screen area");
+            if (right <= left || bottom <= top) {
+                if (frame != null && !frame.isRecycled()) frame.recycle();
+                toast("Select a larger area");
+                return;
+            }
+            android.util.DisplayMetrics display = new android.util.DisplayMetrics();
+            try { windowManager.getDefaultDisplay().getRealMetrics(display); } catch (Exception ignored) { }
+            int displayWidth = Math.max(1, display.widthPixels);
+            int displayHeight = Math.max(1, display.heightPixels);
+            if ("image".equals(purpose)) {
+                String imageUri = ScreenRecognition.saveImageTemplate(this, frame, left, top, right, bottom,
+                        displayWidth, displayHeight);
+                if (frame != null && !frame.isRecycled()) frame.recycle();
+                if (imageUri.isEmpty()) {
+                    sendPickUnavailable("image", "Could not save that sample. Select a larger visible image.");
+                } else {
+                    sendBroadcast(new Intent(ACTION_IMAGE_PICKED).setPackage(getPackageName())
+                            .putExtra("image_uri", imageUri));
+                }
+                return;
+            }
+            if ("text".equals(purpose)) {
+                if (frame == null || frame.isRecycled()) {
+                    sendPickUnavailable("text", "Text could not be read from this screen.");
+                    return;
+                }
+                double sx = frame.getWidth() / (double) displayWidth;
+                double sy = frame.getHeight() / (double) displayHeight;
+                int cropLeft = Math.max(0, Math.min(frame.getWidth() - 1, (int) Math.floor(left * sx)));
+                int cropTop = Math.max(0, Math.min(frame.getHeight() - 1, (int) Math.floor(top * sy)));
+                int cropWidth = Math.max(1, Math.min(frame.getWidth() - cropLeft, (int) Math.ceil((right - left) * sx)));
+                int cropHeight = Math.max(1, Math.min(frame.getHeight() - cropTop, (int) Math.ceil((bottom - top) * sy)));
+                ScreenRecognition.containsText(frame, "", "latin", cropLeft, cropTop, cropWidth, cropHeight,
+                        (matched, fullText, bounds, error) -> {
+                            if (!frame.isRecycled()) frame.recycle();
+                            if (fullText == null || fullText.trim().isEmpty()) {
+                                sendPickUnavailable("text", "No readable text was found there. Select a clearer line.");
+                            } else {
+                                sendBroadcast(new Intent(ACTION_TEXT_PICKED).setPackage(getPackageName())
+                                        .putExtra("text", fullText.trim()));
+                            }
+                        });
+                return;
+            }
+            if (frame != null && !frame.isRecycled()) frame.recycle();
+            sendBroadcast(new Intent(ACTION_AREA_PICKED).setPackage(getPackageName())
+                    .putExtra("area_left", left).putExtra("area_top", top)
+                    .putExtra("area_right", right).putExtra("area_bottom", bottom)
+                    .putExtra("screen_width_px", displayWidth)
+                    .putExtra("screen_height_px", displayHeight));
+            toast("Area selected");
             return;
         }
         if ("nodeCancel".equals(action)) {
@@ -493,6 +673,13 @@ public class AutomationAccessibilityService extends AccessibilityService {
             return;
         }
         if ("nodeReselect".equals(action)) {
+            boolean inputOnly = selectingInputOnly;
+            pendingNodePickResult = null;
+            selectionDetailsPending = false;
+            beginNodePickMode(inputOnly);
+            return;
+        }
+        if ("nodeClear".equals(action)) {
             boolean inputOnly = selectingInputOnly;
             pendingNodePickResult = null;
             selectionDetailsPending = false;
@@ -542,7 +729,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         state.put("panel", palette.panel);
         state.put("panelInk", palette.panelInk);
         try {
-            flutterSelectionOverlayHost.show("nodeDetails", state, 380, 360, 0, 14);
+            flutterSelectionOverlayHost.show("nodeDetails", state, -1, -1, 0, 0);
         } catch (Exception failure) {
             clearNodePickMode();
             toast("Could not show Flutter control details");
@@ -4096,6 +4283,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
     }
 
     @Override public void onDestroy() {
+        clearPendingSelectionFrame();
         if (hideTrailRunnable != null) handler.removeCallbacks(hideTrailRunnable);
         if (flutterGestureTrailOverlayHost != null) {
             flutterGestureTrailOverlayHost.destroy();

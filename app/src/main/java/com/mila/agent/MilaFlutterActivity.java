@@ -312,6 +312,10 @@ public final class MilaFlutterActivity extends FlutterActivity {
         IntentFilter filter = new IntentFilter(AutomationAccessibilityService.ACTION_NODE_PICKED);
         filter.addAction(AutomationAccessibilityService.ACTION_AREA_PICKED);
         filter.addAction(AutomationAccessibilityService.ACTION_POINT_PICKED);
+        filter.addAction(AutomationAccessibilityService.ACTION_IMAGE_PICKED);
+        filter.addAction(AutomationAccessibilityService.ACTION_TEXT_PICKED);
+        filter.addAction(AutomationAccessibilityService.ACTION_COLOR_PICKED);
+        filter.addAction(AutomationAccessibilityService.ACTION_PICK_FAILED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(selectionReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(selectionReceiver, filter);
     }
@@ -835,7 +839,11 @@ public final class MilaFlutterActivity extends FlutterActivity {
                         result.success(mapOf("requiresAccessibility", true));
                         return;
                     }
-                    sendServiceCommand(AutomationAccessibilityService.ACTION_PICK_AREA);
+                    Intent command = new Intent(AutomationAccessibilityService.ACTION_PICK_AREA)
+                            .setPackage(getPackageName())
+                            .putExtra("area_title", stringArgument(call, "title"))
+                            .putExtra("area_purpose", stringArgument(call, "purpose"));
+                    sendBroadcast(command);
                     android.util.Log.i("MilaFlutterActivity", "MILA_PICK_AREA_BROADCAST_SENT");
                     result.success(mapOf("requested", true));
                     return;
@@ -845,7 +853,10 @@ public final class MilaFlutterActivity extends FlutterActivity {
                         result.success(mapOf("requiresAccessibility", true));
                         return;
                     }
-                    sendServiceCommand(AutomationAccessibilityService.ACTION_PICK_POINT);
+                    Intent command = new Intent(AutomationAccessibilityService.ACTION_PICK_POINT)
+                            .setPackage(getPackageName())
+                            .putExtra("point_purpose", stringArgument(call, "purpose"));
+                    sendBroadcast(command);
                     result.success(mapOf("requested", true));
                     return;
                 case "openTargetAppPicker":
@@ -1133,10 +1144,29 @@ public final class MilaFlutterActivity extends FlutterActivity {
                 return;
             }
             Uri imageUri = data.getData();
-            try {
-                getContentResolver().takePersistableUriPermission(imageUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            } catch (Exception ignored) { }
-            response.success(imageUri.toString());
+            try (InputStream input = getContentResolver().openInputStream(imageUri)) {
+                if (input == null) throw new java.io.IOException("Could not open the selected image");
+                java.io.File directory = new java.io.File(getFilesDir(), "image_templates");
+                if (!directory.isDirectory() && !directory.mkdirs())
+                    throw new java.io.IOException("Could not create private image storage");
+                java.io.File outputFile = new java.io.File(directory, "import_" + System.currentTimeMillis() + ".img");
+                try (java.io.FileOutputStream output = new java.io.FileOutputStream(outputFile, false)) {
+                    byte[] buffer = new byte[16384];
+                    int count;
+                    long total = 0L;
+                    while ((count = input.read(buffer)) != -1) {
+                        total += count;
+                        if (total > 12L * 1024L * 1024L)
+                            throw new java.io.IOException("Image is larger than 12 MiB");
+                        output.write(buffer, 0, count);
+                    }
+                    output.flush();
+                }
+                response.success(Uri.fromFile(outputFile).toString());
+            } catch (Exception error) {
+                response.error("IMAGE_IMPORT_FAILED",
+                        error.getMessage() == null ? "Could not save the selected image" : error.getMessage(), null);
+            }
             return;
         }
         if (requestCode == REQUEST_WALLPAPER_PICK) {

@@ -22,6 +22,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 
 import java.io.InputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.util.Locale;
 
 /** On-device screenshot recognition. No screenshot is uploaded or sent over the network. */
@@ -44,6 +46,52 @@ final class ScreenRecognition {
     static void clearFrame() {
         Bitmap previous = latestFrame; latestFrame = null;
         if (previous != null && !previous.isRecycled()) previous.recycle();
+    }
+
+
+    /** Save only the user-selected image sample. The full screen frame is never persisted. */
+    static String saveImageTemplate(Context context, Bitmap frame, int left, int top,
+                                    int right, int bottom, int displayWidth, int displayHeight) {
+        if (frame == null || frame.isRecycled() || displayWidth <= 0 || displayHeight <= 0) return "";
+        Bitmap selected = null;
+        try {
+            double sx = frame.getWidth() / (double) displayWidth;
+            double sy = frame.getHeight() / (double) displayHeight;
+            int l = Math.max(0, Math.min(frame.getWidth() - 1, (int) Math.floor(left * sx)));
+            int t = Math.max(0, Math.min(frame.getHeight() - 1, (int) Math.floor(top * sy)));
+            int r = Math.max(l + 1, Math.min(frame.getWidth(), (int) Math.ceil(right * sx)));
+            int b = Math.max(t + 1, Math.min(frame.getHeight(), (int) Math.ceil(bottom * sy)));
+            if (r - l < 6 || b - t < 6) return "";
+            selected = Bitmap.createBitmap(frame, l, t, r - l, b - t);
+            File directory = new File(context.getFilesDir(), "image_templates");
+            if (!directory.isDirectory() && !directory.mkdirs()) return "";
+            File output = new File(directory, "template_" + System.currentTimeMillis() + ".png");
+            try (FileOutputStream stream = new FileOutputStream(output)) {
+                if (!selected.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                    output.delete();
+                    return "";
+                }
+                stream.flush();
+            }
+            return Uri.fromFile(output).toString();
+        } catch (Exception ignored) {
+            return "";
+        } finally {
+            if (selected != null && !selected.isRecycled()) selected.recycle();
+        }
+    }
+
+    /** Sample a physical display pixel from an in-memory accessibility screenshot. */
+    static String sampleColor(Bitmap frame, int screenX, int screenY,
+                              int displayWidth, int displayHeight) {
+        if (frame == null || frame.isRecycled() || displayWidth <= 0 || displayHeight <= 0) return "";
+        int x = Math.max(0, Math.min(frame.getWidth() - 1,
+                (int) Math.round(screenX * frame.getWidth() / (double) displayWidth)));
+        int y = Math.max(0, Math.min(frame.getHeight() - 1,
+                (int) Math.round(screenY * frame.getHeight() / (double) displayHeight)));
+        int color = frame.getPixel(x, y);
+        return String.format(Locale.ROOT, "#%02X%02X%02X",
+                Color.red(color), Color.green(color), Color.blue(color));
     }
 
     static void containsText(Bitmap bitmap, String target, TextCallback callback) { containsText(bitmap, target, "latin", callback); }

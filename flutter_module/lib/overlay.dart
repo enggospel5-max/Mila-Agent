@@ -538,75 +538,122 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   Widget _nodeDetails(Color panel, Color ink) {
     final inputOnly = _state['inputOnly'] == true;
     final label = (_state['label'] ?? '').toString().trim();
-    final title = inputOnly ? 'Field selected' : 'Control selected';
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
-        child: Material(
-          color: panel,
-          elevation: 18,
-          borderRadius: BorderRadius.circular(24),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Text(title, style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 16)),
-                    ),
-                    IconButton(
-                      tooltip: 'Cancel',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _action('nodeCancel'),
-                      icon: Icon(Icons.close_rounded, color: ink),
-                    ),
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final left = ((_state['left'] as num?)?.toDouble() ?? -1) / dpr;
+    final top = ((_state['top'] as num?)?.toDouble() ?? -1) / dpr;
+    final right = ((_state['right'] as num?)?.toDouble() ?? -1) / dpr;
+    final bottom = ((_state['bottom'] as num?)?.toDouble() ?? -1) / dpr;
+    final hasBounds = left >= 0 && top >= 0 && right > left && bottom > top;
+    final bounds = hasBounds ? Rect.fromLTRB(left, top, right, bottom) : Rect.zero;
+    final accent = Theme.of(context).colorScheme.primary;
+    return Stack(
+      children: [
+        if (hasBounds)
+          Positioned.fromRect(
+            rect: bounds,
+            child: IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: accent, width: 2.5),
+                  borderRadius: BorderRadius.circular(9),
+                  boxShadow: [
+                    BoxShadow(color: accent.withValues(alpha: .28), blurRadius: 12, spreadRadius: 2),
                   ],
                 ),
-                Card(
-                  color: ink.withValues(alpha: .08),
-                  child: ListTile(
-                    leading: Icon(inputOnly ? Icons.edit_rounded : Icons.touch_app_rounded, color: ink),
-                    title: Text(
-                      label.isEmpty ? (inputOnly ? 'Input field' : 'Selected control') : label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: ink, fontWeight: FontWeight.w600),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
                     ),
-                    subtitle: Text('Tap Done to use this target', style: TextStyle(color: ink.withValues(alpha: .7))),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Row(
+              ),
+            ),
+          ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
+            child: Material(
+              color: panel,
+              elevation: 18,
+              borderRadius: BorderRadius.circular(24),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _action('nodeReselect'),
-                        icon: const Icon(Icons.adjust_rounded, size: 18),
-                        label: const Text('Adjust'),
+                    Row(
+                      children: [
+                        Icon(Icons.check_circle_rounded, color: accent, size: 22),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            inputOnly ? 'Field selected' : 'Control selected',
+                            style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 16),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Cancel',
+                          onPressed: () => _action('nodeCancel'),
+                          icon: Icon(Icons.close_rounded, color: ink),
+                        ),
+                      ],
+                    ),
+                    Card(
+                      color: ink.withValues(alpha: .08),
+                      child: ListTile(
+                        leading: Icon(inputOnly ? Icons.edit_rounded : Icons.touch_app_rounded, color: ink),
+                        title: Text(
+                          label.isEmpty ? (inputOnly ? 'Input field' : 'Selected control') : label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: ink, fontWeight: FontWeight.w600),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () => _action('nodeUse'),
-                        icon: const Icon(Icons.check_rounded, size: 18),
-                        label: const Text('Done'),
-                      ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _action('nodeReselect'),
+                            icon: const Icon(Icons.adjust_rounded, size: 18),
+                            label: const Text('Adjust'),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _action('nodeClear'),
+                            icon: const Icon(Icons.clear_rounded, size: 18),
+                            label: const Text('Clear'),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => _action('nodeUse'),
+                            icon: const Icon(Icons.check_rounded, size: 18),
+                            label: const Text('Done'),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -748,8 +795,16 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Pick click point', style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
-                          Text('Tap the exact screen location', style: TextStyle(color: ink.withValues(alpha: .65), fontSize: 11)),
+                          Text(
+                            _state['purpose'] == 'color' ? 'Pick colour' : 'Pick click point',
+                            style: TextStyle(color: ink, fontWeight: FontWeight.w800),
+                          ),
+                          Text(
+                            _state['purpose'] == 'color'
+                                ? 'Tap the colour to sample'
+                                : 'Tap the exact screen location',
+                            style: TextStyle(color: ink.withValues(alpha: .65), fontSize: 11),
+                          ),
                         ],
                       ),
                     ),

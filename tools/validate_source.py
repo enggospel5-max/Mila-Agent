@@ -642,24 +642,30 @@ if not all(token in main_source for token in [
 print("PASS: imported AutoClicker stopInfo, schedule, variables, folder data and raw task metadata are reviewable without guessed execution")
 
 
-# Flutter-owned selected-node detail confirmation and secure selector mapping.
+# Markdown-compliant shared picker: visual selections are returned to Flutter; identifiers stay internal.
 if not all(token in service_source for token in [
-    "showPickedNodeDetails", "selectionDetailsPending", "pendingNodePickResult",
-    "target_package", "target_class", "picked.isPassword()", "nodeUse", "nodeReselect",
+    "ACTION_IMAGE_PICKED", "ACTION_TEXT_PICKED", "ACTION_COLOR_PICKED",
+    "pendingSelectionFrame", "takeScreenshot", "saveImageTemplate",
+    "selectionDetailsPending", "picked.isPassword()", "nodeUse", "nodeReselect", "nodeClear",
 ]):
-    fail("Accessibility node selection must defer selection until Flutter confirms it and suppress passwords")
+    fail("The shared accessibility/visual picker must capture, confirm and safely return selected targets")
 if not all(token in overlay_ui_source for token in [
-    "Widget _nodeDetails(", "BUTTON / CONTROL DETAILS", "RESOURCE ID",
-    "CONTENT DESCRIPTION", "SCREEN BOUNDS", "nodeReselect", "nodeUse", "nodeCancel",
+    "Widget _nodeDetails(", "nodeReselect", "nodeClear", "nodeUse",
+    "label: const Text('Adjust')", "label: const Text('Clear')", "label: const Text('Done')",
 ]):
-    fail("Flutter selected-node details must show identifying attributes and Use/Reselect/Cancel actions")
+    fail("The Flutter picker must highlight selections and offer Adjust, Clear and Done")
+node_details = overlay_ui_source[overlay_ui_source.index("Widget _nodeDetails("):overlay_ui_source.index("Widget _recordingToolbar")]
+for forbidden in ["RESOURCE ID", "CONTENT DESCRIPTION", "SCREEN BOUNDS", "packageName", "className"]:
+    if forbidden in node_details:
+        fail("The normal picker must not display developer identifiers or technical bounds")
 if not all(token in main_source for token in [
-    "pendingPickPackage", "pendingPickClass", "Target app package (optional)",
-    "Target widget class (optional)", "node_package", "node_class",
+    "com.mila.agent.SCREEN_IMAGE_PICKED", "com.mila.agent.SCREEN_TEXT_PICKED",
+    "com.mila.agent.SCREEN_COLOR_PICKED", "pickScreenArea({", "pickScreenPoint({",
+    "purpose: 'image'", "purpose: 'text'", "purpose: 'color'",
 ]):
-    fail("Action editor does not expose and save selected package/class match criteria")
-print("PASS: Flutter node-detail confirmation, package/class matching and editable/password text protection")
-wallpaper_service = (ROOT / "app/src/main/java/com/mila/agent/MilaKeepAliveWallpaperService.java").read_text()
+    fail("Image, text, colour and area steps must reuse the same Flutter picker")
+print("PASS: Markdown-compliant accessibility-first picker, private in-memory visual capture, selected image/text/colour return and friendly controls")
+wallpaper_service =wallpaper_service = (ROOT / "app/src/main/java/com/mila/agent/MilaKeepAliveWallpaperService.java").read_text()
 wallpaper_manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
 wallpaper_ui = main_source
 wallpaper_xml = ROOT / "app/src/main/res/xml/mila_keepalive_wallpaper.xml"
