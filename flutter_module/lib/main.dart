@@ -351,6 +351,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
   final TextEditingController _search = TextEditingController();
   String _query = '';
   String _historyStatus = 'All';
+  bool _automationFavoritesOnly = false;
 
   List<Map<String, dynamic>> get _tasks => _mapList(_data['tasks']);
   List<Map<String, dynamic>> get _history => _mapList(_data['history']);
@@ -785,7 +786,9 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
   Widget _automationsPage() {
     final filtered = _tasks.where((task) {
       final name = _text(task['name']).toLowerCase();
-      return name.contains(_query.trim().toLowerCase());
+      final matchesName = name.contains(_query.trim().toLowerCase());
+      final matchesFavorite = !_automationFavoritesOnly || _bool(task['favorite']);
+      return matchesName && matchesFavorite;
     }).toList();
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -795,6 +798,22 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           Row(
             children: [
               const Expanded(child: Text('Automation', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+              PopupMenuButton<String>(
+                tooltip: 'Automation tools',
+                onSelected: (value) {
+                  if (value == 'history') _openTaskHistory();
+                  if (value == 'folders') _openTool('foldersAndSchedules');
+                  if (value == 'backup') _openTool('backup');
+                  if (value == 'daily') _openTool('dailyTasks');
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'history', child: Text('Task history')),
+                  PopupMenuItem(value: 'folders', child: Text('Folders and schedules')),
+                  PopupMenuItem(value: 'backup', child: Text('Import and export')),
+                  PopupMenuItem(value: 'daily', child: Text('Daily checklist')),
+                ],
+                icon: const Icon(Icons.more_horiz_rounded),
+              ),
               FilledButton.icon(
                 onPressed: () => _openBuilder(),
                 icon: const Icon(Icons.add_rounded),
@@ -802,7 +821,24 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('All tasks'),
+                selected: !_automationFavoritesOnly,
+                onSelected: (_) => setState(() => _automationFavoritesOnly = false),
+              ),
+              ChoiceChip(
+                avatar: const Icon(Icons.favorite_rounded, size: 15),
+                label: const Text('Favourites'),
+                selected: _automationFavoritesOnly,
+                onSelected: (_) => setState(() => _automationFavoritesOnly = true),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           TextField(
             controller: _search,
             onChanged: (value) => setState(() => _query = value),
@@ -1565,7 +1601,19 @@ class _AiChatPageState extends State<_AiChatPage> {
             throw FormatException('The AI returned an unsupported action type: ' + type);
           }
           step['id'] ??= 'ai-' + DateTime.now().microsecondsSinceEpoch.toString() + '-' + i.toString();
-          step['enabled'] ??= true;
+          const targetTypes = <String>{
+            'tap', 'tap_text', 'tap_button', 'repeat_click', 'random_tap',
+            'area_click', 'if_image', 'tap_image', 'if_color', 'tap_color',
+            'if_ocr_text', 'tap_ocr_text',
+          };
+          final needsTarget = targetTypes.contains(type) &&
+              step['target'] == null && step['target_text'] == null && step['x'] == null;
+          if (needsTarget) {
+            step['needs_target'] = true;
+            step['enabled'] = false;
+          } else {
+            step['enabled'] ??= true;
+          }
           steps.add(step);
         }
         if (steps.isEmpty) throw const FormatException('The AI plan contains no valid actions.');
@@ -1612,8 +1660,8 @@ class _AiChatPageState extends State<_AiChatPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              const Expanded(child: Text('AI Chat', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
               IconButton(
                 tooltip: 'AI connection settings',
                 onPressed: _settingsLoading ? null : _configure,
