@@ -3935,10 +3935,343 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     }
   }
 
+  List<Map<String, dynamic>> _visibleStepRows() {
+    final rows = <Map<String, dynamic>>[];
+    var index = 0;
+    while (index < _steps.length) {
+      final name = _text(_steps[index]['group_name']).trim();
+      if (name.isEmpty) {
+        rows.add(<String, dynamic>{'kind': 'step', 'start': index, 'end': index + 1});
+        index++;
+        continue;
+      }
+      var end = index + 1;
+      while (end < _steps.length && _text(_steps[end]['group_name']).trim() == name) {
+        end++;
+      }
+      rows.add(<String, dynamic>{
+        'kind': 'group',
+        'name': name,
+        'start': index,
+        'end': end,
+      });
+      index = end;
+    }
+    return rows;
+  }
+
+  void _moveVisualRow(int oldIndex, int newIndex, List<Map<String, dynamic>> rows) {
+    if (oldIndex < 0 || oldIndex >= rows.length || rows.length < 2) return;
+    final sourceRow = rows[oldIndex];
+    final start = _int(sourceRow['start']);
+    final end = _int(sourceRow['end']);
+    final selectedIds = _selected
+        .where((index) => index >= 0 && index < _steps.length)
+        .map((index) => _text(_steps[index]['id']))
+        .toSet();
+    final moving = _steps.sublist(start, end).map(_copyMap).toList();
+    final remaining = _steps.map(_copyMap).toList()..removeRange(start, end);
+    final remainingRows = rows.toList()..removeAt(oldIndex);
+    final destination = newIndex.clamp(0, remainingRows.length);
+    var insertAt = 0;
+    for (var i = 0; i < destination; i++) {
+      insertAt += _int(remainingRows[i]['end']) - _int(remainingRows[i]['start']);
+    }
+    final reordered = <Map<String, dynamic>>[
+      ...remaining.take(insertAt),
+      ...moving,
+      ...remaining.skip(insertAt),
+    ];
+    setState(() {
+      _recordUndo();
+      _steps = reordered;
+      _selected
+        ..clear()
+        ..addAll(List<int>.generate(_steps.length, (i) => i)
+            .where((i) => selectedIds.contains(_text(_steps[i]['id']))));
+    });
+  }
+
+  void _moveGroupedStep(int index, int direction) {
+    final next = index + direction;
+    if (next < 0 || next >= _steps.length) return;
+    final group = _text(_steps[index]['group_name']).trim();
+    if (group.isEmpty || _text(_steps[next]['group_name']).trim() != group) return;
+    final selectedIds = _selected
+        .where((i) => i >= 0 && i < _steps.length)
+        .map((i) => _text(_steps[i]['id']))
+        .toSet();
+    setState(() {
+      _recordUndo();
+      final value = _steps[index];
+      _steps[index] = _steps[next];
+      _steps[next] = value;
+      _selected
+        ..clear()
+        ..addAll(List<int>.generate(_steps.length, (i) => i)
+            .where((i) => selectedIds.contains(_text(_steps[i]['id']))));
+    });
+  }
+
+  Future<void> _renameGroup(String oldName) async {
+    final controller = TextEditingController(text: oldName);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Rename group'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(labelText: 'Group name'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || value.trim().isEmpty || !mounted) return;
+    setState(() {
+      _recordUndo();
+      for (final step in _steps) {
+        if (_text(step['group_name']).trim() == oldName) step['group_name'] = value.trim();
+      }
+    });
+  }
+
+  void _duplicateGroup(String name, int start, int end) {
+    if (start < 0 || end > _steps.length || start >= end) return;
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final copies = <Map<String, dynamic>>[];
+    for (var i = start; i < end; i++) {
+      final copy = _copyMap(_steps[i]);
+      copy['id'] = 'group-copy-' + stamp.toString() + '-' + i.toString();
+      copy['group_name'] = name + ' copy';
+      copies.add(copy);
+    }
+    setState(() {
+      _recordUndo();
+      _steps.insertAll(end, copies);
+    });
+  }
+
+  void _ungroup(String name) {
+    setState(() {
+      _recordUndo();
+      for (final step in _steps) {
+        if (_text(step['group_name']).trim() == name) step.remove('group_name');
+      }
+    });
+  }
+
+  void _setGroupEnabled(String name, bool enabled) {
+    setState(() {
+      _recordUndo();
+      for (final step in _steps) {
+        if (_text(step['group_name']).trim() == name) step['enabled'] = enabled;
+      }
+    });
+  }
+
+  Widget _buildStepCard(
+    int index,
+    ColorScheme scheme, {
+    bool grouped = false,
+    int dragIndex = 0,
+  }) {
+    final step = _steps[index];
+    final stepId = _text(step['id'], 'action-' + index.toString());
+    final expansionController = _tileControllerFor(stepId);
+    final type = _text(step['type'], 'reference_unsupported');
+    final enabled = _bool(step['enabled'], true);
+    final selected = _selected.contains(index);
+    final trailing = <Widget>[
+      Switch.adaptive(
+        value: enabled,
+        onChanged: (value) => setState(() {
+          _recordUndo();
+          step['enabled'] = value;
+        }),
+      ),
+      if (grouped) ...[
+        IconButton(
+          tooltip: 'Move up',
+          visualDensity: VisualDensity.compact,
+          onPressed: index > 0 &&
+                  _text(_steps[index - 1]['group_name']).trim() == _text(step['group_name']).trim()
+              ? () => _moveGroupedStep(index, -1)
+              : null,
+          icon: const Icon(Icons.keyboard_arrow_up_rounded),
+        ),
+        IconButton(
+          tooltip: 'Move down',
+          visualDensity: VisualDensity.compact,
+          onPressed: index + 1 < _steps.length &&
+                  _text(_steps[index + 1]['group_name']).trim() == _text(step['group_name']).trim()
+              ? () => _moveGroupedStep(index, 1)
+              : null,
+          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+        ),
+      ] else
+        ReorderableDragStartListener(
+          index: dragIndex,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Icon(Icons.drag_indicator_rounded, color: scheme.onSurfaceVariant),
+          ),
+        ),
+    ];
+    return Card(
+      key: ValueKey<String>('step-' + stepId),
+      margin: EdgeInsets.only(bottom: grouped ? 6 : 8, left: grouped ? 8 : 0, right: grouped ? 8 : 0),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        controller: expansionController,
+        onExpansionChanged: (expanded) {
+          if (expanded) {
+            final previous = _expandedStepId;
+            _expandedStepId = stepId;
+            if (previous != null && previous != stepId) {
+              _tileControllers[previous]?.collapse();
+            }
+          } else if (_expandedStepId == stepId) {
+            _expandedStepId = null;
+          }
+        },
+        tilePadding: const EdgeInsetsDirectional.fromSTEB(10, 4, 4, 4),
+        childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+        leading: Semantics(
+          button: true,
+          selected: selected,
+          label: selected ? 'Deselect step ' + (index + 1).toString() : 'Select step ' + (index + 1).toString(),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: () => _toggleSelected(index),
+            onLongPress: () => _toggleSelected(index),
+            child: CircleAvatar(
+              radius: 18,
+              backgroundColor: selected ? scheme.secondaryContainer : scheme.primaryContainer,
+              foregroundColor: selected ? scheme.onSecondaryContainer : scheme.onPrimaryContainer,
+              child: selected
+                  ? const Icon(Icons.check_rounded, size: 20)
+                  : Text(
+                      (index + 1).toString(),
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                    ),
+            ),
+          ),
+        ),
+        title: Row(
+          children: [
+            Icon(_actionIcon(type), size: 20, color: scheme.primary),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                _label(type),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: enabled ? scheme.onSurface : scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+        subtitle: Text(
+          _summary(step),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: trailing),
+        children: [
+          _ActionEditorDialog(
+            key: ValueKey<String>('editor-' + stepId + '-' + jsonEncode(step)),
+            inline: true,
+            taskId: widget.taskId,
+            catalog: _catalog,
+            recognitionAssets: _recognitionAssets,
+            recognitionGroups: _recognitionGroups,
+            availableSteps: _steps,
+            initial: _copyMap(step),
+            initialType: type,
+            onSaved: (updated) {
+              _recordUndo();
+              setState(() => _steps[index] = _copyMap(updated));
+              expansionController.collapse();
+              _expandedStepId = null;
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGroupCard(Map<String, dynamic> row, int rowIndex, ColorScheme scheme) {
+    final name = _text(row['name']);
+    final start = _int(row['start']);
+    final end = _int(row['end']);
+    final count = end - start;
+    final firstId = start >= 0 && start < _steps.length ? _text(_steps[start]['id']) : name;
+    final allEnabled = count > 0 &&
+        _steps.sublist(start, end).every((step) => _bool(step['enabled'], true));
+    return Card(
+      key: ValueKey<String>('group-' + name + '-' + firstId),
+      margin: const EdgeInsets.only(bottom: 9),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        leading: Icon(Icons.folder_copy_rounded, color: scheme.primary),
+        title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(count.toString() + (count == 1 ? ' step' : ' steps')),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Switch.adaptive(
+              value: allEnabled,
+              onChanged: (value) => _setGroupEnabled(name, value),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Group actions',
+              onSelected: (value) {
+                if (value == 'rename') _renameGroup(name);
+                if (value == 'duplicate') _duplicateGroup(name, start, end);
+                if (value == 'ungroup') _ungroup(name);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'rename', child: Text('Rename')),
+                PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
+                PopupMenuItem(value: 'ungroup', child: Text('Ungroup')),
+              ],
+              icon: const Icon(Icons.more_vert_rounded),
+            ),
+            ReorderableDragStartListener(
+              index: rowIndex,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                child: Icon(Icons.drag_indicator_rounded, color: scheme.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+        children: [
+          for (var i = start; i < end; i++) _buildStepCard(i, scheme, grouped: true),
+          const SizedBox(height: 4),
+        ],
+      ),
+    );
+  }
+
   void _finish() => Navigator.of(context).pop(_steps.map(_copyMap).toList());
 
   @override
   Widget build(BuildContext context) {
+    final rows = _visibleStepRows();
     final selectedCount = _selected.length;
     final scheme = Theme.of(context).colorScheme;
     return Column(
@@ -4059,120 +4392,16 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
               : ReorderableListView.builder(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                   buildDefaultDragHandles: false,
-                  itemCount: _steps.length,
-                  onReorderItem: _moveAction,
-                  itemBuilder: (context, index) {
-                    final step = _steps[index];
-                    final stepId = _text(step['id'], 'action-' + index.toString());
-                    final expansionController = _tileControllerFor(stepId);
-                    final type = _text(step['type'], 'reference_unsupported');
-                    final enabled = _bool(step['enabled'], true);
-                    final selected = _selected.contains(index);
-                    return Card(
-                      key: ValueKey(stepId),
-                      margin: const EdgeInsets.only(bottom: 8),
-                      clipBehavior: Clip.antiAlias,
-                      child: ExpansionTile(
-                        controller: expansionController,
-                        onExpansionChanged: (expanded) {
-                          if (expanded) {
-                            final previous = _expandedStepId;
-                            _expandedStepId = stepId;
-                            if (previous != null && previous != stepId) {
-                              _tileControllers[previous]?.collapse();
-                            }
-                          } else if (_expandedStepId == stepId) {
-                            _expandedStepId = null;
-                          }
-                        },
-                        tilePadding: const EdgeInsetsDirectional.fromSTEB(12, 6, 8, 6),
-                        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                        leading: Semantics(
-                          button: true,
-                          selected: selected,
-                          label: selected ? 'Deselect step ' + (index + 1).toString() : 'Select step ' + (index + 1).toString(),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(24),
-                            onTap: () => _toggleSelected(index),
-                            onLongPress: () => _toggleSelected(index),
-                            child: CircleAvatar(
-                              radius: 19,
-                              backgroundColor: selected ? scheme.secondaryContainer : scheme.primaryContainer,
-                              foregroundColor: selected ? scheme.onSecondaryContainer : scheme.onPrimaryContainer,
-                              child: selected
-                                  ? const Icon(Icons.check_rounded, size: 20)
-                                  : Text(
-                                      (index + 1).toString(),
-                                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                                    ),
-                            ),
-                          ),
-                        ),
-                        title: Row(
-                          children: [
-                            Icon(_actionIcon(type), size: 20, color: scheme.primary),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _label(type),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: enabled ? scheme.onSurface : scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        subtitle: Text(
-                          _summary(step),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Switch.adaptive(
-                              value: enabled,
-                              onChanged: (value) => setState(() {
-                                _recordUndo();
-                                step['enabled'] = value;
-                              }),
-                            ),
-                            ReorderableDragStartListener(
-                              index: index,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 8),
-                                child: Icon(Icons.drag_indicator_rounded, color: scheme.onSurfaceVariant),
-                              ),
-                            ),
-                          ],
-                        ),
-                        children: [
-                          _ActionEditorDialog(
-                            key: ValueKey<String>('editor-' + stepId + '-' + jsonEncode(step)),
-                            inline: true,
-                            taskId: widget.taskId,
-                            catalog: _catalog,
-                            recognitionAssets: _recognitionAssets,
-                            recognitionGroups: _recognitionGroups,
-                            availableSteps: _steps,
-                            initial: _copyMap(step),
-                            initialType: type,
-                            onSaved: (updated) {
-                              _recordUndo();
-                              setState(() => _steps[index] = _copyMap(updated));
-                              expansionController.collapse();
-                              _expandedStepId = null;
-                            },
-                          ),
-                        ],
-                      ),
-                    );
+                  itemCount: rows.length,
+                  onReorderItem: (oldIndex, newIndex) => _moveVisualRow(oldIndex, newIndex, rows),
+                  itemBuilder: (context, rowIndex) {
+                    final row = rows[rowIndex];
+                    if (_text(row['kind']) == 'group') {
+                      return _buildGroupCard(row, rowIndex, scheme);
+                    }
+                    return _buildStepCard(_int(row['start']), scheme, dragIndex: rowIndex);
                   },
-                ),
+                )
         ),
         SafeArea(
           top: false,
