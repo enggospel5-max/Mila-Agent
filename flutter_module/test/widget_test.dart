@@ -106,17 +106,21 @@ void main() {
     await tester.tap(find.text('Add').last);
     await tester.pumpAndSettle();
     expect(find.text('Search actions'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).last, 'Wait');
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('action-library-search')),
+      'Wait',
+    );
     await tester.pumpAndSettle();
     expect(find.text('Wait'), findsOneWidget);
     await tester.tap(find.text('Wait'));
     await tester.pumpAndSettle();
 
     expect(find.text('Pick'), findsNothing);
+    expect(find.text('Wait time'), findsOneWidget);
     expect(find.text('More'), findsOneWidget);
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
-    expect(find.text('Timing and repeat'), findsOneWidget);
+    expect(find.text('If success / If failed'), findsOneWidget);
 
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
