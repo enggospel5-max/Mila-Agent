@@ -57,6 +57,34 @@ This document maps the product requirements in `mila_agent_updated_spec.md` to t
 | AI edits the same tasks | Prompt includes current task and actual action catalogue; proposed plan is returned to the standard Automation editor | Implemented in source; remote provider behavior requires integration test |
 | Do not invent targets or silently run AI plans | Step type validation; target-dependent steps with no target are flagged and disabled; user reviews before save/run | Implemented in source |
 
+## Pre-run validation
+
+The Flutter run path now calls the Dart `TaskPreflight` checker before asking the native runner to start. It recursively checks enabled top-level, success/failure, retry, microtask and branch actions; blocks empty tasks, common missing tap/gesture/text/button/image/colour/node targets, unsupported imported actions, missing Accessibility access and missing notification access; and detects when image/colour/OCR steps require screen-capture consent. The native MediaProjection gate was updated to recurse through the same nested action sequences, so a capture-dependent follow-up cannot skip consent.
+
+Automated unit cases cover empty tasks, missing targets, selected coordinates, screen-capture detection, Accessibility, notification access, nested follow-ups, disabled/preview actions and unsupported imports. This is a preflight of saved configuration. It cannot prove that a target will still be visible on a future screen, that a remote app will expose its accessibility node, or that a conditional route will succeed at runtime. Full step-jump graph and missing-outcome-route validation remains partial.
+
+## Dart architecture compliance — material gap
+
+The MD asks for a typed Dart task model, a Dart ordered interpreter and Drift/SQLite persistence, with Android services used only for platform capabilities. The current branch does not yet meet that deeper architecture requirement:
+
+| Spec requirement | Current implementation | Status |
+|---|---|---|
+| Flutter/Dart user interface and overlay UI | Flutter workspace, task editor, AI Chat, contextual guide and Flutter overlay surfaces | Implemented |
+| Typed serialisable Dart models for all tasks/actions/groups | Flutter currently exchanges JSON maps with the native TaskStore; a complete typed model layer for every action schema is not present | Partial |
+| Dart ordered workflow interpreter | The 108-action runner and action sequencing remain in `AutomationAccessibilityService.java` | Not migrated |
+| Drift/SQLite persistence | Task, folder, variable and history JSON is stored by Android `TaskStore` in `SharedPreferences` | Not migrated |
+| One shared state-management layer | Flutter uses workspace StatefulWidget state plus a MethodChannel dashboard bridge | Partial; Riverpod/equivalent central state layer is not implemented |
+
+The mature native action runner is being retained to avoid deleting working automation while the Flutter app shell is rebuilt. This is a deliberate interim architecture, not a claim that the MD's Dart interpreter/Drift requirement is complete. A safe migration requires porting the action model and interpreter with runner-equivalence tests before removing the native implementation.
+
+## Other acceptance gaps
+
+- Saved text groups exist, but TXT/CSV/JSON saved-list import preview and the required one-at-a-time 500-item progress/checkpoint/skip/retry/resume workflow are not complete.
+- Full visual target visibility checking, all jump-destination/outcome-route validation, image multi-target thumbnail management and a unified picker control strip across every selection type are not fully verified.
+- The complete sound/speech recognition step family and bundled local AI model are not included as completed features.
+- The first-run illustrated onboarding and sample-task walkthrough remains partial.
+- Global editor undo/redo and every cross-step copy/move/replace operation are not yet parity-complete.
+
 ## Automated checks and release gate
 
 The current GitHub Actions workflow is configured to run Flutter analysis/tests, source validation, ABI-specific APK builds and Android emulator smoke tests for API 30, 32, 35 and 37. It also retains API 24 as the minimum SDK check. The smoke test verifies the separate picker overlay through native lifecycle logs instead of looking for Flutter overlay controls in the main Activity's UIAutomator hierarchy.
