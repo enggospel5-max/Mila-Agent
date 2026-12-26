@@ -20,6 +20,16 @@ void main() {
       );
     });
 
+    test('keeps underlined messages as separate counted items', () {
+      expect(
+        TextListCodec.decode(
+          fileName: 'underlined.txt',
+          content: 'first\n__underlined message__\n\n_last item_\n',
+        ),
+        ['first', '__underlined message__', '_last item_'],
+      );
+    });
+
     test('reads quoted CSV cells and escaped quotes', () {
       expect(
         TextListCodec.decode(
