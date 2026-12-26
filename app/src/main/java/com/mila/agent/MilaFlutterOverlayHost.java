@@ -108,6 +108,7 @@ final class MilaFlutterOverlayHost {
             throw new IllegalStateException("Could not attach Flutter overlay", error);
         }
         sendState();
+        android.util.Log.i("MilaOverlay", "MILA_OVERLAY_WINDOW_SHOWN mode=" + mode);
     }
 
     void update(Map<String, Object> values) {
@@ -168,6 +169,7 @@ final class MilaFlutterOverlayHost {
 
     private void handleMethodCall(MethodCall call, MethodChannel.Result result) {
         if ("ready".equals(call.method)) {
+            android.util.Log.i("MilaOverlay", "MILA_OVERLAY_DART_READY");
             sendState();
             result.success(true);
             return;
