@@ -3655,7 +3655,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'sequential': 'Process one item per loop and save progress',
     'random_selection': 'Random message',
     'jump_enabled': 'Enable jump',
-    'jump_count': 'Jump',
+    'jump_mode': 'Paste order',
     'skip_on_failure': 'Skip failed items and continue',
   };
 
@@ -3672,7 +3672,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'fail_skip', 'to_step', 'success_to_step', 'fail_to_step', 'retry_count',
     'retry_delay_ms', 'random_offset', 'interval_ms', 'notification_title',
     'duration_seconds', 'timeout_ms', 'poll_ms', 'status_var', 'http_method',
-    'http_headers', 'package', 'group_name', 'cursor_variable', 'jump_count', 'points', 'fingers',
+    'http_headers', 'package', 'group_name', 'cursor_variable', 'jump_mode', 'points', 'fingers',
     'recognition_region', 'microtask_steps', 'retry_actions',
     'on_success_actions', 'on_failure_actions', 'else_actions', 'branches',
   ];
@@ -3681,7 +3681,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'enabled', 'preview_only', 'allow_network', 'allow_broadcast',
     'allow_intent_uri', 'variable_persistent', 'use_variable_options',
     'save_failure_screenshot', 'sound', 'vibrate', 'is_random',
-    'sequential', 'random_selection', 'jump_enabled', 'skip_on_failure',
+    'sequential', 'skip_on_failure',
   ];
 
   static const Set<String> _numberKeys = <String>{
@@ -3690,7 +3690,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'tolerance', 'width', 'height', 'threshold', 'recognition_repeat_count',
     'match_index', 'success_skip', 'fail_skip', 'to_step', 'success_to_step',
     'fail_to_step', 'retry_count', 'retry_delay_ms', 'random_offset',
-    'interval_ms', 'duration_seconds', 'timeout_ms', 'poll_ms', 'jump_count',
+    'interval_ms', 'duration_seconds', 'timeout_ms', 'poll_ms',
   };
 
   static const Set<String> _jsonKeys = <String>{
@@ -3703,6 +3703,15 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   void initState() {
     super.initState();
     _step = _copyMap(widget.initial);
+    final legacyJump = _step['jump_enabled'] == true;
+    final legacyRandom = _step['random_selection'] == true;
+    _step['jump_mode'] = legacyRandom
+        ? 'random'
+        : (legacyJump ? 'jump1' : _text(_step['jump_mode'], 'sequential'));
+    _step.remove('jump_enabled');
+    _step.remove('jump_count');
+    _step.remove('random_selection');
+    _step.remove('cursor_variable');
     _type = widget.initialType;
     _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
     _recognitionGroups = List<String>.from(widget.recognitionGroups);
@@ -4091,12 +4100,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   Future<void> _pickVisibleTarget() async {
     if (!await _ensureAccessibilityAccess(context) || !mounted) return;
     try {
-      if (_type.contains('color')) {
-        await _pickScreenColor();
-        return;
-      }
       Map<String, dynamic> request = <String, dynamic>{};
-      if (_type.contains('image')) {
+      if (_type.contains('color')) {
+        request = await MilaNative.pickScreenArea(purpose: 'color', title: 'Pick colour');
+      } else if (_type.contains('image')) {
         request = await MilaNative.pickScreenArea(purpose: 'image', title: 'Pick image');
       } else if (_type.contains('ocr') || _type == 'find_text' || _type == 'text_recognition') {
         request = await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
@@ -4124,15 +4131,42 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     return generated.length > 80 ? generated.substring(0, 80) : generated;
   }
 
+  void _setJumpMode(String mode) {
+    final controller = _controllers['jump_mode'];
+    if (controller == null) return;
+    setState(() {
+      controller.text = mode;
+      _error = null;
+    });
+  }
+
+  Widget _pasteModeSelector() {
+    final selected = _controllers['jump_mode']?.text.trim() ?? 'sequential';
+    const modes = <(String, String)>[
+      ('sequential', 'In order'),
+      ('random', 'Random'),
+      ('jump1', 'Jump 1'),
+      ('jump2', 'Jump 2'),
+    ];
+    return Wrap(
+      spacing: 7,
+      runSpacing: 7,
+      children: modes.map((mode) => ChoiceChip(
+        label: Text(mode.$2),
+        selected: selected == mode.$1,
+        onSelected: (_) => _setJumpMode(mode.$1),
+      )).toList(),
+    );
+  }
+
   Future<void> _resetTextGroupProgress() async {
     final groupId = _controllers['target']?.text.trim() ?? '';
     if (groupId.isEmpty) {
       _showMessage(context, 'Choose a saved text group first');
       return;
     }
-    final cursorName = _textGroupCursorName(groupId);
     try {
-      await MilaNative.resetVariable(cursorName);
+      await MilaNative.resetTextGroupCursor(widget.taskId, groupId);
       if (mounted) _showMessage(context, 'Saved text-group progress reset');
     } catch (error) {
       if (mounted) _showMessage(context, 'Could not reset progress: ' + error.toString());
@@ -4633,23 +4667,15 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         setState(() => _error = 'Choose a saved text group first');
         return;
       }
-      changed['cursor_variable'] = _textGroupCursorName(target);
-      changed['sequential'] = true;
-      final jump = changed['jump_count'];
-      if (changed['jump_enabled'] == true) {
-        final jumpCount = jump is num ? jump.toInt() : 1;
-        if (jumpCount < 0 || jumpCount > 499) {
-          setState(() => _error = 'Jump must be between 0 and 499');
-          return;
-        }
-        changed['jump_count'] = jumpCount;
-      } else {
-        changed['jump_count'] = 0;
-      }
-      if (changed['random_selection'] == true) {
-        changed['jump_enabled'] = false;
-        changed['jump_count'] = 0;
-      }
+      final mode = _text(changed['jump_mode'], 'sequential').trim().toLowerCase();
+      changed['jump_mode'] = const <String>{
+        'sequential', 'random', 'jump1', 'jump2',
+      }.contains(mode) ? mode : 'sequential';
+      changed.remove('cursor_variable');
+      changed.remove('sequential');
+      changed.remove('jump_enabled');
+      changed.remove('jump_count');
+      changed.remove('random_selection');
     }
     if (_type == 'send_broadcast' && changed['allow_broadcast'] != true) {
       setState(() => _error = 'Enable broadcast consent before saving this action');
@@ -4825,15 +4851,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                             icon: const Icon(Icons.list_alt_rounded),
                             label: const Text('Choose saved list'),
                           ),
-                          ..._switches(const <String>['random_selection']),
-                          ..._switches(const <String>['jump_enabled']),
-                          if (_switchValues['jump_enabled'] == true) ...[
-                            ..._fields(const <String>['jump_count']),
-                            const Text(
-                              '1 Jump → 2, 4, 6, 8 …',
-                              style: TextStyle(fontSize: 11, color: Color(0xFF77738E)),
-                            ),
-                          ],
+                          _pasteModeSelector(),
                           ..._switches(const <String>['skip_on_failure']),
                           OutlinedButton.icon(
                             onPressed: _resetTextGroupProgress,
