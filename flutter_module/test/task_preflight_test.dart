@@ -117,6 +117,32 @@ void main() {
       expect(report.blockers.single.stepName, 'tap');
     });
 
+    test('checks task-level success and failure follow-up actions', () {
+      final report = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{'type': 'delay', 'duration_ms': 100},
+          ],
+          'on_task_success_actions': <dynamic>[
+            <String, dynamic>{'type': 'tap', 'enabled': true},
+          ],
+          'on_task_failure_actions': <dynamic>[
+            <String, dynamic>{
+              'type': 'if_image',
+              'image_uri': 'mila://assets/error.png',
+              'enabled': true,
+            },
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+
+      expect(report.canRun, isFalse);
+      expect(report.blockers.any((issue) => issue.stepName == 'tap'), isTrue);
+      expect(report.requiresScreenCapture, isTrue);
+    });
+
     test('ignores disabled and preview-only actions', () {
       final report = TaskPreflight.inspect(
         <String, dynamic>{
@@ -153,3 +179,4 @@ void main() {
     });
   });
 }
+
