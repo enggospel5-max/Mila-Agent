@@ -2521,6 +2521,17 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     _templates = widget.templates.map(_copyMap).toList();
     _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
     _recognitionGroups = List<String>.from(widget.recognitionGroups);
+    // Open one existing step by default. A newly-added step still opens
+    // itself from _addAction, keeping only one editor expanded at a time.
+    if (_steps.isNotEmpty && widget.initialActionType == null) {
+      final firstId = _text(_steps.first['id'], 'action-0');
+      _expandedStepId = firstId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _expandedStepId == firstId) {
+          _tileControllerFor(firstId).expand();
+        }
+      });
+    }
     if (widget.initialActionType != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_initialActionOpened) {
