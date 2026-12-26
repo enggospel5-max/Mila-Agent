@@ -475,6 +475,11 @@ class MilaDatabase {
     final selected = selectedIndex < 0 ? 0 : selectedIndex;
     final stride = jumpMode == 'jump1' || jumpMode == 'jump2' ? 2 : 1;
     final next = selected + stride;
+    // Keep the final text reachable even when the alternating stride lands
+    // immediately before the end (for example Jump 1: 1, 3, 5 … 499, 500).
+    if (stride == 2 && next >= count && selected < count - 1) {
+      return count - 1;
+    }
     return next > count ? count : next;
   }
 
