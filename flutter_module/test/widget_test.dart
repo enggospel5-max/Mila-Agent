@@ -56,6 +56,7 @@ void main() {
     expect(find.text('Start now'), findsNothing);
     expect(find.text('Record'), findsNothing);
     expect(find.text('Auto Clicker'), findsNothing);
+    expect(find.text('Create task'), findsNothing);
   });
 
   testWidgets('Contextual help walks through steps and closes', (tester) async {
@@ -87,6 +88,16 @@ void main() {
     expect(find.text('Search automations'), findsOneWidget);
     expect(find.text('Create task'), findsWidgets);
     expect(find.text('Quick clicker'), findsOneWidget);
+    expect(find.text('All tasks'), findsOneWidget);
+    expect(find.text('Favourites'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Automation tools'));
+    await tester.pumpAndSettle();
+    expect(find.text('Task history'), findsOneWidget);
+    expect(find.text('Folders and schedules'), findsOneWidget);
+    expect(find.text('Import and export'), findsOneWidget);
+    expect(find.text('Name A–Z'), findsOneWidget);
+    expect(find.text('Priority'), findsOneWidget);
   });
 
   testWidgets('AI Chat has an explicit unconfigured state rather than a fake response', (tester) async {
