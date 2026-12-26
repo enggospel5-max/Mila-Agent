@@ -3328,8 +3328,8 @@ class _TaskConfigListPage extends StatefulWidget {
 
 class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   late List<Map<String, dynamic>> _steps;
-  StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
-  int? _pickerStepIndex;
+  final Map<String, ExpansionTileController> _tileControllers = <String, ExpansionTileController>{};
+  String? _expandedStepId;
 
   List<Map<String, dynamic>> get currentSteps => _steps.map(_copyMap).toList();
   bool get canUndo => _editHistory.canUndo;
@@ -3355,7 +3355,6 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     _templates = widget.templates.map(_copyMap).toList();
     _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
     _recognitionGroups = List<String>.from(widget.recognitionGroups);
-    _selectionSubscription = MilaNative.selections.listen(_handleSelection);
     if (widget.initialActionType != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_initialActionOpened) {
@@ -3368,88 +3367,12 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
 
   @override
   void dispose() {
-    _selectionSubscription?.cancel();
     _groupName.dispose();
     super.dispose();
   }
 
-  void _handleSelection(Map<dynamic, dynamic> event) {
-    if (_pickerStepIndex == null || _pickerStepIndex! < 0 || _pickerStepIndex! >= _steps.length) return;
-    final eventName = _text(event['event']);
-    final index = _pickerStepIndex!;
-    if (eventName == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED') {
-      final updated = _copyMap(_steps[index]);
-      final nodeText = _text(event['node_text']);
-      final nodeLabel = _text(event['node_label']);
-      final nodeDescription = _text(event['node_description']);
-      final label = nodeText.trim().isNotEmpty
-          ? nodeText
-          : (nodeLabel.trim().isNotEmpty ? nodeLabel : nodeDescription);
-      if (label.isNotEmpty) updated['target'] = label;
-      final viewId = _text(event['node_view_id']);
-      final packageName = _text(event['node_package']);
-      final className = _text(event['node_class']);
-      if (viewId.isNotEmpty) updated['view_id'] = viewId;
-      if (nodeDescription.isNotEmpty) updated['description'] = nodeDescription;
-      if (packageName.isNotEmpty) updated['target_package'] = packageName;
-      if (className.isNotEmpty) updated['target_class'] = className;
-      if (event['node_left'] != null) updated['x'] = _int(event['node_left']);
-      if (event['node_top'] != null) updated['y'] = _int(event['node_top']);
-      setState(() {
-        _recordUndo();
-        _steps[index] = updated;
-        _pickerStepIndex = null;
-      });
-    } else if (eventName == 'com.mila.agent.SCREEN_POINT_PICKED') {
-      final updated = _copyMap(_steps[index]);
-      updated['x'] = _int(event['screen_x']);
-      updated['y'] = _int(event['screen_y']);
-      updated['screen_width_px'] = _int(event['screen_width_px']);
-      updated['screen_height_px'] = _int(event['screen_height_px']);
-      setState(() {
-        _recordUndo();
-        _steps[index] = updated;
-        _pickerStepIndex = null;
-      });
-    } else if (eventName == 'com.mila.agent.SCREEN_AREA_PICKED') {
-      final updated = _copyMap(_steps[index]);
-      updated['x'] = _int(event['area_left']);
-      updated['y'] = _int(event['area_top']);
-      updated['x2'] = _int(event['area_right']);
-      updated['y2'] = _int(event['area_bottom']);
-      setState(() {
-        _recordUndo();
-        _steps[index] = updated;
-        _pickerStepIndex = null;
-      });
-    }
-  }
-
-  Future<void> _pickActionTarget(int index) async {
-    if (index < 0 || index >= _steps.length) return;
-    final type = _text(_steps[index]['type']).toLowerCase();
-    if (type.contains('image') || type.contains('color') || type.contains('ocr') ||
-        type == 'find_text' || type == 'text_recognition' ||
-        type == 'paste_text_group' || type == 'paste_text_group_all') {
-      await _editAction(index);
-      return;
-    }
-    if (!await _ensureAccessibilityAccess(context) || !mounted) return;
-    _pickerStepIndex = index;
-    try {
-      if (type == 'area_click' || type == 'random_tap' || type == 'swipe' || type == 'drag') {
-        final request = await MilaNative.pickScreenArea();
-        if (request['requiresAccessibility'] == true) {
-          _pickerStepIndex = null;
-          await _ensureAccessibilityAccess(context);
-        }
-      } else {
-        await MilaNative.pickAccessibilityNode();
-      }
-    } catch (_) {
-      _pickerStepIndex = null;
-      if (mounted) _showMessage(context, 'Could not open Pick');
-    }
+  ExpansionTileController _tileControllerFor(String stepId) {
+    return _tileControllers.putIfAbsent(stepId, ExpansionTileController.new);
   }
 
   String _label(String type) {
@@ -3653,52 +3576,26 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     final type = initialType ?? await _chooseActionType();
     if (type == null || !mounted) return;
     final defaults = _defaultValuesForAction(type);
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => _ActionEditorDialog(
-        taskId: widget.taskId,
-        catalog: _catalog,
-        recognitionAssets: _recognitionAssets,
-        recognitionGroups: _recognitionGroups,
-        initial: <String, dynamic>{
-          'id': 'step-' + DateTime.now().microsecondsSinceEpoch.toString(),
-          'type': type,
-          'enabled': true,
-          'repeat_count': 1,
-          'delay_ms': 250,
-          ...defaults,
-          'on_fail': 'continue',
-        },
-        initialType: type,
-      ),
-    );
-    if (result != null && mounted) {
-      setState(() {
-        _recordUndo();
-        _steps.add(result);
-      });
-    }
-  }
-
-  Future<void> _editAction(int index) async {
-    if (index < 0 || index >= _steps.length) return;
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => _ActionEditorDialog(
-        taskId: widget.taskId,
-        catalog: _catalog,
-        recognitionAssets: _recognitionAssets,
-        recognitionGroups: _recognitionGroups,
-        initial: _copyMap(_steps[index]),
-        initialType: _text(_steps[index]['type'], 'tap'),
-      ),
-    );
-    if (result != null && mounted) {
-      setState(() {
-        _recordUndo();
-        _steps[index] = result;
-      });
-    }
+    final stepId = 'step-' + DateTime.now().microsecondsSinceEpoch.toString();
+    final step = <String, dynamic>{
+      'id': stepId,
+      'type': type,
+      'enabled': true,
+      'repeat_count': 1,
+      'delay_ms': 250,
+      'on_fail': 'continue',
+      ...defaults,
+    };
+    final controller = ExpansionTileController();
+    setState(() {
+      _recordUndo();
+      _steps.add(step);
+      _tileControllers[stepId] = controller;
+      _expandedStepId = stepId;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) controller.expand();
+    });
   }
 
   void _moveAction(int oldIndex, int newIndex) {
@@ -3726,6 +3623,9 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     if (index < 0 || index >= _steps.length) return;
     setState(() {
       _recordUndo();
+      final removedId = _text(_steps[index]['id']);
+      _tileControllers.remove(removedId);
+      if (_expandedStepId == removedId) _expandedStepId = null;
       _steps.removeAt(index);
       final updated = _selected
           .where((value) => value != index)
@@ -3743,7 +3643,12 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     setState(() {
       _recordUndo();
       for (final index in indexes) {
-        if (index >= 0 && index < _steps.length) _steps.removeAt(index);
+        if (index >= 0 && index < _steps.length) {
+          final removedId = _text(_steps[index]['id']);
+          _tileControllers.remove(removedId);
+          if (_expandedStepId == removedId) _expandedStepId = null;
+          _steps.removeAt(index);
+        }
       }
       _selected.clear();
     });
@@ -3892,8 +3797,6 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     });
     _showMessage(context, 'Action group saved');
   }
-
-  void _finish() => Navigator.of(context).pop(_steps.map(_copyMap).toList());
 
   @override
   Widget build(BuildContext context) {
