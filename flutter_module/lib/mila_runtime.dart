@@ -445,6 +445,42 @@ class MilaNative {
     }
   }
 
+  static const List<Map<String, dynamic>> actionCatalog = <Map<String, dynamic>>[
+    <String, dynamic>{'type': 'tap', 'label': 'Tap', 'category': 'Touch'},
+    <String, dynamic>{'type': 'double_tap', 'label': 'Double tap', 'category': 'Touch'},
+    <String, dynamic>{'type': 'long_press', 'label': 'Long press', 'category': 'Touch'},
+    <String, dynamic>{'type': 'swipe', 'label': 'Swipe', 'category': 'Touch'},
+    <String, dynamic>{'type': 'scroll', 'label': 'Scroll', 'category': 'Touch'},
+    <String, dynamic>{'type': 'repeat_click', 'label': 'Repeat taps', 'category': 'Touch'},
+    <String, dynamic>{'type': 'wait', 'label': 'Wait', 'category': 'Timing'},
+    <String, dynamic>{'type': 'random_wait', 'label': 'Random wait', 'category': 'Timing'},
+    <String, dynamic>{'type': 'tap_text', 'label': 'Tap text', 'category': 'Screen'},
+    <String, dynamic>{'type': 'tap_button', 'label': 'Tap button', 'category': 'Screen'},
+    <String, dynamic>{'type': 'if_text', 'label': 'If text appears', 'category': 'Screen'},
+    <String, dynamic>{'type': 'if_button', 'label': 'If button appears', 'category': 'Screen'},
+    <String, dynamic>{'type': 'if_app', 'label': 'If app is open', 'category': 'Screen'},
+    <String, dynamic>{'type': 'if_page', 'label': 'If page appears', 'category': 'Screen'},
+    <String, dynamic>{'type': 'paste_text', 'label': 'Paste text', 'category': 'Text'},
+    <String, dynamic>{'type': 'set_text', 'label': 'Type text', 'category': 'Text'},
+    <String, dynamic>{'type': 'paste_text_group', 'label': 'Paste from TXT list', 'category': 'Text'},
+    <String, dynamic>{'type': 'set_clipboard', 'label': 'Copy text', 'category': 'Text'},
+    <String, dynamic>{'type': 'back', 'label': 'Back', 'category': 'Device'},
+    <String, dynamic>{'type': 'home', 'label': 'Home', 'category': 'Device'},
+    <String, dynamic>{'type': 'recents', 'label': 'Recent apps', 'category': 'Device'},
+    <String, dynamic>{'type': 'microtask', 'label': 'Action group', 'category': 'Flow'},
+    <String, dynamic>{'type': 'jump', 'label': 'Jump to', 'category': 'Flow'},
+    <String, dynamic>{'type': 'jump_group', 'label': 'Jump to action group', 'category': 'Flow'},
+    <String, dynamic>{'type': 'loop', 'label': 'Repeat steps', 'category': 'Flow'},
+    <String, dynamic>{'type': 'loop_end', 'label': 'End repeat', 'category': 'Flow'},
+    <String, dynamic>{'type': 'break_loop', 'label': 'Exit repeat', 'category': 'Flow'},
+    <String, dynamic>{'type': 'continue_loop', 'label': 'Next repeat', 'category': 'Flow'},
+    <String, dynamic>{'type': 'loop_jump', 'label': 'Jump within repeat', 'category': 'Flow'},
+    <String, dynamic>{'type': 'run_subtask', 'label': 'Run another automation', 'category': 'Flow'},
+    <String, dynamic>{'type': 'conditional_branch_group', 'label': 'If / Else', 'category': 'Flow'},
+    <String, dynamic>{'type': 'pause', 'label': 'Pause', 'category': 'Flow'},
+    <String, dynamic>{'type': 'stop', 'label': 'Stop', 'category': 'Flow'},
+  ];
+
   static Future<Map<String, dynamic>> dashboard() async {
     final tasks = await _database.tasks();
     final groups = await _database.textGroups();
@@ -476,6 +512,7 @@ class MilaNative {
       'recognitionAssets': assets,
       'assetGroups': assetGroups,
       'actionGroupTemplates': templates,
+      'actionCatalog': actionCatalog,
       'applicationSettings': app,
       'appearanceSettings': appearance,
       'accessibilityEnabled': accessibilityEnabled,
