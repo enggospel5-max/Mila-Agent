@@ -118,6 +118,11 @@ for secret_marker in ("BEGIN PRIVATE KEY", "ghp_", "AIza", "Bearer ", "sk-"):
     if secret_marker in readme:
         fail("README contains a secret-looking value")
 
+gradle_properties = read(ROOT / "gradle.properties")
+for flag in ("android.newDsl=false", "android.builtInKotlin=false"):
+    if flag not in gradle_properties:
+        fail("Android Gradle compatibility flag is missing: " + flag)
+
 workflow = read(ROOT / ".github/workflows/bootstrap.yml")
 if not re.search(r"api-level:\s*\$\{\{\s*matrix\.api_level\s*\}\}", workflow):
     fail("Emulator job does not use the new API matrix")
