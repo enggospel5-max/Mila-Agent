@@ -962,11 +962,17 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         return _tap(task, step);
       case 'double_tap':
         return _doubleTap(step);
+      case 'multi_tap':
+        return _multiTap(step);
       case 'long_press':
       case 'long_click_node':
         return _longPress(step);
       case 'repeat_click':
         return _repeatClick(task, step);
+      case 'area_click':
+        return _areaTap(task, step, randomPoint: false);
+      case 'random_tap':
+        return _areaTap(task, step, randomPoint: true);
       case 'swipe':
       case 'drag':
       case 'multi_swipe':
@@ -1013,6 +1019,20 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       case 'copy_text':
         await Clipboard.setData(ClipboardData(text: _value(step.fields['value'])));
         return MilaStepResult.ok();
+      case 'copy_node_text':
+      case 'get_input_text':
+        final node = _findNode(
+          target: _value(step.fields['target']),
+          editable: step.type == 'get_input_text',
+        );
+        if (node == null) return MilaStepResult.fail('Could not find that field');
+        final text = _nodeText(node);
+        if (text.isEmpty) return MilaStepResult.fail('That field contains no readable text');
+        await Clipboard.setData(ClipboardData(text: text));
+        if (_variableName(task, step).isNotEmpty && writeVariable != null) {
+          await _writeVariable(task, step, text);
+        }
+        return MilaStepResult.ok('Text copied', text);
       case 'back':
         return _globalAction(GlobalAction.globalActionBack);
       case 'home':
@@ -1026,6 +1046,101 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       case 'stop':
         _cancelled = true;
         return MilaStepResult.fail('Stopped');
+      case 'set_variable':
+      case 'text_variable':
+      case 'math_variable':
+      case 'execution_counter':
+      case 'task_counter':
+        return _setVariableAction(task, step);
+      case 'random_number':
+        return _randomNumber(task, step);
+      case 'random_from_list':
+        return _randomFromList(task, step);
+      case 'set_variables':
+        final rawValues = step.fields['variables'] ?? step.fields['values'];
+        if (rawValues is Map) {
+          for (final entry in rawValues.entries) {
+            if (writeVariable == null) return MilaStepResult.fail('Variable storage is unavailable');
+            await writeVariable!(
+              entry.key.toString(),
+              entry.value,
+              _bool(step.fields['variable_persistent']),
+            );
+          }
+          return MilaStepResult.ok('Values updated');
+        }
+        if (rawValues is List) {
+          for (final entry in rawValues.whereType<Map>()) {
+            final name = _value(entry['name'] ?? entry['key']).trim();
+            if (name.isEmpty) continue;
+            if (writeVariable == null) return MilaStepResult.fail('Variable storage is unavailable');
+            await writeVariable!(
+              name,
+              entry['value'],
+              _bool(entry['persistent']),
+            );
+          }
+          return MilaStepResult.ok('Values updated');
+        }
+        return MilaStepResult.fail('Add values first');
+      case 'if_variable':
+        final left = await _readVariable(task, step);
+        final right = step.fields['compare_value'] ?? step.fields['value'];
+        return _compareValues(left, right, _value(step.fields['operator']))
+            ? MilaStepResult.ok()
+            : MilaStepResult.fail('The value did not match');
+      case 'device_variable':
+        final now = DateTime.now();
+        final key = _value(step.fields['builtin_name'] ?? step.fields['target'])
+            .trim()
+            .toLowerCase();
+        final value = switch (key) {
+          'time' => now.toIso8601String().substring(11, 19),
+          'date' => now.toIso8601String().substring(0, 10),
+          'day' || 'weekday' => now.weekday,
+          'year' => now.year,
+          'month' => now.month,
+          'hour' => now.hour,
+          'minute' => now.minute,
+          'second' => now.second,
+          _ => now.toIso8601String(),
+        };
+        await _writeVariable(task, step, value);
+        return MilaStepResult.ok('Device value read', value);
+      case 'time_counter':
+        final counterName = _variableName(task, step);
+        if (counterName.isEmpty) return MilaStepResult.fail('Choose a counter name');
+        final operation = _value(step.fields['counter_operation'], 'start').toLowerCase();
+        final timer = _timeCounters.putIfAbsent(counterName, Stopwatch.new);
+        if (operation == 'start') {
+          timer.reset();
+          timer.start();
+        } else if (operation == 'pause') {
+          timer.stop();
+        } else if (operation == 'resume') {
+          timer.start();
+        } else if (operation == 'stop') {
+          timer.stop();
+        }
+        final elapsed = timer.elapsedMilliseconds;
+        if (writeVariable != null) await _writeVariable(task, step, elapsed);
+        return MilaStepResult.ok('Time counter updated', elapsed);
+      case 'if_ocr_text':
+      case 'wait_text':
+        return _screenText(task, step);
+      case 'tap_ocr_text':
+        return _screenText(task, step, tap: true);
+      case 'if_image':
+        return _screenImage(step);
+      case 'tap_image':
+        return _screenImage(step, tap: true);
+      case 'if_color':
+        return _screenColor(step);
+      case 'tap_color':
+        return _screenColor(step, tap: true);
+      case 'scan_text':
+      case 'read_page_text':
+        return _screenText(task, step, anyText: true);
       case 'if_text':
       case 'if_button':
       case 'if_ocr_text':
@@ -1064,6 +1179,56 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         return found
             ? MilaStepResult.ok()
             : MilaStepResult.fail('The expected page is not visible');
+      case 'launch_app':
+        return _launchApp(
+          _value(step.fields['package'] ?? step.fields['target_package']),
+        );
+      case 'open_url':
+      case 'search_web':
+        return _launchUrl(_value(step.fields['target'] ?? step.fields['value']));
+      case 'open_dialer':
+        return _launchUrl('tel:' + _value(step.fields['target'] ?? step.fields['value']));
+      case 'open_app_settings':
+        final packageName = _value(step.fields['package']);
+        if (packageName.isEmpty) return MilaStepResult.fail('Choose an app first');
+        try {
+          await AndroidIntent(
+            action: 'android.settings.APPLICATION_DETAILS_SETTINGS',
+            data: 'package:' + packageName,
+          ).launch();
+          return MilaStepResult.ok();
+        } catch (_) {
+          return MilaStepResult.fail('Could not open app settings');
+        }
+      case 'open_contacts':
+        try {
+          await AndroidIntent(
+            action: 'android.intent.action.VIEW',
+            data: 'content://contacts/people/',
+          ).launch();
+          return MilaStepResult.ok();
+        } catch (_) {
+          return MilaStepResult.fail('Could not open contacts');
+        }
+      case 'take_screenshot':
+        final bytes = await captureFrame?.call();
+        if (bytes == null) return MilaStepResult.fail('Allow screen access first');
+        final directory = await getApplicationSupportDirectory();
+        final savedPath = directory.path + '/capture-' +
+            DateTime.now().millisecondsSinceEpoch.toString() + '.png';
+        await File(savedPath).writeAsBytes(bytes, flush: true);
+        if (_variableName(task, step).isNotEmpty && writeVariable != null) {
+          await _writeVariable(task, step, savedPath);
+        }
+        return MilaStepResult.ok('Screenshot saved', savedPath);
+      case 'wait_input':
+        final input = await _waitForNode(
+          editable: true,
+          timeout: _stepTimeout(step),
+        );
+        return input == null
+            ? MilaStepResult.fail('Input field did not appear')
+            : MilaStepResult.ok();
       default:
         return MilaStepResult.fail('This action is not available yet');
     }
