@@ -60,6 +60,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
     static final String ACTION_SINGLE_STEP_RESULT = "com.mila.agent.SINGLE_STEP_RESULT";
     static final String ACTION_EVALUATE_SINGLE_BRANCH = "com.mila.agent.EVALUATE_SINGLE_BRANCH";
     static final String ACTION_SINGLE_BRANCH_RESULT = "com.mila.agent.SINGLE_BRANCH_RESULT";
+    static final String ACTION_UPDATE_DART_RUN_STATE = "com.mila.agent.UPDATE_DART_RUN_STATE";
+    static final String ACTION_FLOATING_CONTROL = "com.mila.agent.FLOATING_CONTROL";
     static final String ACTION_STOP = "com.mila.agent.STOP_TASK";
     static final String ACTION_RESUME = "com.mila.agent.RESUME_TASK";
     static final String ACTION_RECORD_START = "com.mila.agent.RECORD_START";
@@ -101,6 +103,15 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private boolean singleActionMode;
     private boolean singleActionSucceeded;
     private String singleActionRequestId = "";
+    private boolean dartRunInProgress;
+    private boolean dartRunPaused;
+    private String dartTaskId = "";
+    private String dartTaskName = "";
+    private String dartCurrentStep = "";
+    private int dartCompletedActions;
+    private int dartFailedActions;
+    private int dartRetryCount;
+    private long dartElapsedMs;
     private final Random random = new Random();
     private static final class LoopFrame { final int startIndex, bodyStart, total; final String variableName; int endIndex, remaining, iteration=1; LoopFrame(int start, int end, int count, String variable) { startIndex=start; endIndex=end; bodyStart=start+1; remaining=count; total=count; variableName=variable; } }
     private final ArrayList<LoopFrame> loopFrames = new ArrayList<>();
@@ -218,6 +229,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         IntentFilter filter = new IntentFilter();
         filter.addAction(ACTION_RUN_TASK); filter.addAction(ACTION_EXECUTE_SINGLE_STEP);
         filter.addAction(ACTION_CANCEL_SINGLE_STEP); filter.addAction(ACTION_EVALUATE_SINGLE_BRANCH);
+        filter.addAction(ACTION_UPDATE_DART_RUN_STATE);
         filter.addAction(ACTION_STOP); filter.addAction(ACTION_RESUME);
         filter.addAction(ACTION_RECORD_START); filter.addAction(ACTION_RECORD_STOP); filter.addAction(ACTION_TOGGLE_OVERLAY); filter.addAction(ACTION_REFRESH_OVERLAY); filter.addAction(ACTION_PICK_NODE); filter.addAction(ACTION_PICK_AREA); filter.addAction(ACTION_PICK_POINT); filter.addAction(ACTION_OPEN_LAUNCH_APP_PICKER); filter.addAction(ACTION_INPUT_RESULT); filter.addAction(ACTION_NOTIFICATION_EVENT);
         commands = new BroadcastReceiver() {
@@ -237,6 +249,17 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     }
                 } else if (ACTION_CANCEL_SINGLE_STEP.equals(action)) {
                     if (singleActionMode) stopTask("Stopped by user", "stopped");
+                } else if (ACTION_UPDATE_DART_RUN_STATE.equals(action)) {
+                    dartRunInProgress = intent.getBooleanExtra("running", false);
+                    dartRunPaused = intent.getBooleanExtra("paused", false);
+                    dartTaskId = intent.getStringExtra("task_id") == null ? "" : intent.getStringExtra("task_id");
+                    dartTaskName = intent.getStringExtra("task_name") == null ? "" : intent.getStringExtra("task_name");
+                    dartCurrentStep = intent.getStringExtra("current_step") == null ? "" : intent.getStringExtra("current_step");
+                    dartCompletedActions = intent.getIntExtra("completed_actions", 0);
+                    dartFailedActions = intent.getIntExtra("failed_actions", 0);
+                    dartRetryCount = intent.getIntExtra("retry_count", 0);
+                    dartElapsedMs = intent.getLongExtra("elapsed_ms", 0L);
+                    updateExpandedOverlayControls();
                 } else if (ACTION_EVALUATE_SINGLE_BRANCH.equals(action)) {
                     try {
                         JSONObject branch = new JSONObject(intent.getStringExtra("branch_json"));
@@ -4058,21 +4081,28 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private Map<String, Object> floatingOverlayState() {
         Map<String, Object> state = new HashMap<>();
         state.put("recording", recording);
-        state.put("paused", paused);
-        state.put("running", !stopped && !recording);
-        state.put("taskName", runningName == null ? "" : runningName);
-        state.put("status", recording ? "RECORDING" : (paused ? "PAUSED" : (stopped ? "READY" : runningName.toUpperCase(Locale.ROOT))));
-        state.put("currentAction", currentFloatingActionText());
+        state.put("paused", dartRunInProgress ? dartRunPaused : paused);
+        state.put("running", dartRunInProgress || (!stopped && !recording));
+        state.put("taskName", dartRunInProgress ? dartTaskName : (runningName == null ? "" : runningName));
+        state.put("status", recording ? "RECORDING" : (dartRunInProgress
+                ? (dartRunPaused ? "PAUSED" : "RUNNING")
+                : (paused ? "PAUSED" : (stopped ? "READY" : runningName.toUpperCase(Locale.ROOT)))));
+        state.put("currentAction", dartRunInProgress
+                ? (dartCurrentStep.isEmpty() ? "Preparing next action" : dartCurrentStep)
+                : currentFloatingActionText());
         state.put("orientation", MilaTheme.panelOrientation(this));
         state.put("panelSize", MilaTheme.panelSize(this));
         state.put("dragLocked", overlayDragLocked);
         state.put("showPerformance", TaskStore.showPerformance(this));
-        state.put("count", String.valueOf(recording ? recordedSteps.length() : actionExecutions));
+        state.put("count", String.valueOf(recording ? recordedSteps.length()
+                : (dartRunInProgress ? dartCompletedActions + dartFailedActions : actionExecutions)));
         int total = countConfiguredActions(runningSteps);
-        state.put("progress", recording ? "REC" : (total > 0 ? actionExecutions + "/" + total : ""));
+        state.put("progress", recording ? "REC" : (dartRunInProgress
+                ? (dartCompletedActions + " done · " + dartFailedActions + " failed")
+                : (total > 0 ? actionExecutions + "/" + total : "")));
         long elapsed = recording && recordingStartedElapsedAtMs > 0L
                 ? Math.max(0L, SystemClock.elapsedRealtime() - recordingStartedElapsedAtMs)
-                : activeRunElapsedMs();
+                : (dartRunInProgress ? dartElapsedMs : activeRunElapsedMs());
         long totalSeconds = elapsed / 1000L;
         state.put("elapsed", String.format(Locale.ROOT, "%02d:%02d:%02d",
                 totalSeconds / 3600L, (totalSeconds / 60L) % 60L, totalSeconds % 60L));
@@ -4092,8 +4122,9 @@ public class AutomationAccessibilityService extends AccessibilityService {
             controls.add(overlayControl("more", "More", "more", false));
             controls.add(overlayControl("mini", "Mini", "mini", false));
             controls.add(overlayControl("close", "Close", "close", false));
-        } else if (!stopped) {
-            controls.add(overlayControl("pauseResume", paused ? "Resume" : "Pause", paused ? "play" : "pause", true));
+        } else if (dartRunInProgress || !stopped) {
+            boolean currentlyPaused = dartRunInProgress ? dartRunPaused : paused;
+            controls.add(overlayControl("pauseResume", currentlyPaused ? "Resume" : "Pause", currentlyPaused ? "play" : "pause", true));
             controls.add(overlayControl("stop", "Stop", "stop", false));
             controls.add(overlayControl("more", "More", "more", false));
             controls.add(overlayControl("mini", "Mini", "mini", false));
@@ -4131,6 +4162,13 @@ public class AutomationAccessibilityService extends AccessibilityService {
         String target = current.optString("target", current.optString("desc", ""));
         if (target.trim().isEmpty()) return label;
         return label + " · " + target.trim();
+    }
+
+    private void sendFloatingControl(String control, String taskId) {
+        Intent event = new Intent(ACTION_FLOATING_CONTROL).setPackage(getPackageName())
+                .putExtra("control", control);
+        if (taskId != null) event.putExtra("task_id", taskId);
+        sendBroadcast(event);
     }
 
     private void updateExpandedOverlayControls() {
@@ -4244,12 +4282,15 @@ public class AutomationAccessibilityService extends AccessibilityService {
             case "close":
             case "closeMenu": removeOverlay(); break;
             case "stop":
-                if (!stopped) stopTask("Stopped from floating control", "stopped");
+                if (dartRunInProgress) sendFloatingControl("stop", dartTaskId);
+                else if (!stopped) stopTask("Stopped from floating control", "stopped");
                 if (recording) stopRecording();
                 updateExpandedOverlayControls();
                 break;
             case "pauseResume":
-                if (paused) resumeTask();
+                if (dartRunInProgress) {
+                    sendFloatingControl(dartRunPaused ? "resume" : "pause", dartTaskId);
+                } else if (paused) resumeTask();
                 else if (!stopped) { paused = true; toast(TaskStore.pauseMessage(this)); }
                 updateExpandedOverlayControls();
                 break;
@@ -4266,14 +4307,21 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     showFloatingTaskPicker();
                 } else {
                     removeOverlay();
-                    startTask(selected);
+                    if (dartRunInProgress) {
+                        sendFloatingControl("run", id);
+                    } else {
+                        sendFloatingControl("run", id);
+                    }
                 }
                 break;
             }
             case "runLast": {
                 JSONObject last = TaskStore.lastManuallyRunTask(this);
                 if (last == null) showFloatingTaskPicker();
-                else { removeOverlay(); startTask(last); }
+                else {
+                    removeOverlay();
+                    sendFloatingControl("run", last.optString("id", ""));
+                }
                 break;
             }
             case "apps": showLaunchAppPicker(); break;
