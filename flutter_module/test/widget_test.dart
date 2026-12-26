@@ -139,9 +139,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Timing and repeat'), findsOneWidget);
 
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
-    expect(find.text('Add your first step'), findsOneWidget);
+    expect(find.text('1 steps'), findsOneWidget);
   });
 
   testWidgets('AI Chat has an explicit unconfigured state rather than a fake response', (tester) async {
