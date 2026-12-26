@@ -256,8 +256,44 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
             initialCmmbkUri: _text(event['uri']),
           ),
         ));
+      } else if (type == 'com.mila.agent.FLOATING_CONTROL') {
+        _handleFloatingControl(
+          _text(event['control']),
+          _text(event['task_id']),
+        );
       }
     });
+  }
+
+  Future<void> _handleFloatingControl(String control, String taskId) async {
+    try {
+      switch (control) {
+        case 'run':
+          if (taskId.trim().isEmpty) {
+            _showMessage(context, 'Choose an automation first');
+            return;
+          }
+          final response = await MilaNative.run(taskId);
+          if (mounted) {
+            _showMessage(
+              context,
+              _text(response['message'], 'Automation finished'),
+            );
+          }
+          break;
+        case 'pause':
+          await MilaNative.pauseRun();
+          break;
+        case 'resume':
+          await MilaNative.resumeRun();
+          break;
+        case 'stop':
+          await MilaNative.stopRun();
+          break;
+      }
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not control the automation: $error');
+    }
   }
 
   Future<void> _showAutomationPrompt(
@@ -1363,6 +1399,30 @@ class MilaNative {
   static Stream<MilaRunSnapshot> get runUpdates => _runUpdates.stream;
   static bool get isTaskRunning => _activeInterpreter?.isRunning ?? false;
 
+  static void _publishRunSnapshot(MilaRunSnapshot snapshot) {
+    _runUpdates.add(snapshot);
+    final isActive = snapshot.status == MilaRunStatus.running ||
+        snapshot.status == MilaRunStatus.paused;
+    unawaited(
+      _channel.invokeMethod<void>(
+        'updateDartRunState',
+        <String, dynamic>{
+          'running': isActive,
+          'paused': snapshot.status == MilaRunStatus.paused,
+          'taskId': snapshot.taskId,
+          'taskName': snapshot.taskName,
+          'currentStep': snapshot.currentStepId.isEmpty
+              ? snapshot.message
+              : snapshot.currentStepId,
+          'completedActions': snapshot.completedActions,
+          'failedActions': snapshot.failedActions,
+          'retryCount': snapshot.retryCount,
+          'elapsedMs': snapshot.elapsed.inMilliseconds,
+        },
+      ).catchError((Object _) {}),
+    );
+  }
+
   static Future<MilaDatabase> _database() async {
     final current = _localDatabase;
     if (current != null) {
@@ -1489,7 +1549,7 @@ class MilaNative {
     final executor = _MilaAndroidStepExecutor();
     final interpreter = MilaTaskInterpreter(
       executor: executor,
-      onUpdate: _runUpdates.add,
+      onUpdate: _publishRunSnapshot,
     );
     _activeInterpreter = interpreter;
     MilaRunSnapshot snapshot;
