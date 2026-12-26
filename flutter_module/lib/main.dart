@@ -5118,16 +5118,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
               ],
               if (_type == 'loop') ...[
                 const SizedBox(height: 8),
-                _switches(const <String>['infinite']),
                 _sequenceEditor('microtask_steps', 'Actions to repeat'),
-              ],
-              if (_type == 'jump') ...[
-                const SizedBox(height: 8),
-                _stepDestination('to_step', 'Jump to step'),
-              ],
-              if (_type == 'jump_group') ...[
-                const SizedBox(height: 8),
-                _groupDestination(),
               ],
               if (_type == 'conditional_branch_group') ...[
                 const SizedBox(height: 8),
