@@ -2,6 +2,7 @@ pluginManagement {
     repositories {
         google()
         // Google-hosted Maven Central mirror avoids transient rate limits on repo.maven.apache.org.
+        maven { url 'https://maven-central-eu.storage-download.googleapis.com/maven2/' }
         maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         maven { url 'https://maven.aliyun.com/repository/central/' }
         maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }
@@ -13,6 +14,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
     repositories {
         google()
+        maven { url 'https://maven-central-eu.storage-download.googleapis.com/maven2/' }
         maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         maven { url 'https://maven.aliyun.com/repository/central/' }
     }
