@@ -2070,7 +2070,7 @@ class _MilaAndroidStepExecutor implements MilaStepExecutor {
         jumpCount,
       );
       if (selectedIndex >= items.length) {
-        return const MilaStepResult.ok('Saved list completed');
+        return MilaStepResult.ok('Saved list completed');
       }
     }
 
