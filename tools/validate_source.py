@@ -33,8 +33,20 @@ if java_files:
 launcher = read(APP / "src/main/kotlin/com/mila/agent/MainActivity.kt")
 if "class MainActivity : FlutterActivity()" not in launcher:
     fail("Android launcher must be a minimal Kotlin FlutterActivity")
-if any(token in launcher for token in ("MethodChannel", "TaskStore", "AccessibilityService", "setContentView")):
+if any(token in launcher for token in (
+    "TaskStore", "AccessibilityService", "setContentView",
+    "startTask(", "executeStep(", "runAutomation(",
+)):
     fail("The Android launcher contains application or automation logic")
+if "MethodChannel" in launcher:
+    share_bridge = (
+        "mila.agent/platform" in launcher
+        and "shareText" in launcher
+        and "Intent.ACTION_SEND" in launcher
+        and "Intent.createChooser" in launcher
+    )
+    if not share_bridge:
+        fail("The Android launcher may expose only the system share-sheet capability")
 
 manifest_path = APP / "src/main/AndroidManifest.xml"
 manifest = read(manifest_path)
