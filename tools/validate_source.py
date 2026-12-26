@@ -159,8 +159,8 @@ if 'gradle-version: "9.5.0"' not in workflow:
     fail("Android Gradle must match the Flutter 3.50 template baseline (9.5.0)")
 if not re.search(r"api-level:\s*\$\{\{\s*matrix\.api_level\s*\}\}", workflow):
     fail("Emulator job does not use the new API matrix")
-for api in ("30", "32", "35", "37"):
-    if not re.search(rf"api_level:\s*{api}\b", workflow):
+for api in ("30", "32", "35"):
+    if f'api_level: "{api}"' not in workflow:
         fail("Emulator matrix is missing API " + api)
 if not re.search(r'api_level:\s*"37\.0"', workflow):
     fail("Android 17 must use the versioned android-37.0 SDK package")
@@ -171,7 +171,7 @@ if 'ANDROID_I_WANT_MY_TCG: "yes"' not in workflow:
 if "cmdline-tools;22.0" not in workflow or "cmdline-tools/22.0" not in workflow:
     fail("Android 17 requires current command-line tools for versioned SDK package IDs")
 for api in ("28", "29", "31", "33", "34", "36"):
-    if re.search(rf"api_level:\s*{api}\b", workflow):
+    if f'api_level: "{api}"' in workflow:
         fail("Retired emulator API " + api + " remains in the matrix")
 for profile in ("pixel_4", "pixel_5", "pixel_7", "pixel_9"):
     if profile not in workflow:
