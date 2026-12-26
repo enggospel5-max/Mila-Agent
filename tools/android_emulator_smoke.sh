@@ -14,13 +14,13 @@ if [[ -z "$APK" || ! -s "$APK" ]]; then
   exit 1
 fi
 
-capture() {
+capture_screen() {
   local name="$1"
   adb exec-out screencap -p > "$SCREENSHOT_DIR/$name.png"
   adb shell uiautomator dump /sdcard/mila-ui.xml >/dev/null 2>&1 || true
   adb exec-out cat /sdcard/mila-ui.xml > "$SCREENSHOT_DIR/$name.xml" 2>/dev/null || true
 }
-trap 'capture 99-final-state >/dev/null 2>&1 || true' EXIT
+trap 'capture_screen 99-final-state >/dev/null 2>&1 || true' EXIT
 
 adb wait-for-device
 for attempt in $(seq 1 45); do
@@ -43,7 +43,7 @@ if [[ -z "$(adb shell pidof com.mila.agent | tr -d '\r')" ]]; then
   adb logcat -d -s AndroidRuntime:E >&2
   exit 1
 fi
-capture 01-home
+capture_screen 01-home
 
 ui_xml() {
   adb shell uiautomator dump /sdcard/mila-ui.xml >/dev/null 2>&1
@@ -136,14 +136,14 @@ for tab in Home Automation "AI Chat" Settings; do
 done
 tap_text Automation
 assert_text "Add task"
-capture 02-automation
+capture_screen 02-automation
 
 # Create a simple ordered task with one real action, then save it.
 tap_text "Add task"
 sleep 2
 assert_text "My automation"
 assert_text Add
-capture 03-empty-task-editor
+capture_screen 03-empty-task-editor
 tap_text Add
 sleep 1
 assert_text "Search actions"
@@ -152,13 +152,13 @@ assert_text Wait
 tap_text Wait
 sleep 2
 assert_text More
-capture 04-wait-step
+capture_screen 04-wait-step
 tap_text Done
 sleep 1
 tap_text "Save automation"
 sleep 3
 assert_text "My automation"
-capture 05-task-saved
+capture_screen 05-task-saved
 
 # Enable the plugin-provided AccessibilityService in this disposable emulator.
 # This only changes this GitHub-hosted test device, not the user's phone.
@@ -176,24 +176,24 @@ fi
 # Run the Wait action using the Dart task interpreter and check the run history.
 tap_text Run
 sleep 4
-capture 06-task-run
+capture_screen 06-task-run
 tap_text "Automation tools"
 sleep 1
 tap_text "Task history"
 sleep 3
 assert_text "Execution history"
-capture 07-run-history
+capture_screen 07-run-history
 
 # Verify all four tabs remain reachable after running.
 tap_text Home
 assert_text Home
-capture 08-home-after-run
+capture_screen 08-home-after-run
 tap_text "AI Chat"
 assert_text "Describe an automation"
-capture 09-ai-chat
+capture_screen 09-ai-chat
 tap_text Settings
 assert_text Settings
-capture 10-settings
+capture_screen 10-settings
 
 # Confirm the process is alive and has not emitted a fatal exception or ANR.
 if ! adb shell pidof com.mila.agent >/dev/null; then
