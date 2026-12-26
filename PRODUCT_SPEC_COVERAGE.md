@@ -43,7 +43,7 @@ This document maps the product requirements in `mila_agent_updated_spec.md` to t
 | Requirement | Implementation | Status |
 |---|---|---|
 | Movable mini and expanded floating controller | Flutter UI hosted in Android accessibility overlay window; run/pause/resume/stop and quick actions route to the shared runner | Implemented in source; API/OEM interaction pending |
-| Recording and gesture replay | Cooperative accessibility-event/raw-touch overlay capture, gesture preview, undo/pause/stop and replay through the enabled AccessibilityService | Partial by platform design; Android does not expose every global raw touch stream |
+| Recording and gesture replay | Cooperative full-screen touch-capture overlay records taps, holds, swipes and up to 10 simultaneous pointers; gesture preview, undo/pause/stop and replay through the enabled AccessibilityService | Implemented in source; not a transparent OS-wide raw-input tap. Runtime validation across Android versions/OEMs remains pending |
 | Permission onboarding and Android settings | Accessibility, overlay, screen capture, notification access and related system-settings routes | Implemented in source; first-run walkthrough requires device test |
 | Privacy and consent | User-approved MediaProjection, optional HTTPS calls, local OCR/image/colour processing and no automatic lock-screen/permission bypass | Implemented in source |
 | Contextual guide | Tab-specific visual guide with icon, progress dots and Back/Next/Done | Implemented in source; widget test added |
