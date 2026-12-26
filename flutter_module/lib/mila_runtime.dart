@@ -54,7 +54,6 @@ class MilaNative {
   static StreamSubscription<dynamic>? _overlaySubscription;
   static StreamSubscription<AccessibilityEvent>? _recordingSubscription;
   static final List<Map<String, dynamic>> _recordedSteps = <Map<String, dynamic>>[];
-  static final Map<String, Set<int>> _runtimeRandomUsed = <String, Set<int>>{};
   static Map<String, dynamic> _lastRun = <String, dynamic>{};
   static bool _overlayOpen = false;
   static int _idSequence = 0;
