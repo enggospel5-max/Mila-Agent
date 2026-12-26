@@ -5271,44 +5271,151 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
 
   Future<void> _editTextGroup([Map<String, dynamic>? group]) async {
     final name = TextEditingController(text: _text(group?['name'], 'My text group'));
-    final items = TextEditingController(text: (group?['items'] is List ? (group!['items'] as List).map((e) => _text(e)).join('\n') : ''));
+    final items = TextEditingController(
+      text: group?['items'] is List
+          ? (group!['items'] as List).map((value) => _text(value)).join('\n')
+          : '',
+    );
+
+    Future<void> importItems() async {
+      try {
+        final picked = await MilaNative.pickTextListFile();
+        if (picked == null || !mounted) return;
+        final incoming = TextListCodec.decode(
+          fileName: _text(picked['fileName'], 'items.txt'),
+          content: _text(picked['content']),
+        );
+        final existing = items.text
+            .split('\n')
+            .map((value) => value.trim())
+            .where((value) => value.isNotEmpty)
+            .toList();
+        final combined = <String>[...existing, ...incoming];
+        if (combined.length > TextListCodec.maxItems) {
+          throw const FormatException('The combined group would exceed 500 items. Remove some entries before importing.');
+        }
+        items.text = combined.join('\n');
+        _showMessage(context, 'Imported ${incoming.length} items · ${combined.length} total');
+      } catch (error) {
+        if (mounted) {
+          _showMessage(context, 'Could not import text list: ${error.toString()}');
+        }
+      }
+    }
+
+    Future<void> exportItems(String format) async {
+      try {
+        final values = items.text
+            .split('\n')
+            .map((value) => value.trim())
+            .where((value) => value.isNotEmpty)
+            .toList();
+        final contents = TextListCodec.encode(values, format: format);
+        final safeName = name.text.trim().isEmpty
+            ? 'mila-text-list'
+            : name.text.trim().replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '-');
+        await MilaNative.exportTextListFile('$safeName.$format', contents);
+        if (mounted) _showMessage(context, 'Text list exported as .$format');
+      } catch (error) {
+        if (mounted) {
+          _showMessage(context, 'Could not export text list: ${error.toString()}');
+        }
+      }
+    }
+
     final save = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(group == null ? 'Create text group' : 'Edit text group'),
         content: SizedBox(
           width: 460,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: name, decoration: const InputDecoration(labelText: 'Group name')),
-              const SizedBox(height: 10),
-              TextField(
-                controller: items,
-                minLines: 5,
-                maxLines: 10,
-                decoration: const InputDecoration(
-                  labelText: 'One reusable text item per line',
-                  alignLabelWithHint: true,
-                  border: OutlineInputBorder(),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: name,
+                  decoration: const InputDecoration(labelText: 'Group name'),
                 ),
-              ),
-            ],
+                const SizedBox(height: 10),
+                TextField(
+                  controller: items,
+                  minLines: 5,
+                  maxLines: 10,
+                  onChanged: (_) {},
+                  decoration: const InputDecoration(
+                    labelText: 'One reusable text item per line',
+                    alignLabelWithHint: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${items.text.split('\n').where((value) => value.trim().isNotEmpty).length} / 500 items',
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF77738E)),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: importItems,
+                      icon: const Icon(Icons.file_open_rounded, size: 17),
+                      label: const Text('Import file'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => exportItems('txt'),
+                      icon: const Icon(Icons.download_rounded, size: 17),
+                      label: const Text('TXT'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => exportItems('csv'),
+                      child: const Text('CSV'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => exportItems('json'),
+                      child: const Text('JSON'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Save'),
+          ),
         ],
       ),
     );
+
     if (save == true && name.text.trim().isNotEmpty) {
-      final values = items.text.split('\n').where((line) => line.trim().isNotEmpty).toList();
-      if (values.isEmpty) {
-        _showMessage(context, 'Add at least one text line');
-      } else {
-        await MilaNative.saveTextGroup(name.text.trim(), values);
-        await _load();
+      try {
+        final values = items.text
+            .split('\n')
+            .map((value) => value.trim())
+            .where((value) => value.isNotEmpty)
+            .toList();
+        if (values.isEmpty) {
+          _showMessage(context, 'Add at least one text line');
+        } else if (values.length > TextListCodec.maxItems) {
+          _showMessage(context, 'A text group can contain at most 500 items');
+        } else {
+          await MilaNative.saveTextGroup(name.text.trim(), values);
+          await _load();
+        }
+      } catch (error) {
+        if (mounted) {
+          _showMessage(context, 'Could not save text group: ${error.toString()}');
+        }
       }
     }
     name.dispose();
