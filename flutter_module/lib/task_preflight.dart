@@ -336,9 +336,6 @@ class TaskPreflight {
         final label = value(step, 'label').isNotEmpty
             ? value(step, 'label')
             : type.replaceAll('_', ' ');
-        final inlineRepeat = type == 'loop' &&
-            step['microtask_steps'] is List &&
-            (step['microtask_steps'] as List).isNotEmpty;
 
         if (type.contains('image') ||
             type.contains('color') ||
