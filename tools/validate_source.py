@@ -729,13 +729,13 @@ if not all(token in importer_source for token in [
 ]):
     fail("Imported random text groups are not connected to the evidence-bounded policy")
 if not all(token in text_group_policy for token in [
-    "itemCount == 1 || (randomSelection && paste)",
+    "return paste || itemCount == 1;",
     "randomSelection ? -1 : 0",
 ]):
-    fail("Random text groups must only enable explicitly random multi-item paste groups")
+    fail("Imported paste groups must support sequential multi-item and explicitly random processing")
 if not text_group_test.exists():
     fail("Imported text-group selection policy host tests are missing")
-print("PASS: explicit random multi-item paste imports; non-random, variable-backed and random clipboard groups remain review-only")
+print("PASS: imported paste groups support one-message sequential or random processing; multi-item clipboard groups remain review-only")
 if "nodes.add(AccessibilityNodeInfo.obtain(root))" not in matcher_service or "for (AccessibilityNodeInfo previous : nodes) recycleNode(previous)" not in matcher_service:
     fail("Each alternative reference button criterion must traverse a fresh accessibility-node list")
 print("PASS: reference click, double-click and long-press imports; unresolved random/offset modes remain review-only")
