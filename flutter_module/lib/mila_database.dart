@@ -500,10 +500,22 @@ class MilaDatabase {
   ) {
     final count = itemCount < 0 ? 0 : itemCount;
     if (count == 0) return 0;
-    final cursor = storedCursor < 0 ? 0 : storedCursor;
-    if (cursor > 0) return cursor;
-    if (jumpMode == 'jump2') return count > 1 ? 1 : count;
-    return 0;
+    final cursor = storedCursor.clamp(0, count).toInt();
+    if (cursor >= count) return count;
+
+    // The cursor advances once for each successful Paste, regardless of mode.
+    // Jump modes align the next position to the requested parity. The final
+    // item (500 in the requested list) remains reachable in both modes.
+    if (jumpMode == 'jump1') {
+      if (cursor == count - 1) return cursor;
+      return cursor.isEven ? cursor : (cursor + 1).clamp(0, count).toInt();
+    }
+    if (jumpMode == 'jump2') {
+      return cursor.isOdd || cursor == count - 1
+          ? cursor
+          : (cursor + 1).clamp(0, count).toInt();
+    }
+    return cursor;
   }
 
   static int textGroupNextIndex(
@@ -513,15 +525,10 @@ class MilaDatabase {
   ) {
     final count = itemCount < 0 ? 0 : itemCount;
     if (count == 0) return 0;
-    final selected = selectedIndex < 0 ? 0 : selectedIndex;
-    final stride = jumpMode == 'jump1' || jumpMode == 'jump2' ? 2 : 1;
-    final next = selected + stride;
-    // Keep the final text reachable even when the alternating stride lands
-    // immediately before the end (for example Jump 1: 1, 3, 5 … 499, 500).
-    if (stride == 2 && next >= count && selected < count - 1) {
-      return count - 1;
-    }
-    return next > count ? count : next;
+    final selected = selectedIndex.clamp(0, count - 1).toInt();
+    // Persist one consumed position. The next Jump selection aligns its
+    // parity from this shared cursor instead of creating a second cursor.
+    return (selected + 1).clamp(0, count).toInt();
   }
 
   /// One saved-list cursor is shared by every Paste step and paste mode
