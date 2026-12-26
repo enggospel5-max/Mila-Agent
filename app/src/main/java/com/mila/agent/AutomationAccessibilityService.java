@@ -4307,20 +4307,20 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     showFloatingTaskPicker();
                 } else {
                     removeOverlay();
-                    if (dartRunInProgress) {
-                        sendFloatingControl("run", id);
-                    } else {
-                        sendFloatingControl("run", id);
-                    }
+                    sendFloatingControl("run", id);
                 }
                 break;
             }
             case "runLast": {
-                JSONObject last = TaskStore.lastManuallyRunTask(this);
-                if (last == null) showFloatingTaskPicker();
+                String lastId = dartTaskId;
+                if (lastId == null || lastId.trim().isEmpty()) {
+                    JSONObject last = TaskStore.lastManuallyRunTask(this);
+                    lastId = last == null ? "" : last.optString("id", "");
+                }
+                if (lastId.trim().isEmpty()) showFloatingTaskPicker();
                 else {
                     removeOverlay();
-                    sendFloatingControl("run", last.optString("id", ""));
+                    sendFloatingControl("run", lastId);
                 }
                 break;
             }
