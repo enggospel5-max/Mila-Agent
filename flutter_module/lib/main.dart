@@ -4350,12 +4350,18 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
         if (value != null) _controllers[entry.value]?.text = value.toString();
       }
       if (mounted) setState(() => _error = null);
+    } else if (name == 'com.mila.agent.SCREEN_POINT_PICKED') {
+      _controllers['x']?.text = _text(event['screen_x']);
+      _controllers['y']?.text = _text(event['screen_y']);
+      if (event['screen_width_px'] != null) _step['screen_width_px'] = _int(event['screen_width_px']);
+      if (event['screen_height_px'] != null) _step['screen_height_px'] = _int(event['screen_height_px']);
+      if (mounted) setState(() => _error = null);
     } else if (name == 'com.mila.agent.SCREEN_AREA_PICKED') {
       final left = _int(event['area_left']);
       final top = _int(event['area_top']);
       final right = _int(event['area_right']);
       final bottom = _int(event['area_bottom']);
-      if (_type == 'area_click' || _type == 'random_tap') {
+      if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' || _type == 'drag') {
         _controllers['x']?.text = left.toString();
         _controllers['y']?.text = top.toString();
         _controllers['x2']?.text = right.toString();
@@ -4712,6 +4718,20 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     }
   }
 
+  Future<void> _pickVisibleTarget() async {
+    try {
+      if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' || _type == 'drag') {
+        await MilaNative.pickScreenArea();
+      } else if (_type.contains('image') || _type.contains('color') || _type.contains('ocr')) {
+        await MilaNative.pickScreenPoint();
+      } else {
+        await MilaNative.pickAccessibilityNode();
+      }
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not open Pick: ' + error.toString());
+    }
+  }
+
   String _textGroupCursorName(String groupId) {
     String slug(String value, String fallback) {
       final normalized = value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')
@@ -5063,90 +5083,37 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     final logic = <String>['operator', 'value_type', 'on_fail', 'success_skip', 'fail_skip', 'to_step', 'success_to_step', 'fail_to_step', 'retry_count', 'retry_delay_ms', 'timeout_ms', 'poll_ms'];
     final followups = <String>['microtask_steps', 'retry_actions', 'on_success_actions', 'on_failure_actions', 'else_actions', 'branches'];
     final integrations = <String>['notification_title', 'duration_seconds', 'http_method', 'http_headers', 'status_var', 'package'];
+    final needsPicker = _type.contains('tap') || _type.contains('click') || _type.contains('press') ||
+        _type.contains('swipe') || _type.contains('drag') || _type.contains('scroll') ||
+        _type.contains('image') || _type.contains('color') || _type.contains('ocr') ||
+        _type == 'find_text' || _type == 'text_recognition';
 
     return AlertDialog(
-      title: Text('Edit action · ' + _label(_type)),
+      title: Text(_label(_type)),
       content: SizedBox(
         width: 560,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DropdownButtonFormField<String>(
-                value: _type,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Action type', border: OutlineInputBorder()),
-                items: widget.catalog.map((item) {
-                  final value = _text(item['type']);
-                  return DropdownMenuItem(value: value, child: Text(_text(item['label'], value)));
-                }).toList(),
-                onChanged: (value) => setState(() => _type = value ?? _type),
-              ),
-              const SizedBox(height: 12),
-              ExpansionTile(title: const Text('Target and timing'), initiallyExpanded: true, children: _fields(basic)),
-              ExpansionTile(
-                title: const Text('Coordinates and gesture paths'),
-                children: _fields(gesture),
-              ),
-              ExpansionTile(title: const Text('Variables and counters'), children: [
-                ..._fields(variables.where((key) => key != 'variable_persistent')),
-                ..._switches(['variable_persistent', 'use_variable_options']),
-              ]),
-              ExpansionTile(title: const Text('Button, image, color and OCR matching'), children: [
-                ..._fields(recognition),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    if (_type.contains('color'))
-                      OutlinedButton.icon(
-                        onPressed: _pickScreenColor,
-                        icon: const Icon(Icons.color_lens_outlined),
-                        label: const Text('Pick color from screen'),
-                      ),
-                    OutlinedButton.icon(
-                      onPressed: _pickImageTemplate,
-                      icon: const Icon(Icons.image_outlined),
-                      label: const Text('Pick image template'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _chooseRecognitionResource,
-                      icon: const Icon(Icons.bookmark_outline_rounded),
-                      label: const Text('Use saved resource'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _saveRecognitionResource,
-                      icon: const Icon(Icons.save_outlined),
-                      label: const Text('Save recognition resource'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        try {
-                          await MilaNative.pickAccessibilityNode();
-                          if (mounted) _showMessage(context, 'Select a control on the screen');
-                        } catch (_) {
-                          if (mounted) _showMessage(context, 'Enable Mila accessibility access first');
-                        }
-                      },
-                      icon: const Icon(Icons.touch_app_rounded),
-                      label: const Text('Pick button or input'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        try {
-                          await MilaNative.pickScreenArea();
-                          if (mounted) _showMessage(context, 'Draw the recognition area on the screen');
-                        } catch (_) {
-                          if (mounted) _showMessage(context, 'Enable Mila accessibility access first');
-                        }
-                      },
-                      icon: const Icon(Icons.crop_free_rounded),
-                      label: const Text('Pick recognition area'),
-                    ),
-                  ],
+              if (needsPicker) ...[
+                OutlinedButton.icon(
+                  onPressed: _pickVisibleTarget,
+                  icon: const Icon(Icons.center_focus_strong_rounded),
+                  label: const Text('Pick'),
                 ),
-                ..._switches(['preview_only']),
-              ]),
+                if (_text(_controllers['target']?.text).trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 8),
+                    child: Text(
+                      _controllers['target']!.text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF77738E)),
+                    ),
+                  ),
+              ],
               if (_type == 'paste_text_group' || _type == 'paste_text_group_all')
                 ExpansionTile(
                   title: const Text('Paste options'),
@@ -5160,7 +5127,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                           OutlinedButton.icon(
                             onPressed: _chooseTextGroup,
                             icon: const Icon(Icons.list_alt_rounded),
-                            label: const Text('Choose saved text group'),
+                            label: const Text('Choose saved list'),
                           ),
                           ..._switches(const <String>['random_selection']),
                           ..._switches(const <String>['jump_enabled']),
@@ -5177,43 +5144,107 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                             icon: const Icon(Icons.restart_alt_rounded, size: 17),
                             label: const Text('Reset progress'),
                           ),
-                          const Text(
-                            'Each non-empty line is one message. Paste inserts one message; other steps never reset its position.',
-                            style: TextStyle(fontSize: 11, color: Color(0xFF77738E)),
-                          ),
                         ],
                       ),
                     ),
                   ],
                 ),
-              ExpansionTile(title: const Text('Conditions and retries'), children: _fields(logic)),
-              ExpansionTile(title: const Text('Follow-up and inline sequences'), children: _fields(followups)),
-              ExpansionTile(title: const Text('App, notification and network integrations'), children: [
-                ..._fields(integrations),
-                ..._switches(['sound', 'vibrate', 'allow_network', 'allow_broadcast', 'allow_intent_uri']),
-              ]),
               ExpansionTile(
-                title: const Text('Action status and screenshot'),
-                children: _switches(['enabled', 'save_failure_screenshot']),
-              ),
-              ExpansionTile(
-                title: const Text('Advanced fields · preserve unknown reference properties'),
+                title: const Text('More'),
+                initiallyExpanded: false,
                 children: [
-                  TextField(
-                    controller: _extras,
-                    minLines: 4,
-                    maxLines: 12,
-                    decoration: const InputDecoration(
-                      labelText: 'Additional JSON object',
-                      alignLabelWithHint: true,
-                      border: OutlineInputBorder(),
+                  ExpansionTile(title: const Text('Timing and repeat'), children: _fields(basic)),
+                  ExpansionTile(title: const Text('Gesture settings'), children: _fields(gesture)),
+                  ExpansionTile(title: const Text('Recognition settings'), children: [
+                    ..._fields(recognition),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (_type.contains('color'))
+                          OutlinedButton.icon(
+                            onPressed: _pickScreenColor,
+                            icon: const Icon(Icons.color_lens_outlined),
+                            label: const Text('Sample colour'),
+                          ),
+                        if (_type.contains('image'))
+                          OutlinedButton.icon(
+                            onPressed: _pickImageTemplate,
+                            icon: const Icon(Icons.image_outlined),
+                            label: const Text('Choose image'),
+                          ),
+                        OutlinedButton.icon(
+                          onPressed: _chooseRecognitionResource,
+                          icon: const Icon(Icons.bookmark_outline_rounded),
+                          label: const Text('Saved target'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _saveRecognitionResource,
+                          icon: const Icon(Icons.save_outlined),
+                          label: const Text('Save target'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            try {
+                              await MilaNative.pickAccessibilityNode();
+                              if (mounted) _showMessage(context, 'Select a control on the screen');
+                            } catch (_) {
+                              if (mounted) _showMessage(context, 'Enable Accessibility first');
+                            }
+                          },
+                          icon: const Icon(Icons.touch_app_rounded),
+                          label: const Text('Pick control'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            try {
+                              await MilaNative.pickScreenArea();
+                              if (mounted) _showMessage(context, 'Draw the target area');
+                            } catch (_) {
+                              if (mounted) _showMessage(context, 'Enable Accessibility first');
+                            }
+                          },
+                          icon: const Icon(Icons.crop_free_rounded),
+                          label: const Text('Pick area'),
+                        ),
+                      ],
                     ),
+                    ..._switches(['preview_only']),
+                  ]),
+                  ExpansionTile(title: const Text('Variables'), children: [
+                    ..._fields(variables.where((key) => key != 'variable_persistent')),
+                    ..._switches(['variable_persistent', 'use_variable_options']),
+                  ]),
+                  ExpansionTile(title: const Text('If success / If failed'), children: [
+                    ..._fields(logic),
+                    ..._fields(followups),
+                  ]),
+                  ExpansionTile(title: const Text('App and network'), children: [
+                    ..._fields(integrations),
+                    ..._switches(['sound', 'vibrate', 'allow_network', 'allow_broadcast', 'allow_intent_uri']),
+                  ]),
+                  ExpansionTile(
+                    title: const Text('Advanced'),
+                    children: [
+                      TextField(
+                        controller: _extras,
+                        minLines: 4,
+                        maxLines: 12,
+                        decoration: const InputDecoration(
+                          labelText: 'Additional settings',
+                          alignLabelWithHint: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ..._switches(['enabled', 'save_failure_screenshot']),
+                    ],
                   ),
                 ],
               ),
               if (_error != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.only(top: 8),
                   child: Text(_error!, style: const TextStyle(color: Colors.red)),
                 ),
             ],
@@ -5222,9 +5253,15 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _save, child: const Text('Save action')),
+        FilledButton.icon(
+          onPressed: _save,
+          icon: const Icon(Icons.check_rounded),
+          label: const Text('Save'),
+        ),
       ],
     );
+  }
+
   }
 }
 
