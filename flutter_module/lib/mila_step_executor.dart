@@ -166,7 +166,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         return MilaStepResult.fail('That control is no longer available');
       }
       final success = await FlutterAccessibilityService.performAction(
-        node.nodeId!,
+        node,
         action,
         argument,
       );
@@ -364,6 +364,295 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       }
     }
     return MilaStepResult.ok();
+  }
+
+  Future<img.Image?> _captureImageFrame() async {
+    final capture = captureFrame;
+    if (capture == null) return null;
+    try {
+      final bytes = await capture();
+      if (bytes == null || bytes.isEmpty) return null;
+      return img.decodeImage(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<TextBlock>> _recognizeFrame(img.Image frame) async {
+    final bytes = Uint8List.fromList(img.encodeJpg(frame, quality: 92));
+    final directory = await getTemporaryDirectory();
+    final file = File(
+      directory.path + '/mila-ocr-' +
+      DateTime.now().microsecondsSinceEpoch.toString() + '.jpg',
+    );
+    await file.writeAsBytes(bytes, flush: true);
+    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+    try {
+      final output = await recognizer.processImage(
+        InputImage.fromFilePath(file.path),
+      );
+      return output.blocks;
+    } finally {
+      await recognizer.close();
+      try {
+        await file.delete();
+      } catch (_) {}
+    }
+  }
+
+  bool _textMatches(String actual, String expected, String mode) {
+    final content = actual.trim().toLowerCase();
+    final wanted = expected.trim().toLowerCase();
+    switch (mode) {
+      case 'any':
+        return content.isNotEmpty;
+      case 'exact':
+        return wanted.isNotEmpty && content == wanted;
+      case 'starts_with':
+        return wanted.isNotEmpty && content.startsWith(wanted);
+      case 'ends_with':
+        return wanted.isNotEmpty && content.endsWith(wanted);
+      default:
+        return wanted.isNotEmpty && content.contains(wanted);
+    }
+  }
+
+  Future<MilaStepResult> _checkScreenText(
+    MilaStep step, {
+    bool tap = false,
+  }) async {
+    final frame = await _captureImageFrame();
+    if (frame == null) {
+      return MilaStepResult.fail('Allow screen access before using text recognition');
+    }
+    try {
+      final blocks = await _recognizeFrame(frame);
+      final expected = _value(step.fields['target']);
+      final mode = _value(step.fields['match_mode'], 'contains').toLowerCase();
+      for (final block in blocks) {
+        if (!_textMatches(block.text, expected, mode)) continue;
+        if (!tap) return MilaStepResult.ok('Text found');
+        final bounds = block.boundingBox;
+        return _gesture(<GestureStroke>[
+          GestureStroke(
+            path: <GesturePoint>[
+              GesturePoint(bounds.center.dx, bounds.center.dy),
+            ],
+            startTime: 0,
+            duration: _bounded(step.fields['duration_ms'], 65, 1, 2000),
+          ),
+        ]);
+      }
+      return MilaStepResult.fail(
+        expected.trim().isEmpty
+            ? 'No text was found'
+            : 'Could not find "' + expected.trim() + '"',
+      );
+    } catch (error) {
+      return MilaStepResult.fail('Text recognition failed: ' + _friendlyError(error));
+    }
+  }
+
+  ({int left, int top, int right, int bottom}) _visualBounds(
+    MilaStep step,
+    img.Image frame,
+  ) {
+    final raw = step.fields['recognition_region'];
+    if (raw is Map) {
+      final left = _bounded(raw['left'], 0, 0, frame.width - 1);
+      final top = _bounded(raw['top'], 0, 0, frame.height - 1);
+      final right = _bounded(raw['right'], frame.width, left + 1, frame.width);
+      final bottom = _bounded(raw['bottom'], frame.height, top + 1, frame.height);
+      if (right > left && bottom > top) {
+        return (left: left, top: top, right: right, bottom: bottom);
+      }
+    }
+    return (left: 0, top: 0, right: frame.width, bottom: frame.height);
+  }
+
+  (int, int, int)? _hexRgb(String value) {
+    var hex = value.trim().replaceFirst('#', '');
+    if (hex.length == 8) hex = hex.substring(2);
+    if (hex.length != 6) return null;
+    final color = int.tryParse(hex, radix: 16);
+    if (color == null) return null;
+    return ((color >> 16) & 255, (color >> 8) & 255, color & 255);
+  }
+
+  Future<MilaStepResult> _checkScreenColor(
+    MilaStep step, {
+    bool tap = false,
+  }) async {
+    final wanted = _hexRgb(_value(step.fields['color']));
+    if (wanted == null) return MilaStepResult.fail('Pick a colour first');
+    final frame = await _captureImageFrame();
+    if (frame == null) {
+      return MilaStepResult.fail('Allow screen access before using colour recognition');
+    }
+    final bounds = _visualBounds(step, frame);
+    final tolerance = _bounded(step.fields['tolerance'], 20, 0, 100) / 100;
+    final strideX = math.max(1, (bounds.right - bounds.left) ~/ 64);
+    final strideY = math.max(1, (bounds.bottom - bounds.top) ~/ 64);
+    var closest = double.infinity;
+    var bestX = bounds.left;
+    var bestY = bounds.top;
+    var matches = 0;
+    var samples = 0;
+    for (var y = bounds.top; y < bounds.bottom; y += strideY) {
+      for (var x = bounds.left; x < bounds.right; x += strideX) {
+        final pixel = frame.getPixel(x, y);
+        final red = pixel.r.toDouble() - wanted.$1;
+        final green = pixel.g.toDouble() - wanted.$2;
+        final blue = pixel.b.toDouble() - wanted.$3;
+        final distance = math.sqrt(red * red + green * green + blue * blue) /
+            math.sqrt(3 * 255 * 255);
+        if (distance < closest) {
+          closest = distance;
+          bestX = x;
+          bestY = y;
+        }
+        if (distance <= tolerance) matches++;
+        samples++;
+      }
+    }
+    final required = _bounded(step.fields['match_percent'], 2, 1, 100) / 100;
+    if (samples == 0 || matches / samples < required) {
+      return MilaStepResult.fail('The selected colour is not visible');
+    }
+    if (!tap) return MilaStepResult.ok('Colour found');
+    return _gesture(<GestureStroke>[
+      GestureStroke(
+        path: <GesturePoint>[
+          GesturePoint(bestX.toDouble(), bestY.toDouble()),
+        ],
+        startTime: 0,
+        duration: _bounded(step.fields['duration_ms'], 65, 1, 2000),
+      ),
+    ]);
+  }
+
+  Future<Uint8List?> _readImageTemplate(MilaStep step) async {
+    var source = _value(step.fields['image_uri']);
+    if (source.isEmpty) source = _value(step.fields['target']);
+    if (source.startsWith('data:image/')) {
+      final delimiter = source.indexOf(',');
+      if (delimiter < 0) return null;
+      try {
+        return Uint8List.fromList(base64Decode(source.substring(delimiter + 1)));
+      } catch (_) {
+        return null;
+      }
+    }
+    final uri = Uri.tryParse(source);
+    try {
+      if (uri != null && uri.scheme == 'file') {
+        return await File.fromUri(uri).readAsBytes();
+      }
+      if (uri != null && uri.scheme.isEmpty) {
+        final file = File(source);
+        if (await file.exists()) return await file.readAsBytes();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  List<double> _visualSignature(
+    img.Image image, {
+    int size = 10,
+  }) {
+    final result = <double>[];
+    for (var y = 0; y < size; y++) {
+      for (var x = 0; x < size; x++) {
+        final sx = ((x + 0.5) * image.width / size).floor().clamp(0, image.width - 1);
+        final sy = ((y + 0.5) * image.height / size).floor().clamp(0, image.height - 1);
+        final pixel = image.getPixel(sx, sy);
+        result
+          ..add(pixel.r.toDouble())
+          ..add(pixel.g.toDouble())
+          ..add(pixel.b.toDouble());
+      }
+    }
+    return result;
+  }
+
+  double _visualSimilarity(List<double> first, List<double> second) {
+    if (first.isEmpty || first.length != second.length) return 0;
+    var difference = 0.0;
+    for (var index = 0; index < first.length; index++) {
+      difference += (first[index] - second[index]).abs();
+    }
+    return 1 - difference / (first.length * 255);
+  }
+
+  Future<MilaStepResult> _checkScreenImage(
+    MilaStep step, {
+    bool tap = false,
+  }) async {
+    final templateBytes = await _readImageTemplate(step);
+    if (templateBytes == null) return MilaStepResult.fail('Pick an image first');
+    final template = img.decodeImage(templateBytes);
+    if (template == null) return MilaStepResult.fail('The selected image could not be read');
+    final frame = await _captureImageFrame();
+    if (frame == null) {
+      return MilaStepResult.fail('Allow screen access before using image recognition');
+    }
+
+    final bounds = _visualBounds(step, frame);
+    final reference = _visualSignature(template);
+    final factors = <double>[0.65, 0.8, 1.0, 1.2, 1.45];
+    var best = 0.0;
+    var bestX = bounds.left;
+    var bestY = bounds.top;
+    var bestWidth = template.width;
+    var bestHeight = template.height;
+
+    for (final factor in factors) {
+      final width = (template.width * factor).round();
+      final height = (template.height * factor).round();
+      if (width < 8 || height < 8 ||
+          width > bounds.right - bounds.left ||
+          height > bounds.bottom - bounds.top) {
+        continue;
+      }
+      final stepX = math.max(2, width ~/ 5);
+      final stepY = math.max(2, height ~/ 5);
+      for (var top = bounds.top; top + height <= bounds.bottom; top += stepY) {
+        for (var left = bounds.left; left + width <= bounds.right; left += stepX) {
+          final crop = img.copyCrop(
+            frame,
+            x: left,
+            y: top,
+            width: width,
+            height: height,
+          );
+          final similarity = _visualSimilarity(reference, _visualSignature(crop));
+          if (similarity > best) {
+            best = similarity;
+            bestX = left;
+            bestY = top;
+            bestWidth = width;
+            bestHeight = height;
+          }
+        }
+      }
+    }
+    final rawThreshold = double.tryParse(_value(step.fields['threshold'], '0.82')) ?? 0.82;
+    final threshold = (rawThreshold > 1 ? rawThreshold / 100 : rawThreshold)
+        .clamp(0.0, 1.0);
+    if (best < threshold) return MilaStepResult.fail('The selected image is not visible');
+    if (!tap) return MilaStepResult.ok('Image found');
+    return _gesture(<GestureStroke>[
+      GestureStroke(
+        path: <GesturePoint>[
+          GesturePoint(
+            bestX + bestWidth / 2,
+            bestY + bestHeight / 2,
+          ),
+        ],
+        startTime: 0,
+        duration: _bounded(step.fields['duration_ms'], 65, 1, 2000),
+      ),
+    ]);
   }
 
   Future<MilaStepResult> _pasteText(String text) async {
@@ -832,10 +1121,21 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       case 'stop':
         _cancelled = true;
         return MilaStepResult.fail('Stopped');
-      case 'if_text':
-      case 'if_button':
       case 'if_ocr_text':
       case 'wait_text':
+        return _checkScreenText(step);
+      case 'tap_ocr_text':
+        return _checkScreenText(step, tap: true);
+      case 'if_image':
+        return _checkScreenImage(step);
+      case 'tap_image':
+        return _checkScreenImage(step, tap: true);
+      case 'if_color':
+        return _checkScreenColor(step);
+      case 'tap_color':
+        return _checkScreenColor(step, tap: true);
+      case 'if_text':
+      case 'if_button':
       case 'wait_button':
       case 'if_node_enabled':
       case 'if_node_selected':
@@ -850,13 +1150,6 @@ class MilaDartStepExecutor implements MilaStepExecutor {
           return MilaStepResult.fail('That control is disabled');
         }
         return MilaStepResult.ok();
-      case 'tap_ocr_text':
-        final target = _value(step.fields['target']);
-        final node = await _waitForNode(target: target, timeout: _stepTimeout(step));
-        if (node == null || node.isClickable != true) {
-          return MilaStepResult.fail('Text found, but no tappable control was exposed');
-        }
-        return _nodeAction(node, NodeAction.actionClick);
       case 'if_app':
         final package = _value(step.fields['package'] ?? step.fields['target']);
         final found = _recentRoots.any((event) =>
