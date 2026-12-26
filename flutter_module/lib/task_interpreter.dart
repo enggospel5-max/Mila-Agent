@@ -390,8 +390,18 @@ class MilaTaskInterpreter {
             depth,
             subtaskStack,
           );
-          if (success.fatal) return success;
-          index++;
+          if (success.fatal || success.breakLoop || success.continueLoop) return success;
+          if (success.jumpTarget != null) {
+            final targetIndex = _resolveStepIndex(steps, success.jumpTarget!);
+            if (targetIndex == null) {
+              return _SequenceOutcome.fatal(
+                'Jump destination was not found: ' + success.jumpTarget!,
+              );
+            }
+            index = targetIndex;
+          } else {
+            index++;
+          }
         }
         continue;
       }
@@ -473,8 +483,18 @@ class MilaTaskInterpreter {
             depth,
             subtaskStack,
           );
-          if (success.fatal) return success;
-          index++;
+          if (success.fatal || success.breakLoop || success.continueLoop) return success;
+          if (success.jumpTarget != null) {
+            final targetIndex = _resolveStepIndex(steps, success.jumpTarget!);
+            if (targetIndex == null) {
+              return _SequenceOutcome.fatal(
+                'Jump destination was not found: ' + success.jumpTarget!,
+              );
+            }
+            index = targetIndex;
+          } else {
+            index++;
+          }
         }
         continue;
       }
@@ -536,7 +556,13 @@ class MilaTaskInterpreter {
 
       if (type == 'stop') {
         _stopRequested = true;
-        return const _SequenceOutcome.fatal('Stopped by an automation step.');
+        throw const _StopRun();
+      }
+      if (type == 'pause') {
+        _pauseRequested = true;
+        await _checkpoint();
+        index++;
+        continue;
       }
 
       final actionOutcome = await _executeWithRetry(
@@ -611,7 +637,8 @@ class MilaTaskInterpreter {
           depth,
           subtaskStack,
         );
-        if (nested.fatal || nested.breakLoop || nested.continueLoop) {
+        if (nested.fatal || nested.breakLoop || nested.continueLoop ||
+            nested.jumpTarget != null) {
           return nested;
         }
         final successTarget = _text(step.fields['success_to_step']).trim();
@@ -636,7 +663,10 @@ class MilaTaskInterpreter {
           depth,
           subtaskStack,
         );
-        if (retryActions.fatal) return retryActions;
+        if (retryActions.fatal || retryActions.breakLoop ||
+            retryActions.continueLoop || retryActions.jumpTarget != null) {
+          return retryActions;
+        }
         final retryDelay = _bounded(
           step.fields['retry_delay_ms'],
           min: 0,
@@ -659,7 +689,7 @@ class MilaTaskInterpreter {
         subtaskStack,
       );
       if (nestedFailure.fatal || nestedFailure.breakLoop ||
-          nestedFailure.continueLoop) {
+          nestedFailure.continueLoop || nestedFailure.jumpTarget != null) {
         return nestedFailure;
       }
 
