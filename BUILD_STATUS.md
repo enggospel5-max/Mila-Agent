@@ -1,6 +1,6 @@
-# Mila Agent 2.10.22 build status — full Flutter product rebuild
+# Mila Agent 2.10.23 build status — full Flutter product rebuild
 
-- Current source version: v2.10.22 (versionCode 65)
+- Current source version: v2.10.23 (versionCode 66)
 - Android package: `com.mila.agent`
 - Minimum Android: API 24 (Android 7.0)
 - Compile SDK / target SDK: 36 / 35
