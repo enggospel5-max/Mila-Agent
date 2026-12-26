@@ -4121,14 +4121,19 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
 
 class _ActionEditorDialog extends StatefulWidget {
   const _ActionEditorDialog({
+    super.key,
     required this.taskId,
     required this.catalog,
     required this.recognitionAssets,
     required this.recognitionGroups,
     required this.initial,
     required this.initialType,
+    this.inline = false,
+    this.onSaved,
   });
 
+  final bool inline;
+  final ValueChanged<Map<String, dynamic>>? onSaved;
   final String taskId;
   final List<Map<String, dynamic>> catalog;
   final List<Map<String, dynamic>> recognitionAssets;
@@ -5039,7 +5044,12 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
         return;
       }
     }
-    Navigator.pop(context, changed);
+    final onSaved = widget.onSaved;
+    if (onSaved != null) {
+      onSaved(changed);
+    } else {
+      Navigator.pop(context, changed);
+    }
   }
 
   @override
@@ -5113,31 +5123,49 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
         _type.contains('image') || _type.contains('color') || _type.contains('ocr') ||
         _type == 'find_text' || _type == 'text_recognition';
 
-    return AlertDialog(
-      title: Text(_label(_type)),
-      content: SizedBox(
-        width: 560,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+    final form = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
               if (needsPicker) ...[
-                OutlinedButton.icon(
+                FilledButton.tonalIcon(
                   onPressed: _pickVisibleTarget,
                   icon: const Icon(Icons.center_focus_strong_rounded),
                   label: const Text('Pick'),
                 ),
-                if (_text(_controllers['target']?.text).trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4, bottom: 8),
-                    child: Text(
-                      _controllers['target']!.text,
+                const SizedBox(height: 8),
+                Card(
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  child: ListTile(
+                    dense: true,
+                    leading: Icon(
+                      _type.contains('image')
+                          ? Icons.image_outlined
+                          : _type.contains('color')
+                              ? Icons.palette_outlined
+                              : _type.contains('text') || _type.contains('ocr')
+                                  ? Icons.text_fields_rounded
+                                  : Icons.touch_app_rounded,
+                    ),
+                    title: Text(
+                      _controllers['target']?.text.trim().isNotEmpty == true
+                          ? _controllers['target']!.text
+                          : _type.contains('image')
+                              ? (_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Image selected' : 'No image selected')
+                              : _type.contains('color')
+                                  ? (_controllers['color']?.text.trim().isNotEmpty == true ? 'Colour selected' : 'No colour selected')
+                                  : 'No target selected',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF77738E)),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
+                    trailing: _controllers['target']?.text.trim().isNotEmpty == true ||
+                            _controllers['image_uri']?.text.trim().isNotEmpty == true ||
+                            _controllers['color']?.text.trim().isNotEmpty == true
+                        ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary)
+                        : null,
                   ),
+                ),
               ],
               if (_type == 'paste_text_group' || _type == 'paste_text_group_all')
                 ExpansionTile(
@@ -5273,9 +5301,47 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                   child: Text(_error!, style: const TextStyle(color: Colors.red)),
                 ),
             ],
+    );
+    if (widget.inline) {
+      return Card(
+        margin: EdgeInsets.zero,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              form,
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  onPressed: _save,
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: const Text('Done'),
+                ),
+              ),
+            ],
           ),
         ),
+      );
+    }
+    return AlertDialog(
+      title: Text(_label(_type)),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(child: form),
       ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton.icon(
+          onPressed: _save,
+          icon: const Icon(Icons.check_rounded),
+          label: const Text('Done'),
+        ),
+      ],
+    );
+  }
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton.icon(
