@@ -446,6 +446,15 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     }
   }
 
+  Future<void> _setAppSetting(String key, dynamic value) async {
+    try {
+      final next = await MilaNative.setApplicationSetting(key, value);
+      if (mounted) setState(() => _data = next);
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not save setting: ' + error.toString());
+    }
+  }
+
   Future<void> _setTaskEnabled(Map<String, dynamic> task, bool value) async {
     try {
       await MilaNative.setEnabled(_text(task['id']), value);
@@ -540,50 +549,6 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     if (confirmed != true) return;
     await MilaNative.deleteTask(_text(task['id']));
     await _refresh();
-  }
-
-  Future<void> _startNow() async {
-    final available = _tasks.where((task) => _bool(task['enabled'], true)).toList();
-    if (available.isEmpty) {
-      _showMessage(context, 'No tasks available');
-      return;
-    }
-    final selected = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Start now', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              ...available.map((task) => ListTile(
-                leading: const Icon(Icons.play_circle_outline_rounded),
-                title: Text(_text(task['name'], 'Untitled task')),
-                subtitle: Text('${_int(task['steps'] is List ? (task['steps'] as List).length : 0)} actions'),
-                onTap: () => Navigator.of(sheetContext).pop(task),
-              )),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (selected != null && mounted) await _run(selected);
-  }
-
-  Future<void> _openTaskHistory() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Task record')),
-          body: _historyPage(),
-        ),
-      ),
-    );
   }
 
   Future<void> _record() async {
@@ -827,6 +792,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                   if (value == 'folders') _openTool('foldersAndSchedules');
                   if (value == 'backup') _openTool('backup');
                   if (value == 'daily') _openTool('dailyTasks');
+                  if (value == 'record') _record();
                   if (value.startsWith('sort:')) _setAppSetting('task_sort_mode', value.substring(5));
                 },
                 itemBuilder: (_) => [
@@ -834,6 +800,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                   const PopupMenuItem(value: 'folders', child: Text('Folders and schedules')),
                   const PopupMenuItem(value: 'backup', child: Text('Import and export')),
                   const PopupMenuItem(value: 'daily', child: Text('Daily checklist')),
+                  const PopupMenuItem(value: 'record', child: Text('Record actions')),
                   const PopupMenuDivider(),
                   PopupMenuItem(value: 'sort:order', child: Text(sortMode == 'order' ? '✓ Custom order' : 'Custom order')),
                   PopupMenuItem(value: 'sort:name', child: Text(sortMode == 'name' ? '✓ Name A–Z' : 'Name A–Z')),
