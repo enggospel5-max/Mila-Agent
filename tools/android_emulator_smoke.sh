@@ -165,6 +165,27 @@ raise SystemExit(0 if any(needle in (n.attrib.get("text","")+" "+n.attrib.get("c
   echo "PASS: UI contains '$needle'"
 }
 
+assert_edit_text_present() {
+  local description="$1"
+  local xml
+  xml="$(dump_ui)"
+  if ! printf '%s' "$xml" | python3 -c '
+import sys, xml.etree.ElementTree as ET
+root=ET.fromstring(sys.stdin.read())
+raise SystemExit(0 if any(
+    n.attrib.get("class") == "android.widget.EditText"
+    and n.attrib.get("enabled", "true") == "true"
+    and n.attrib.get("bounds", "") != "[0,0][0,0]"
+    for n in root.iter()
+) else 1)
+'; then
+    echo "Expected editable search field was not found: $description" >&2
+    printf '%s\\n' "$xml" >&2
+    exit 1
+  fi
+  echo "PASS: editable field is present ($description)"
+}
+
 
 assert_ui_text_scrolling() {
   local needle="$1" attempt xml
@@ -309,7 +330,7 @@ if grep -E 'text="(Start now|Record|Auto Clicker)"' <<<"$HOME_XML"; then
 fi
 capture_screen "01-home"
 tap_button "Automation"
-assert_ui_text "Search automations"
+assert_edit_text_present "automation search"
 tap_button "Create task"
 assert_ui_text "My automation"
 capture_screen "02-task-details"
