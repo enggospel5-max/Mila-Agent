@@ -54,6 +54,13 @@ capture_plugin_manifest = read(
 )
 if "com.flutter.device_screenshot.src.MediaProjectionService" not in capture_plugin_manifest:
     fail("Missing MediaProjection service in the local Flutter capture plugin")
+capture_plugin_build = read(
+    ROOT / "plugins/device_screenshot/android/build.gradle"
+)
+if "compileSdk 36" not in capture_plugin_build or "plugins { id 'com.android.library' }" not in capture_plugin_build:
+    fail("Screen-capture plugin does not use the current Android library build configuration")
+if "kotlin-android" in capture_plugin_build or "kotlin-gradle-plugin" in capture_plugin_build:
+    fail("Vendored screen-capture plugin still applies the duplicate Kotlin Gradle plugin")
 
 for path in ROOT.rglob("*.xml"):
     try:
