@@ -545,7 +545,16 @@ class MilaNative {
       return <String, dynamic>{'started': false, 'message': 'This automation is disabled'};
     }
 
-    final executor = MilaDartStepExecutor(database: _database);
+    final executor = MilaDartStepExecutor(
+      database: _database,
+      captureFrame: pickScreenColorFrame,
+      readVariable: readVariableValue,
+      writeVariable: (name, value, persistent) => setVariableValue(
+        name,
+        value,
+        persistent: persistent,
+      ),
+    );
     final startedAt = DateTime.now();
     late MilaRunSnapshot finalSnapshot;
     final interpreter = MilaTaskInterpreter(
@@ -654,6 +663,44 @@ class MilaNative {
  
   static Future<void> resetTextGroupCursor(String taskId, String listId) =>
       _database.resetTextGroupCursor(taskId, listId);
+
+  static Future<dynamic> readVariableValue(String name) async {
+    final clean = name.trim();
+    if (clean.isEmpty) return null;
+    final values = await _snapshotList('variables');
+    for (final item in values) {
+      if (_text(item['name'] ?? item['key']) == clean) return item['value'];
+    }
+    return null;
+  }
+
+  static Future<void> setVariableValue(
+    String name,
+    dynamic value, {
+    bool persistent = false,
+  }) async {
+    final clean = name.trim();
+    if (clean.isEmpty) throw ArgumentError('Give the variable a name.');
+    final values = await _snapshotList('variables');
+    final index = values.indexWhere(
+      (item) => _text(item['name'] ?? item['key']) == clean,
+    );
+    final next = index >= 0
+        ? Map<String, dynamic>.from(values[index])
+        : <String, dynamic>{
+            'name': clean,
+            'default_value': value,
+          };
+    next['name'] = clean;
+    next['value'] = value;
+    next['persistent'] = persistent;
+    if (index < 0) {
+      values.add(next);
+    } else {
+      values[index] = next;
+    }
+    await _saveSnapshotList('variables', values);
+  }
 
   static Future<void> saveVariable(Map<String, dynamic> variable) async {
     final values = await _snapshotList('variables');
