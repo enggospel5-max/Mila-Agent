@@ -321,7 +321,7 @@ class DeviceScreenshotPlugin : FlutterPlugin,
                         }
                         stream.flush()
                     }
-                    completeCaptureSuccess(Uri.fromFile(file).path)
+                    completeCaptureSuccess(file.absolutePath)
                 } catch (error: Exception) {
                     completeCaptureError(
                         "SCREEN_CAPTURE_FAILED",
