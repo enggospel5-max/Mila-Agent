@@ -3573,7 +3573,7 @@ class _ActionStepEditor extends StatefulWidget {
 class _ActionStepEditorState extends State<_ActionStepEditor> {
   late Map<String, dynamic> _step;
   late String _type;
-  late TextEditingController _extras;
+  final Map<String, dynamic> _extraFields = <String, dynamic>{};
   final Map<String, TextEditingController> _controllers = <String, TextEditingController>{};
   final Map<String, bool> _switchValues = <String, bool>{};
   late List<Map<String, dynamic>> _recognitionAssets;
@@ -3732,13 +3732,14 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       );
     }
     _selectionSubscription = MilaNative.selections.listen(_handleSelection);
-    final extra = <String, dynamic>{};
     for (final entry in _step.entries) {
-      if (!_fieldKeys.contains(entry.key) && !_boolKeys.contains(entry.key) && entry.key != 'id' && entry.key != 'type') {
-        extra[entry.key] = entry.value;
+      if (!_fieldKeys.contains(entry.key) &&
+          !_boolKeys.contains(entry.key) &&
+          entry.key != 'id' &&
+          entry.key != 'type') {
+        _extraFields[entry.key] = entry.value;
       }
     }
-    _extras = TextEditingController(text: _pretty(extra));
   }
 
   void _handleSelection(Map<dynamic, dynamic> event) {
@@ -3814,7 +3815,6 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     for (final controller in _controllers.values) {
       controller.dispose();
     }
-    _extras.dispose();
     super.dispose();
   }
 
@@ -4564,19 +4564,19 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     for (final key in _boolKeys) {
       changed[key] = _switchValues[key] ?? false;
     }
-    try {
-      final extra = jsonDecode(_extras.text.trim().isEmpty ? '{}' : _extras.text) as Map;
-      for (final entry in extra.entries) {
-        if (_fieldKeys.contains(entry.key) || _boolKeys.contains(entry.key) || entry.key == 'id' || entry.key == 'type') continue;
-        changed[entry.key.toString()] = entry.value;
+    for (final entry in _extraFields.entries) {
+      if (_fieldKeys.contains(entry.key) ||
+          _boolKeys.contains(entry.key) ||
+          entry.key == 'id' ||
+          entry.key == 'type') {
+        continue;
       }
-    } catch (_) {
-      setState(() => _error = 'Advanced fields must be a valid JSON object');
-      return;
+      changed[entry.key] = entry.value;
     }
     if (_type == 'repeat_click') {
-      if (!_hasCoordinates(changed, const <String>['x', 'y'])) {
-        setState(() => _error = 'A repeat click needs a numeric X and Y target');
+      if (_text(changed['target']).trim().isEmpty &&
+          !_hasCoordinates(changed, const <String>['x', 'y'])) {
+        setState(() => _error = 'Pick a target first');
         return;
       }
       final count = changed['count'];
@@ -4613,17 +4613,20 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       }
     }
     if (_type == 'tap' || _type == 'double_tap' || _type == 'long_press') {
-      if (!_hasCoordinates(changed, const <String>['x', 'y'])) {
-        setState(() => _error = 'This action needs numeric X and Y screen coordinates');
+      final hasPickedTarget = _text(changed['target']).trim().isNotEmpty ||
+          _hasCoordinates(changed, const <String>['x', 'y']);
+      if (!hasPickedTarget) {
+        setState(() => _error = 'Pick a button or screen target');
         return;
       }
     }
     if (_type == 'swipe') {
-      if (!_hasCoordinates(changed, const <String>['x', 'y', 'x2', 'y2'])) {
-        setState(() => _error = 'A swipe needs numeric start and end coordinates');
+      if (!_hasCoordinates(changed, const <String>['x', 'y', 'x2', 'y2']) &&
+          (changed['points'] is! List || (changed['points'] as List).length < 2)) {
+        setState(() => _error = 'Pick a swipe path');
         return;
       }
-      if ((changed['duration_ms'] as num? ?? 0) < 100) {
+      if ((changed['duration_ms'] as num? ?? 400) < 100) {
         setState(() => _error = 'Swipe duration must be at least 100 ms');
         return;
       }
