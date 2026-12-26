@@ -120,7 +120,7 @@ class MilaNative {
             ...event,
           });
         } else if (_text(event['kind']) == 'pick') {
-          _handleOverlayPick(event);
+          unawaited(_handleOverlayPick(event));
         } else if (_text(event['kind']) == 'cancelPick') {
           _finishPicker(<String, dynamic>{'cancelled': true});
         }
@@ -134,7 +134,7 @@ class MilaNative {
     );
   }
 
-  static void _handleOverlayPick(Map<dynamic, dynamic> event) {
+  static Future<void> _handleOverlayPick(Map<dynamic, dynamic> event) async {
     final purpose = _pickPurpose;
     if (purpose == null) return;
     final view = ui.PlatformDispatcher.instance.views.isEmpty
@@ -149,7 +149,7 @@ class MilaNative {
       if (right <= left || bottom <= top) return;
       final width = ((view?.physicalSize.width ?? 0).round());
       final height = ((view?.physicalSize.height ?? 0).round());
-      _finishPicker(<String, dynamic>{
+      final selection = <String, dynamic>{
         'purpose': purpose,
         'left': left,
         'top': top,
@@ -157,7 +157,26 @@ class MilaNative {
         'bottom': bottom,
         'screenWidth': width,
         'screenHeight': height,
-      });
+      };
+      final capturePath = _temporaryCapturePath;
+      if (capturePath == null) {
+        _finishPicker(<String, dynamic>{'cancelled': true});
+        _selections.add(<String, dynamic>{
+          'event': 'com.mila.agent.SCREEN_PICK_FAILED',
+          'message': 'The screen sample is no longer available. Pick again.',
+        });
+        return;
+      }
+      try {
+        await _emitVisualSelection(purpose, selection, capturePath);
+        _finishPicker(selection);
+      } catch (error) {
+        _finishPicker(<String, dynamic>{'cancelled': true});
+        _selections.add(<String, dynamic>{
+          'event': 'com.mila.agent.SCREEN_PICK_FAILED',
+          'message': error.toString(),
+        });
+      }
       return;
     }
     if (purpose == 'point') {
@@ -239,8 +258,11 @@ class MilaNative {
       final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
       try {
         final recognized = await recognizer.processImage(InputImage.fromFilePath(capturePath));
-        final rect = Rect.fromLTRB(
-          left.toDouble(), top.toDouble(), right.toDouble(), bottom.toDouble(),
+        final rect = ui.Rect.fromLTRB(
+          left * scaleX,
+          top * scaleY,
+          right * scaleX,
+          bottom * scaleY,
         );
         final text = recognized.blocks
             .where((block) => block.boundingBox.overlaps(rect))
@@ -397,19 +419,6 @@ class MilaNative {
       'purpose': purpose,
       if (capturePath != null) 'framePath': capturePath,
     });
-    if (capturePath != null) {
-      unawaited(completer.future.then((selection) async {
-        if (selection['cancelled'] == true) return;
-        try {
-          await _emitVisualSelection(purpose, selection, capturePath!);
-        } catch (error) {
-          _selections.add(<String, dynamic>{
-            'event': 'com.mila.agent.SCREEN_PICK_FAILED',
-            'message': error.toString(),
-          });
-        }
-      }));
-    }
     return completer.future.timeout(
       const Duration(minutes: 2),
       onTimeout: () {
