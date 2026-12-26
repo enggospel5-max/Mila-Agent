@@ -53,6 +53,39 @@ void _showMessage(BuildContext context, String text) {
     ..showSnackBar(SnackBar(content: Text(text)));
 }
 
+Future<bool> _ensureAccessibilityAccess(BuildContext context) async {
+  try {
+    final status = await MilaNative.dashboard();
+    if (_bool(status['accessibilityEnabled'])) return true;
+  } catch (_) {
+    // Keep the user-facing permission path available if the status check fails.
+  }
+  if (!context.mounted) return false;
+  final enable = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      icon: const Icon(Icons.accessibility_new_rounded, size: 30),
+      title: const Text('Enable Accessibility'),
+      content: const Text('Mila needs this to pick controls and run your steps.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Enable'),
+        ),
+      ],
+    ),
+  );
+  if (enable == true && context.mounted) {
+    await MilaNative.openSystemSettings('accessibility');
+  }
+  return false;
+}
+
+
 class MilaApp extends StatelessWidget {
   const MilaApp({super.key});
 
@@ -3347,8 +3380,11 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     if (eventName == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED') {
       final updated = _copyMap(_steps[index]);
       final nodeText = _text(event['node_text']);
+      final nodeLabel = _text(event['node_label']);
       final nodeDescription = _text(event['node_description']);
-      final label = nodeText.trim().isNotEmpty ? nodeText : nodeDescription;
+      final label = nodeText.trim().isNotEmpty
+          ? nodeText
+          : (nodeLabel.trim().isNotEmpty ? nodeLabel : nodeDescription);
       if (label.isNotEmpty) updated['target'] = label;
       final viewId = _text(event['node_view_id']);
       final packageName = _text(event['node_package']);
@@ -3398,19 +3434,21 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
       await _editAction(index);
       return;
     }
+    if (!await _ensureAccessibilityAccess(context) || !mounted) return;
     _pickerStepIndex = index;
     try {
-      if (type == 'area_click' || type == 'random_tap' || type == 'swipe' ||
-          type == 'drag' || type.contains('image')) {
-        await MilaNative.pickScreenArea();
-      } else if (type.contains('color')) {
-        await MilaNative.pickScreenPoint();
+      if (type == 'area_click' || type == 'random_tap' || type == 'swipe' || type == 'drag') {
+        final request = await MilaNative.pickScreenArea();
+        if (request['requiresAccessibility'] == true) {
+          _pickerStepIndex = null;
+          await _ensureAccessibilityAccess(context);
+        }
       } else {
         await MilaNative.pickAccessibilityNode();
       }
-    } catch (error) {
+    } catch (_) {
       _pickerStepIndex = null;
-      if (mounted) _showMessage(context, 'Could not open Pick: ' + error.toString());
+      if (mounted) _showMessage(context, 'Could not open Pick');
     }
   }
 
@@ -4272,8 +4310,12 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
   void _handleSelection(Map<dynamic, dynamic> event) {
     final name = _text(event['event']);
     if (name == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED') {
+      final nodeText = _text(event['node_text']);
+      final nodeLabel = _text(event['node_label']);
+      if (nodeText.trim().isNotEmpty || nodeLabel.trim().isNotEmpty) {
+        _controllers['target']?.text = nodeText.trim().isNotEmpty ? nodeText : nodeLabel;
+      }
       final mappings = <String, String>{
-        'node_text': 'target',
         'node_view_id': 'view_id',
         'node_description': 'description',
         'node_package': 'target_package',
@@ -4628,6 +4670,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
 
   Future<void> _pickScreenColor() async {
     if (_pointPickCompleter != null) return;
+    if (!await _ensureAccessibilityAccess(context) || !mounted) return;
     final pending = Completer<Map<dynamic, dynamic>>();
     _pointPickCompleter = pending;
     ui.Image? image;
@@ -4695,18 +4738,22 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
   }
 
   Future<void> _pickVisibleTarget() async {
+    if (!await _ensureAccessibilityAccess(context) || !mounted) return;
     try {
       if (_type.contains('color')) {
         await _pickScreenColor();
       } else if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' ||
           _type == 'drag' || _type.contains('image') || _type.contains('ocr') ||
           _type == 'find_text' || _type == 'text_recognition') {
-        await MilaNative.pickScreenArea();
+        final request = await MilaNative.pickScreenArea();
+        if (request['requiresAccessibility'] == true) {
+          await _ensureAccessibilityAccess(context);
+        }
       } else {
         await MilaNative.pickAccessibilityNode();
       }
-    } catch (error) {
-      if (mounted) _showMessage(context, 'Could not open Pick: ' + error.toString());
+    } catch (_) {
+      if (mounted) _showMessage(context, 'Could not open Pick');
     }
   }
 
