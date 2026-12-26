@@ -80,7 +80,6 @@ class TaskPreflight {
     final issues = <TaskPreflightIssue>[];
     final taskSteps = task['steps'];
     final rootSteps = taskSteps is List ? taskSteps : const <dynamic>[];
-    final visited = <String>{};
     var checked = 0;
     var capture = false;
 
@@ -101,16 +100,13 @@ class TaskPreflight {
       required int? index,
       required bool blocking,
     }) {
-      final key = '$code|$name|$index|${issues.length}';
-      if (visited.add(key)) {
-        issues.add(TaskPreflightIssue(
-          code: code,
-          message: message,
-          stepName: name,
-          stepIndex: index,
-          blocking: blocking,
-        ));
-      }
+      issues.add(TaskPreflightIssue(
+        code: code,
+        message: message,
+        stepName: name,
+        stepIndex: index,
+        blocking: blocking,
+      ));
     }
 
     String value(Map<String, dynamic> step, String key) =>
@@ -176,12 +172,12 @@ class TaskPreflight {
       return true;
     }
 
-    void walk(List<dynamic> steps, {required String group, required int depth}) {
+    void walk(List<dynamic> steps, {required int depth}) {
       if (depth > 12) {
         addIssue(
           code: 'sequence_depth',
           message: 'This automation contains a nested action sequence that is too deep.',
-          name: group,
+          name: 'Nested actions',
           index: null,
           blocking: true,
         );
@@ -244,7 +240,7 @@ class TaskPreflight {
           'else_actions',
         ]) {
           final nested = step[key];
-          if (nested is List) walk(nested, group: label, depth: depth + 1);
+          if (nested is List) walk(nested, depth: depth + 1);
         }
 
         final branches = step['branches'];
@@ -253,7 +249,6 @@ class TaskPreflight {
             if (branch is Map && branch['actions'] is List) {
               walk(
                 branch['actions'] as List,
-                group: label,
                 depth: depth + 1,
               );
             }
@@ -262,7 +257,7 @@ class TaskPreflight {
       }
     }
 
-    walk(rootSteps, group: 'Automation', depth: 0);
+    walk(rootSteps, depth: 0);
 
     if (checked > 0 && !accessibilityEnabled) {
       issues.insert(
