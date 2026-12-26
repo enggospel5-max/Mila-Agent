@@ -17,7 +17,9 @@ class _FakeExecutor implements MilaStepExecutor {
     MilaStep step, {
     required int attempt,
   }) async {
-    calls.add(step.id.isEmpty ? step.type : step.id);
+    if (step.fields['_mila_internal'] != true) {
+      calls.add(step.id.isEmpty ? step.type : step.id);
+    }
     final results = scripted[step.id];
     if (results != null && results.isNotEmpty) return results.removeAt(0);
     return MilaStepResult.ok(step.label);
@@ -137,6 +139,71 @@ void main() {
         ),
         MilaStep(id: 'skipped', type: 'tap'),
         MilaStep(id: 'destination', type: 'back'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(executor.calls, <String>['destination']);
+    expect(result.status, MilaRunStatus.completed);
+  });
+
+  test('loop_jump continues the next iteration from the loop start', () async {
+    final executor = _FakeExecutor();
+    final task = _task(
+      <MilaStep>[
+        MilaStep(id: 'loop', type: 'loop', fields: <String, dynamic>{
+          'count': 3,
+          'var_name': 'custom_index',
+        }),
+        MilaStep(id: 'visit', type: 'tap'),
+        MilaStep(id: 'continue', type: 'loop_jump', fields: <String, dynamic>{
+          'target': 'start',
+        }),
+        MilaStep(id: 'skipped', type: 'tap'),
+        MilaStep(id: 'end', type: 'loop_end'),
+        MilaStep(id: 'after', type: 'back'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(executor.calls, <String>['visit', 'visit', 'visit', 'after']);
+    expect(result.status, MilaRunStatus.completed);
+  });
+
+  test('loop_jump end exits the current loop', () async {
+    final executor = _FakeExecutor();
+    final task = _task(
+      <MilaStep>[
+        MilaStep(id: 'loop', type: 'loop', fields: <String, dynamic>{'count': 5}),
+        MilaStep(id: 'first', type: 'tap'),
+        MilaStep(id: 'exit', type: 'loop_jump', fields: <String, dynamic>{
+          'target': 'end',
+        }),
+        MilaStep(id: 'skipped', type: 'tap'),
+        MilaStep(id: 'end', type: 'loop_end'),
+        MilaStep(id: 'after', type: 'back'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(executor.calls, <String>['first', 'after']);
+    expect(result.status, MilaRunStatus.completed);
+  });
+
+  test('jump_group jumps to the first later row with matching group name', () async {
+    final executor = _FakeExecutor();
+    final task = _task(
+      <MilaStep>[
+        MilaStep(id: 'jump', type: 'jump_group', fields: <String, dynamic>{
+          'group_name': 'Second group',
+        }),
+        MilaStep(id: 'skipped', type: 'tap'),
+        MilaStep(id: 'destination', type: 'back', fields: <String, dynamic>{
+          'group_name': 'Second group',
+        }),
       ],
     );
 
