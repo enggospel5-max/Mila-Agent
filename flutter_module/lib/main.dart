@@ -800,6 +800,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                 tooltip: 'Automation tools',
                 onSelected: (value) {
                   if (value == 'history') _openTaskHistory();
+                  if (value == 'textGroups') _openTool('textGroups');
                   if (value == 'folders') _openTool('foldersAndSchedules');
                   if (value == 'backup') _openTool('backup');
                   if (value == 'daily') _openTool('dailyTasks');
@@ -808,6 +809,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                 },
                 itemBuilder: (_) => [
                   const PopupMenuItem(value: 'history', child: Text('Task history')),
+                  const PopupMenuItem(value: 'textGroups', child: Text('Text groups')),
                   const PopupMenuItem(value: 'folders', child: Text('Folders and schedules')),
                   const PopupMenuItem(value: 'backup', child: Text('Import and export')),
                   const PopupMenuItem(value: 'daily', child: Text('Daily checklist')),
