@@ -828,14 +828,18 @@ public final class MilaFlutterActivity extends FlutterActivity {
                     sendServiceCommand(AutomationAccessibilityService.ACTION_PICK_NODE);
                     result.success(null);
                     return;
-                case "pickScreenArea":
-                    if (!isAccessibilityEnabled()) {
+                case "pickScreenArea": {
+                    boolean accessibilityEnabled = isAccessibilityEnabled();
+                    android.util.Log.i("MilaFlutterActivity", "MILA_PICK_AREA_REQUEST accessibility=" + accessibilityEnabled);
+                    if (!accessibilityEnabled) {
                         result.success(mapOf("requiresAccessibility", true));
                         return;
                     }
                     sendServiceCommand(AutomationAccessibilityService.ACTION_PICK_AREA);
+                    android.util.Log.i("MilaFlutterActivity", "MILA_PICK_AREA_BROADCAST_SENT");
                     result.success(mapOf("requested", true));
                     return;
+                }
                 case "pickScreenPoint":
                     if (!isAccessibilityEnabled()) {
                         result.success(mapOf("requiresAccessibility", true));
