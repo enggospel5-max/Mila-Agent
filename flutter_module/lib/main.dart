@@ -694,9 +694,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
             _EmptyCard(
               icon: Icons.bolt_rounded,
               title: 'No automations yet',
-              detail: 'Create a task or record actions on your screen',
-              buttonLabel: 'Create task',
-              onPressed: () => _openBuilder(),
+              detail: 'Create your first automation in the Automation tab',
             )
           else
             ...recent.map(
@@ -706,6 +704,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                   task: task,
                   onRun: () => _run(task),
                   showControls: false,
+                  showMenu: false,
                   onEdit: () => _openBuilder(task),
                   onToggle: (value) => _setTaskEnabled(task, value),
                   onDelete: () => _deleteTask(task),
@@ -6298,11 +6297,13 @@ class _TaskCard extends StatelessWidget {
     required this.onShare,
     required this.onDuplicate,
     this.showControls = true,
+    this.showMenu = true,
   });
 
   final Map<String, dynamic> task;
   final VoidCallback onRun;
   final bool showControls;
+  final bool showMenu;
   final VoidCallback onEdit;
   final ValueChanged<bool> onToggle;
   final VoidCallback onDelete;
@@ -6349,20 +6350,21 @@ class _TaskCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                PopupMenuButton<String>(
-                  onSelected: (value) {
-                    if (value == 'edit') onEdit();
-                    if (value == 'delete') onDelete();
-                    if (value == 'share') onShare();
-                    if (value == 'duplicate') onDuplicate();
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
-                    PopupMenuItem(value: 'share', child: Text('Share encrypted copy')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
-                  ],
-                ),
+                if (showMenu)
+                  PopupMenuButton<String>(
+                    onSelected: (value) {
+                      if (value == 'edit') onEdit();
+                      if (value == 'delete') onDelete();
+                      if (value == 'share') onShare();
+                      if (value == 'duplicate') onDuplicate();
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'edit', child: Text('Edit')),
+                      PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
+                      PopupMenuItem(value: 'share', child: Text('Share encrypted copy')),
+                      PopupMenuItem(value: 'delete', child: Text('Delete')),
+                    ],
+                  ),
               ],
             ),
             const SizedBox(height: 9),
