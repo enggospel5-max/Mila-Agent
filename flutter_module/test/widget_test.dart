@@ -73,6 +73,11 @@ void main() {
     expect(find.text('Open a task'), findsOneWidget);
     expect(find.text('2 / 3'), findsOneWidget);
 
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Review activity'), findsOneWidget);
+    expect(find.text('3 / 3'), findsOneWidget);
+
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text('Check access'), findsNothing);
