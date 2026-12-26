@@ -1,10 +1,3 @@
-enum TaskPreflightIssueKind {
-  permission,
-  target,
-  unsupported,
-  empty,
-}
-
 class TaskPreflightIssue {
   const TaskPreflightIssue({
     required this.code,
@@ -146,7 +139,7 @@ class TaskPreflight {
       if (_coordinateGestureTypes.contains(type)) {
         if (type == 'scroll') {
           return hasNodeIdentity(step) ||
-              (step['x'] is num && step['y'] is num);
+              (isNumber(step['x']) && isNumber(step['y']));
         }
         return hasCoordinatePair(step);
       }
