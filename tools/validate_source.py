@@ -213,6 +213,24 @@ flutter_activity_source = (ROOT / "app/src/main/java/com/mila/agent/MilaFlutterA
 for token in ['case "getAiChatSettings"', 'case "saveAiChatSettings"', 'case "sendAiChatMessage"']:
     if token not in flutter_activity_source:
         fail(f"AI Chat native bridge is missing {token}")
+preflight_source = (ROOT / "flutter_module/lib/task_preflight.dart").read_text(encoding="utf-8")
+for token in [
+    "TaskPreflight.inspect", "accessibility_access", "notification_access",
+    "missing_target", "unsupported_import", "requiresScreenCapture",
+    "on_success_actions", "on_failure_actions", "branches",
+]:
+    if token not in preflight_source:
+        fail(f"Task preflight is missing {token}")
+if "TaskPreflight.inspect(" not in flutter_main or "Check automation" not in flutter_main or "Screen access needed" not in flutter_main:
+    fail("Automation execution must run the user-facing target/permission preflight before starting")
+preflight_tests = (ROOT / "flutter_module/test/task_preflight_test.dart").read_text(encoding="utf-8")
+for token in [
+    "blocks an empty task", "blocks a target action", "screen capture",
+    "Accessibility", "notification waits", "nested success sequences",
+    "disabled and preview-only", "imported actions",
+]:
+    if token not in preflight_tests:
+        fail(f"Task preflight test coverage is missing: {token}")
 ai_client_source = (ROOT / "app/src/main/java/com/mila/agent/AiChatClient.java").read_text(encoding="utf-8")
 if not all(token in ai_client_source for token in [
     "https://", "HttpsURLConnection", "MAX_REQUEST_BYTES", "MAX_RESPONSE_BYTES",
