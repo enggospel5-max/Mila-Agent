@@ -4845,18 +4845,6 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     } catch (_) { }
   }
 
-  Future<void> _pickScreenColor() async {
-    if (!await _ensureAccessibilityAccess(context) || !mounted) return;
-    try {
-      final request = await MilaNative.pickScreenPoint(purpose: 'color');
-      if (request['requiresAccessibility'] == true && mounted) {
-        await _ensureAccessibilityAccess(context);
-      }
-    } catch (error) {
-      if (mounted) _showMessage(context, 'Could not open colour Pick');
-    }
-  }
-
   Future<void> _pickImageTemplate() async {
     try {
       final uri = await MilaNative.pickImageTemplate();
@@ -4871,12 +4859,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   Future<void> _pickVisibleTarget() async {
     if (!await _ensureAccessibilityAccess(context) || !mounted) return;
     try {
-      if (_type.contains('color')) {
-        await _pickScreenColor();
-        return;
-      }
       Map<String, dynamic> request = <String, dynamic>{};
-      if (_type.contains('image')) {
+      if (_type.contains('color')) {
+        request = await MilaNative.pickScreenArea(purpose: 'color', title: 'Pick colour');
+      } else if (_type.contains('image')) {
         request = await MilaNative.pickScreenArea(purpose: 'image', title: 'Pick image');
       } else if (_type.contains('ocr') || _type == 'find_text' || _type == 'text_recognition') {
         request = await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
