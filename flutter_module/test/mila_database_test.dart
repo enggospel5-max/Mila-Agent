@@ -1,0 +1,220 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mila_flutter_module/mila_database.dart';
+import 'package:mila_flutter_module/task_models.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  late MilaDatabase database;
+
+  setUpAll(() {
+    sqfliteFfiInit();
+  });
+
+  setUp(() async {
+    database = MilaDatabase(
+      factory: databaseFactoryFfiNoIsolate,
+      databasePath: inMemoryDatabasePath,
+    );
+    await database.database;
+  });
+
+  tearDown(() async {
+    await database.close();
+  });
+
+  test('task and nested action models preserve unknown imported fields', () {
+    final original = <String, dynamic>{
+      'id': 'task-1',
+      'name': 'Example',
+      'enabled': true,
+      'repeat_until_stopped': false,
+      'custom_import_flag': <String, dynamic>{'source': 'fixture'},
+      'steps': <dynamic>[
+        <String, dynamic>{
+          'id': 'step-1',
+          'type': 'tap',
+          'label': 'Tap',
+          'enabled': true,
+          'target': 'Continue',
+          'on_success_actions': <dynamic>[
+            <String, dynamic>{
+              'type': 'wait',
+              'duration_ms': 250,
+              'vendor_extension': 'retained',
+            },
+          ],
+          'branches': <dynamic>[
+            <String, dynamic>{
+              'condition': 'matched',
+              'label': 'Matched',
+              'actions': <dynamic>[
+                <String, dynamic>{'type': 'back'},
+              ],
+              'branch_extension': 12,
+            },
+          ],
+        },
+      ],
+    };
+
+    final encoded = MilaTask.fromJson(original).toJson();
+    expect(encoded['id'], 'task-1');
+    expect(encoded['custom_import_flag'], <String, dynamic>{'source': 'fixture'});
+    final step = (encoded['steps'] as List).single as Map;
+    final success = (step['on_success_actions'] as List).single as Map;
+    expect(success['vendor_extension'], 'retained');
+    final branch = (step['branches'] as List).single as Map;
+    expect(branch['branch_extension'], 12);
+    expect((branch['actions'] as List).single['type'], 'back');
+  });
+
+  test('initial legacy snapshot imports exactly once', () async {
+    final first = <String, dynamic>{
+      'tasks': <dynamic>[
+        <String, dynamic>{
+          'id': 'old-1',
+          'name': 'Legacy task',
+          'steps': <dynamic>[<String, dynamic>{'type': 'wait'}],
+        },
+      ],
+      'textGroups': <dynamic>[
+        <String, dynamic>{
+          'id': 'list-1',
+          'name': 'Names',
+          'items': <String>['Ada', 'Grace'],
+        },
+      ],
+      'history': <dynamic>[
+        <String, dynamic>{
+          'time': 100,
+          'message': 'Completed',
+          'task_id': 'old-1',
+          'status': 'success',
+        },
+      ],
+    };
+
+    await database.importInitialSnapshot(first);
+    await database.importInitialSnapshot(<String, dynamic>{
+      'tasks': <dynamic>[
+        <String, dynamic>{'id': 'new-2', 'name': 'Must not replace first import'},
+      ],
+    });
+
+    expect((await database.tasks()).map((task) => task['id']), <String>['old-1']);
+    expect((await database.textGroups()).single['items'], <String>['Ada', 'Grace']);
+  });
+
+  test('task CRUD is persisted in SQLite', () async {
+    await database.saveTask(<String, dynamic>{
+      'id': 'task-a',
+      'name': 'First',
+      'steps': <dynamic>[<String, dynamic>{'type': 'tap', 'x': 12, 'y': 18}],
+    });
+    await database.setTaskEnabled('task-a', false);
+
+    final duplicate = await database.duplicateTask('task-a');
+    expect(duplicate['id'], isNot('task-a'));
+    expect(duplicate['name'], 'First (copy)');
+    expect(duplicate['enabled'], false);
+
+    await database.deleteTask('task-a');
+    final remaining = await database.tasks();
+    expect(remaining.length, 1);
+    expect(remaining.single['id'], duplicate['id']);
+  });
+
+  test('Jump 1 selects positions 1, 3, 5 and 7', () {
+    var cursor = 0;
+    final selected = <int>[];
+    for (var i = 0; i < 4; i++) {
+      final index = MilaDatabase.textGroupSelectionIndex(cursor, 10, 'jump1');
+      selected.add(index + 1);
+      cursor = MilaDatabase.textGroupNextIndex(index, 10, 'jump1');
+    }
+    expect(selected, <int>[1, 3, 5, 7]);
+    expect(cursor, 8);
+  });
+
+  test('Jump 2 selects positions 2, 4, 6 and 8', () {
+    var cursor = 0;
+    final selected = <int>[];
+    for (var i = 0; i < 4; i++) {
+      final index = MilaDatabase.textGroupSelectionIndex(cursor, 10, 'jump2');
+      selected.add(index + 1);
+      cursor = MilaDatabase.textGroupNextIndex(index, 10, 'jump2');
+    }
+    expect(selected, <int>[2, 4, 6, 8]);
+    expect(cursor, 9);
+  });
+
+  test('Jump 1 resumes from the shared cursor after a normal paste', () {
+    final cursorAfterNormal = MilaDatabase.textGroupNextIndex(0, 10, 'none');
+    final selected = MilaDatabase.textGroupSelectionIndex(
+      cursorAfterNormal,
+      10,
+      'jump1',
+    );
+    expect(selected + 1, 2);
+  });
+
+  test('Random list candidate selection never repeats a used item', () {
+    final used = <int>{};
+    final first = MilaDatabase.availableRandomTextGroupIndices(4, used);
+    expect(first, <int>[0, 1, 2, 3]);
+    used.add(2);
+    expect(
+      MilaDatabase.availableRandomTextGroupIndices(4, used),
+      <int>[0, 1, 3],
+    );
+    used.addAll(<int>[0, 1, 3]);
+    expect(
+      MilaDatabase.availableRandomTextGroupIndices(4, used),
+      isEmpty,
+    );
+  });
+
+  test('normal saved-list mode consumes sequential items and clamps at the end', () {
+    var cursor = 0;
+    final selected = <int>[];
+    for (var i = 0; i < 5; i++) {
+      final index = MilaDatabase.textGroupSelectionIndex(cursor, 3, 0);
+      if (index >= 3) break;
+      selected.add(index + 1);
+      cursor = MilaDatabase.textGroupNextIndex(index, 3, 0);
+    }
+    expect(selected, <int>[1, 2, 3]);
+    expect(MilaDatabase.textGroupSelectionIndex(cursor, 3, 0), 3);
+  });
+
+  test('paste accepts 500 texts and does not reject a longer saved list', () async {
+    final items = List<String>.generate(500, (index) => 'message-' + (index + 1).toString());
+    final saved = await database.saveTextGroup('500 texts', items);
+    expect((saved['items'] as List).length, 500);
+
+    final longer = await database.saveTextGroup('More texts', <String>[
+      ...items,
+      'message-501',
+      'message-502',
+    ]);
+    expect((longer['items'] as List).length, 502);
+
+    expect(await database.textGroupCursor('task-1', saved['id'] as String), 0);
+    await database.setTextGroupCursor('task-1', saved['id'] as String, 42);
+    expect(await database.textGroupCursor('task-1', saved['id'] as String), 42);
+
+    await database.resetTextGroupCursor('task-1', saved['id'] as String);
+    expect(await database.textGroupCursor('task-1', saved['id'] as String), 0);
+  });
+
+  test('task deletion clears only that task list cursor', () async {
+    final saved = await database.saveTextGroup('Names', <String>['Ada']);
+    await database.setTextGroupCursor('task-a', saved['id'] as String, 1);
+    await database.setTextGroupCursor('task-b', saved['id'] as String, 1);
+
+    await database.deleteTask('task-a');
+
+    expect(await database.textGroupCursor('task-a', saved['id'] as String), 0);
+    expect(await database.textGroupCursor('task-b', saved['id'] as String), 1);
+  });
+}
