@@ -1238,9 +1238,9 @@ class MilaNative {
   }
 
   static Future<Map<String, dynamic>> startScreenCapture() async {
-    DeviceScreenshot.instance.requestMediaProjection();
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    final running = await DeviceScreenshot.instance.checkMediaProjectionService();
+    final granted = await DeviceScreenshot.instance.requestMediaProjection();
+    final running = granted &&
+        await DeviceScreenshot.instance.checkMediaProjectionService();
     return <String, dynamic>{
       'granted': running,
       'running': running,
