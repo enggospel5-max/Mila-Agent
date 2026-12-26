@@ -4880,23 +4880,12 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     }
   }
 
-  String _textGroupCursorName(String groupId) {
-    String slug(String value, String fallback) {
-      final normalized = value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-          .replaceAll(RegExp(r'^_+|_+$'), '');
-      return normalized.isEmpty ? fallback : normalized;
-    }
-    final generated = 'mila_text_${slug(widget.taskId, 'task')}_${slug(groupId, 'group')}_index';
-    return generated.length > 80 ? generated.substring(0, 80) : generated;
-  }
-
   Future<void> _resetTextGroupProgress() async {
     final groupId = _controllers['target']?.text.trim() ?? '';
     if (groupId.isEmpty) {
       _showMessage(context, 'Choose a saved text group first');
       return;
     }
-    final cursorName = _textGroupCursorName(groupId);
     try {
       await MilaNative.resetTextGroupCursor(widget.taskId, groupId);
       if (mounted) _showMessage(context, 'Saved text-group progress reset');
