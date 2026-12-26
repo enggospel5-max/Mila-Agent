@@ -55,6 +55,11 @@ import java.util.concurrent.Executors;
 /** Automation runner. Runs only user-authored steps through Android's Accessibility API. */
 public class AutomationAccessibilityService extends AccessibilityService {
     static final String ACTION_RUN_TASK = "com.mila.agent.RUN_TASK";
+    static final String ACTION_EXECUTE_SINGLE_STEP = "com.mila.agent.EXECUTE_SINGLE_STEP";
+    static final String ACTION_CANCEL_SINGLE_STEP = "com.mila.agent.CANCEL_SINGLE_STEP";
+    static final String ACTION_SINGLE_STEP_RESULT = "com.mila.agent.SINGLE_STEP_RESULT";
+    static final String ACTION_EVALUATE_SINGLE_BRANCH = "com.mila.agent.EVALUATE_SINGLE_BRANCH";
+    static final String ACTION_SINGLE_BRANCH_RESULT = "com.mila.agent.SINGLE_BRANCH_RESULT";
     static final String ACTION_STOP = "com.mila.agent.STOP_TASK";
     static final String ACTION_RESUME = "com.mila.agent.RESUME_TASK";
     static final String ACTION_RECORD_START = "com.mila.agent.RECORD_START";
@@ -92,6 +97,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
     private Runnable pausedActionContinuation;
     /** True while Android, a worker, or a timed wait still owns the current action. */
     private boolean asyncOperationPending;
+    /** True only while Dart owns task sequencing and Android executes one primitive action. */
+    private boolean singleActionMode;
+    private boolean singleActionSucceeded;
+    private String singleActionRequestId = "";
     private final Random random = new Random();
     private static final class LoopFrame { final int startIndex, bodyStart, total; final String variableName; int endIndex, remaining, iteration=1; LoopFrame(int start, int end, int count, String variable) { startIndex=start; endIndex=end; bodyStart=start+1; remaining=count; total=count; variableName=variable; } }
     private final ArrayList<LoopFrame> loopFrames = new ArrayList<>();
@@ -207,7 +216,9 @@ public class AutomationAccessibilityService extends AccessibilityService {
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         overlayDragLocked = MilaTheme.panelDragLocked(this);
         IntentFilter filter = new IntentFilter();
-        filter.addAction(ACTION_RUN_TASK); filter.addAction(ACTION_STOP); filter.addAction(ACTION_RESUME);
+        filter.addAction(ACTION_RUN_TASK); filter.addAction(ACTION_EXECUTE_SINGLE_STEP);
+        filter.addAction(ACTION_CANCEL_SINGLE_STEP); filter.addAction(ACTION_EVALUATE_SINGLE_BRANCH);
+        filter.addAction(ACTION_STOP); filter.addAction(ACTION_RESUME);
         filter.addAction(ACTION_RECORD_START); filter.addAction(ACTION_RECORD_STOP); filter.addAction(ACTION_TOGGLE_OVERLAY); filter.addAction(ACTION_REFRESH_OVERLAY); filter.addAction(ACTION_PICK_NODE); filter.addAction(ACTION_PICK_AREA); filter.addAction(ACTION_PICK_POINT); filter.addAction(ACTION_OPEN_LAUNCH_APP_PICKER); filter.addAction(ACTION_INPUT_RESULT); filter.addAction(ACTION_NOTIFICATION_EVENT);
         commands = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
@@ -215,6 +226,32 @@ public class AutomationAccessibilityService extends AccessibilityService {
                 if (ACTION_RUN_TASK.equals(action)) {
                     try { startTask(new JSONObject(intent.getStringExtra(EXTRA_TASK))); }
                     catch (Exception ex) { toast("Mila could not read this automation"); }
+                } else if (ACTION_EXECUTE_SINGLE_STEP.equals(action)) {
+                    try {
+                        JSONObject task = new JSONObject(intent.getStringExtra("single_task_json"));
+                        JSONObject step = new JSONObject(intent.getStringExtra("single_step_json"));
+                        startSingleStep(task, step, intent.getStringExtra("request_id"));
+                    } catch (Exception ex) {
+                        sendSingleStepResult(intent.getStringExtra("request_id"), false,
+                                "Mila could not prepare this action");
+                    }
+                } else if (ACTION_CANCEL_SINGLE_STEP.equals(action)) {
+                    if (singleActionMode) stopTask("Stopped by user", "stopped");
+                } else if (ACTION_EVALUATE_SINGLE_BRANCH.equals(action)) {
+                    try {
+                        JSONObject branch = new JSONObject(intent.getStringExtra("branch_json"));
+                        boolean matched = evaluateConditionalBranch(branch);
+                        Intent response = new Intent(ACTION_SINGLE_BRANCH_RESULT).setPackage(getPackageName())
+                                .putExtra("request_id", intent.getStringExtra("request_id"))
+                                .putExtra("matched", matched);
+                        sendBroadcast(response);
+                    } catch (Exception ex) {
+                        Intent response = new Intent(ACTION_SINGLE_BRANCH_RESULT).setPackage(getPackageName())
+                                .putExtra("request_id", intent.getStringExtra("request_id"))
+                                .putExtra("matched", false)
+                                .putExtra("message", "Could not check this condition");
+                        sendBroadcast(response);
+                    }
                 } else if (ACTION_STOP.equals(action)) stopTask("Stopped by user", "stopped");
                 else if (ACTION_RESUME.equals(action)) resumeTask();
                 else if (ACTION_RECORD_START.equals(action)) startRecording();
@@ -845,21 +882,87 @@ public class AutomationAccessibilityService extends AccessibilityService {
         return !stopped && generation == runGeneration;
     }
 
+    private void sendSingleStepResult(String requestId, boolean success, String message) {
+        if (requestId == null || requestId.trim().isEmpty()) return;
+        Intent response = new Intent(ACTION_SINGLE_STEP_RESULT).setPackage(getPackageName())
+                .putExtra("request_id", requestId)
+                .putExtra("success", success)
+                .putExtra("message", message == null ? "" : message);
+        sendBroadcast(response);
+    }
+
+    private void startSingleStep(JSONObject sourceTask, JSONObject step, String requestId) {
+        if (requestId == null || requestId.trim().isEmpty()) return;
+        if (singleActionMode || (runningSteps != null && !stopped)) {
+            sendSingleStepResult(requestId, false, "Another automation action is still running");
+            return;
+        }
+        android.app.KeyguardManager keyguard = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        if (keyguard != null && keyguard.isKeyguardLocked()) {
+            sendSingleStepResult(requestId, false, "Unlock the device before running this action");
+            return;
+        }
+        try {
+            JSONObject isolatedTask = new JSONObject();
+            isolatedTask.put("id", sourceTask.optString("id", "dart-task"));
+            isolatedTask.put("name", sourceTask.optString("name", "Automation"));
+            isolatedTask.put("enabled", true);
+            isolatedTask.put("repeat", 1);
+            isolatedTask.put("max_runtime_seconds", 0);
+            isolatedTask.put("max_action_executions", 0);
+            isolatedTask.put("notify_result", false);
+            isolatedTask.put("retain_variables", true);
+            isolatedTask.put("reset_temporary_variables", false);
+            isolatedTask.put("on_task_success_actions", new JSONArray());
+            isolatedTask.put("on_task_failure_actions", new JSONArray());
+            JSONArray oneStep = new JSONArray();
+            oneStep.put(new JSONObject(step.toString()));
+            isolatedTask.put("steps", oneStep);
+
+            stopTask(null, "info");
+            singleActionMode = true;
+            singleActionSucceeded = false;
+            singleActionRequestId = requestId;
+            startTask(isolatedTask);
+        } catch (Exception error) {
+            if (singleActionMode) {
+                singleActionMode = false;
+                singleActionSucceeded = false;
+                singleActionRequestId = "";
+            }
+            sendSingleStepResult(requestId, false, "Could not start this action");
+        }
+    }
+
     private void startTask(JSONObject task) {
         if (recording) stopRecording();
         android.app.KeyguardManager keyguard = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
-        if (keyguard != null && keyguard.isKeyguardLocked()) { TaskStore.addHistory(this, "Automation skipped because the device is locked", task == null ? "" : task.optString("id"), "skipped"); return; }
-        if (task != null && !task.optBoolean("enabled", true)) { toast("This automation is disabled"); return; }
+        if (keyguard != null && keyguard.isKeyguardLocked()) {
+            if (singleActionMode) finishSingleAction(false, "Unlock the device before running this action");
+            else TaskStore.addHistory(this, "Automation skipped because the device is locked", task == null ? "" : task.optString("id"), "skipped");
+            return;
+        }
+        if (task != null && !task.optBoolean("enabled", true)) {
+            if (singleActionMode) finishSingleAction(false, "This automation is disabled");
+            else toast("This automation is disabled");
+            return;
+        }
         JSONArray steps = task == null ? null : task.optJSONArray("steps");
-        if (steps == null || steps.length() == 0) { toast("This automation has no steps"); return; }
+        if (steps == null || steps.length() == 0) {
+            if (singleActionMode) finishSingleAction(false, "This action has no executable step");
+            else toast("This automation has no steps");
+            return;
+        }
         if (runningSteps != null && !stopped) stopTask("Replaced by another automation", "interrupted");
-        else stopTask(null, "info");
+        else if (!singleActionMode) stopTask(null, "info");
         runGeneration++;
-        TaskStore.applyDailyVariableResets(this);
-        int runResetVariables = TaskStore.resetRunResetVariables(this);
-        if (runResetVariables > 0) TaskStore.addHistory(this, runResetVariables + " variable(s) reset before this run", task.optString("id"), "info");
-        if (TaskStore.resetPersistentVariablesForDailyRun(this))
-            TaskStore.addHistory(this, "Persistent variables reset for the first daily run", task.optString("id"), "info");
+        if (!singleActionMode) {
+            TaskStore.applyDailyVariableResets(this);
+            int runResetVariables = TaskStore.resetRunResetVariables(this);
+            if (runResetVariables > 0) TaskStore.addHistory(this, runResetVariables + " variable(s) reset before this run", task.optString("id"), "info");
+            if (TaskStore.resetPersistentVariablesForDailyRun(this))
+                TaskStore.addHistory(this, "Persistent variables reset for the first daily run", task.optString("id"), "info");
+        }
         runningSteps = steps;
         runningName = task.optString("name", "Automation");
         runningId = task.optString("id", "");
@@ -884,9 +987,13 @@ public class AutomationAccessibilityService extends AccessibilityService {
         activeRunStartedElapsedAtMs = taskStartedElapsedAtMs;
         executedActionDetails = new JSONArray();
         actionTraceSequence = 0L; activeActionTraceStep = null;
-        TaskStore.recordExecutionStarted(this);
-        TaskStore.recordTaskCounterRun(this, runningId);
-        variablesBeforeRun = TaskStore.variables(this);
+        if (!singleActionMode) {
+            TaskStore.recordExecutionStarted(this);
+            TaskStore.recordTaskCounterRun(this, runningId);
+            variablesBeforeRun = TaskStore.variables(this);
+        } else {
+            variablesBeforeRun = null;
+        }
         remainingRuns = Math.max(1, Math.min(999, task.optInt("repeat", 1)));
         stepIndex = 0; retryAttemptsByStep.clear(); runtimeStepIdSequence = 0L; paused = false; stopped = false;
         if (maxRuntimeStopRunnable != null) handler.removeCallbacks(maxRuntimeStopRunnable);
@@ -902,8 +1009,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
         recognitionRepeatStep = -1; recognitionRepeatAttempts = 0; recognitionRepeatAnyMatched = false; recognitionRepeatEveryMatched = true; recognitionRepeatStartedAt = 0L;
         waitAppStep = -1; waitAppStartedAt = 0L; waitUnlockStep = -1; waitUnlockStartedAt = 0L;
         waitNotificationStep = -1; waitNotificationStartedAt = 0L; waitNotificationStartedElapsedAt = 0L;
-        if (!isFloatingOverlayShown()) showOverlay();
-        TaskStore.addHistory(this, "Started · " + runningName, runningId, "started");
+        if (!singleActionMode && !isFloatingOverlayShown()) showOverlay();
+        if (!singleActionMode) TaskStore.addHistory(this, "Started · " + runningName, runningId, "started");
         runNextStep();
     }
 
@@ -1030,6 +1137,11 @@ public class AutomationAccessibilityService extends AccessibilityService {
             stopTask("Task runtime limit reached (" + (maxRuntimeMs / 1000L) + " seconds)", "stopped"); return;
         }
         if (stepIndex >= runningSteps.length()) {
+            if (singleActionMode) {
+                stopTask(singleActionSucceeded ? "Action completed" : "Action could not be completed",
+                        singleActionSucceeded ? "success" : "failed");
+                return;
+            }
             if (repeatUntilStopped) {
                 stepIndex = 0;
                 loopFrames.clear();
@@ -2345,6 +2457,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
     }
 
     private void completeStep(JSONObject step, int delay) {
+        if (singleActionMode) singleActionSucceeded = true;
         finishActionTrace(step, "success", "");
         asyncOperationPending = false;
         if (step != null) step.remove("__mila_before_delay_done");
@@ -2383,6 +2496,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
     }
 
     private void afterCondition(JSONObject step, boolean success, int delay, String failMessage, int retryIndexOverride) {
+        if (singleActionMode) singleActionSucceeded = success;
         finishActionTrace(step, success ? "success" : "failed", success ? "" : failMessage);
         asyncOperationPending = false;
         if (step == null) { postRunnerAdvance(delay); return; }
@@ -3733,10 +3847,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
         scheduledRunnerAdvance = null;
         asyncOperationPending = false;
         pausedActionContinuation = null;
-        if ("failed".equals(status) && !taskEndActionsInserted && runningSteps != null
+        if (!singleActionMode && "failed".equals(status) && !taskEndActionsInserted && runningSteps != null
                 && enqueueTaskEndActions(false, reason == null ? "Automation failed" : reason, "failed")) return;
         stopped = true; paused = false; executionHandler.removeCallbacksAndMessages(null);
-        if (reason != null) {
+        if (!singleActionMode && reason != null) {
             if ("success".equals(status) || "failed".equals(status) || "stopped".equals(status) || "interrupted".equals(status)) {
                 long duration = taskStartedElapsedAtMs > 0L ? Math.max(0L, SystemClock.elapsedRealtime() - taskStartedElapsedAtMs) : 0L;
                 String resultScreenshot = "";
@@ -3748,9 +3862,9 @@ public class AutomationAccessibilityService extends AccessibilityService {
                         executedActionDetails, duration, resultScreenshot);
             } else TaskStore.addHistory(this, reason, runningId, status);
         }
-        if (!retainVariables && variablesBeforeRun != null) TaskStore.restoreTemporaryVariables(this, variablesBeforeRun);
-        if (resetTemporaryVariables) TaskStore.clearTemporaryVariables(this);
-        if ("success".equals(status)) {
+        if (!singleActionMode && !retainVariables && variablesBeforeRun != null) TaskStore.restoreTemporaryVariables(this, variablesBeforeRun);
+        if (!singleActionMode && resetTemporaryVariables) TaskStore.clearTemporaryVariables(this);
+        if (!singleActionMode && "success".equals(status)) {
             String today = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new java.util.Date());
             JSONObject stored = runningId.isEmpty() ? null : TaskStore.task(this, runningId);
             if (stored != null && stored.optBoolean("daily_required", false)) {
@@ -3763,8 +3877,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
             }
         }
         dailyTaskMembers = new JSONArray();
-        if (reason != null && ("success".equals(status) || "failed".equals(status))) notifyTaskResult("success".equals(status) ? "Mila automation completed" : "Mila automation failed", reason, "failed".equals(status));
-        TaskStore.performAutoBackup(this);
+        if (!singleActionMode) {
+            if (reason != null && ("success".equals(status) || "failed".equals(status))) notifyTaskResult("success".equals(status) ? "Mila automation completed" : "Mila automation failed", reason, "failed".equals(status));
+            TaskStore.performAutoBackup(this);
+        }
         variablesBeforeRun = null; taskSuccessActions = new JSONArray(); taskFailureActions = new JSONArray(); taskEndActionsInserted = false; stopAfterSuccess = false;
         taskStartedAt = 0L;
         taskStartedElapsedAtMs = 0L;
@@ -3776,6 +3892,15 @@ public class AutomationAccessibilityService extends AccessibilityService {
         executedActionDetails = new JSONArray(); actionTraceSequence = 0L; activeActionTraceStep = null;
         resetTemporaryVariables = false;
         maxRuntimeMs = 0L; maxActionExecutions = 0; actionExecutions = 0;
+        if (singleActionMode) {
+            String requestId = singleActionRequestId;
+            boolean succeeded = "success".equals(status) && singleActionSucceeded;
+            String message = reason == null ? (succeeded ? "Action completed" : "Action failed") : reason;
+            singleActionMode = false;
+            singleActionSucceeded = false;
+            singleActionRequestId = "";
+            sendSingleStepResult(requestId, succeeded, message);
+        }
     }
 
     private void showGestureTrail(float sx, float sy, float ex, float ey, boolean reset) {
