@@ -1,0 +1,71 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mila_flutter_module/text_list_codec.dart';
+
+void main() {
+  group('TextListCodec', () {
+    test('reads TXT lines and removes blank entries', () {
+      expect(
+        TextListCodec.decode(fileName: 'items.txt', content: '\uFEFFone\n\n two \r\nthree\n'),
+        ['one', 'two', 'three'],
+      );
+    });
+
+    test('reads quoted CSV cells and escaped quotes', () {
+      expect(
+        TextListCodec.decode(
+          fileName: 'items.csv',
+          content: 'alpha\r\n"with, comma"\r\n"say ""hello"""\r\n',
+        ),
+        ['alpha', 'with, comma', 'say "hello"'],
+      );
+    });
+
+    test('reads JSON arrays and items objects', () {
+      expect(
+        TextListCodec.decode(fileName: 'items.json', content: '["a", 2, {"text":"c"}]'),
+        ['a', '2', 'c'],
+      );
+      expect(
+        TextListCodec.decode(fileName: 'items.json', content: '{"items":["x","y"]}'),
+        ['x', 'y'],
+      );
+    });
+
+    test('exports escaped CSV and round trips all supported formats', () {
+      const values = ['one', 'two, with comma', 'say "hello"', 'two\nlines'];
+      for (final format in ['txt', 'csv', 'json']) {
+        final encoded = TextListCodec.encode(values, format: format);
+        final decoded = TextListCodec.decode(
+          fileName: 'list.$format',
+          content: encoded,
+        );
+        expect(decoded, values);
+      }
+    });
+
+    test('rejects empty content, unsupported types and more than 500 items', () {
+      expect(
+        () => TextListCodec.decode(fileName: 'list.txt', content: '\n  \n'),
+        throwsFormatException,
+      );
+      expect(
+        () => TextListCodec.decode(fileName: 'list.pdf', content: 'test'),
+        throwsFormatException,
+      );
+      expect(
+        () => TextListCodec.decode(
+          fileName: 'large.txt',
+          content: List<String>.generate(501, (index) => 'item$index').join('\n'),
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => TextListCodec.encode(
+          List<String>.generate(501, (index) => 'item$index'),
+          format: 'json',
+        ),
+        throwsFormatException,
+      );
+    });
+  });
+}
