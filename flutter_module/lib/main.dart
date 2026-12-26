@@ -4166,7 +4166,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       if (selected == null || !mounted) return;
       final id = _text(selected['id'], _text(selected['name']));
       _controllers['target']?.text = id;
-      if (mounted) _showMessage(context, 'Text group selected · ${_mapList(selected['items']).length} items');
+      if (mounted) _showMessage(context, 'Text list selected');
     } catch (error) {
       if (mounted) _showMessage(context, 'Could not load text groups: ' + error.toString());
     }
