@@ -3,7 +3,6 @@ version '1.0-SNAPSHOT'
 
 plugins {
     id 'com.android.library'
-    id 'org.jetbrains.kotlin.android'
 }
 
 android {
@@ -18,9 +17,6 @@ android {
         main.java.srcDirs += 'src/main/kotlin'
     }
 
-    kotlinOptions {
-        jvmTarget = '17'
-    }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
