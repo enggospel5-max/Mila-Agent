@@ -4,6 +4,7 @@ import 'overlay.dart' show milaOverlayMain;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -1352,7 +1353,11 @@ class MilaNative {
     final event = _text(value['event']);
     return event == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED'
         || event == 'com.mila.agent.SCREEN_AREA_PICKED'
-        || event == 'com.mila.agent.SCREEN_POINT_PICKED';
+        || event == 'com.mila.agent.SCREEN_POINT_PICKED'
+        || event == 'com.mila.agent.SCREEN_IMAGE_PICKED'
+        || event == 'com.mila.agent.SCREEN_TEXT_PICKED'
+        || event == 'com.mila.agent.SCREEN_COLOR_PICKED'
+        || event == 'com.mila.agent.SCREEN_PICK_FAILED';
   });
 
   static Future<Map<String, dynamic>> getAiChatSettings() async {
@@ -1662,13 +1667,24 @@ class MilaNative {
     return _channel.invokeMethod<void>('pickAccessibilityNode');
   }
 
-  static Future<Map<String, dynamic>> pickScreenArea() async {
-    final value = await _channel.invokeMapMethod<String, dynamic>('pickScreenArea');
+  static Future<Map<String, dynamic>> pickScreenArea({
+    String purpose = 'area',
+    String title = 'Select screen area',
+  }) async {
+    final value = await _channel.invokeMapMethod<String, dynamic>(
+      'pickScreenArea',
+      <String, dynamic>{'purpose': purpose, 'title': title},
+    );
     return value ?? <String, dynamic>{};
   }
 
-  static Future<Map<String, dynamic>> pickScreenPoint() async {
-    final value = await _channel.invokeMapMethod<String, dynamic>('pickScreenPoint');
+  static Future<Map<String, dynamic>> pickScreenPoint({
+    String purpose = 'point',
+  }) async {
+    final value = await _channel.invokeMapMethod<String, dynamic>(
+      'pickScreenPoint',
+      <String, dynamic>{'purpose': purpose},
+    );
     return value ?? <String, dynamic>{};
   }
 
@@ -3584,7 +3600,6 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
         children: [
           _ActionStepEditor(
             key: ValueKey<String>('editor-' + stepId + '-' + jsonEncode(step)),
-            inline: true,
             taskId: widget.taskId,
             catalog: _catalog,
             recognitionAssets: _recognitionAssets,
@@ -3847,7 +3862,6 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   late List<String> _recognitionGroups;
   String? _error;
   StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
-  Completer<Map<dynamic, dynamic>>? _pointPickCompleter;
 
   static const Map<String, String> _fieldLabels = <String, String>{
     'target': 'Target · text · URL · package · task ID',
@@ -4025,15 +4039,27 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         if (value != null) _controllers[entry.value]?.text = value.toString();
       }
       if (mounted) setState(() => _error = null);
+    } else if (name == 'com.mila.agent.SCREEN_IMAGE_PICKED') {
+      final uri = _text(event['image_uri']);
+      if (uri.isNotEmpty) _controllers['image_uri']?.text = uri;
+      if (mounted) setState(() => _error = null);
+    } else if (name == 'com.mila.agent.SCREEN_TEXT_PICKED') {
+      final text = _text(event['text']).trim();
+      if (text.isNotEmpty) _controllers['target']?.text = text;
+      if (mounted) setState(() => _error = null);
+    } else if (name == 'com.mila.agent.SCREEN_COLOR_PICKED') {
+      final color = _text(event['color']);
+      if (color.isNotEmpty) _controllers['color']?.text = color;
+      if (mounted) setState(() => _error = null);
+    } else if (name == 'com.mila.agent.SCREEN_PICK_FAILED') {
+      if (mounted) {
+        setState(() => _error = _text(event['message'], 'Selection is unavailable on this screen'));
+      }
     } else if (name == 'com.mila.agent.SCREEN_POINT_PICKED') {
       _controllers['x']?.text = _text(event['screen_x']);
       _controllers['y']?.text = _text(event['screen_y']);
       if (event['screen_width_px'] != null) _step['screen_width_px'] = _int(event['screen_width_px']);
       if (event['screen_height_px'] != null) _step['screen_height_px'] = _int(event['screen_height_px']);
-      final pending = _pointPickCompleter;
-      if (pending != null && !pending.isCompleted) {
-        pending.complete(Map<dynamic, dynamic>.from(event));
-      }
       if (mounted) setState(() => _error = null);
     } else if (name == 'com.mila.agent.SCREEN_AREA_PICKED') {
       final left = _int(event['area_left']);
@@ -4045,20 +4071,22 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         _controllers['y']?.text = top.toString();
         _controllers['x2']?.text = right.toString();
         _controllers['y2']?.text = bottom.toString();
+        if (event['screen_width_px'] != null) _step['screen_width_px'] = _int(event['screen_width_px']);
+        if (event['screen_height_px'] != null) _step['screen_height_px'] = _int(event['screen_height_px']);
       } else {
-        final region = <String, dynamic>{
+        _step['recognition_region'] = <String, dynamic>{
           'left': left,
           'top': top,
           'right': right,
           'bottom': bottom,
         };
-        _controllers['recognition_region']?.text = _pretty(region);
       }
       if (mounted) setState(() => _error = null);
     }
   }
 
   @override
+  void dispose() {  @override
   void dispose() {
     _selectionSubscription?.cancel();
     for (final controller in _controllers.values) {
@@ -4191,6 +4219,215 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       return labels[key] ?? _fieldLabels[key] ?? key;
     }
     return _fieldLabels[key] ?? key;
+  }
+
+  bool _hasCoordinates(Map<String, dynamic> changed, List<String> keys) {
+    return keys.every((key) => changed[key] is num);
+  }
+
+  Future<void> _reloadRecognitionAssets() async {
+    try {
+      final data = await MilaNative.dashboard();
+      if (!mounted) return;
+      setState(() {
+        _recognitionAssets = _mapList(data['recognitionAssets']);
+        _recognitionGroups = (data['assetGroups'] is List
+            ? (data['assetGroups'] as List).map((e) => _text(e)).toList()
+            : <String>['Default']);
+        if (_recognitionGroups.isEmpty) _recognitionGroups = <String>['Default'];
+      });
+    } catch (_) { }
+  }
+
+  Future<void> _pickScreenColor() async {
+    if (!await _ensureAccessibilityAccess(context) || !mounted) return;
+    try {
+      final request = await MilaNative.pickScreenPoint(purpose: 'color');
+      if (request['requiresAccessibility'] == true && mounted) {
+        await _ensureAccessibilityAccess(context);
+      }
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not open colour Pick');
+    }
+  }
+
+  Future<void> _pickImageTemplate() async {
+    try {
+      final uri = await MilaNative.pickImageTemplate();
+      if (uri != null && uri.isNotEmpty && mounted) {
+        setState(() => _controllers['image_uri']?.text = uri);
+      }
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not select an image: ' + error.toString());
+    }
+  }
+
+  Future<void> _pickVisibleTarget() async {
+    if (!await _ensureAccessibilityAccess(context) || !mounted) return;
+    try {
+      if (_type.contains('color')) {
+        await _pickScreenColor();
+        return;
+      }
+      Map<String, dynamic> request = <String, dynamic>{};
+      if (_type.contains('image')) {
+        request = await MilaNative.pickScreenArea(purpose: 'image', title: 'Pick image');
+      } else if (_type.contains('ocr') || _type == 'find_text' || _type == 'text_recognition') {
+        request = await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
+      } else if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' || _type == 'drag') {
+        request = await MilaNative.pickScreenArea(purpose: 'area', title: 'Pick area');
+      } else {
+        await MilaNative.pickAccessibilityNode();
+        return;
+      }
+      if (request['requiresAccessibility'] == true && mounted) {
+        await _ensureAccessibilityAccess(context);
+      }
+    } catch (_) {
+      if (mounted) _showMessage(context, 'Could not open Pick');
+    }
+  }
+
+  String _textGroupCursorName(String groupId) {
+    String slug(String value, String fallback) {
+      final normalized = value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+          .replaceAll(RegExp(r'^_+|_+$'), '');
+      return normalized.isEmpty ? fallback : normalized;
+    }
+    final generated = 'mila_text_${slug(widget.taskId, 'task')}_${slug(groupId, 'group')}_index';
+    return generated.length > 80 ? generated.substring(0, 80) : generated;
+  }
+
+  Future<void> _resetTextGroupProgress() async {
+    final groupId = _controllers['target']?.text.trim() ?? '';
+    if (groupId.isEmpty) {
+      _showMessage(context, 'Choose a saved text group first');
+      return;
+    }
+    final cursorName = _textGroupCursorName(groupId);
+    try {
+      await MilaNative.resetVariable(cursorName);
+      if (mounted) _showMessage(context, 'Saved text-group progress reset');
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not reset progress: ' + error.toString());
+    }
+  }
+
+  Future<void> _chooseTextGroup() async {
+    try {
+      final data = await MilaNative.dashboard();
+      if (!mounted) return;
+      final groups = _mapList(data['textGroups']);
+      if (groups.isEmpty) {
+        _showMessage(context, 'Create a text group in Automation tools first');
+        return;
+      }
+      final selected = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: const Text('Choose text group'),
+          children: groups.map((group) => SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, group),
+            child: ListTile(
+              title: Text(_text(group['name'], 'Text group')),
+              subtitle: Text(_mapList(group['items']).length.toString() + ' items'),
+            ),
+          )).toList(),
+        ),
+      );
+      if (selected == null || !mounted) return;
+      final id = _text(selected['id'], _text(selected['name']));
+      _controllers['target']?.text = id;
+      _controllers['cursor_variable']?.text = _textGroupCursorName(id);
+      if (mounted) _showMessage(context, 'Text group selected · ${_mapList(selected['items']).length} items');
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not load text groups: ' + error.toString());
+    }
+  }
+
+  Future<void> _chooseRecognitionResource() async {
+    if (_recognitionAssets.isEmpty) {
+      _showMessage(context, 'Save a recognition resource first');
+      return;
+    }
+    final asset = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Choose recognition resource'),
+        children: _recognitionAssets.map((item) => SimpleDialogOption(
+          onPressed: () => Navigator.pop(dialogContext, item),
+          child: ListTile(
+            title: Text(_text(item['name'], 'Recognition resource')),
+            subtitle: Text(_text(item['kind']) + ' · ' + _text(item['asset_group'], 'Default')),
+          ),
+        )).toList(),
+      ),
+    );
+    if (asset == null) return;
+    final kind = _text(asset['kind']);
+    final value = _text(asset['value']);
+    if (kind == 'image') _controllers['image_uri']?.text = value;
+    else if (kind == 'color') _controllers['color']?.text = value;
+    else {
+      _controllers['target']?.text = value;
+      _controllers['view_id']?.text = _text(asset['view_id']);
+      _controllers['description']?.text = _text(asset['description']);
+    }
+  }
+
+  Future<void> _saveRecognitionResource() async {
+    final type = _type;
+    String kind = 'button';
+    String value = _controllers['target']?.text.trim() ?? '';
+    if (type.contains('image')) {
+      kind = 'image';
+      value = _controllers['image_uri']?.text.trim() ?? '';
+    } else if (type.contains('color')) {
+      kind = 'color';
+      value = _controllers['color']?.text.trim() ?? '';
+    } else if (value.isEmpty) {
+      value = _controllers['view_id']?.text.trim() ?? '';
+    }
+    if (value.isEmpty) {
+      _showMessage(context, 'Enter a button, color or image reference first');
+      return;
+    }
+    final name = TextEditingController();
+    String selectedGroup = _recognitionGroups.first;
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Save recognition resource'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: name, decoration: const InputDecoration(labelText: 'Resource name')),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: selectedGroup,
+                  items: _recognitionGroups.map((group) => DropdownMenuItem(value: group, child: Text(group))).toList(),
+                  onChanged: (value) => setDialogState(() => selectedGroup = value ?? selectedGroup),
+                  decoration: const InputDecoration(labelText: 'Resource group'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    if (save == true && name.text.trim().isNotEmpty) {
+      await MilaNative.saveRecognitionAsset(name.text.trim(), kind, value, selectedGroup);
+      await _reloadRecognitionAssets();
+      _showMessage(context, 'Recognition resource saved');
+    }
+    name.dispose();
   }
 
   Widget? _friendlyTimingPreset() {
@@ -4350,6 +4587,32 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       );
     }
     return null;
+  }
+
+  Widget? _friendlyTapCountPreset() {
+    if (_type != 'repeat_click' && _type != 'area_click') return null;
+    final raw = int.tryParse(_controllers['count']?.text ?? '') ?? 1;
+    final options = const <int>[1, 3, 5, 10];
+    final selected = options.contains(raw) ? raw : 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Taps per target', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        SegmentedButton<int>(
+          segments: const [
+            ButtonSegment(value: 1, label: Text('1')),
+            ButtonSegment(value: 3, label: Text('3')),
+            ButtonSegment(value: 5, label: Text('5')),
+            ButtonSegment(value: 10, label: Text('10')),
+          ],
+          selected: <int>{selected},
+          onSelectionChanged: (values) => setState(() {
+            _controllers['count']?.text = values.first.toString();
+          }),
+        ),
+      ],
+    );
   }
 
   Widget _stepDestination(String key, String label) {
@@ -4586,9 +4849,9 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final basic = <String>['group_name', 'repeat_count', 'prompt_timeout_seconds'];
-    // Coordinates are never entered manually; the shared picker owns target geometry.
-    final gesture = <String>['count', 'fingers'];
+    final basic = <String>['group_name', 'prompt_timeout_seconds'];
+    // Coordinates and tap counts are controlled by the shared picker and visual presets.
+    final gesture = <String>['fingers'];
     final variables = <String>['var_name', 'value', 'choice_source_variable', 'builtin_name', 'variable_persistent', 'counter_key', 'counter_operation', 'counter_scope', 'counter_unit', 'counter_amount_expression'];
     final integrations = <String>['notification_title', 'duration_seconds', 'http_method', 'http_headers', 'status_var', 'package'];
     final needsPicker = _type.contains('tap') || _type.contains('click') || _type.contains('press') ||
@@ -4620,6 +4883,13 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
     final friendlyTiming = _friendlyTimingPreset();
     final friendlyMatch = _friendlyMatchPreset();
+    final friendlyCount = _friendlyTapCountPreset();
+    final imageUri = _controllers['image_uri']?.text.trim() ?? '';
+    final colorValue = _controllers['color']?.text.trim() ?? '';
+    final hasColorSample = RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(colorValue);
+    final selectedColor = hasColorSample
+        ? Color(int.parse('FF' + colorValue.substring(1), radix: 16))
+        : null;
     final form = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4663,6 +4933,56 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
               if (friendlyMatch != null) ...[
                 const SizedBox(height: 12),
                 friendlyMatch,
+              ],
+              if (friendlyCount != null) ...[
+                const SizedBox(height: 12),
+                friendlyCount,
+              ],
+              if (_type.contains('text') || _type.contains('ocr')) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _controllers['target'],
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Text to match',
+                    prefixIcon: Icon(Icons.text_fields_rounded),
+                  ),
+                ),
+              ],
+              if (_type.contains('image') && imageUri.startsWith('file:')) ...[
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.file(
+                    File.fromUri(Uri.parse(imageUri)),
+                    height: 108,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox(
+                      height: 72,
+                      child: Center(child: Icon(Icons.broken_image_outlined)),
+                    ),
+                  ),
+                ),
+              ],
+              if (_type.contains('color') && selectedColor != null) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: selectedColor,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Text('Colour selected', style: TextStyle(fontWeight: FontWeight.w600)),
+                  ],
+                ),
               ],
               if (_type == 'paste_text_group' || _type == 'paste_text_group_all')
                 ExpansionTile(
