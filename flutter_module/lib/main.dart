@@ -5180,7 +5180,6 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                         ),
                       ],
                     ),
-                    ..._switches(['preview_only']),
                   ]),
                   if (variableActions)
                     ExpansionTile(title: const Text('Values'), children: [
@@ -5203,12 +5202,6 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                         onChanged: (value) => setState(() => _switchValues['allow_network'] = value),
                       ),
                     ]),
-                  ExpansionTile(
-                    title: const Text('Advanced'),
-                    children: [
-                      ..._switches(['enabled', 'save_failure_screenshot']),
-                    ],
-                  ),
                 ],
               ),
               if (_error != null)
