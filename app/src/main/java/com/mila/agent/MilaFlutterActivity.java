@@ -47,6 +47,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
     private MethodChannel.Result pendingTextListExporter;
     private String pendingTextListExportContent;
     private MethodChannel.Result pendingColorFrameResult;
+    private MethodChannel.Result pendingScreenCapturePermission;
     private final android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Map<String, JSONObject> pendingCmmbkReports = new HashMap<>();
     private final java.util.concurrent.ExecutorService importExecutor =
@@ -316,6 +317,8 @@ public final class MilaFlutterActivity extends FlutterActivity {
         filter.addAction(AutomationAccessibilityService.ACTION_TEXT_PICKED);
         filter.addAction(AutomationAccessibilityService.ACTION_COLOR_PICKED);
         filter.addAction(AutomationAccessibilityService.ACTION_PICK_FAILED);
+        filter.addAction(AutomationAccessibilityService.ACTION_SINGLE_STEP_RESULT);
+        filter.addAction(AutomationAccessibilityService.ACTION_SINGLE_BRANCH_RESULT);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(selectionReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(selectionReceiver, filter);
     }
@@ -413,6 +416,64 @@ public final class MilaFlutterActivity extends FlutterActivity {
                     TaskStore.saveTask(this, task);
                     TaskScheduler.refresh(this, task);
                     result.success(mapOf("saved", true, "id", task.optString("id", "")));
+                    return;
+                }
+                case "executeSingleStep": {
+                    if (!isAccessibilityEnabled()) {
+                        result.success(mapOf("started", false,
+                                "message", "Enable Mila Accessibility before running this action"));
+                        return;
+                    }
+                    JSONObject task = objectArgument(call, "task");
+                    JSONObject step = objectArgument(call, "step");
+                    String requestId = stringArgument(call, "requestId");
+                    if (task == null || step == null || requestId.trim().isEmpty()) {
+                        result.error("INVALID_ACTION", "Task, step and request ID are required", null);
+                        return;
+                    }
+                    Intent command = new Intent(AutomationAccessibilityService.ACTION_EXECUTE_SINGLE_STEP)
+                            .setPackage(getPackageName())
+                            .putExtra("single_task_json", task.toString())
+                            .putExtra("single_step_json", step.toString())
+                            .putExtra("request_id", requestId);
+                    sendBroadcast(command);
+                    result.success(mapOf("started", true));
+                    return;
+                }
+                case "cancelSingleStep":
+                    sendServiceCommand(AutomationAccessibilityService.ACTION_CANCEL_SINGLE_STEP);
+                    result.success(null);
+                    return;
+                case "evaluateSingleBranch": {
+                    if (!isAccessibilityEnabled()) {
+                        result.success(mapOf("matched", false, "message", "Accessibility is not enabled"));
+                        return;
+                    }
+                    JSONObject branch = objectArgument(call, "branch");
+                    String requestId = stringArgument(call, "requestId");
+                    if (branch == null || requestId.trim().isEmpty()) {
+                        result.error("INVALID_BRANCH", "Branch and request ID are required", null);
+                        return;
+                    }
+                    Intent command = new Intent(AutomationAccessibilityService.ACTION_EVALUATE_SINGLE_BRANCH)
+                            .setPackage(getPackageName())
+                            .putExtra("branch_json", branch.toString())
+                            .putExtra("request_id", requestId);
+                    sendBroadcast(command);
+                    result.success(mapOf("started", true));
+                    return;
+                }
+                case "requestScreenCapture": {
+                    if (ScreenCaptureService.isRunning()) {
+                        result.success(mapOf("granted", true, "running", true));
+                        return;
+                    }
+                    if (pendingScreenCapturePermission != null) {
+                        result.error("REQUEST_IN_PROGRESS", "A screen-access request is already open", null);
+                        return;
+                    }
+                    pendingScreenCapturePermission = result;
+                    requestScreenCapture();
                     return;
                 }
                 case "runTask": {
@@ -989,12 +1050,17 @@ public final class MilaFlutterActivity extends FlutterActivity {
     private void requestScreenCapture() {
         try {
             MediaProjectionManager manager = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+            if (manager == null) throw new IllegalStateException("Screen capture is unavailable");
             startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_SCREEN_CAPTURE);
         } catch (Exception error) {
             pendingTaskId = null;
             MethodChannel.Result colorResult = pendingColorFrameResult;
             pendingColorFrameResult = null;
             if (colorResult != null) colorResult.error("SCREEN_CAPTURE_UNAVAILABLE",
+                    "Android screen-capture approval could not be opened", null);
+            MethodChannel.Result permissionResult = pendingScreenCapturePermission;
+            pendingScreenCapturePermission = null;
+            if (permissionResult != null) permissionResult.error("SCREEN_CAPTURE_UNAVAILABLE",
                     "Android screen-capture approval could not be opened", null);
         }
     }
@@ -1210,6 +1276,10 @@ public final class MilaFlutterActivity extends FlutterActivity {
         if (requestCode != REQUEST_SCREEN_CAPTURE) return;
         if (resultCode != RESULT_OK || data == null) {
             pendingTaskId = null;
+            MethodChannel.Result permissionResult = pendingScreenCapturePermission;
+            pendingScreenCapturePermission = null;
+            if (permissionResult != null) permissionResult.error("SCREEN_CAPTURE_DENIED",
+                    "Screen-capture permission was not granted", null);
             MethodChannel.Result colorResult = pendingColorFrameResult;
             pendingColorFrameResult = null;
             if (colorResult != null) colorResult.error("SCREEN_CAPTURE_DENIED",
@@ -1220,8 +1290,19 @@ public final class MilaFlutterActivity extends FlutterActivity {
                 .setAction(ScreenCaptureService.ACTION_START)
                 .putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
                 .putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data);
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(capture);
-        else startService(capture);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(capture);
+            else startService(capture);
+            MethodChannel.Result permissionResult = pendingScreenCapturePermission;
+            pendingScreenCapturePermission = null;
+            if (permissionResult != null) permissionResult.success(mapOf("granted", true, "running", true));
+        } catch (Exception error) {
+            MethodChannel.Result permissionResult = pendingScreenCapturePermission;
+            pendingScreenCapturePermission = null;
+            if (permissionResult != null) permissionResult.error("SCREEN_CAPTURE_START_FAILED",
+                    "Android could not start screen recognition", null);
+            return;
+        }
         if (pendingColorFrameResult != null) deliverScreenColorFrame(0);
         if (!TextUtils.isEmpty(pendingTaskId)) {
             String id = pendingTaskId;
