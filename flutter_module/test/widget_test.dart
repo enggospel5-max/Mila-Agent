@@ -113,8 +113,8 @@ void main() {
       'Wait',
     );
     await tester.pumpAndSettle();
-    expect(find.text('Wait'), findsOneWidget);
-    await tester.tap(find.text('Wait'));
+    expect(find.text('Wait'), findsNWidgets(2));
+    await tester.tap(find.text('Wait').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Pick'), findsNothing);
