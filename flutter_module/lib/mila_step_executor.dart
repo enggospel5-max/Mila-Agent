@@ -1,7 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter/services.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:image/image.dart' as img;
+import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_accessibility_service/accessibility_event.dart';
 import 'package:flutter_accessibility_service/constants.dart';
 import 'package:flutter_accessibility_service/flutter_accessibility_service.dart';
@@ -18,6 +26,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   MilaDartStepExecutor({
     required this.database,
     this.defaultWaitTimeout = const Duration(seconds: 10),
+    this.captureFrame,
+    this.readVariable,
+    this.writeVariable,
   }) {
     _accessSubscription = FlutterAccessibilityService.accessStream.listen(
       _rememberAccessibilityEvent,
@@ -29,6 +40,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
 
   final MilaDatabase database;
   final Duration defaultWaitTimeout;
+  final Future<Uint8List?> Function()? captureFrame;
+  final Future<dynamic> Function(String name)? readVariable;
+  final Future<void> Function(String name, dynamic value, bool persistent)? writeVariable;
   final List<AccessibilityEvent> _recentRoots = <AccessibilityEvent>[];
   final Map<String, Set<int>> _randomUsed = <String, Set<int>>{};
   StreamSubscription<AccessibilityEvent>? _accessSubscription;
