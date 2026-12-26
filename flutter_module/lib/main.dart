@@ -3925,7 +3925,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
             children: [
               Expanded(
                 child: Text(
-                  _steps.length.toString() + ' steps',
+                  _steps.length.toString() + (_steps.length == 1 ? ' step' : ' steps'),
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
