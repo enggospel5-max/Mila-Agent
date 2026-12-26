@@ -39,11 +39,16 @@ if not re.search(r"private\s+EditText\s+[^;]*\btargetPackage\b[^;]*\btargetClass
     fail("Target package/class editor fields must be class-scoped so the action save handler can read them")
 if re.search(r"EditText\s+(?:targetPackage|targetClass)\s*=", main_source):
     fail("Target package/class fields must not be shadowed as local variables")
-active_main = (ROOT / "app/src/main/java/com/mila/agent/MainActivity.java").read_text(encoding="utf-8")
-if "MilaFlutterActivity" not in active_main or "forwardToFlutter" not in active_main:
-    fail("Legacy activity must hand all app entry points to Flutter")
-if any(token in active_main for token in ["setContentView(", "new AlertDialog.Builder(", "LayoutInflater.from("]):
-    fail("Application-owned native UI remains in the active compatibility activity")
+active_main_path = ROOT / "app/src/main/java/com/mila/agent/MainActivity.kt"
+active_main = active_main_path.read_text(encoding="utf-8")
+if "MilaFlutterActivity" not in active_main or "flutterActionTypes" not in active_main:
+    fail("Android launcher must be a Kotlin FlutterActivity host")
+if (ROOT / "app/src/main/java/com/mila/agent/MainActivity.java").exists():
+    fail("Legacy Java launcher must not remain in the Android application")
+if 'android:name=".MainActivity"' not in manifest_source:
+    fail("Android manifest must launch the Kotlin Flutter MainActivity")
+if any(token in active_main for token in ["setContentView(", "AlertDialog.Builder(", "LayoutInflater.from("]):
+    fail("Application-owned native UI remains in the Android launcher")
 flutter_main = (ROOT / "flutter_module/lib/main.dart").read_text(encoding="utf-8")
 if not all(token in flutter_main for token in [
     "class MilaApp", "class _MainWorkspace", "class _AutomationEditorPage",
