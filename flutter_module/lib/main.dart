@@ -4502,6 +4502,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   late TextEditingController _extras;
   final Map<String, TextEditingController> _controllers = <String, TextEditingController>{};
   final Map<String, bool> _switchValues = <String, bool>{};
+  String _jumpMode = 'none';
   late List<Map<String, dynamic>> _recognitionAssets;
   late List<String> _recognitionGroups;
   String? _error;
@@ -4577,11 +4578,9 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'else_actions': 'Else actions · JSON array',
     'branches': 'Conditional branches · JSON array',
     'reference_warning': 'Reference warning',
-    'cursor_variable': 'Progress variable name',
     'sequential': 'Process one item per loop and save progress',
     'random_selection': 'Random message',
     'jump_enabled': 'Enable jump',
-    'jump_count': 'Jump',
     'skip_on_failure': 'Skip failed items and continue',
   };
 
@@ -4598,7 +4597,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'fail_skip', 'to_step', 'success_to_step', 'fail_to_step', 'retry_count',
     'retry_delay_ms', 'random_offset', 'interval_ms', 'notification_title',
     'duration_seconds', 'timeout_ms', 'poll_ms', 'status_var', 'http_method',
-    'http_headers', 'package', 'group_name', 'cursor_variable', 'jump_count', 'points', 'fingers',
+
     'recognition_region', 'microtask_steps', 'retry_actions',
     'on_success_actions', 'on_failure_actions', 'else_actions', 'branches',
   ];
@@ -4616,7 +4615,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'tolerance', 'width', 'height', 'threshold', 'recognition_repeat_count',
     'match_index', 'success_skip', 'fail_skip', 'to_step', 'success_to_step',
     'fail_to_step', 'retry_count', 'retry_delay_ms', 'random_offset',
-    'interval_ms', 'duration_seconds', 'timeout_ms', 'poll_ms', 'jump_count',
+
   };
 
   static const Set<String> _jsonKeys = <String>{
@@ -4652,9 +4651,18 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
             (key == 'sequential' && (_type == 'paste_text_group' || _type == 'paste_text_group_all')),
       );
     }
+    final savedJumpMode = _text(_step['jump_mode']).trim();
+    _jumpMode = savedJumpMode == 'jump1' || savedJumpMode == 'jump2'
+        ? savedJumpMode
+        : (_bool(_step['jump_enabled']) && _int(_step['jump_count'], 1) > 0
+            ? 'jump2'
+            : 'none');
+    if (_switchValues['random_selection'] == true) _jumpMode = 'none';
+    _switchValues['jump_enabled'] = _jumpMode != 'none';
     _selectionSubscription = MilaNative.selections.listen(_handleSelection);
     final extra = <String, dynamic>{};
     for (final entry in _step.entries) {
+      if (entry.key == 'cursor_variable' || entry.key == 'jump_count') continue;
       if (!_fieldKeys.contains(entry.key) && !_boolKeys.contains(entry.key) && entry.key != 'id' && entry.key != 'type') {
         extra[entry.key] = entry.value;
       }
@@ -4898,11 +4906,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       onChanged: (value) => setState(() {
         _switchValues[key] = value;
         if (key == 'random_selection' && value) {
+          _jumpMode = 'none';
           _switchValues['jump_enabled'] = false;
-        } else if (key == 'jump_enabled' && value) {
-          _switchValues['random_selection'] = false;
-          final jump = _controllers['jump_count'];
-          if (jump != null && jump.text.trim().isEmpty) jump.text = '1';
         }
       }),
     )).toList();
@@ -5469,6 +5474,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         changed.remove(key);
       }
     }
+    if (_type == 'paste_text_group' || _type == 'paste_text_group_all') {
+      if (_switchValues['random_selection'] == true) _jumpMode = 'none';
+      _switchValues['jump_enabled'] = _jumpMode != 'none';
+    }
     for (final key in _boolKeys) {
       changed[key] = _switchValues[key] ?? false;
     }
@@ -5542,23 +5551,11 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         setState(() => _error = 'Choose a saved text group first');
         return;
       }
-      changed['cursor_variable'] = _textGroupCursorName(target);
       changed['sequential'] = true;
-      final jump = changed['jump_count'];
-      if (changed['jump_enabled'] == true) {
-        final jumpCount = jump is num ? jump.toInt() : 1;
-        if (jumpCount < 0 || jumpCount > 499) {
-          setState(() => _error = 'Jump must be between 0 and 499');
-          return;
-        }
-        changed['jump_count'] = jumpCount;
-      } else {
-        changed['jump_count'] = 0;
-      }
-      if (changed['random_selection'] == true) {
-        changed['jump_enabled'] = false;
-        changed['jump_count'] = 0;
-      }
+      changed['jump_mode'] = changed['random_selection'] == true ? 'none' : _jumpMode;
+      changed['jump_enabled'] = changed['jump_mode'] != 'none';
+      changed.remove('cursor_variable');
+      changed.remove('jump_count');
     }
     if (_type == 'send_broadcast' && changed['allow_broadcast'] != true) {
       setState(() => _error = 'Enable broadcast consent before saving this action');
@@ -5735,14 +5732,43 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                             label: const Text('Choose saved list'),
                           ),
                           ..._switches(const <String>['random_selection']),
-                          ..._switches(const <String>['jump_enabled']),
-                          if (_switchValues['jump_enabled'] == true) ...[
-                            ..._fields(const <String>['jump_count']),
-                            const Text(
-                              '1 Jump → 2, 4, 6, 8 …',
-                              style: TextStyle(fontSize: 11, color: Color(0xFF77738E)),
+                          const SizedBox(height: 8),
+                          SegmentedButton<String>(
+                            segments: const <ButtonSegment<String>>[
+                              ButtonSegment<String>(
+                                value: 'none',
+                                label: Text('In order'),
+                                icon: Icon(Icons.sort_rounded),
+                              ),
+                              ButtonSegment<String>(
+                                value: 'jump1',
+                                label: Text('Jump 1'),
+                                icon: Icon(Icons.filter_1_rounded),
+                              ),
+                              ButtonSegment<String>(
+                                value: 'jump2',
+                                label: Text('Jump 2'),
+                                icon: Icon(Icons.filter_2_rounded),
+                              ),
+                            ],
+                            selected: <String>{
+                              _switchValues['random_selection'] == true ? 'none' : _jumpMode,
+                            },
+                            onSelectionChanged: _switchValues['random_selection'] == true
+                                ? null
+                                : (values) => setState(() {
+                                      _jumpMode = values.first;
+                                      _switchValues['jump_enabled'] = _jumpMode != 'none';
+                                    }),
+                          ),
+                          if (_switchValues['random_selection'] != true && _jumpMode != 'none')
+                            Padding(
+                              padding: const EdgeInsets.only(top: 5),
+                              child: Text(
+                                _jumpMode == 'jump1' ? '1, 3, 5, 7 …' : '2, 4, 6, 8 …',
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF77738E)),
+                              ),
                             ),
-                          ],
                           ..._switches(const <String>['skip_on_failure']),
                           OutlinedButton.icon(
                             onPressed: _resetTextGroupProgress,
@@ -5835,7 +5861,6 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       );
   }
 }
-
 class _TriggerEditorDialog extends StatefulWidget {
   const _TriggerEditorDialog({this.initial});
 
