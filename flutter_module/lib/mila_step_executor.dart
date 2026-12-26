@@ -1056,7 +1056,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         if (_variableName(task, step).isNotEmpty && writeVariable != null) {
           await _writeVariable(task, step, text);
         }
-        return MilaStepResult.ok('Text copied', text);
+        return MilaStepResult.ok('Text copied');
       case 'back':
         return _globalAction(GlobalAction.globalActionBack);
       case 'home':
@@ -1148,7 +1148,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         }
         final elapsed = timer.elapsedMilliseconds;
         if (writeVariable != null) await _writeVariable(task, step, elapsed);
-        return MilaStepResult.ok('Time counter updated', elapsed);
+        return MilaStepResult.ok('Time counter updated');
       case 'if_ocr_text':
         return _screenText(task, step);
       case 'wait_text':
