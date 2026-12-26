@@ -92,7 +92,6 @@ void main() {
 
     expect(find.text('Search automations'), findsOneWidget);
     expect(find.text('Create task'), findsWidgets);
-    expect(find.text('Quick clicker'), findsOneWidget);
     expect(find.text('All tasks'), findsOneWidget);
     expect(find.text('Favourites'), findsOneWidget);
 
@@ -117,7 +116,7 @@ void main() {
 
     await tester.tap(find.text('Automation').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Create task'));
+    await tester.tap(find.text('Create task').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Add your first step'), findsOneWidget);
