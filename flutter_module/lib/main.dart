@@ -4182,6 +4182,9 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     'else_actions': 'Else actions · JSON array',
     'branches': 'Conditional branches · JSON array',
     'reference_warning': 'Reference warning',
+    'cursor_variable': 'Progress variable name',
+    'sequential': 'Process one item per loop and save progress',
+    'skip_on_failure': 'Skip failed items and continue',
   };
 
   static const List<String> _fieldKeys = <String>[
@@ -4197,7 +4200,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     'fail_skip', 'to_step', 'success_to_step', 'fail_to_step', 'retry_count',
     'retry_delay_ms', 'random_offset', 'interval_ms', 'notification_title',
     'duration_seconds', 'timeout_ms', 'poll_ms', 'status_var', 'http_method',
-    'http_headers', 'package', 'group_name', 'points', 'fingers',
+    'http_headers', 'package', 'group_name', 'cursor_variable', 'points', 'fingers',
     'recognition_region', 'microtask_steps', 'retry_actions',
     'on_success_actions', 'on_failure_actions', 'else_actions', 'branches',
   ];
@@ -4206,6 +4209,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     'enabled', 'preview_only', 'allow_network', 'allow_broadcast',
     'allow_intent_uri', 'variable_persistent', 'use_variable_options',
     'save_failure_screenshot', 'sound', 'vibrate', 'is_random',
+    'sequential', 'skip_on_failure',
   ];
 
   static const Set<String> _numberKeys = <String>{
@@ -4625,6 +4629,44 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     }
   }
 
+  Future<void> _chooseTextGroup() async {
+    try {
+      final data = await MilaNative.dashboard();
+      if (!mounted) return;
+      final groups = _mapList(data['textGroups']);
+      if (groups.isEmpty) {
+        _showMessage(context, 'Create a text group in Automation tools first');
+        return;
+      }
+      final selected = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: const Text('Choose text group'),
+          children: groups.map((group) => SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, group),
+            child: ListTile(
+              title: Text(_text(group['name'], 'Text group')),
+              subtitle: Text(_mapList(group['items']).length.toString() + ' items'),
+            ),
+          )).toList(),
+        ),
+      );
+      if (selected == null || !mounted) return;
+      final id = _text(selected['id'], _text(selected['name']));
+      _controllers['target']?.text = id;
+      final currentCursor = _controllers['cursor_variable']?.text.trim() ?? '';
+      if (currentCursor.isEmpty || currentCursor == 'text_group_index') {
+        final slug = id.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+        final generated = 'mila_text_${slug}_index';
+        _controllers['cursor_variable']?.text =
+            generated.length > 80 ? generated.substring(0, 80) : generated;
+      }
+      if (mounted) _showMessage(context, 'Text group selected · ${_mapList(selected['items']).length} items');
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not load text groups: ' + error.toString());
+    }
+  }
+
   Future<void> _chooseRecognitionResource() async {
     if (_recognitionAssets.isEmpty) {
       _showMessage(context, 'Save a recognition resource first');
@@ -4807,7 +4849,22 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
         return;
       }
     }
-    if (_type == 'send_broadcast' && changed['allow_broadcast'] != true) {
+    if (_type == 'paste_text_group' && changed['sequential'] == true) {
+      final target = _text(changed['target']).trim();
+      if (target.isEmpty) {
+        setState(() => _error = 'Choose a saved text group first');
+        return;
+      }
+      var cursorName = _text(changed['cursor_variable']).trim();
+      if (cursorName.isEmpty) {
+        final slug = target.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+        cursorName = 'mila_text_${slug}_index';
+      }
+      changed['cursor_variable'] = cursorName.length > 80
+          ? cursorName.substring(0, 80)
+          : cursorName;
+    }
+    $validationAnchor
       setState(() => _error = 'Enable broadcast consent before saving this action');
       return;
     }
@@ -4979,7 +5036,33 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                 ),
                 ..._switches(['preview_only']),
               ]),
-              ExpansionTile(title: const Text('Conditions and retries'), children: _fields(logic)),
+              if (_type == 'paste_text_group')
+                ExpansionTile(
+                  title: const Text('Text group processing'),
+                  initiallyExpanded: true,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: _chooseTextGroup,
+                            icon: const Icon(Icons.list_alt_rounded),
+                            label: const Text('Choose saved text group'),
+                          ),
+                          ..._fields(const <String>['cursor_variable']),
+                          ..._switches(const <String>['sequential', 'skip_on_failure']),
+                          const Text(
+                            'For one-by-one processing, place this action inside a Loop and Loop end. Each successful paste saves the next item index. To restart, set the progress variable to 0 in Variables.',
+                            style: TextStyle(fontSize: 11, color: Color(0xFF77738E)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              $sectionAnchor
               ExpansionTile(title: const Text('Follow-up and inline sequences'), children: _fields(followups)),
               ExpansionTile(title: const Text('App, notification and network integrations'), children: [
                 ..._fields(integrations),
