@@ -4128,7 +4128,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
       ],
     );
   }
-
+}
 
 class _ActionEditorDialog extends StatefulWidget {
   const _ActionEditorDialog({
