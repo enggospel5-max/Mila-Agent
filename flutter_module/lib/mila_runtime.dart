@@ -607,10 +607,16 @@ class MilaNative {
     final captureReady = await _safePermissionCheck(
       DeviceScreenshot.instance.checkMediaProjectionService,
     );
+    final savedTasks = await _database.tasks();
+    final availableTaskIds = savedTasks
+        .map((saved) => _text(saved['id']).trim())
+        .where((savedId) => savedId.isNotEmpty)
+        .toSet();
     final preflight = TaskPreflight.inspect(
       raw,
       accessibilityEnabled: true,
       notificationListenerEnabled: false,
+      availableTaskIds: availableTaskIds,
     );
     if (!preflight.canRun) {
       return <String, dynamic>{
