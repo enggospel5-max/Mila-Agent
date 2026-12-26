@@ -306,7 +306,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mila-ui-screenshots-api-${{ matrix.api_level }}
-          path: artifacts/screenshots/api-${{ matrix.api_level }}/*.png
+          path: artifacts/screenshots/api-${{ matrix.api_level }}/
           if-no-files-found: warn
           retention-days: 14
 
