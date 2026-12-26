@@ -5157,8 +5157,6 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       ],
     );
   }
-
-  }
 }
 
 class _TriggerEditorDialog extends StatefulWidget {
