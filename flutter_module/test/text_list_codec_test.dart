@@ -10,6 +10,16 @@ void main() {
       );
     });
 
+    test('counts each underlined message separately and removes blank lines', () {
+      expect(
+        TextListCodec.decode(
+          fileName: 'items.txt',
+          content: 'first\n_underlined message_\n  \n\t\nlast\n',
+        ),
+        ['first', '_underlined message_', 'last'],
+      );
+    });
+
     test('reads quoted CSV cells and escaped quotes', () {
       expect(
         TextListCodec.decode(
