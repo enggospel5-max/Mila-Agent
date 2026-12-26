@@ -15,6 +15,12 @@ dependencies:
   flutter_accessibility_service: ^1.2.0
   flutter_screen_overlay: ^1.0.7
   device_screenshot: ^0.0.8
+  file_picker: ^13.6.3
+  flutter_secure_storage: ^11.2.0
+  google_mlkit_text_recognition: ^1.0.3
+  http: ^1.7.0
+  image: ^4.14.0
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
