@@ -4756,8 +4756,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 ),
             ],
     );
-    Card(
-        margin: EdgeInsets.zero,
+    return Card(
+      margin: EdgeInsets.zero,
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -4778,7 +4778,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
           ),
         ),
       );
-    }
+  }
 }
 
 class _TriggerEditorDialog extends StatefulWidget {
