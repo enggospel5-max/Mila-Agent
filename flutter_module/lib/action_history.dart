@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Bounded undo/redo history for the shared ordered automation action list.
 class ActionEditHistory {
   ActionEditHistory({this.limit = 100}) {
@@ -16,7 +18,15 @@ class ActionEditHistory {
   int get redoCount => _redo.length;
 
   List<Map<String, dynamic>> _copy(List<Map<String, dynamic>> steps) {
-    return steps.map((step) => Map<String, dynamic>.from(step)).toList();
+    final encoded = jsonEncode(steps);
+    final decoded = jsonDecode(encoded);
+    if (decoded is! List) {
+      throw const FormatException('Action history snapshot must be a list');
+    }
+    return decoded
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
   }
 
   void record(List<Map<String, dynamic>> current) {
