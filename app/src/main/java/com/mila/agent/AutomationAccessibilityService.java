@@ -1228,27 +1228,43 @@ public class AutomationAccessibilityService extends AccessibilityService {
             }
             case "paste_text_group": case "paste_text_group_all": {
                 JSONObject group = TaskStore.textGroup(this, target);
-                JSONArray items = group == null ? null : group.optJSONArray("items");
-                if (items == null || items.length() == 0) { afterCondition(step, false, delay, "Text group not found: " + target); return; }
-                if (items.length() > TextGroupCursorPolicy.MAX_ITEMS) {
+                JSONArray storedItems = group == null ? null : group.optJSONArray("items");
+                if (storedItems == null || storedItems.length() == 0) {
+                    afterCondition(step, false, delay, "Text group not found: " + target);
+                    return;
+                }
+                if (storedItems.length() > TextGroupCursorPolicy.MAX_ITEMS) {
                     afterCondition(step, false, delay, "Text group exceeds the 500 item limit");
                     return;
                 }
-                String value;
+
+                // Normalize legacy groups too: each non-empty saved line remains its own message.
+                JSONArray items = new JSONArray();
+                for (int i = 0; i < storedItems.length(); i++) {
+                    String item = storedItems.optString(i, "").trim();
+                    if (!item.isEmpty()) items.put(item);
+                }
+                if (items.length() == 0) {
+                    afterCondition(step, false, delay, "Text group contains no messages");
+                    return;
+                }
+
+                String cursorVariable = TextGroupCursorPolicy.variableName(
+                        step.optString("cursor_variable", ""), target);
+                boolean randomSelection = step.optBoolean("random_selection", false)
+                        || step.optInt("match_index", 0) < 0;
+                int selectedIndex;
                 int sequentialIndex = -1;
-                String cursorVariable = "";
-                if ("paste_text_group_all".equals(type)) {
-                    StringBuilder all = new StringBuilder();
-                    for (int i = 0; i < items.length(); i++) { if (i > 0) all.append('\n'); all.append(items.optString(i, "")); }
-                    value = all.toString();
-                } else if (step.optBoolean("sequential", false)) {
-                    cursorVariable = TextGroupCursorPolicy.variableName(
-                            step.optString("cursor_variable", ""), target);
-                    sequentialIndex = TextGroupCursorPolicy.normalizeIndex(
-                            TaskStore.variable(this, cursorVariable, "0"), items.length());
-                    if (TextGroupCursorPolicy.exhausted(sequentialIndex, items.length())) {
-                        // A text group can be shorter than its surrounding loop count.
-                        // Exit the innermost loop cleanly when the checkpoint reaches the end.
+                if (randomSelection) {
+                    selectedIndex = random.nextInt(items.length());
+                } else {
+                    int jumpCount = step.optBoolean("jump_enabled", false)
+                            ? clamp(step.optInt("jump_count", 1), 0, TextGroupCursorPolicy.MAX_ITEMS - 1)
+                            : 0;
+                    selectedIndex = TextGroupCursorPolicy.selectionIndex(
+                            TaskStore.variable(this, cursorVariable, "0"), items.length(), jumpCount);
+                    if (selectedIndex >= items.length()) {
+                        // A group can be shorter than its surrounding loop. End this list pass cleanly.
                         if (!loopFrames.isEmpty() && runningSteps != null) {
                             LoopFrame frame = loopFrames.remove(loopFrames.size() - 1);
                             stepIndex = Math.min(runningSteps.length(), frame.endIndex + 1);
@@ -1259,13 +1275,11 @@ public class AutomationAccessibilityService extends AccessibilityService {
                         completeStep(step, delay);
                         return;
                     }
-                    value = items.optString(sequentialIndex, "");
-                } else {
-                    int index = step.optInt("match_index", 0);
-                    if (index < 0) index = random.nextInt(items.length());
-                    index = clamp(index, 0, items.length() - 1);
-                    value = items.optString(index, "");
+                    sequentialIndex = selectedIndex;
                 }
+
+                // Both legacy paste_text_group_all and normal Paste now insert exactly one message.
+                String value = items.optString(selectedIndex, "");
                 String expandedValue = TaskStore.expandVariables(this, value);
                 int inputViewIndex = step.optInt("input_view_index", -1);
                 boolean pasted = inputViewIndex >= 0
@@ -1274,6 +1288,8 @@ public class AutomationAccessibilityService extends AccessibilityService {
                 if (sequentialIndex >= 0) {
                     boolean skipFailedItem = !pasted && step.optBoolean("skip_on_failure", false);
                     if (pasted || skipFailedItem) {
+                        // Advance only after a successful paste or an explicitly enabled skip.
+                        // Every paste step using this group's cursor continues after intervening actions.
                         int nextIndex = TextGroupCursorPolicy.nextIndex(sequentialIndex, items.length());
                         TaskStore.setVariable(this, cursorVariable, String.valueOf(nextIndex), "number", true, "0", false);
                     }
