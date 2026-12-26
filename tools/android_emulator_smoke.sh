@@ -387,6 +387,47 @@ fi
 sleep 4
 capture_screen "06-accessibility-enabled"
 
+# Exercise a real target Pick from the inline task editor.
+tap_button "Add"
+search_action_catalog "area_click"
+tap_button "Area click · repeated random taps inside rectangle"
+assert_ui_text "Pick"
+adb logcat -c
+tap_button "Pick"
+wait_for_log "MilaFlutterActivity" "MILA_PICK_AREA_REQUEST"
+wait_for_log "MilaFlutterActivity" "MILA_PICK_AREA_BROADCAST_SENT"
+wait_for_log "MilaAccessibility" "MILA_PICK_AREA_COMMAND_RECEIVED"
+wait_for_log "MilaAccessibility" "MILA_AREA_PICKER_SHOWN"
+wait_for_log "MilaOverlay" "MILA_OVERLAY_DART_READY"
+capture_screen "03-area-picker-open"
+adb shell input swipe 60 420 240 650 500
+tap_overlay_use_button
+wait_for_log "MilaAccessibility" "MILA_AREA_PICKER_SELECTED"
+tap_button "More"
+tap_button "Gesture settings"
+assert_ui_text "Area left"
+assert_ui_text "Area right"
+capture_screen "03-area-selected-in-editor"
+tap_button "Save"
+assert_ui_text "Area click · repeated random taps inside rectangle"
+capture_screen "03-step-added-inline"
+tap_button "Save automation"
+assert_ui_text "My automation"
+capture_screen "04-automation-saved"
+tap_button "Home"
+assert_ui_text "Home"
+assert_ui_text "My automation"
+capture_screen "05-home-task-card"
+
+# Verify the task survives process death / relaunch.
+adb shell am force-stop com.mila.agent
+adb shell am start -W -n com.mila.agent/.MilaFlutterActivity
+sleep 4
+assert_ui_text "Home"
+tap_button "Automation"
+assert_ui_text "My automation"
+capture_screen "06-automation-persisted"
+
 # Exercise the full-screen Auto Clicker and point capture returning through EventChannel.
 tap_button "Automation"
 tap_button "Quick clicker"
