@@ -654,6 +654,33 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     }
   }
 
+  Future<MilaStepResult> _waitScreenText(
+    MilaTask task,
+    MilaStep step,
+  ) async {
+    final timeout = _stepTimeout(step);
+    final watch = Stopwatch()..start();
+    MilaStepResult last = MilaStepResult.fail('Text not found');
+    while (!_cancelled && watch.elapsed < timeout) {
+      last = await _screenText(task, step);
+      if (last.success) return last;
+      final remaining = timeout - watch.elapsed;
+      if (remaining <= Duration.zero) break;
+      await Future<void>.delayed(
+        remaining < const Duration(milliseconds: 250)
+            ? remaining
+            : const Duration(milliseconds: 250),
+      );
+    }
+    return _cancelled
+        ? MilaStepResult.fail('Automation stopped')
+        : MilaStepResult.fail(
+            'Timed out waiting for "' +
+                _value(step.fields['target']) +
+                '"',
+          );
+  }
+
   Future<MilaStepResult> _screenText(
     MilaTask task,
     MilaStep step, {
@@ -1126,8 +1153,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         if (writeVariable != null) await _writeVariable(task, step, elapsed);
         return MilaStepResult.ok('Time counter updated', elapsed);
       case 'if_ocr_text':
-      case 'wait_text':
         return _screenText(task, step);
+      case 'wait_text':
+        return _waitScreenText(task, step);
       case 'tap_ocr_text':
         return _screenText(task, step, tap: true);
       case 'if_image':
@@ -1143,8 +1171,6 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         return _screenText(task, step, anyText: true);
       case 'if_text':
       case 'if_button':
-      case 'if_ocr_text':
-      case 'wait_text':
       case 'wait_button':
       case 'if_node_enabled':
       case 'if_node_selected':
@@ -1159,13 +1185,6 @@ class MilaDartStepExecutor implements MilaStepExecutor {
           return MilaStepResult.fail('That control is disabled');
         }
         return MilaStepResult.ok();
-      case 'tap_ocr_text':
-        final target = _value(step.fields['target']);
-        final node = await _waitForNode(target: target, timeout: _stepTimeout(step));
-        if (node == null || node.isClickable != true) {
-          return MilaStepResult.fail('Text found, but no tappable control was exposed');
-        }
-        return _nodeAction(node, NodeAction.actionClick);
       case 'if_app':
         final package = _value(step.fields['package'] ?? step.fields['target']);
         final found = _recentRoots.any((event) =>
