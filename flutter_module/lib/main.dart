@@ -2081,6 +2081,41 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     return type.replaceAll('_', ' ');
   }
 
+  Map<String, dynamic> _taskDefaultValues(String type) {
+    switch (type) {
+      case 'tap':
+        return <String, dynamic>{'duration_ms': 65};
+      case 'double_tap':
+        return <String, dynamic>{'duration_ms': 45};
+      case 'long_press':
+        return <String, dynamic>{'duration_ms': 600};
+      case 'swipe':
+        return <String, dynamic>{'duration_ms': 400};
+      case 'repeat_click':
+        return <String, dynamic>{'count': 3, 'duration_ms': 45, 'interval_ms': 90};
+      default:
+        return <String, dynamic>{};
+    }
+  }
+
+  IconData _taskActionIcon(String type) {
+    if (type.contains('tap') || type.contains('click') || type.contains('press')) {
+      return Icons.touch_app_rounded;
+    }
+    if (type.contains('swipe') || type.contains('scroll')) return Icons.swipe_rounded;
+    if (type.contains('text') || type.contains('paste') || type.contains('input')) {
+      return Icons.text_fields_rounded;
+    }
+    if (type.contains('image') || type.contains('color') || type.contains('ocr')) {
+      return Icons.center_focus_strong_rounded;
+    }
+    if (type.contains('wait') || type.contains('time')) return Icons.timer_outlined;
+    if (type.contains('jump') || type.contains('loop') || type.startsWith('if_')) {
+      return Icons.alt_route_rounded;
+    }
+    return Icons.bolt_rounded;
+  }
+
   Future<void> _openTaskConfiguration({String? initialActionType}) async {
     if (initialActionType != null && mounted) {
       await _stepListKey.currentState?._addAction(initialActionType);
@@ -2160,6 +2195,8 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     var notifyResult = _notifyResult;
     var saveScreenshot = _saveResultScreenshot;
     var repeatCount = <int>[1, 3, 5, 10].contains(_int(_repeat.text, 1)) ? _int(_repeat.text, 1) : 1;
+    var taskSuccessActions = _mapList(_task['on_task_success_actions']);
+    var taskFailureActions = _mapList(_task['on_task_failure_actions']);
     final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -2232,6 +2269,46 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
                     value: saveScreenshot,
                     onChanged: (value) => setSheetState(() => saveScreenshot = value),
                   ),
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: const Text('After task succeeds'),
+                    subtitle: Text(taskSuccessActions.length.toString() + ' actions'),
+                    children: [
+                      _NestedActionSequenceEditor(
+                        key: const ValueKey<String>('task-success-actions'),
+                        title: 'Success actions',
+                        taskId: _text(_task['id']),
+                        catalog: _catalog,
+                        recognitionAssets: _recognitionAssets,
+                        recognitionGroups: _recognitionGroups,
+                        initial: taskSuccessActions,
+                        defaultValues: _taskDefaultValues,
+                        labelFor: _label,
+                        iconFor: _taskActionIcon,
+                        onChanged: (items) => setSheetState(() => taskSuccessActions = items),
+                      ),
+                    ],
+                  ),
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: const Text('After task fails'),
+                    subtitle: Text(taskFailureActions.length.toString() + ' actions'),
+                    children: [
+                      _NestedActionSequenceEditor(
+                        key: const ValueKey<String>('task-failure-actions'),
+                        title: 'Failure actions',
+                        taskId: _text(_task['id']),
+                        catalog: _catalog,
+                        recognitionAssets: _recognitionAssets,
+                        recognitionGroups: _recognitionGroups,
+                        initial: taskFailureActions,
+                        defaultValues: _taskDefaultValues,
+                        labelFor: _label,
+                        iconFor: _taskActionIcon,
+                        onChanged: (items) => setSheetState(() => taskFailureActions = items),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 10),
                   FilledButton(
                     onPressed: () => Navigator.pop(sheetContext, true),
@@ -2253,6 +2330,8 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
         _dailyRequired = dailyRequired;
         _notifyResult = notifyResult;
         _saveResultScreenshot = saveScreenshot;
+        _task['on_task_success_actions'] = taskSuccessActions;
+        _task['on_task_failure_actions'] = taskFailureActions;
       });
     }
   }
