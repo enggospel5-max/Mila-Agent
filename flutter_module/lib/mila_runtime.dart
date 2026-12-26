@@ -23,6 +23,7 @@ import 'mila_database.dart';
 import 'task_interpreter.dart';
 import 'task_models.dart';
 import 'mila_step_executor.dart';
+import 'task_preflight.dart';
 
 /// Flutter/Dart product runtime. Android plugins are used only for system
 /// capabilities: AccessibilityService, MediaProjection and overlay windows.
@@ -542,6 +543,38 @@ class MilaNative {
     final task = MilaTask.fromJson(raw);
     if (!task.enabled) {
       return <String, dynamic>{'started': false, 'message': 'This automation is disabled'};
+    }
+
+    // Every entry point (Automation tab, daily tools and floating controls)
+    // passes the same Dart preflight. The UI asks for screen-capture consent;
+    // background floating runs never silently launch the Android consent flow.
+    final captureReady = await _safePermissionCheck(
+      DeviceScreenshot.instance.checkMediaProjectionService,
+    );
+    final preflight = TaskPreflight.inspect(
+      raw,
+      accessibilityEnabled: true,
+      notificationListenerEnabled: false,
+    );
+    if (!preflight.canRun) {
+      return <String, dynamic>{
+        'started': false,
+        'message': preflight.blockers.first.message,
+        'issues': preflight.blockers
+            .map((issue) => <String, dynamic>{
+                  'code': issue.code,
+                  'message': issue.message,
+                  'step': issue.stepName,
+                })
+            .toList(growable: false),
+      };
+    }
+    if (preflight.requiresScreenCapture && !captureReady) {
+      return <String, dynamic>{
+        'started': false,
+        'requiresScreenCapture': true,
+        'message': 'Open Mila to approve screen access before running this automation',
+      };
     }
 
     final executor = MilaDartStepExecutor(

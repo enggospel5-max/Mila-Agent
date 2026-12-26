@@ -277,8 +277,15 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
         case 'runLast':
           final taskId = _text(values['taskId'] ?? values['id'] ?? values['task_id']);
           if (taskId.isNotEmpty) {
-            final result = await MilaNative.run(taskId);
-            if (mounted) _showMessage(context, _text(result['message'], 'Automation finished'));
+            final latest = await MilaNative.dashboard();
+            final task = _mapList(latest['tasks']).where(
+              (item) => _text(item['id']) == taskId,
+            ).firstOrNull;
+            if (task == null) {
+              if (mounted) _showMessage(context, 'Automation not found');
+            } else {
+              await _run(task);
+            }
           }
           break;
         case 'pause':

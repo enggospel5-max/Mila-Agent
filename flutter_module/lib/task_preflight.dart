@@ -239,10 +239,52 @@ class TaskPreflight {
         final branches = step['branches'];
         if (branches is List) {
           for (final branch in branches) {
-            if (branch is Map && branch['actions'] is List) {
-              walk(
-                branch['actions'] as List,
-                depth: depth + 1,
+            if (branch is! Map) continue;
+            final condition = Map<String, dynamic>.from(branch);
+            final conditionType = value(condition, 'type');
+            final conditionTarget = value(condition, 'target').isNotEmpty
+                ? value(condition, 'target')
+                : value(condition, 'condition');
+
+            if (conditionTarget.isEmpty) {
+              addIssue(
+                code: 'missing_condition_target',
+                message: 'Pick what this condition should look for.',
+                name: value(condition, 'label').isEmpty
+                    ? 'Condition'
+                    : value(condition, 'label'),
+                index: index,
+                blocking: true,
+              );
+            }
+            if (conditionType == 'text' ||
+                conditionType == 'image' ||
+                conditionType == 'color') {
+              capture = true;
+            }
+            final branchActions = condition['actions'];
+            if (branchActions is List) {
+              if (branchActions.isEmpty) {
+                addIssue(
+                  code: 'empty_condition_actions',
+                  message: 'Add at least one action to this condition.',
+                  name: value(condition, 'label').isEmpty
+                      ? 'Condition'
+                      : value(condition, 'label'),
+                  index: index,
+                  blocking: true,
+                );
+              }
+              walk(branchActions, depth: depth + 1);
+            } else {
+              addIssue(
+                code: 'empty_condition_actions',
+                message: 'Add at least one action to this condition.',
+                name: value(condition, 'label').isEmpty
+                    ? 'Condition'
+                    : value(condition, 'label'),
+                index: index,
+                blocking: true,
               );
             }
           }

@@ -1253,14 +1253,53 @@ class MilaDartStepExecutor implements MilaStepExecutor {
 
   @override
   Future<bool> matchesBranch(MilaTask task, MilaActionBranch branch) async {
-    final type = _value(branch.fields['type']).trim();
+    final type = _value(branch.fields['type']).trim().toLowerCase();
     final target = _value(branch.fields['target'] ?? branch.condition).trim();
     if (target.isEmpty) return false;
     if (type == 'app') {
       return _recentRoots.any((event) =>
           (event.packageName ?? '').toLowerCase() == target.toLowerCase());
     }
-    return _findNode(target: target, clickable: type == 'button') != null;
+    if (type == 'button') {
+      return _findNode(target: target, clickable: true) != null;
+    }
+    if (type == 'text') {
+      final conditionStep = MilaStep(
+        id: 'branch-' + branch.label,
+        type: 'if_ocr_text',
+        label: branch.label,
+        fields: <String, dynamic>{
+          'target': target,
+          'match_mode': _value(branch.fields['match_mode'], 'contains'),
+        },
+      );
+      return (await _screenText(task, conditionStep)).success;
+    }
+    if (type == 'image') {
+      final conditionStep = MilaStep(
+        id: 'branch-' + branch.label,
+        type: 'if_image',
+        label: branch.label,
+        fields: <String, dynamic>{
+          'image_uri': _value(branch.fields['image_uri'] ?? target),
+          'recognition_precision': _value(branch.fields['recognition_precision']),
+        },
+      );
+      return (await _screenImage(conditionStep)).success;
+    }
+    if (type == 'color') {
+      final conditionStep = MilaStep(
+        id: 'branch-' + branch.label,
+        type: 'if_color',
+        label: branch.label,
+        fields: <String, dynamic>{
+          'color': _value(branch.fields['color'] ?? target),
+          'tolerance': branch.fields['tolerance'] ?? 24,
+        },
+      );
+      return (await _screenColor(conditionStep)).success;
+    }
+    return false;
   }
 
   @override
