@@ -161,7 +161,7 @@ void main() {
       cursor = MilaDatabase.textGroupNextIndex(index, 10, 'jump1');
     }
     expect(selected, <int>[1, 3, 5, 7]);
-    expect(cursor, 8);
+    expect(cursor, 7);
   });
 
   test('Jump 2 selects positions 2, 4, 6 and 8', () {
@@ -173,7 +173,7 @@ void main() {
       cursor = MilaDatabase.textGroupNextIndex(index, 10, 'jump2');
     }
     expect(selected, <int>[2, 4, 6, 8]);
-    expect(cursor, 9);
+    expect(cursor, 8);
   });
 
   test('all Paste actions share one cursor across sequential and jump modes', () async {
@@ -192,30 +192,43 @@ void main() {
       MilaDatabase.textGroupNextIndex(first, 10, 'jump1'),
     );
 
-    // A second Paste step can use a different mode, but it continues from
-    // the same saved cursor rather than restarting at the beginning.
+    // Jump 2 continues at the next even position using the same cursor.
     final second = MilaDatabase.textGroupSelectionIndex(
       await database.textGroupCursor(taskId, listId),
       10,
       'jump2',
     );
-    expect(second + 1, 3);
+    expect(second + 1, 2);
     await database.setTextGroupCursor(
       taskId,
       listId,
       MilaDatabase.textGroupNextIndex(second, 10, 'jump2'),
     );
 
+    // In-order mode continues at the next unconsumed position.
     final third = MilaDatabase.textGroupSelectionIndex(
       await database.textGroupCursor(taskId, listId),
       10,
       'sequential',
     );
-    expect(third + 1, 5);
-    expect(await database.textGroupCursor(taskId, listId), 4);
+    expect(third + 1, 3);
+    expect(await database.textGroupCursor(taskId, listId), 2);
 
     await database.resetTextGroupCursor(taskId, listId);
     expect(await database.textGroupCursor(taskId, listId), 0);
+  });
+
+  test('switching Jump modes aligns to the next odd or even position', () {
+    final afterMessageOne = MilaDatabase.textGroupNextIndex(0, 10, 'jump1');
+    expect(
+      MilaDatabase.textGroupSelectionIndex(afterMessageOne, 10, 'jump2') + 1,
+      2,
+    );
+    final afterMessageTwo = MilaDatabase.textGroupNextIndex(1, 10, 'jump2');
+    expect(
+      MilaDatabase.textGroupSelectionIndex(afterMessageTwo, 10, 'jump1') + 1,
+      3,
+    );
   });
 
   test('Random Paste advances the same persistent task/list cursor once', () async {
