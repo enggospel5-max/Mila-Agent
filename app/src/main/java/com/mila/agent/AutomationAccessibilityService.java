@@ -1256,12 +1256,12 @@ public class AutomationAccessibilityService extends AccessibilityService {
                         || step.optInt("match_index", 0) < 0;
                 int selectedIndex;
                 int sequentialIndex = -1;
+                int jumpCount = step.optBoolean("jump_enabled", false)
+                        ? clamp(step.optInt("jump_count", 1), 0, TextGroupCursorPolicy.MAX_ITEMS - 1)
+                        : 0;
                 if (randomSelection) {
                     selectedIndex = random.nextInt(items.length());
                 } else {
-                    int jumpCount = step.optBoolean("jump_enabled", false)
-                            ? clamp(step.optInt("jump_count", 1), 0, TextGroupCursorPolicy.MAX_ITEMS - 1)
-                            : 0;
                     selectedIndex = TextGroupCursorPolicy.selectionIndex(
                             TaskStore.variable(this, cursorVariable, "0"), items.length(), jumpCount);
                     if (selectedIndex >= items.length()) {
