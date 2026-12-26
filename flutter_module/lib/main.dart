@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'task_preflight.dart';
 import 'mila_database.dart';
 import 'task_models.dart';
+import 'task_interpreter.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -671,10 +672,15 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           ),
         );
         if (continueToConsent != true || !mounted) return;
+        final permission = await MilaNative.requestScreenCapture();
+        if (!_bool(permission['granted'])) {
+          _showMessage(context, _text(permission['message'], 'Screen access was not granted'));
+          return;
+        }
       }
 
       final response = await MilaNative.run(_text(task['id']));
-      final message = _text(response['message'], 'Run request sent');
+      final message = _text(response['message'], 'Automation finished');
       await _refresh();
       if (mounted) _showMessage(context, message);
     } catch (error) {
@@ -1349,6 +1355,13 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
 
 class MilaNative {
   static MilaDatabase? _localDatabase;
+  static MilaTaskInterpreter? _activeInterpreter;
+  static int _nativeActionSequence = 0;
+  static final StreamController<MilaRunSnapshot> _runUpdates =
+      StreamController<MilaRunSnapshot>.broadcast();
+
+  static Stream<MilaRunSnapshot> get runUpdates => _runUpdates.stream;
+  static bool get isTaskRunning => _activeInterpreter?.isRunning ?? false;
 
   static Future<MilaDatabase> _database() async {
     final current = _localDatabase;
@@ -1451,15 +1464,115 @@ class MilaNative {
     final combined = Map<String, dynamic>.from(nativeData);
     combined['tasks'] = await database.tasks();
     combined['textGroups'] = await database.textGroups();
+    combined['history'] = await database.history();
     return combined;
   }
 
   static Future<Map<String, dynamic>> run(String id) async {
-    final result = await _channel.invokeMapMethod<String, dynamic>(
-      'runTask',
-      <String, dynamic>{'taskId': id},
+    if (_activeInterpreter?.isRunning == true) {
+      return <String, dynamic>{
+        'started': false,
+        'message': 'Another automation is already running',
+      };
+    }
+    final database = await _database();
+    final rawTask = await database.task(id);
+    if (rawTask == null) {
+      return <String, dynamic>{'started': false, 'message': 'Automation not found'};
+    }
+    final task = MilaTask.fromJson(rawTask);
+    if (!task.enabled) {
+      return <String, dynamic>{'started': false, 'message': 'This automation is disabled'};
+    }
+
+    final start = DateTime.now();
+    final executor = _MilaAndroidStepExecutor(task);
+    final interpreter = MilaTaskInterpreter(
+      executor: executor,
+      onUpdate: _runUpdates.add,
     );
-    return result ?? <String, dynamic>{};
+    _activeInterpreter = interpreter;
+    MilaRunSnapshot snapshot;
+    try {
+      snapshot = await interpreter.run(task);
+    } finally {
+      if (identical(_activeInterpreter, interpreter)) {
+        _activeInterpreter = null;
+      }
+    }
+
+    final completedAt = snapshot.finishedAt ?? DateTime.now();
+    await database.appendRunHistory(<String, dynamic>{
+      'task_id': task.id,
+      'task_name': task.name,
+      'status': snapshot.status.name,
+      'message': snapshot.message,
+      'time': start.millisecondsSinceEpoch,
+      'end_time': completedAt.millisecondsSinceEpoch,
+      'duration_ms': snapshot.elapsed.inMilliseconds,
+      'completed_actions': snapshot.completedActions,
+      'failed_actions': snapshot.failedActions,
+      'retry_count': snapshot.retryCount,
+      'current_step_id': snapshot.currentStepId,
+    });
+
+    return <String, dynamic>{
+      'started': true,
+      'status': snapshot.status.name,
+      'message': snapshot.message,
+      'completedActions': snapshot.completedActions,
+      'failedActions': snapshot.failedActions,
+      'retryCount': snapshot.retryCount,
+      'durationMs': snapshot.elapsed.inMilliseconds,
+    };
+  }
+
+  static Future<void> pauseRun() async {
+    await _activeInterpreter?.pause();
+  }
+
+  static Future<void> resumeRun() async {
+    await _activeInterpreter?.resume();
+  }
+
+  static Future<void> stopRun() async {
+    await _activeInterpreter?.stop();
+  }
+
+  static Future<Map<String, dynamic>> executeSingleStep(
+    Map<String, dynamic> task,
+    Map<String, dynamic> step,
+    String requestId,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'executeSingleStep',
+      <String, dynamic>{
+        'task': task,
+        'step': step,
+        'requestId': requestId,
+      },
+    );
+    return result ?? <String, dynamic>{'started': false};
+  }
+
+  static Future<void> cancelSingleStep() {
+    return _channel.invokeMethod<void>('cancelSingleStep');
+  }
+
+  static Future<Map<String, dynamic>> evaluateSingleBranch(
+    Map<String, dynamic> branch,
+    String requestId,
+  ) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'evaluateSingleBranch',
+      <String, dynamic>{'branch': branch, 'requestId': requestId},
+    );
+    return result ?? <String, dynamic>{'started': false, 'matched': false};
+  }
+
+  static Future<Map<String, dynamic>> requestScreenCapture() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('requestScreenCapture');
+    return result ?? <String, dynamic>{'granted': false};
   }
 
   static Future<void> setEnabled(String id, bool enabled) async {
@@ -1778,6 +1891,138 @@ class MilaNative {
     final value = await _channel.invokeMapMethod<String, dynamic>('openTargetAppPicker');
     return value ?? <String, dynamic>{};
   }
+
+
+class _MilaAndroidStepExecutor implements MilaStepExecutor {
+  _MilaAndroidStepExecutor(this.rootTask);
+
+  final MilaTask rootTask;
+
+  String _requestId() {
+    MilaNative._nativeActionSequence++;
+    return 'mila-' +
+        DateTime.now().microsecondsSinceEpoch.toString() +
+        '-' +
+        MilaNative._nativeActionSequence.toString();
+  }
+
+  Map<String, dynamic> _primitiveStep(MilaStep step) {
+    final payload = step.toJson();
+    for (final key in <String>[
+      'microtask_steps',
+      'retry_actions',
+      'on_success_actions',
+      'on_failure_actions',
+      'else_actions',
+      'branches',
+      'on_fail',
+      'retry_count',
+      'retry_delay_ms',
+      'success_to_step',
+      'fail_to_step',
+      'success_skip',
+      'fail_skip',
+      'skip',
+    ]) {
+      payload.remove(key);
+    }
+    payload['enabled'] = true;
+    return payload;
+  }
+
+  @override
+  Future<MilaStepResult> execute(
+    MilaTask task,
+    MilaStep step, {
+    required int attempt,
+  }) async {
+    final requestId = _requestId();
+    final completion = Completer<MilaStepResult>();
+    StreamSubscription<Map<dynamic, dynamic>>? subscription;
+
+    subscription = MilaNative.events.listen((event) {
+      if (_text(event['event']) != 'com.mila.agent.SINGLE_STEP_RESULT' ||
+          _text(event['request_id']) != requestId ||
+          completion.isCompleted) {
+        return;
+      }
+      completion.complete(
+        _bool(event['success'])
+            ? MilaStepResult.ok(_text(event['message']))
+            : MilaStepResult.fail(_text(event['message'], 'The action could not be completed')),
+      );
+    });
+
+    try {
+      final response = await MilaNative.executeSingleStep(
+        task.toJson(),
+        _primitiveStep(step),
+        requestId,
+      );
+      if (!_bool(response['started'])) {
+        return MilaStepResult.fail(
+          _text(response['message'], 'Android could not start this action'),
+        );
+      }
+
+      final configured = _int(step.fields['timeout_ms'], 0);
+      final durationMs = configured > 0
+          ? (configured + 30000).clamp(30000, 1800000)
+          : 1800000;
+      return await completion.future.timeout(
+        Duration(milliseconds: durationMs),
+        onTimeout: () {
+          MilaNative.cancelSingleStep();
+          return MilaStepResult.fail('The Android action did not return a result');
+        },
+      );
+    } on PlatformException catch (error) {
+      return MilaStepResult.fail(error.message ?? 'Android could not perform this action');
+    } finally {
+      await subscription.cancel();
+    }
+  }
+
+  @override
+  Future<bool> matchesBranch(MilaTask task, MilaActionBranch branch) async {
+    final requestId = _requestId();
+    final completion = Completer<bool>();
+    late final StreamSubscription<Map<dynamic, dynamic>> subscription;
+    subscription = MilaNative.events.listen((event) {
+      if (_text(event['event']) != 'com.mila.agent.SINGLE_BRANCH_RESULT' ||
+          _text(event['request_id']) != requestId ||
+          completion.isCompleted) {
+        return;
+      }
+      completion.complete(_bool(event['matched']));
+    });
+    try {
+      final response = await MilaNative.evaluateSingleBranch(
+        branch.toJson(),
+        requestId,
+      );
+      if (!_bool(response['started'])) return _bool(response['matched']);
+      return await completion.future.timeout(
+        const Duration(seconds: 30),
+        onTimeout: () => false,
+      );
+    } on PlatformException {
+      return false;
+    } finally {
+      await subscription.cancel();
+    }
+  }
+
+  @override
+  Future<MilaTask?> loadTask(String taskId) async {
+    final database = await MilaNative._database();
+    final raw = await database.task(taskId);
+    return raw == null ? null : MilaTask.fromJson(raw);
+  }
+
+  @override
+  Future<void> cancelCurrentStep() => MilaNative.cancelSingleStep();
+}
 
 }
 
