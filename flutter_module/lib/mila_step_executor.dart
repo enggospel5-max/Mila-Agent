@@ -523,7 +523,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   ) async {
     final name = _variableName(task, step);
     if (name.isEmpty) return MilaStepResult.fail('Choose a value name');
-    final operation = _value(step.fields['counter_operation'], 'set')
+    final operation = _value(step.fields['counter_operation'] ?? 'set')
         .trim()
         .toLowerCase();
     final existing = await _readVariable(task, step);
@@ -677,7 +677,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     try {
       final blocks = await _readFrameText(frame);
       final expected = _value(step.fields['target'] ?? step.fields['value']).trim();
-      final mode = _value(step.fields['match_mode'], 'contains');
+      final mode = _value(step.fields['match_mode'] ?? 'contains');
       final matches = blocks.where((block) {
         if (anyText && block.text.trim().isNotEmpty) return true;
         return _textMatches(block.text, expected, mode);
@@ -1135,7 +1135,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       case 'time_counter':
         final counterName = _variableName(task, step);
         if (counterName.isEmpty) return MilaStepResult.fail('Choose a counter name');
-        final operation = _value(step.fields['counter_operation'], 'start').toLowerCase();
+        final operation = _value(step.fields['counter_operation'] ?? 'start').toLowerCase();
         final timer = _timeCounters.putIfAbsent(counterName, Stopwatch.new);
         if (operation == 'start') {
           timer.reset();
