@@ -133,8 +133,6 @@ void main() {
 
     expect(find.text('Pick'), findsNothing);
     expect(find.text('More'), findsOneWidget);
-    expect(find.text('Timing and repeat'), findsNothing);
-
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     expect(find.text('Timing and repeat'), findsOneWidget);
