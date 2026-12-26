@@ -56,7 +56,8 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     }
   }
 
-  String _value(dynamic value) => value == null ? '' : value.toString();
+  String _value(dynamic value, [String fallback = '']) =>
+      value == null ? fallback : value.toString();
 
   int _int(dynamic value, [int fallback = 0]) {
     if (value is num) return value.toInt();
