@@ -136,7 +136,8 @@ void main() {
     expect(selected.take(4), <int>[1, 3, 5, 7]);
     expect(selected.last, 499);
     expect(selected.length, 250);
-    expect(cursor, 500);
+    // Message 500 was not consumed, so sequential mode can still use it.
+    expect(cursor, 499);
   });
 
   test('Jump 2 selects only even-numbered messages in a 500-item list', () {
