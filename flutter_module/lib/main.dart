@@ -2720,6 +2720,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                       ),
                       const SizedBox(height: 10),
                       TextField(
+                        key: const ValueKey<String>('action-library-search'),
                         controller: search,
                         onChanged: (_) => setSheetState(() {}),
                         decoration: InputDecoration(
