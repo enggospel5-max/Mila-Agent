@@ -58,6 +58,25 @@ void main() {
     expect(find.text('Auto Clicker'), findsNothing);
   });
 
+  testWidgets('Contextual help walks through steps and closes', (tester) async {
+    await tester.pumpWidget(const MilaApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Guide'));
+    await tester.pumpAndSettle();
+    expect(find.text('Check access'), findsOneWidget);
+    expect(find.text('1 / 3'), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open a task'), findsOneWidget);
+    expect(find.text('2 / 3'), findsOneWidget);
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Check access'), findsNothing);
+  });
+
   testWidgets('Automation owns task creation and the quick-clicker entry', (tester) async {
     await tester.pumpWidget(const MilaApp());
     await tester.pumpAndSettle();
