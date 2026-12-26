@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ABI="\${1:-x86_64}"
-EXPECTED_API="\${2:?Pass the expected Android API level}"
-ROOT="\${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}"
+ABI="${1:-x86_64}"
+EXPECTED_API="${2:?Pass the expected Android API level}"
+ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}"
 SCREENSHOT_DIR="$ROOT/artifacts/screenshots/api-$EXPECTED_API"
 mkdir -p "$SCREENSHOT_DIR"
 
