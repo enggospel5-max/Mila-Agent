@@ -5508,6 +5508,12 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
     _emit();
   }
 
+  Color? _branchColor(String value) {
+    final hex = value.trim().replaceFirst('#', '');
+    if (!RegExp(r'^[0-9A-Fa-f]{6}$').hasMatch(hex)) return null;
+    return Color(int.parse('FF' + hex, radix: 16));
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -5562,7 +5568,15 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: Text(
-                    _text(_branches[index]['target'], 'Choose what to check'),
+                    _text(_branches[index]['type']) == 'image'
+                        ? (_text(_branches[index]['image_uri']).isEmpty
+                            ? 'Pick an image'
+                            : 'Image selected')
+                        : _text(_branches[index]['type']) == 'color'
+                            ? (_branchColor(_text(_branches[index]['color'])) == null
+                                ? 'Pick a colour'
+                                : 'Colour selected')
+                            : _text(_branches[index]['target'], 'Choose what to check'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -5596,18 +5610,61 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
                             },
                           ),
                           const SizedBox(height: 8),
-                          TextFormField(
-                            key: ValueKey<String>(
-                              'branch-target-$index-' + _text(_branches[index]['target']),
+                          if (_text(_branches[index]['type']) == 'image')
+                            ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: _text(_branches[index]['image_uri']).startsWith('file:')
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.file(
+                                        File.fromUri(Uri.parse(_text(_branches[index]['image_uri']))),
+                                        width: 42,
+                                        height: 42,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined),
+                                      ),
+                                    )
+                                  : const Icon(Icons.image_outlined),
+                              title: Text(
+                                _text(_branches[index]['image_uri']).isEmpty
+                                    ? 'No image selected'
+                                    : 'Image selected',
+                              ),
+                            )
+                          else if (_text(_branches[index]['type']) == 'color')
+                            ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  color: _branchColor(_text(_branches[index]['color'])) ??
+                                      scheme.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: scheme.outlineVariant),
+                                ),
+                              ),
+                              title: Text(
+                                _branchColor(_text(_branches[index]['color'])) == null
+                                    ? 'No colour selected'
+                                    : 'Colour selected',
+                              ),
+                            )
+                          else
+                            TextFormField(
+                              key: ValueKey<String>(
+                                'branch-target-$index-' + _text(_branches[index]['target']),
+                              ),
+                              initialValue: _text(_branches[index]['target']),
+                              onChanged: (value) => _updateBranch(index, 'target', value),
+                              decoration: InputDecoration(
+                                labelText: _text(_branches[index]['type']) == 'app'
+                                    ? 'App package or name'
+                                    : 'What to look for',
+                              ),
                             ),
-                            initialValue: _text(_branches[index]['target']),
-                            onChanged: (value) => _updateBranch(index, 'target', value),
-                            decoration: InputDecoration(
-                              labelText: _text(_branches[index]['type']) == 'app'
-                                  ? 'App package or name'
-                                  : 'What to look for',
-                            ),
-                          ),
                           if (_text(_branches[index]['type']) != 'app') ...[
                             const SizedBox(height: 6),
                             Align(
