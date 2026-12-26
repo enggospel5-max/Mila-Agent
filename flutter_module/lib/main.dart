@@ -4878,7 +4878,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
           ? cursorName.substring(0, 80)
           : cursorName;
     }
-    $validationAnchor
+    if (_type == 'send_broadcast' && changed['allow_broadcast'] != true) {
       setState(() => _error = 'Enable broadcast consent before saving this action');
       return;
     }
@@ -5081,7 +5081,7 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                     ),
                   ],
                 ),
-              $sectionAnchor
+              ExpansionTile(title: const Text('Conditions and retries'), children: _fields(logic)),
               ExpansionTile(title: const Text('Follow-up and inline sequences'), children: _fields(followups)),
               ExpansionTile(title: const Text('App, notification and network integrations'), children: [
                 ..._fields(integrations),
