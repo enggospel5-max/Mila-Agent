@@ -4102,10 +4102,119 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   }
 
   String _label(String type) {
-    for (final item in widget.catalog) {
-      if (_text(item['type']) == type) return _text(item['label'], type);
+    const labels = <String, String>{
+      'tap': 'Tap',
+      'double_tap': 'Double tap',
+      'multi_tap': 'Multi-touch tap',
+      'long_press': 'Long press',
+      'swipe': 'Swipe',
+      'multi_swipe': 'Multi-finger swipe',
+      'random_tap': 'Random tap',
+      'repeat_click': 'Repeat taps',
+      'area_click': 'Tap in area',
+      'scroll': 'Scroll',
+      'wait': 'Wait',
+      'random_wait': 'Random wait',
+      'tap_text': 'Tap text',
+      'tap_button': 'Tap button',
+      'if_text': 'Text appears',
+      'if_button': 'Button appears',
+      'if_app': 'App is open',
+      'if_color': 'Colour appears',
+      'tap_color': 'Tap colour',
+      'if_image': 'Image appears',
+      'tap_image': 'Tap image',
+      'if_ocr_text': 'Text on screen appears',
+      'tap_ocr_text': 'Tap detected text',
+      'wait_text': 'Wait for text',
+      'wait_button': 'Wait for button',
+      'set_text': 'Type text',
+      'paste_text': 'Paste text',
+      'set_clipboard': 'Copy text',
+      'copy_text': 'Copy selected text',
+      'paste_text_group': 'Paste from list',
+      'paste_text_group_all': 'Paste from list',
+      'launch_app': 'Open app',
+      'open_url': 'Open link',
+      'back': 'Back',
+      'home': 'Home',
+      'recents': 'Recent apps',
+      'set_variable': 'Set value',
+      'math_variable': 'Change number',
+      'set_variables': 'Set multiple values',
+      'scan_text': 'Read screen text',
+      'text_variable': 'Edit text',
+      'random_number': 'Random number',
+      'if_variable': 'Check value',
+      'run_subtask': 'Run another automation',
+      'jump': 'Jump to step',
+      'loop': 'Repeat steps',
+      'loop_end': 'End repeat',
+      'break_loop': 'Exit repeat',
+      'continue_loop': 'Next repeat',
+      'jump_group': 'Jump to action group',
+      'wait_input': 'Wait for input',
+      'pause': 'Pause',
+      'notification': 'Show notification',
+      'if_time': 'Check time',
+      'if_page': 'Check page',
+      'choice_dialog': 'Choose an option',
+      'random_from_list': 'Choose random item',
+      'request_get': 'Check online',
+      'popup_message': 'Show message',
+      'open_app_settings': 'Open app settings',
+      'lock_screen': 'Lock screen',
+      'notifications_panel': 'Open notifications',
+      'quick_settings': 'Quick settings',
+      'power_dialog': 'Power menu',
+      'split_screen': 'Split screen',
+      'take_screenshot': 'Save screenshot',
+      'search_web': 'Search web',
+      'read_page_text': 'Read page text',
+      'get_input_text': 'Read input field',
+      'set_input_text_index': 'Fill input field',
+      'wait_app': 'Wait for app',
+      'reminder': 'Reminder',
+      'wait_notification': 'Wait for notification',
+      'microtask': 'Run action group',
+      'wake_screen': 'Wake screen',
+      'wait_unlock': 'Wait for unlock',
+      'online_recognition': 'Online image check',
+      'open_dialer': 'Open phone dialer',
+      'device_variable': 'Read device value',
+      'focus_node': 'Focus control',
+      'clear_focus_node': 'Clear focus',
+      'select_node': 'Select control',
+      'copy_node_text': 'Copy control text',
+      'scroll_node_forward': 'Scroll down',
+      'scroll_node_backward': 'Scroll up',
+      'expand_node': 'Expand control',
+      'collapse_node': 'Collapse control',
+      'show_node': 'Show control',
+      'set_node_progress': 'Adjust slider',
+      'long_click_node': 'Long press control',
+      'set_node_text': 'Fill selected field',
+      'set_node_checked': 'Change checkbox',
+      'if_node_checked': 'Check checkbox',
+      'if_node_enabled': 'Check control availability',
+      'if_node_selected': 'Check selection',
+      'execution_counter': 'Execution counter',
+      'task_counter': 'Task counter',
+      'time_counter': 'Time counter',
+      'conditional_branch_group': 'Choose a path',
+      'intent_uri': 'Open approved app action',
+      'reference_unsupported': 'Unsupported action',
+      'open_contacts': 'Open contacts',
+    };
+    final friendly = labels[type];
+    if (friendly != null) return friendly;
+    final source = widget.catalog.where((item) => _text(item['type']) == type);
+    if (source.isNotEmpty) {
+      final raw = _text(source.first['label'], type).trim();
+      if (raw.isNotEmpty) return raw;
     }
-    return type.replaceAll('_', ' ');
+    final words = type.replaceAll('_', ' ').trim();
+    return words.isEmpty ? 'Action' : words[0].toUpperCase() + words.substring(1);
   }
 
   List<Widget> _fields(Iterable<String> keys) {
@@ -6746,46 +6855,34 @@ class _TaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final enabled = _bool(task['enabled'], true);
     final steps = _mapList(task['steps']);
-    final triggers = _mapList(task['triggers']);
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEDEAFF),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: const Icon(Icons.bolt_rounded, color: Color(0xFF6558CC)),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: InkWell(
-                    onTap: onEdit,
-                    borderRadius: BorderRadius.circular(10),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(_text(task['name'], 'Untitled automation'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 3),
-                          Text(steps.length.toString() + ' actions  ·  ' + triggers.length.toString() + ' triggers', style: const TextStyle(color: Color(0xFF817D95), fontSize: 11)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                if (showMenu)
-                  PopupMenuButton<String>(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          ListTile(
+            onTap: onEdit,
+            contentPadding: const EdgeInsetsDirectional.fromSTEB(14, 5, 4, 5),
+            leading: CircleAvatar(
+              backgroundColor: scheme.primaryContainer,
+              foregroundColor: scheme.onPrimaryContainer,
+              child: const Icon(Icons.bolt_rounded),
+            ),
+            title: Text(
+              _text(task['name'], 'Untitled automation'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              steps.length.toString() + (steps.length == 1 ? ' step' : ' steps'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            trailing: showMenu
+                ? PopupMenuButton<String>(
+                    tooltip: 'Automation actions',
                     onSelected: (value) {
                       if (value == 'edit') onEdit();
                       if (value == 'delete') onDelete();
@@ -6798,25 +6895,16 @@ class _TaskCard extends StatelessWidget {
                       PopupMenuItem(value: 'share', child: Text('Share encrypted copy')),
                       PopupMenuItem(value: 'delete', child: Text('Delete')),
                     ],
-                  ),
-              ],
-            ),
-            const SizedBox(height: 9),
-            if (showControls)
-              Row(
+                  )
+                : const Icon(Icons.chevron_right_rounded),
+          ),
+          if (showControls)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 12, 10),
+              child: Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: enabled ? const Color(0xFFE4F4EE) : const Color(0xFFF0EFF3),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(enabled ? 'Enabled' : 'Disabled', style: TextStyle(color: enabled ? const Color(0xFF287A66) : const Color(0xFF777386), fontSize: 10, fontWeight: FontWeight.w700)),
-                  ),
-                  const Spacer(),
-                  const Text('Enable', style: TextStyle(color: Color(0xFF777386), fontSize: 11)),
                   Switch.adaptive(value: enabled, onChanged: onToggle),
-                  const SizedBox(width: 3),
+                  const Spacer(),
                   FilledButton.tonalIcon(
                     onPressed: enabled ? onRun : null,
                     icon: const Icon(Icons.play_arrow_rounded, size: 18),
@@ -6824,8 +6912,8 @@ class _TaskCard extends StatelessWidget {
                   ),
                 ],
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
