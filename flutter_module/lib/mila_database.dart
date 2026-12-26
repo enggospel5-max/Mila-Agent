@@ -397,6 +397,42 @@ class MilaDatabase {
     return saved;
   }
 
+  Future<void> mergeImportedTextGroups(
+    Iterable<Map<String, dynamic>> groups,
+  ) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      for (final group in groups) {
+        final name = (group['name'] ?? '').toString().trim();
+        final rawItems = group['items'];
+        if (name.isEmpty || rawItems is! List) continue;
+        if (rawItems.length > maxTextItems) continue;
+        final existing = await txn.query(
+          'text_groups',
+          columns: <String>['id'],
+          where: 'name = ?',
+          whereArgs: <Object>[name],
+          limit: 1,
+        );
+        final incomingId = (group['id'] ?? '').toString().trim();
+        final id = existing.isNotEmpty
+            ? existing.single['id']! as String
+            : (incomingId.isEmpty ? _newId('list-') : incomingId);
+        final items = rawItems.map((item) => item.toString()).toList();
+        await txn.insert(
+          'text_groups',
+          <String, Object?>{
+            'id': id,
+            'name': name,
+            'items_json': jsonEncode(items),
+            'updated_at': DateTime.now().millisecondsSinceEpoch,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
+  }
+
   Future<void> deleteTextGroup(String id) async {
     final db = await database;
     await db.transaction((txn) async {
