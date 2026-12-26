@@ -3308,14 +3308,18 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     if (index < 0 || index >= _steps.length) return;
     final type = _text(_steps[index]['type']).toLowerCase();
     if (type.contains('image') || type.contains('color') || type.contains('ocr') ||
-        type == 'find_text' || type == 'text_recognition') {
+        type == 'find_text' || type == 'text_recognition' ||
+        type == 'paste_text_group' || type == 'paste_text_group_all') {
       await _editAction(index);
       return;
     }
     _pickerStepIndex = index;
     try {
-      if (type == 'area_click' || type == 'random_tap' || type == 'swipe' || type == 'drag') {
+      if (type == 'area_click' || type == 'random_tap' || type == 'swipe' ||
+          type == 'drag' || type.contains('image')) {
         await MilaNative.pickScreenArea();
+      } else if (type.contains('color')) {
+        await MilaNative.pickScreenPoint();
       } else {
         await MilaNative.pickAccessibilityNode();
       }
@@ -3882,6 +3886,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                                 step['enabled'] = value;
                               }),
                             ),
+                            const Icon(Icons.expand_more_rounded, size: 18),
                             ReorderableDragStartListener(
                               index: index,
                               child: const Padding(
