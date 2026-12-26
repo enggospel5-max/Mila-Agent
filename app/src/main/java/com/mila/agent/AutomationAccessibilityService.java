@@ -1231,20 +1231,54 @@ public class AutomationAccessibilityService extends AccessibilityService {
                 JSONArray items = group == null ? null : group.optJSONArray("items");
                 if (items == null || items.length() == 0) { afterCondition(step, false, delay, "Text group not found: " + target); return; }
                 String value;
+                int sequentialIndex = -1;
+                String cursorVariable = "";
                 if ("paste_text_group_all".equals(type)) {
                     StringBuilder all = new StringBuilder();
                     for (int i = 0; i < items.length(); i++) { if (i > 0) all.append('\n'); all.append(items.optString(i, "")); }
                     value = all.toString();
+                } else if (step.optBoolean("sequential", false)) {
+                    cursorVariable = step.optString("cursor_variable", "text_group_index").trim();
+                    if (cursorVariable.isEmpty()) cursorVariable = "text_group_index";
+                    if (cursorVariable.length() > 80) cursorVariable = cursorVariable.substring(0, 80);
+                    try {
+                        sequentialIndex = Integer.parseInt(TaskStore.variable(this, cursorVariable, "0").trim());
+                    } catch (Exception invalidCursor) {
+                        sequentialIndex = 0;
+                    }
+                    sequentialIndex = Math.max(0, sequentialIndex);
+                    if (sequentialIndex >= items.length()) {
+                        setStepVariable(step, cursorVariable + "_done", "true", "boolean");
+                        // A text group can be shorter than its surrounding loop count.
+                        // Exit the innermost loop cleanly when the checkpoint reaches the end.
+                        if (!loopFrames.isEmpty() && runningSteps != null) {
+                            LoopFrame frame = loopFrames.remove(loopFrames.size() - 1);
+                            stepIndex = Math.min(runningSteps.length(), frame.endIndex + 1);
+                            cleanupInjectedSegmentsSkippedBy(stepIndex);
+                            pruneLoopFrames(stepIndex);
+                            pruneSubtaskFrames(stepIndex);
+                        }
+                        completeStep(step, delay);
+                        return;
+                    }
+                    value = items.optString(sequentialIndex, "");
                 } else {
                     int index = step.optInt("match_index", 0);
                     if (index < 0) index = random.nextInt(items.length());
-                    index = clamp(index, 0, items.length() - 1); value = items.optString(index, "");
+                    index = clamp(index, 0, items.length() - 1);
+                    value = items.optString(index, "");
                 }
                 String expandedValue = TaskStore.expandVariables(this, value);
                 int inputViewIndex = step.optInt("input_view_index", -1);
                 boolean pasted = inputViewIndex >= 0
                         ? pasteTextAtEditableIndex(expandedValue, inputViewIndex)
                         : setFocusedText(expandedValue, true);
+                if (sequentialIndex >= 0) {
+                    if (pasted || step.optBoolean("skip_on_failure", false)) {
+                        TaskStore.setVariable(this, cursorVariable, String.valueOf(sequentialIndex + 1), "number");
+                        setStepVariable(step, cursorVariable + "_progress", String.valueOf(sequentialIndex + 1), "number");
+                    }
+                }
                 afterCondition(step, pasted, delay, inputViewIndex >= 0
                         ? "Could not paste the text group into the requested editable field"
                         : "Could not paste the text group into a focused editable field"); return;
