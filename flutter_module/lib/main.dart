@@ -1,3 +1,4 @@
+import 'action_history.dart';
 import 'overlay.dart' show milaOverlayMain;
 import 'dart:async';
 import 'dart:convert';
@@ -3190,8 +3191,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   late List<String> _recognitionGroups;
   final Set<int> _selected = <int>{};
   final TextEditingController _groupName = TextEditingController();
-  final List<List<Map<String, dynamic>>> _undoStack = <List<Map<String, dynamic>>>[];
-  final List<List<Map<String, dynamic>>> _redoStack = <List<Map<String, dynamic>>>[];
+  final ActionEditHistory _editHistory = ActionEditHistory(limit: 100);
   List<Map<String, dynamic>> _copiedSteps = <Map<String, dynamic>>[];
   bool _busy = false;
   bool _initialActionOpened = false;
@@ -3367,29 +3367,22 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     }
   }
 
-  List<Map<String, dynamic>> _snapshotSteps() =>
-      _steps.map(_copyMap).toList(growable: true);
-
-  void _recordUndo() {
-    _undoStack.add(_snapshotSteps());
-    if (_undoStack.length > 100) _undoStack.removeAt(0);
-    _redoStack.clear();
-  }
+  void _recordUndo() => _editHistory.record(_steps);
 
   void _undo() {
-    if (_undoStack.isEmpty) return;
+    final restored = _editHistory.undo(_steps);
+    if (restored == null) return;
     setState(() {
-      _redoStack.add(_snapshotSteps());
-      _steps = _undoStack.removeLast().map(_copyMap).toList(growable: true);
+      _steps = restored.map(_copyMap).toList(growable: true);
       _selected.clear();
     });
   }
 
   void _redo() {
-    if (_redoStack.isEmpty) return;
+    final restored = _editHistory.redo(_steps);
+    if (restored == null) return;
     setState(() {
-      _undoStack.add(_snapshotSteps());
-      _steps = _redoStack.removeLast().map(_copyMap).toList(growable: true);
+      _steps = restored.map(_copyMap).toList(growable: true);
       _selected.clear();
     });
   }
@@ -3678,12 +3671,12 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
         actions: [
           IconButton(
             tooltip: 'Undo',
-            onPressed: _undoStack.isEmpty ? null : _undo,
+            onPressed: !_editHistory.canUndo ? null : _undo,
             icon: const Icon(Icons.undo_rounded),
           ),
           IconButton(
             tooltip: 'Redo',
-            onPressed: _redoStack.isEmpty ? null : _redo,
+            onPressed: !_editHistory.canRedo ? null : _redo,
             icon: const Icon(Icons.redo_rounded),
           ),
           TextButton.icon(
