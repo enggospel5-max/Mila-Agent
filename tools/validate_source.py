@@ -59,7 +59,10 @@ if "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" not in capture_plugi
 capture_plugin_build = read(
     ROOT / "plugins/device_screenshot/android/build.gradle"
 )
-if "compileSdk 36" not in capture_plugin_build or "plugins { id 'com.android.library' }" not in capture_plugin_build:
+if "compileSdk 36" not in capture_plugin_build or not re.search(
+    r"plugins\s*\{\s*id ['\"]com\.android\.library['\"]\s*\}",
+    capture_plugin_build,
+):
     fail("Screen-capture plugin does not use the current Android library build configuration")
 if "kotlin-android" in capture_plugin_build or "kotlin-gradle-plugin" in capture_plugin_build:
     fail("Vendored screen-capture plugin still applies the duplicate Kotlin Gradle plugin")
