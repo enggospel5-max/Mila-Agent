@@ -39,14 +39,16 @@ if any(token in launcher for token in (
 )):
     fail("The Android launcher contains application or automation logic")
 if "MethodChannel" in launcher:
-    share_bridge = (
+    system_bridge = (
         "mila.agent/platform" in launcher
         and "shareText" in launcher
         and "Intent.ACTION_SEND" in launcher
         and "Intent.createChooser" in launcher
+        and "openUrl" in launcher
+        and "Intent.ACTION_VIEW" in launcher
     )
-    if not share_bridge:
-        fail("The Android launcher may expose only the system share-sheet capability")
+    if not system_bridge:
+        fail("The Android launcher may expose only the system share and web-link intents")
 
 manifest_path = APP / "src/main/AndroidManifest.xml"
 manifest = read(manifest_path)
