@@ -9,7 +9,6 @@ import 'package:flutter/services.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_accessibility_service/accessibility_event.dart';
 import 'package:flutter_accessibility_service/constants.dart';
 import 'package:flutter_accessibility_service/flutter_accessibility_service.dart';
@@ -37,6 +36,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       },
     );
   }
+
+  static const MethodChannel _platformChannel =
+      MethodChannel('mila.agent/platform');
 
   final MilaDatabase database;
   final Duration defaultWaitTimeout;
@@ -987,10 +989,20 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     if (value.isEmpty) return MilaStepResult.fail('Choose a link first');
     final uri = Uri.tryParse(value.contains(':') ? value : 'https://' + value);
     if (uri == null ||
-        !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      return MilaStepResult.fail('Could not open that link');
+        !const <String>{'http', 'https'}.contains(uri.scheme.toLowerCase())) {
+      return MilaStepResult.fail('Enter a valid web link');
     }
-    return MilaStepResult.ok();
+    try {
+      final opened = await _platformChannel.invokeMethod<bool>(
+        'openUrl',
+        <String, dynamic>{'url': uri.toString()},
+      );
+      return opened == true
+          ? MilaStepResult.ok()
+          : MilaStepResult.fail('Could not open that link');
+    } on PlatformException catch (error) {
+      return MilaStepResult.fail(error.message ?? 'Could not open that link');
+    }
   }
 
   Future<MilaStepResult> _launchApp(String packageName) async {
