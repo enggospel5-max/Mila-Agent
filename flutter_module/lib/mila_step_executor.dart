@@ -397,11 +397,13 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     final listId = _value(group['id']);
     final mode = _listMode(step);
     var selectedIndex = 0;
-    var cursor = await database.textGroupCursor(task.id, listId);
+    var cursor = mode == 'random'
+        ? 0
+        : await database.textGroupCursor(task.id, listId, mode: mode);
 
     if (mode == 'random') {
       final used = _randomUsed.putIfAbsent(
-        task.id + '::' + listId,
+        task.id + '::' + listId + '::random',
         () => <int>{},
       );
       final available = MilaDatabase.availableRandomTextGroupIndices(items.length, used);
@@ -416,7 +418,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     final skipOnFailure = _bool(step.fields['skip_on_failure']);
     if (mode == 'random') {
       if (result.success || skipOnFailure) {
-        _randomUsed[task.id + '::' + listId]!.add(selectedIndex);
+        _randomUsed[task.id + '::' + listId + '::random']!.add(selectedIndex);
         if (!result.success) return MilaStepResult.ok('Skipped one TXT item after failure');
       }
       return result;
@@ -424,7 +426,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
 
     if (result.success || skipOnFailure) {
       cursor = MilaDatabase.textGroupNextIndex(selectedIndex, items.length, mode);
-      await database.setTextGroupCursor(task.id, listId, cursor);
+      await database.setTextGroupCursor(task.id, listId, cursor, mode: mode);
       if (!result.success) return MilaStepResult.ok('Skipped one TXT item after failure');
     }
     return result;
