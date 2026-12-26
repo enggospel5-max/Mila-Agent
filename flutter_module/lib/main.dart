@@ -4035,7 +4035,6 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                       margin: const EdgeInsets.only(bottom: 8),
                       clipBehavior: Clip.antiAlias,
                       child: ExpansionTile(
-                        key: PageStorageKey<String>('step-' + stepId),
                         controller: expansionController,
                         onExpansionChanged: (expanded) {
                           if (expanded) {
