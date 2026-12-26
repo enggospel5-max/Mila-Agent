@@ -3328,6 +3328,8 @@ class _TaskConfigListPage extends StatefulWidget {
 
 class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   late List<Map<String, dynamic>> _steps;
+  final Map<String, ExpansionTileController> _tileControllers = <String, ExpansionTileController>{};
+  String? _expandedStepId;
   StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
   int? _pickerStepIndex;
 
@@ -3450,6 +3452,40 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
       _pickerStepIndex = null;
       if (mounted) _showMessage(context, 'Could not open Pick');
     }
+  }
+
+  ExpansionTileController _tileControllerFor(String stepId) {
+    return _tileControllers.putIfAbsent(stepId, () => ExpansionTileController());
+  }
+
+  Future<void> _createGroupFromSelection() async {
+    if (_selected.isEmpty) {
+      _showMessage(context, 'Select steps first');
+      return;
+    }
+    final name = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('New group'),
+        content: TextField(
+          controller: name,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Group name'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, name.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    name.dispose();
+    if (result == null || result.trim().isEmpty || !mounted) return;
+    _groupName.text = result.trim();
+    await _saveGroupTemplate();
   }
 
   String _label(String type) {
@@ -3653,31 +3689,26 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     final type = initialType ?? await _chooseActionType();
     if (type == null || !mounted) return;
     final defaults = _defaultValuesForAction(type);
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => _ActionEditorDialog(
-        taskId: widget.taskId,
-        catalog: _catalog,
-        recognitionAssets: _recognitionAssets,
-        recognitionGroups: _recognitionGroups,
-        initial: <String, dynamic>{
-          'id': 'step-' + DateTime.now().microsecondsSinceEpoch.toString(),
-          'type': type,
-          'enabled': true,
-          'repeat_count': 1,
-          'delay_ms': 250,
-          ...defaults,
-          'on_fail': 'continue',
-        },
-        initialType: type,
-      ),
-    );
-    if (result != null && mounted) {
-      setState(() {
-        _recordUndo();
-        _steps.add(result);
-      });
-    }
+    final stepId = 'step-' + DateTime.now().microsecondsSinceEpoch.toString();
+    final step = <String, dynamic>{
+      'id': stepId,
+      'type': type,
+      'enabled': true,
+      'repeat_count': 1,
+      'delay_ms': 250,
+      'on_fail': 'continue',
+      ...defaults,
+    };
+    final controller = ExpansionTileController();
+    setState(() {
+      _recordUndo();
+      _steps.add(step);
+      _tileControllers[stepId] = controller;
+      _expandedStepId = stepId;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) controller.expand();
+    });
   }
 
   Future<void> _editAction(int index) async {
@@ -3705,7 +3736,6 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     if (oldIndex == newIndex || oldIndex < 0 || oldIndex >= _steps.length) return;
     setState(() {
       _recordUndo();
-      if (newIndex > oldIndex) newIndex -= 1;
       final item = _steps.removeAt(oldIndex);
       _steps.insert(newIndex, item);
       _selected.clear();
@@ -3726,6 +3756,9 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     if (index < 0 || index >= _steps.length) return;
     setState(() {
       _recordUndo();
+      final removedId = _text(_steps[index]['id']);
+      _tileControllers.remove(removedId);
+      if (_expandedStepId == removedId) _expandedStepId = null;
       _steps.removeAt(index);
       final updated = _selected
           .where((value) => value != index)
@@ -3743,7 +3776,12 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     setState(() {
       _recordUndo();
       for (final index in indexes) {
-        if (index >= 0 && index < _steps.length) _steps.removeAt(index);
+        if (index >= 0 && index < _steps.length) {
+          final removedId = _text(_steps[index]['id']);
+          _tileControllers.remove(removedId);
+          if (_expandedStepId == removedId) _expandedStepId = null;
+          _steps.removeAt(index);
+        }
       }
       _selected.clear();
     });
@@ -3939,6 +3977,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                 IconButton(tooltip: 'Enable', onPressed: () => _batchSet('enabled', true), icon: const Icon(Icons.check_circle_outline_rounded)),
                 IconButton(tooltip: 'Disable', onPressed: () => _batchSet('enabled', false), icon: const Icon(Icons.do_not_disturb_on_outlined)),
                 IconButton(tooltip: 'Delete', onPressed: _deleteSelected, icon: const Icon(Icons.delete_outline_rounded)),
+                IconButton(tooltip: 'Create group', onPressed: _createGroupFromSelection, icon: const Icon(Icons.create_new_folder_outlined)),
               ],
             ),
           ),
@@ -3958,23 +3997,39 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                   padding: const EdgeInsets.fromLTRB(10, 2, 10, 12),
                   buildDefaultDragHandles: false,
                   itemCount: _steps.length,
-                  onReorder: _moveAction,
+                  onReorderItem: _moveAction,
                   itemBuilder: (context, index) {
                     final step = _steps[index];
+                    final stepId = _text(step['id'], 'action-' + index.toString());
+                    final expansionController = _tileControllerFor(stepId);
                     final type = _text(step['type'], 'reference_unsupported');
                     final enabled = _bool(step['enabled'], true);
                     final selected = _selected.contains(index);
                     return Card(
-                      key: ValueKey(_text(step['id'], 'action-$index')),
+                      key: ValueKey(stepId),
                       margin: const EdgeInsets.only(bottom: 6),
                       clipBehavior: Clip.antiAlias,
                       child: ExpansionTile(
-                        key: PageStorageKey<String>('step-' + _text(step['id'], index.toString())),
+                        key: PageStorageKey<String>('step-' + stepId),
+                        controller: expansionController,
+                        onExpansionChanged: (expanded) {
+                          if (expanded) {
+                            final previous = _expandedStepId;
+                            _expandedStepId = stepId;
+                            if (previous != null && previous != stepId) {
+                              _tileControllers[previous]?.collapse();
+                            }
+                          } else if (_expandedStepId == stepId) {
+                            _expandedStepId = null;
+                          }
+                        },
                         tilePadding: const EdgeInsets.fromLTRB(10, 2, 8, 2),
                         childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
                         leading: CircleAvatar(
                           radius: 16,
-                          backgroundColor: const Color(0xFFEAE7FF),
+                          backgroundColor: selected
+                              ? Theme.of(context).colorScheme.secondaryContainer
+                              : Theme.of(context).colorScheme.primaryContainer,
                           child: Text(
                             (index + 1).toString(),
                             style: const TextStyle(color: Color(0xFF6558CC), fontWeight: FontWeight.w800, fontSize: 12),
@@ -3982,94 +4037,23 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                         ),
                         title: Row(
                           children: [
-                            Icon(_actionIcon(type), size: 18, color: const Color(0xFF6558CC)),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _label(type),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontWeight: FontWeight.w700, color: enabled ? null : const Color(0xFF9A97A8)),
-                              ),
+                          _ActionEditorDialog(
+                            key: ValueKey<String>(
+                              'editor-' + stepId + '-' + jsonEncode(step),
                             ),
-                          ],
-                        ),
-                        subtitle: Text(_summary(step), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Switch.adaptive(
-                              value: enabled,
-                              onChanged: (value) => setState(() {
+                            inline: true,
+                            taskId: widget.taskId,
+                            catalog: _catalog,
+                            recognitionAssets: _recognitionAssets,
+                            recognitionGroups: _recognitionGroups,
+                            initial: _copyMap(step),
+                            initialType: type,
+                            onSaved: (updated) {
+                              setState(() {
                                 _recordUndo();
-                                step['enabled'] = value;
-                              }),
-                            ),
-                            const Icon(Icons.expand_more_rounded, size: 18),
-                            ReorderableDragStartListener(
-                              index: index,
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 4),
-                                child: Icon(Icons.drag_handle_rounded, color: Color(0xFF817D95)),
-                              ),
-                            ),
-                          ],
-                        ),
-                        children: [
-                          if (_text(step['target']).trim().isNotEmpty)
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: Text(
-                                  _text(step['target']),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12, color: Color(0xFF77738E)),
-                                ),
-                              ),
-                            ),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () => _pickActionTarget(index),
-                                  icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
-                                  label: const Text('Pick'),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: FilledButton.tonalIcon(
-                                  onPressed: () => _editAction(index),
-                                  icon: const Icon(Icons.tune_rounded, size: 18),
-                                  label: const Text('More'),
-                                ),
-                              ),
-                              const SizedBox(width: 2),
-                              PopupMenuButton<String>(
-                                tooltip: 'Step actions',
-                                onSelected: (value) {
-                                  if (value == 'duplicate') {
-                                    final copy = _copyMap(step);
-                                    copy['id'] = 'copy-' + DateTime.now().microsecondsSinceEpoch.toString();
-                                    setState(() {
-                                      _recordUndo();
-                                      _steps.insert(index + 1, copy);
-                                    });
-                                  } else if (value == 'select') {
-                                    _toggleSelected(index);
-                                  } else if (value == 'delete') {
-                                    _deleteAction(index);
-                                  }
-                                },
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
-                                  PopupMenuItem(value: 'select', child: Text('Select')),
-                                  PopupMenuItem(value: 'delete', child: Text('Delete')),
-                                ],
-                              ),
-                            ],
+                                _steps[index] = _copyMap(updated);
+                              });
+                            },
                           ),
                         ],
                       ),
