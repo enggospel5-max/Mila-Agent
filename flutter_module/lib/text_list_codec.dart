@@ -1,10 +1,9 @@
 import 'dart:convert';
 
-/// Import/export codec for reusable text groups. A group is limited to 500 entries.
+/// Import/export codec for reusable text groups.
 class TextListCodec {
   TextListCodec._();
 
-  static const int maxItems = 500;
 
   static List<String> decode({
     required String fileName,
@@ -42,18 +41,12 @@ class TextListCodec {
     if (cleaned.isEmpty) {
       throw const FormatException('The selected file contains no text items.');
     }
-    if (cleaned.length > maxItems) {
-      throw const FormatException('A text group can contain at most 500 items.');
-    }
     return cleaned;
   }
 
   static String encode(List<String> items, {required String format}) {
     final values = items.map((item) => item.trim()).where((item) => item.isNotEmpty).toList();
     if (values.isEmpty) throw const FormatException('There are no text items to export.');
-    if (values.length > maxItems) {
-      throw const FormatException('A text group can contain at most 500 items.');
-    }
     switch (format.toLowerCase()) {
       case 'txt':
         return values.join('\n') + '\n';
