@@ -445,6 +445,16 @@ class MilaDatabase {
     });
   }
 
+  static List<int> availableRandomTextGroupIndices(
+    int itemCount,
+    Set<int> alreadySelected,
+  ) {
+    final count = itemCount.clamp(0, maxTextItems).toInt();
+    return List<int>.generate(count, (index) => index)
+        .where((index) => !alreadySelected.contains(index))
+        .toList(growable: false);
+  }
+
   static int textGroupSelectionIndex(
     int storedCursor,
     int itemCount,
