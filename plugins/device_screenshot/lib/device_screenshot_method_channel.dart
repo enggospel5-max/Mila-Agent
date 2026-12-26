@@ -26,8 +26,9 @@ class MethodChannelDeviceScreenshot extends DeviceScreenshotPlatform {
   }
 
   @override
-  void requestMediaProjection() async {
-    await methodChannel.invokeMethod('requestMediaProjection');
+  Future<bool> requestMediaProjection() async {
+    final granted = await methodChannel.invokeMethod<bool>('requestMediaProjection');
+    return granted ?? false;
   }
 
   @override
