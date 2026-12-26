@@ -194,16 +194,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - api_level: 28
-            android_release: "9"
-          - api_level: 29
-            android_release: "10"
-          - api_level: 31
-            android_release: "12"
-          - api_level: 33
-            android_release: "13"
-          - api_level: 36
-            android_release: "16"
+          - api_level: 30
+            android_release: "11"
+            device_profile: "pixel_4"
+            avd_name: "Mila_Pixel4_API30"
+          - api_level: 32
+            android_release: "12L"
+            device_profile: "pixel_5"
+            avd_name: "Mila_Pixel5_API32"
+          - api_level: 35
+            android_release: "15"
+            device_profile: "pixel_7"
+            avd_name: "Mila_Pixel7_API35"
+          - api_level: 37
+            android_release: "17"
+            device_profile: "pixel_9"
+            avd_name: "Mila_Pixel9_API37"
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -225,7 +231,9 @@ jobs:
           api-level: ${{ matrix.api_level }}
           target: google_apis
           arch: x86_64
-          profile: pixel_2
+          profile: ${{ matrix.device_profile }}
+          avd-name: ${{ matrix.avd_name }}
+          force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           working-directory: ${{ github.workspace }}
