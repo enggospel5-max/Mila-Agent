@@ -3397,9 +3397,8 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   void _copySelected() {
     if (_selected.isEmpty) return;
     setState(() {
-      _copiedSteps = _selected
-          .toList()..sort();
-      _copiedSteps = _copiedSteps
+      final indexes = _selected.toList()..sort();
+      _copiedSteps = indexes
           .where((index) => index >= 0 && index < _steps.length)
           .map((index) => _copyMap(_steps[index]))
           .toList(growable: true);
@@ -3412,7 +3411,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
       _recordUndo();
       final insertAt = _selected.isEmpty
           ? _steps.length
-          : (_selected.reduce((a, b) => a > b ? a : b) + 1).clamp(0, _steps.length);
+          : (_selected.reduce((a, b) => a > b ? a : b) + 1).clamp(0, _steps.length).toInt();
       final pasted = _copiedSteps.map((source) {
         final copy = _copyMap(source);
         copy['id'] = 'paste-' + DateTime.now().microsecondsSinceEpoch.toString()
