@@ -4642,6 +4642,62 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     widget.onSaved(changed);
   }
 
+  Widget _sequenceEditor(String key, String title) {
+    return _NestedActionSequenceEditor(
+      key: ValueKey<String>('sequence-' + _text(_step['id']) + '-' + key),
+      title: title,
+      taskId: widget.taskId,
+      catalog: widget.catalog,
+      recognitionAssets: _recognitionAssets,
+      recognitionGroups: _recognitionGroups,
+      initial: _mapList(_step[key]),
+      defaultValues: _defaultValuesForNested,
+      labelFor: _label,
+      iconFor: _actionIconForEditor,
+      onChanged: (updated) {
+        setState(() {
+          _step[key] = updated;
+          _controllers[key]?.text = _pretty(updated);
+        });
+      },
+    );
+  }
+
+  Map<String, dynamic> _defaultValuesForNested(String type) {
+    switch (type) {
+      case 'tap':
+        return <String, dynamic>{'duration_ms': 65};
+      case 'double_tap':
+        return <String, dynamic>{'duration_ms': 45};
+      case 'long_press':
+        return <String, dynamic>{'duration_ms': 600};
+      case 'swipe':
+        return <String, dynamic>{'duration_ms': 400};
+      case 'repeat_click':
+        return <String, dynamic>{'count': 3, 'duration_ms': 45, 'interval_ms': 90};
+      default:
+        return <String, dynamic>{};
+    }
+  }
+
+  IconData _actionIconForEditor(String type) {
+    if (type.contains('tap') || type.contains('click') || type.contains('press')) {
+      return Icons.touch_app_rounded;
+    }
+    if (type.contains('swipe') || type.contains('scroll')) return Icons.swipe_rounded;
+    if (type.contains('text') || type.contains('paste') || type.contains('input')) {
+      return Icons.text_fields_rounded;
+    }
+    if (type.contains('image') || type.contains('color') || type.contains('ocr')) {
+      return Icons.center_focus_strong_rounded;
+    }
+    if (type.contains('wait') || type.contains('time')) return Icons.timer_outlined;
+    if (type.contains('jump') || type.contains('loop') || type.startsWith('if_')) {
+      return Icons.alt_route_rounded;
+    }
+    return Icons.bolt_rounded;
+  }
+
   @override
   Widget build(BuildContext context) {
     final basic = <String>['group_name', 'prompt_timeout_seconds'];
@@ -4779,6 +4835,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                   ],
                 ),
               ],
+              if (_type == 'microtask') ...[
+                const SizedBox(height: 8),
+                _sequenceEditor('microtask_steps', 'Actions in this group'),
+              ],
               if (_type == 'paste_text_group' || _type == 'paste_text_group_all')
                 ExpansionTile(
                   title: const Text('Paste options'),
@@ -4843,6 +4903,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                   ]),
                   ExpansionTile(title: const Text('If success / If failed'), children: [
                     _stepOutcomeSettings(),
+                    _sequenceEditor('on_success_actions', 'After success'),
+                    _sequenceEditor('on_failure_actions', 'After failure'),
+                    _sequenceEditor('retry_actions', 'Before retry'),
+                    _sequenceEditor('else_actions', 'Otherwise'),
                   ]),
                   ExpansionTile(title: const Text('App and network'), children: [
                     ..._fields(integrations),
@@ -4885,6 +4949,281 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
           ),
         ),
       );
+  }
+}
+
+
+class _NestedActionSequenceEditor extends StatefulWidget {
+  const _NestedActionSequenceEditor({
+    super.key,
+    required this.title,
+    required this.taskId,
+    required this.catalog,
+    required this.recognitionAssets,
+    required this.recognitionGroups,
+    required this.initial,
+    required this.defaultValues,
+    required this.labelFor,
+    required this.iconFor,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String taskId;
+  final List<Map<String, dynamic>> catalog;
+  final List<Map<String, dynamic>> recognitionAssets;
+  final List<String> recognitionGroups;
+  final List<Map<String, dynamic>> initial;
+  final Map<String, dynamic> Function(String type) defaultValues;
+  final String Function(String type) labelFor;
+  final IconData Function(String type) iconFor;
+  final ValueChanged<List<Map<String, dynamic>>> onChanged;
+
+  @override
+  State<_NestedActionSequenceEditor> createState() =>
+      _NestedActionSequenceEditorState();
+}
+
+class _NestedActionSequenceEditorState
+    extends State<_NestedActionSequenceEditor> {
+  late List<Map<String, dynamic>> _steps;
+
+  @override
+  void initState() {
+    super.initState();
+    _steps = widget.initial.map(_copyMap).toList(growable: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant _NestedActionSequenceEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.initial, widget.initial)) {
+      _steps = widget.initial.map(_copyMap).toList(growable: true);
+    }
+  }
+
+  void _emit() {
+    widget.onChanged(_steps.map(_copyMap).toList(growable: false));
+  }
+
+  Future<String?> _chooseType() async {
+    final search = TextEditingController();
+    try {
+      return await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (context, setSheetState) {
+            final query = search.text.trim().toLowerCase();
+            final filtered = widget.catalog.where((item) {
+              final label = _text(item['label']).toLowerCase();
+              final type = _text(item['type']).toLowerCase();
+              return query.isEmpty || label.contains(query) || type.contains(query);
+            }).toList(growable: false);
+            return SafeArea(
+              child: SizedBox(
+                height: MediaQuery.of(context).size.height * .68,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Column(
+                    children: [
+                      TextField(
+                        controller: search,
+                        onChanged: (_) => setSheetState(() {}),
+                        decoration: const InputDecoration(
+                          hintText: 'Search actions',
+                          prefixIcon: Icon(Icons.search_rounded),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: ListView.separated(
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (context, index) {
+                            final item = filtered[index];
+                            final type = _text(item['type']);
+                            return ListTile(
+                              dense: true,
+                              leading: Icon(widget.iconFor(type)),
+                              title: Text(widget.labelFor(type)),
+                              trailing: const Icon(Icons.add_rounded),
+                              onTap: () => Navigator.pop(sheetContext, type),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    } finally {
+      search.dispose();
+    }
+  }
+
+  void _add(String type) {
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final next = <String, dynamic>{
+      'id': 'nested-' + now.toString() + '-' + _steps.length.toString(),
+      'type': type,
+      'enabled': true,
+      ...widget.defaultValues(type),
+    };
+    setState(() => _steps.add(next));
+    _emit();
+  }
+
+  void _move(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= _steps.length) return;
+    if (newIndex > oldIndex) newIndex--;
+    if (newIndex < 0 || newIndex >= _steps.length) return;
+    setState(() {
+      final item = _steps.removeAt(oldIndex);
+      _steps.insert(newIndex, item);
+    });
+    _emit();
+  }
+
+  void _remove(int index) {
+    if (index < 0 || index >= _steps.length) return;
+    setState(() => _steps.removeAt(index));
+    _emit();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      color: scheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Text(
+                  _steps.length.toString(),
+                  style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+                ),
+              ],
+            ),
+            if (_steps.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  'No actions',
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                  textAlign: TextAlign.center,
+                ),
+              )
+            else
+              ReorderableListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                itemCount: _steps.length,
+                onReorder: _move,
+                itemBuilder: (context, index) {
+                  final step = _steps[index];
+                  final id = _text(step['id'], 'nested-$index');
+                  final type = _text(step['type'], 'tap');
+                  return Card(
+                    key: ValueKey<String>('nested-' + id),
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    child: ExpansionTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        radius: 15,
+                        backgroundColor: scheme.primaryContainer,
+                        child: Text(
+                          (index + 1).toString(),
+                          style: TextStyle(
+                            color: scheme.onPrimaryContainer,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      title: Row(
+                        children: [
+                          Icon(widget.iconFor(type), size: 17, color: scheme.primary),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              widget.labelFor(type),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ReorderableDragStartListener(
+                            index: index,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 5),
+                              child: Icon(Icons.drag_indicator_rounded),
+                            ),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Remove',
+                            onPressed: () => _remove(index),
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                          ),
+                        ],
+                      ),
+                      children: [
+                        _ActionStepEditor(
+                          key: ValueKey<String>(
+                            'nested-editor-' + id + '-' + jsonEncode(step),
+                          ),
+                          taskId: widget.taskId,
+                          catalog: widget.catalog,
+                          recognitionAssets: widget.recognitionAssets,
+                          recognitionGroups: widget.recognitionGroups,
+                          availableSteps: _steps,
+                          initial: _copyMap(step),
+                          initialType: type,
+                          onSaved: (updated) {
+                            setState(() => _steps[index] = _copyMap(updated));
+                            _emit();
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final type = await _chooseType();
+                if (type != null && mounted) _add(type);
+              },
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add action'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
