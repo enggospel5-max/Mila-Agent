@@ -31,12 +31,20 @@ class MilaNative {
   MilaNative._();
 
   static MilaDatabase _database = MilaDatabase();
+  static bool _testingMode = false;
 
-  /// Test-only database injection; production always opens the app-private SQLite database.
+  /// Test-only injection. It keeps widget tests independent of Android
+  /// permission channels while still using the real Dart UI and SQLite store.
   static Future<void> configureDatabaseForTesting(MilaDatabase database) async {
+    _testingMode = true;
     await _database.close();
     _database = database;
     await _database.database;
+  }
+
+  /// Restore production platform permission checks after an isolated test.
+  static void disableTestingMode() {
+    _testingMode = false;
   }
   static const FlutterSecureStorage _secure = FlutterSecureStorage();
   static final StreamController<Map<dynamic, dynamic>> _events =
@@ -494,15 +502,21 @@ class MilaNative {
     final assetGroups = (await _database.snapshot('assetGroups', <dynamic>[]))
         .map((value) => value.toString()).toList();
     final templates = await _snapshotList('actionGroupTemplates');
-    final accessibilityEnabled = await _safePermissionCheck(
-      FlutterAccessibilityService.isAccessibilityPermissionEnabled,
-    );
-    final overlayEnabled = await _safePermissionCheck(
-      FlutterScreenOverlay.isPermissionGranted,
-    );
-    final captureEnabled = await _safePermissionCheck(
-      DeviceScreenshot.instance.checkMediaProjectionService,
-    );
+    final accessibilityEnabled = _testingMode
+        ? false
+        : await _safePermissionCheck(
+            FlutterAccessibilityService.isAccessibilityPermissionEnabled,
+          );
+    final overlayEnabled = _testingMode
+        ? false
+        : await _safePermissionCheck(
+            FlutterScreenOverlay.isPermissionGranted,
+          );
+    final captureEnabled = _testingMode
+        ? false
+        : await _safePermissionCheck(
+            DeviceScreenshot.instance.checkMediaProjectionService,
+          );
     return <String, dynamic>{
       'tasks': tasks,
       'textGroups': groups,
