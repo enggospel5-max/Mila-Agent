@@ -479,7 +479,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('\${report.blockers.length} item(s) need attention before this task can run.'),
+                  Text('${report.blockers.length} item(s) need attention before this task can run.'),
                   const SizedBox(height: 10),
                   ...report.blockers.take(5).map((issue) => Padding(
                     padding: const EdgeInsets.only(bottom: 9),
@@ -507,7 +507,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                     ),
                   )),
                   if (report.blockers.length > 5)
-                    Text('+ \${report.blockers.length - 5} more', style: Theme.of(dialogContext).textTheme.labelSmall),
+                    Text('+ ${report.blockers.length - 5} more', style: Theme.of(dialogContext).textTheme.labelSmall),
                 ],
               ),
             ),
