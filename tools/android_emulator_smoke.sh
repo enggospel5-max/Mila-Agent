@@ -123,6 +123,31 @@ raise SystemExit(1)
 
 dismiss_known_emulator_system_dialog
 
+wait_for_log() {
+  local tag="$1" needle="$2" attempt
+  for attempt in $(seq 1 20); do
+    if adb logcat -d -s "$tag:I" "$tag:W" "$tag:E" 2>/dev/null | grep -Fq "$needle"; then
+      echo "PASS: log $tag contains $needle"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "Expected lifecycle marker not found: $tag / $needle" >&2
+  adb logcat -d -s "$tag:I" "$tag:W" "$tag:E" >&2
+  return 1
+}
+
+tap_overlay_use_button() {
+  local screen_w screen_h x y
+  read -r screen_w screen_h <<<"$(adb shell wm size | awk -F '[: x]+' '{print $(NF-1), $NF}' | tail -n 1)"
+  screen_w="${screen_w:-1080}"
+  screen_h="${screen_h:-2340}"
+  x=$((screen_w * 75 / 100))
+  y=$((screen_h - 165))
+  adb shell input tap "$x" "$y"
+  sleep 2
+}
+
 assert_ui_text() {
   local needle="$1"
   local xml
@@ -272,10 +297,19 @@ raise SystemExit(1)
   exit 1
 }
 
-# Exercise the reference Home -> task details -> TaskConfigListView flow and TaskStore persistence.
+# Home is an overview only. Task creation and execution live in Automation.
 assert_ui_text "Home"
-assert_ui_text "Start now"
+assert_ui_text "Automation"
+assert_ui_text "AI Chat"
+HOME_XML="$(dump_ui)"
+if grep -E 'text="(Start now|Record|Auto Clicker)"' <<<"$HOME_XML"; then
+  echo "Home must not expose run, record or standalone clicker controls" >&2
+  printf '%s\n' "$HOME_XML" >&2
+  exit 1
+fi
 capture_screen "01-home"
+tap_button "Automation"
+assert_ui_text "Search automations"
 tap_button "Create task"
 assert_ui_text "My automation"
 capture_screen "02-task-details"
@@ -309,11 +343,14 @@ sleep 4
 tap_button "Add action"
 tap_button "Area click · repeated random taps inside rectangle"
 assert_ui_text "Area click settings"
+adb logcat -c
 tap_button "Select click area on screen"
-assert_ui_text "Select screen area"
-assert_ui_text "Drag to draw"
+wait_for_log "MilaAccessibility" "MILA_AREA_PICKER_SHOWN"
+wait_for_log "MilaOverlay" "MILA_OVERLAY_DART_READY"
+capture_screen "03-area-picker-open"
 adb shell input swipe 60 420 240 650 500
-tap_button "Use area"
+tap_overlay_use_button
+wait_for_log "MilaAccessibility" "MILA_AREA_PICKER_SELECTED"
 assert_ui_text "Area left"
 tap_button "Save action"
 assert_ui_text "Task configuration"
@@ -349,10 +386,14 @@ capture_screen "06-accessibility-enabled"
 tap_button "Auto Clicker"
 assert_ui_text "CLICK WORKSPACE"
 assert_ui_text "Choose and open target app"
+adb logcat -c
 tap_button "Pick point on this screen"
-assert_ui_text "Pick click point"
+wait_for_log "MilaAccessibility" "MILA_POINT_PICKER_SHOWN"
+wait_for_log "MilaOverlay" "MILA_OVERLAY_DART_READY"
+capture_screen "07-point-picker-open"
 adb shell input tap 540 900
-tap_button "Use point"
+tap_overlay_use_button
+wait_for_log "MilaAccessibility" "MILA_POINT_PICKER_SELECTED"
 assert_ui_text "Point 1"
 tap_button "Save"
 assert_ui_text "Saved"
@@ -360,29 +401,36 @@ capture_screen "07-auto-clicker-multipoint"
 
 # Exercise random rectangle selection from the same workspace.
 tap_button "Random area"
+adb logcat -c
 tap_button "Select click area on screen"
-assert_ui_text "Select screen area"
-assert_ui_text "Drag to draw"
+wait_for_log "MilaAccessibility" "MILA_AREA_PICKER_SHOWN"
+wait_for_log "MilaOverlay" "MILA_OVERLAY_DART_READY"
+capture_screen "08-auto-clicker-area-picker-open"
 adb shell input swipe 60 420 240 650 500
-tap_button "Use area"
+tap_overlay_use_button
+wait_for_log "MilaAccessibility" "MILA_AREA_PICKER_SELECTED"
 assert_ui_text "Random click area"
 tap_button "Save"
 capture_screen "08-auto-clicker-area"
 adb shell input keyevent 4
 sleep 2
 
-# Exercise the four reference-mapped navigation destinations.
+# Exercise the exact product navigation: Home, Automation, AI Chat, Settings.
+tap_button "Home"
 assert_ui_text "Home"
-capture_screen "06-reference-home"
-tap_button "Auto"
-assert_ui_text "Auto"
-capture_screen "07-reference-auto"
+capture_screen "09-reference-home"
+tap_button "Automation"
+assert_ui_text "Automation"
+capture_screen "10-reference-automation"
+tap_button "AI Chat"
+assert_ui_text "AI Chat"
+assert_ui_text "Describe an automation"
+assert_ui_text "Connect an AI model"
+capture_screen "11-reference-ai-chat"
 tap_button "Settings"
 assert_ui_text "Settings"
-capture_screen "08-reference-settings"
-tap_button "About"
-assert_ui_text "About"
-capture_screen "09-reference-about"
+assert_ui_text "Automation defaults"
+capture_screen "12-reference-settings"
 tap_button "Home"
 sleep 1
 
