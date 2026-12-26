@@ -322,6 +322,88 @@ void main() {
     expect(result.status, MilaRunStatus.completed);
   });
 
+  test('subtask runs its own repeat and task-success actions before the parent continues', () async {
+    final executor = _FakeExecutor();
+    executor.subtasks['child'] = _task(
+      <MilaStep>[MilaStep(id: 'child-action', type: 'tap')],
+      onSuccess: <MilaStep>[
+        MilaStep(id: 'child-task-success', type: 'back'),
+      ],
+      fields: <String, dynamic>{'repeat': 2},
+    ).copyWith(id: 'child', name: 'Child task');
+
+    final task = _task(
+      <MilaStep>[
+        MilaStep(
+          id: 'subtask',
+          type: 'run_subtask',
+          fields: <String, dynamic>{'task_id': 'child'},
+        ),
+        MilaStep(id: 'parent-action', type: 'back'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(
+      executor.calls,
+      <String>[
+        'child-action',
+        'child-action',
+        'child-task-success',
+        'parent-action',
+      ],
+    );
+    expect(result.status, MilaRunStatus.completed);
+  });
+
+  test('subtask task-failure actions run before the parent handles the failure', () async {
+    final executor = _FakeExecutor()
+      ..scripted['child-check'] = <MilaStepResult>[
+        MilaStepResult.fail('Child target missing'),
+      ];
+    executor.subtasks['child'] = _task(
+      <MilaStep>[
+        MilaStep(id: 'child-check', type: 'if_text'),
+      ],
+      onFailure: <MilaStep>[
+        MilaStep(id: 'child-task-failure', type: 'back'),
+      ],
+    ).copyWith(id: 'child', name: 'Child task');
+
+    final task = _task(
+      <MilaStep>[
+        MilaStep(
+          id: 'subtask',
+          type: 'run_subtask',
+          fields: <String, dynamic>{
+            'task_id': 'child',
+            'on_fail': 'continue',
+          },
+          sequences: <String, List<MilaStep>>{
+            'on_failure_actions': <MilaStep>[
+              MilaStep(id: 'parent-step-failure', type: 'set_variable'),
+            ],
+          },
+        ),
+        MilaStep(id: 'parent-action', type: 'back'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(
+      executor.calls,
+      <String>[
+        'child-check',
+        'child-task-failure',
+        'parent-step-failure',
+        'parent-action',
+      ],
+    );
+    expect(result.status, MilaRunStatus.completed);
+  });
+
   test('conditional branch group uses the first matching branch', () async {
     final executor = _FakeExecutor()..matchingBranches.add('ready');
     final task = _task(
