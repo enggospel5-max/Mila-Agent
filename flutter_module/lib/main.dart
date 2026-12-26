@@ -1892,6 +1892,7 @@ class MilaNative {
     return value ?? <String, dynamic>{};
   }
 
+}
 
 class _MilaAndroidStepExecutor implements MilaStepExecutor {
   _MilaAndroidStepExecutor();
@@ -2020,8 +2021,6 @@ class _MilaAndroidStepExecutor implements MilaStepExecutor {
 
   @override
   Future<void> cancelCurrentStep() => MilaNative.cancelSingleStep();
-}
-
 }
 
 class _MilaGuideStep {
