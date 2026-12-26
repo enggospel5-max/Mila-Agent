@@ -832,10 +832,13 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: const Color(0xFFEAE7FF),
+                color: Theme.of(context).colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.ads_click_rounded, color: Color(0xFF6558CC)),
+              child: Icon(
+                Icons.ads_click_rounded,
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              ),
             ),
             const SizedBox(width: 10),
             Text(
@@ -888,10 +891,13 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
         children: [
           if (!enabled)
             Card(
-              color: const Color(0xFFF1EFFA),
+              color: Theme.of(context).colorScheme.secondaryContainer,
               child: ListTile(
                 dense: true,
-                leading: const Icon(Icons.accessibility_new_rounded, color: Color(0xFF6558CC)),
+                leading: Icon(
+                  Icons.accessibility_new_rounded,
+                  color: Theme.of(context).colorScheme.onSecondaryContainer,
+                ),
                 title: const Text('Accessibility is off', style: TextStyle(fontWeight: FontWeight.w700)),
                 trailing: TextButton(
                   onPressed: () => MilaNative.openSystemSettings('accessibility'),
@@ -917,7 +923,11 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
                 child: Row(
                   children: [
-                    const Icon(Icons.playlist_add_rounded, size: 25, color: Color(0xFF6558CC)),
+                    Icon(
+                      Icons.playlist_add_rounded,
+                      size: 25,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Text('No tasks yet', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -969,8 +979,8 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                       ? Icons.check_circle_rounded
                       : Icons.history_rounded,
                   color: _text(item['status']) == 'success'
-                      ? const Color(0xFF27836A)
-                      : const Color(0xFF817D95),
+                      ? Theme.of(context).colorScheme.tertiary
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
                 title: Text(
                   _text(item['message'], 'Task run'),
@@ -987,6 +997,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
   }
 
   Widget _stat(String label, String value, IconData icon) {
+    final scheme = Theme.of(context).colorScheme;
     return Expanded(
       child: Card(
         margin: EdgeInsets.zero,
@@ -995,7 +1006,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 18, color: const Color(0xFF6558CC)),
+              Icon(icon, size: 18, color: scheme.primary),
               const SizedBox(height: 7),
               Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF77738E))),
@@ -3570,8 +3581,12 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                                   return ListTile(
                                     contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                                     leading: CircleAvatar(
-                                      backgroundColor: const Color(0xFFEAE7FF),
-                                      child: Icon(_actionIcon(type), color: const Color(0xFF6558CC), size: 19),
+                                      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                                      child: Icon(
+                                        _actionIcon(type),
+                                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                                        size: 19,
+                                      ),
                                     ),
                                     title: Text(_text(item['label'], type),
                                       style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -4768,14 +4783,15 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
     try {
       if (_type.contains('color')) {
         await _pickScreenColor();
-      } else if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' ||
-          _type == 'drag' || _type.contains('image') || _type.contains('ocr') ||
-          _type == 'find_text' || _type == 'text_recognition') {
+      } else if (_type == 'area_click' || _type == 'random_tap' ||
+          _type == 'swipe' || _type == 'drag' || _type.contains('image') ||
+          _type.contains('ocr')) {
         final request = await MilaNative.pickScreenArea();
         if (request['requiresAccessibility'] == true) {
           await _ensureAccessibilityAccess(context);
         }
       } else {
+        // Text and normal controls use the accessibility element first.
         await MilaNative.pickAccessibilityNode();
       }
     } catch (_) {
@@ -5204,7 +5220,8 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
       );
     }
     final basic = <String>['target', 'group_name', 'delay_ms', 'before_delay_ms', 'repeat_count', 'prompt_timeout_seconds'];
-    final gesture = <String>['x', 'y', 'x2', 'y2', 'duration_ms', 'min_ms', 'max_ms', 'count', 'points', 'fingers', 'random_offset', 'interval_ms'];
+    // Coordinates are never entered manually; the shared picker owns target geometry.
+    final gesture = <String>['count', 'fingers'];
     final variables = <String>['var_name', 'value', 'choice_source_variable', 'builtin_name', 'variable_persistent', 'counter_key', 'counter_operation', 'counter_scope', 'counter_unit', 'counter_amount_expression'];
     final recognition = <String>['view_id', 'description', 'target_package', 'target_class', 'match_index', 'match_mode', 'color', 'tolerance', 'width', 'height', 'image_uri', 'threshold', 'recognition_precision', 'recognition_script', 'recognition_repeat_mode', 'recognition_repeat_count', 'recognition_region'];
     final logic = <String>['operator', 'value_type', 'on_fail', 'success_skip', 'fail_skip', 'to_step', 'success_to_step', 'fail_to_step', 'retry_count', 'retry_delay_ms', 'timeout_ms', 'poll_ms'];
@@ -5325,17 +5342,11 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                       spacing: 8,
                       runSpacing: 6,
                       children: [
-                        if (_type.contains('color'))
-                          OutlinedButton.icon(
-                            onPressed: _pickScreenColor,
-                            icon: const Icon(Icons.color_lens_outlined),
-                            label: const Text('Sample colour'),
-                          ),
                         if (_type.contains('image'))
                           OutlinedButton.icon(
                             onPressed: _pickImageTemplate,
                             icon: const Icon(Icons.image_outlined),
-                            label: const Text('Choose image'),
+                            label: const Text('From device'),
                           ),
                         OutlinedButton.icon(
                           onPressed: _chooseRecognitionResource,
@@ -5346,30 +5357,6 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                           onPressed: _saveRecognitionResource,
                           icon: const Icon(Icons.save_outlined),
                           label: const Text('Save target'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            try {
-                              await MilaNative.pickAccessibilityNode();
-                              if (mounted) _showMessage(context, 'Select a control on the screen');
-                            } catch (_) {
-                              if (mounted) _showMessage(context, 'Enable Accessibility first');
-                            }
-                          },
-                          icon: const Icon(Icons.touch_app_rounded),
-                          label: const Text('Pick control'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            try {
-                              await MilaNative.pickScreenArea();
-                              if (mounted) _showMessage(context, 'Draw the target area');
-                            } catch (_) {
-                              if (mounted) _showMessage(context, 'Enable Accessibility first');
-                            }
-                          },
-                          icon: const Icon(Icons.crop_free_rounded),
-                          label: const Text('Pick area'),
                         ),
                       ],
                     ),
@@ -5390,17 +5377,6 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
                   ExpansionTile(
                     title: const Text('Advanced'),
                     children: [
-                      TextField(
-                        controller: _extras,
-                        minLines: 4,
-                        maxLines: 12,
-                        decoration: const InputDecoration(
-                          labelText: 'Additional settings',
-                          alignLabelWithHint: true,
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
                       ..._switches(['enabled', 'save_failure_screenshot']),
                     ],
                   ),
