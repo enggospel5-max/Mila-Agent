@@ -157,14 +157,7 @@ wait_for_log() {
 }
 
 tap_overlay_use_button() {
-  local screen_w screen_h x y
-  read -r screen_w screen_h <<<"$(adb shell wm size | awk -F '[: x]+' '{print $(NF-1), $NF}' | tail -n 1)"
-  screen_w="${screen_w:-1080}"
-  screen_h="${screen_h:-2340}"
-  x=$((screen_w * 75 / 100))
-  y=$((screen_h - 165))
-  adb shell input tap "$x" "$y"
-  sleep 2
+  tap_button "Done"
 }
 
 assert_ui_text() {
