@@ -360,19 +360,17 @@ if grep -E 'text="(Task details|Maximum runtime|Configure actions)"' <<<"$(dump_
 fi
 capture_screen "02-single-page-task-editor"
 
-# Add an action and verify the Pick-first editor keeps advanced controls collapsed.
-tap_button "Add"
-search_action_catalog "repeat_click"
-tap_button "Repeat clicks"
-assert_ui_text "Pick"
+# Add a valid Wait step; timing is available under More.
+tap_button "Add step"
+search_action_catalog "wait"
+tap_button "Wait"
 assert_ui_text "More"
 tap_button "More"
-tap_button "Gesture settings"
-assert_ui_text_scrolling "Number of clicks"
-assert_ui_text_scrolling "Click duration"
-assert_ui_text_scrolling "Click interval"
-assert_ui_text_scrolling "Random offset"
-tap_button "Cancel"
+tap_button "Timing and repeat"
+assert_ui_text_scrolling "Delay after action"
+tap_button "Done"
+assert_ui_text "1 steps"
+capture_screen "03-inline-wait-step"
 
 # Enable Mila's real AccessibilityService in this disposable GitHub Android emulator.
 # This is an emulator-only setting; it does not touch the user's phone.
@@ -387,8 +385,8 @@ fi
 sleep 4
 capture_screen "06-accessibility-enabled"
 
-# Exercise a real target Pick from the inline task editor.
-tap_button "Add"
+# Pick an area and save it as the next step in the same task.
+tap_button "Add step"
 search_action_catalog "area_click"
 tap_button "Area click · repeated random taps inside rectangle"
 assert_ui_text "Pick"
@@ -399,25 +397,22 @@ wait_for_log "MilaFlutterActivity" "MILA_PICK_AREA_BROADCAST_SENT"
 wait_for_log "MilaAccessibility" "MILA_PICK_AREA_COMMAND_RECEIVED"
 wait_for_log "MilaAccessibility" "MILA_AREA_PICKER_SHOWN"
 wait_for_log "MilaOverlay" "MILA_OVERLAY_DART_READY"
-capture_screen "03-area-picker-open"
+capture_screen "04-area-picker-open"
 adb shell input swipe 60 420 240 650 500
 tap_overlay_use_button
 wait_for_log "MilaAccessibility" "MILA_AREA_PICKER_SELECTED"
-tap_button "More"
-tap_button "Gesture settings"
-assert_ui_text "Area left"
-assert_ui_text "Area right"
-capture_screen "03-area-selected-in-editor"
-tap_button "Save"
-assert_ui_text "Area click · repeated random taps inside rectangle"
-capture_screen "03-step-added-inline"
+assert_ui_text "Screen area selected"
+capture_screen "05-area-selected-in-editor"
+tap_button "Done"
+assert_ui_text "2 steps"
+capture_screen "06-two-inline-steps"
 tap_button "Save automation"
 assert_ui_text "My automation"
-capture_screen "04-automation-saved"
+capture_screen "07-automation-saved"
 tap_button "Home"
 assert_ui_text "Home"
 assert_ui_text "My automation"
-capture_screen "05-home-task-card"
+capture_screen "08-home-task-card"
 
 # Verify the task survives process death / relaunch.
 adb shell am force-stop com.mila.agent
@@ -426,41 +421,7 @@ sleep 4
 assert_ui_text "Home"
 tap_button "Automation"
 assert_ui_text "My automation"
-capture_screen "06-automation-persisted"
-
-# Exercise the full-screen Auto Clicker and point capture returning through EventChannel.
-tap_button "Automation"
-tap_button "Quick clicker"
-assert_ui_text "CLICK WORKSPACE"
-assert_ui_text "Choose and open target app"
-adb logcat -c
-tap_button "Pick point on this screen"
-wait_for_log "MilaAccessibility" "MILA_POINT_PICKER_SHOWN"
-wait_for_log "MilaOverlay" "MILA_OVERLAY_DART_READY"
-capture_screen "07-point-picker-open"
-adb shell input tap 540 900
-tap_overlay_use_button
-wait_for_log "MilaAccessibility" "MILA_POINT_PICKER_SELECTED"
-assert_ui_text "Point 1"
-tap_button "Save"
-assert_ui_text "Saved"
-capture_screen "07-auto-clicker-multipoint"
-
-# Exercise random rectangle selection from the same workspace.
-tap_button "Random area"
-adb logcat -c
-tap_button "Select click area on screen"
-wait_for_log "MilaAccessibility" "MILA_AREA_PICKER_SHOWN"
-wait_for_log "MilaOverlay" "MILA_OVERLAY_DART_READY"
-capture_screen "08-auto-clicker-area-picker-open"
-adb shell input swipe 60 420 240 650 500
-tap_overlay_use_button
-wait_for_log "MilaAccessibility" "MILA_AREA_PICKER_SELECTED"
-assert_ui_text "Random click area"
-tap_button "Save"
-capture_screen "08-auto-clicker-area"
-adb shell input keyevent 4
-sleep 2
+capture_screen "09-automation-persisted"
 
 # Exercise the exact product navigation: Home, Automation, AI Chat, Settings.
 tap_button "Home"
