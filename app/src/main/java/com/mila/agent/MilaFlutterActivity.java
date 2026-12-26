@@ -1092,7 +1092,9 @@ public final class MilaFlutterActivity extends FlutterActivity {
         String id = task.optString("id", "");
         if (!id.isEmpty() && !visited.add(id)) return false;
         JSONArray steps = task.optJSONArray("steps");
-        return steps != null && requiresScreenCaptureSteps(steps, visited, depth);
+        return requiresScreenCaptureSteps(steps, visited, depth)
+                || requiresScreenCaptureSteps(task.optJSONArray("on_task_success_actions"), visited, depth + 1)
+                || requiresScreenCaptureSteps(task.optJSONArray("on_task_failure_actions"), visited, depth + 1);
     }
 
     private boolean requiresScreenCaptureSteps(JSONArray steps, java.util.Set<String> visited, int depth) {
