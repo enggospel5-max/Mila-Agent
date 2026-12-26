@@ -1,0 +1,55 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.mila.agent'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.mila.agent'
+        minSdk 24
+        targetSdk 35
+        versionCode 66
+        versionName '2.10.23'
+    }
+
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'armeabi-v7a', 'arm64-v8a', 'x86_64'
+            // Do not create the much larger all-ABI APK. Every device receives its ABI APK.
+            universalApk false
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        preview {
+            initWith release
+            // The Flutter add-to-app module exposes debug/profile/release variants only.
+            // Use its optimized release variant for Mila's installable preview APKs.
+            matchingFallbacks = ['release']
+            // Preview APKs are installable for testing; this is the temporary CI debug identity.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Keep the same complete offline OCR language support on every ABI/device.
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
+    implementation 'com.google.mlkit:text-recognition-devanagari:16.0.1'
+    implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
+    implementation 'com.google.mlkit:text-recognition-korean:16.0.1'
+    implementation project(':flutter')
+}

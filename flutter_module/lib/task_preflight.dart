@@ -1,0 +1,278 @@
+class TaskPreflightIssue {
+  const TaskPreflightIssue({
+    required this.code,
+    required this.message,
+    required this.stepName,
+    required this.stepIndex,
+    required this.blocking,
+  });
+
+  final String code;
+  final String message;
+  final String stepName;
+  final int? stepIndex;
+  final bool blocking;
+}
+
+class TaskPreflightReport {
+  const TaskPreflightReport({
+    required this.issues,
+    required this.stepsChecked,
+    required this.requiresScreenCapture,
+  });
+
+  final List<TaskPreflightIssue> issues;
+  final int stepsChecked;
+  final bool requiresScreenCapture;
+
+  bool get canRun => !issues.any((issue) => issue.blocking);
+  bool get hasWarnings => issues.any((issue) => !issue.blocking);
+  List<TaskPreflightIssue> get blockers =>
+      issues.where((issue) => issue.blocking).toList(growable: false);
+  List<TaskPreflightIssue> get warnings =>
+      issues.where((issue) => !issue.blocking).toList(growable: false);
+}
+
+class TaskPreflight {
+  TaskPreflight._();
+
+  static const Set<String> _coordinateTapTypes = <String>{
+    'tap', 'double_tap', 'multi_tap', 'long_press', 'repeat_click',
+    'random_tap',
+  };
+
+  static const Set<String> _coordinateGestureTypes = <String>{
+    'swipe', 'scroll', 'area_click',
+  };
+
+  static const Set<String> _textTargetTypes = <String>{
+    'tap_text', 'if_text', 'wait_text', 'if_ocr_text', 'tap_ocr_text',
+  };
+
+  static const Set<String> _buttonTargetTypes = <String>{
+    'tap_button', 'if_button', 'wait_button',
+  };
+
+  static const Set<String> _nodeTargetTypes = <String>{
+    'focus_node', 'clear_focus_node', 'select_node', 'copy_node_text',
+    'scroll_node_forward', 'scroll_node_backward', 'expand_node',
+    'collapse_node', 'show_node', 'set_node_progress', 'long_click_node',
+    'set_node_text', 'set_node_checked', 'if_node_checked',
+    'if_node_enabled', 'if_node_selected',
+  };
+
+  static const Set<String> _visualCaptureTypes = <String>{
+    'scan_text',
+  };
+
+  static TaskPreflightReport inspect(
+    Map<String, dynamic> task, {
+    required bool accessibilityEnabled,
+    required bool notificationListenerEnabled,
+  }) {
+    final issues = <TaskPreflightIssue>[];
+    final taskSteps = task['steps'];
+    final rootSteps = taskSteps is List ? taskSteps : const <dynamic>[];
+    var checked = 0;
+    var capture = false;
+
+    if (rootSteps.isEmpty) {
+      issues.add(const TaskPreflightIssue(
+        code: 'empty_task',
+        message: 'Add at least one action before running this automation.',
+        stepName: 'Automation',
+        stepIndex: null,
+        blocking: true,
+      ));
+    }
+
+    void addIssue({
+      required String code,
+      required String message,
+      required String name,
+      required int? index,
+      required bool blocking,
+    }) {
+      issues.add(TaskPreflightIssue(
+        code: code,
+        message: message,
+        stepName: name,
+        stepIndex: index,
+        blocking: blocking,
+      ));
+    }
+
+    String value(Map<String, dynamic> step, String key) =>
+        (step[key] ?? '').toString().trim();
+
+    bool isNumber(dynamic item) {
+      if (item is num) return true;
+      final text = item?.toString().trim() ?? '';
+      return text.isNotEmpty && num.tryParse(text) != null;
+    }
+
+    bool hasCoordinatePair(Map<String, dynamic> step) {
+      return isNumber(step['x']) &&
+          isNumber(step['y']) &&
+          isNumber(step['x2']) &&
+          isNumber(step['y2']);
+    }
+
+    bool hasNodeIdentity(Map<String, dynamic> step) {
+      return value(step, 'target').isNotEmpty ||
+          value(step, 'view_id').isNotEmpty ||
+          value(step, 'description').isNotEmpty;
+    }
+
+    bool targetIsReady(String type, Map<String, dynamic> step) {
+      if (step['needs_target'] == true) return false;
+      if (type == 'reference_unsupported') return false;
+      if (type == 'multi_tap') {
+        return (step['points'] is List && (step['points'] as List).isNotEmpty) ||
+            hasNodeIdentity(step) ||
+            (isNumber(step['x']) && isNumber(step['y']));
+      }
+      if (_coordinateTapTypes.contains(type)) {
+        return hasNodeIdentity(step) ||
+            (isNumber(step['x']) && isNumber(step['y']));
+      }
+      if (_coordinateGestureTypes.contains(type)) {
+        if (type == 'scroll') {
+          return hasNodeIdentity(step) ||
+              (isNumber(step['x']) && isNumber(step['y']));
+        }
+        return hasCoordinatePair(step);
+      }
+      if (type == 'multi_swipe') {
+        return step['fingers'] is List && (step['fingers'] as List).isNotEmpty;
+      }
+      if (_textTargetTypes.contains(type)) {
+        return value(step, 'target').isNotEmpty;
+      }
+      if (_buttonTargetTypes.contains(type) || _nodeTargetTypes.contains(type)) {
+        return hasNodeIdentity(step) ||
+            (isNumber(step['x']) && isNumber(step['y']));
+      }
+      if (type == 'if_color' || type == 'tap_color') {
+        return value(step, 'color').isNotEmpty ||
+            value(step, 'asset_id').isNotEmpty ||
+            value(step, 'target').isNotEmpty;
+      }
+      if (type == 'if_image' || type == 'tap_image') {
+        return value(step, 'image_uri').isNotEmpty ||
+            value(step, 'asset_id').isNotEmpty;
+      }
+      return true;
+    }
+
+    void walk(List<dynamic> steps, {required int depth}) {
+      if (depth > 12) {
+        addIssue(
+          code: 'sequence_depth',
+          message: 'This automation contains a nested action sequence that is too deep.',
+          name: 'Nested actions',
+          index: null,
+          blocking: true,
+        );
+        return;
+      }
+      for (var index = 0; index < steps.length; index++) {
+        final raw = steps[index];
+        if (raw is! Map) continue;
+        final step = Map<String, dynamic>.from(raw);
+        if (step['enabled'] == false || step['preview_only'] == true) continue;
+        checked++;
+        final type = value(step, 'type');
+        final label = value(step, 'label').isNotEmpty
+            ? value(step, 'label')
+            : type.replaceAll('_', ' ');
+
+        if (type.contains('image') ||
+            type.contains('color') ||
+            type.contains('ocr') ||
+            _visualCaptureTypes.contains(type)) {
+          capture = true;
+        }
+
+        if (type == 'wait_notification' && !notificationListenerEnabled) {
+          addIssue(
+            code: 'notification_access',
+            message: 'Enable notification access for this step.',
+            name: label,
+            index: index,
+            blocking: true,
+          );
+        }
+
+        if (type == 'reference_unsupported' ||
+            value(step, 'reference_warning').isNotEmpty) {
+          addIssue(
+            code: 'unsupported_import',
+            message: value(step, 'reference_warning').isNotEmpty
+                ? value(step, 'reference_warning')
+                : 'This imported action needs review and cannot run yet.',
+            name: label,
+            index: index,
+            blocking: true,
+          );
+        } else if (!targetIsReady(type, step)) {
+          addIssue(
+            code: 'missing_target',
+            message: 'Select or configure the target for this action.',
+            name: label,
+            index: index,
+            blocking: true,
+          );
+        }
+
+        for (final key in <String>[
+          'microtask_steps',
+          'retry_actions',
+          'on_success_actions',
+          'on_failure_actions',
+          'else_actions',
+        ]) {
+          final nested = step[key];
+          if (nested is List) walk(nested, depth: depth + 1);
+        }
+
+        final branches = step['branches'];
+        if (branches is List) {
+          for (final branch in branches) {
+            if (branch is Map && branch['actions'] is List) {
+              walk(
+                branch['actions'] as List,
+                depth: depth + 1,
+              );
+            }
+          }
+        }
+      }
+    }
+
+    walk(rootSteps, depth: 0);
+    final taskSuccess = task['on_task_success_actions'];
+    if (taskSuccess is List) walk(taskSuccess, depth: 0);
+    final taskFailure = task['on_task_failure_actions'];
+    if (taskFailure is List) walk(taskFailure, depth: 0);
+
+    if (checked > 0 && !accessibilityEnabled) {
+      issues.insert(
+        0,
+        const TaskPreflightIssue(
+          code: 'accessibility_access',
+          message: 'Enable Mila Agent in Android Accessibility settings before running actions.',
+          stepName: 'Android permission',
+          stepIndex: null,
+          blocking: true,
+        ),
+      );
+    }
+
+    return TaskPreflightReport(
+      issues: List<TaskPreflightIssue>.unmodifiable(issues),
+      stepsChecked: checked,
+      requiresScreenCapture: capture,
+    );
+  }
+}
