@@ -978,28 +978,125 @@ print("PASS: Android 11/API30, Android 12L/API32, Android 15/API35 and Android 1
 
 print("PASS: Android 7+ packaging, Flutter-supported ARMv7/ARM64/x86_64 APKs, no universal build, R8/resource shrinking and complete bundled offline OCR")
 
-# v2.10.23 compact consumer UI and Pick-first task editor guards.
-main_source = MAIN.read_text(encoding="utf-8")
+# Flutter owns every user-facing surface. Validate the app against the product spec,
+# not against the legacy Java reference activity (which is reference-only).
+flutter_source = (ROOT / "flutter_module/lib/main.dart").read_text(encoding="utf-8")
+overlay_ui_source = (ROOT / "flutter_module/lib/overlay.dart").read_text(encoding="utf-8")
+manifest_source = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+
 for token in [
-    "private void showHome()", "private void showAutomations()", "private void showMore()",
-    "addHubRow(c, \"Variables\", \"Text groups\"", "addHubRow(c, \"Recognition library\", \"Folders and schedules\"",
-    "addBottomNav()", "R.drawable.ic_mila_brand", "ImageView logo",
-    "ACTION_RECORD_START", "ACTION_TOGGLE_OVERLAY",
-    "ACTION_OPEN_TEXT_RECOGNITION", "ACTION_OPEN_COLOR_RECOGNITION",
+    "import 'package:flutter/material.dart';",
+    "ThemeData(",
+    "useMaterial3: true",
+    "ColorScheme.fromSeed(",
+    "NavigationBar(",
+    "NavigationDestination(",
+    "class _MainWorkspaceState",
+    "Widget _homePage()",
+    "Widget _automationsPage()",
+    "class _AiChatPage",
+    "Widget _settingsPage()",
+    "SearchBar(",
+    "ChoiceChip(",
+    "FilledButton.icon(",
+    "SegmentedButton<",
+    "class _AutomationEditorPageState",
+    "class _TaskConfigListPageState",
+    "class _ActionEditorDialogState",
+    "ReorderableListView.builder(",
+    "onReorderItem:",
+    "ExpansionTile(",
+    "Switch.adaptive(",
+    "inline: true",
+    "onSaved: (updated)",
+    "Future<String?> _chooseActionType()",
+    "hintText: 'Search actions'",
+    "Future<void> _pickVisibleTarget()",
+    "Future<bool> _ensureAccessibilityAccess(",
+    "MilaNative.pickAccessibilityNode()",
+    "MilaNative.pickScreenArea()",
+    "SCREEN_AREA_PICKED",
+    "SCREEN_POINT_PICKED",
+    "Future<void> _showTaskSettings()",
+    "Future<void> _showTaskSettings",
+    "Future<void> _pickScreenColor()",
+    "ExpansionTile(\n                title: const Text('More'),",
+    "initiallyExpanded: false",
+    "Paste options",
+    "random_selection",
+    "jump_enabled",
+    "skip_on_failure",
+    "1 Jump → 2, 4, 6, 8",
+    "Current task",
+    "Create group",
+    "Undo",
+    "Redo",
 ]:
-    if token not in main_source:
-        fail(f"Consumer home/navigation is missing reference feature access: {token}")
-if "android:icon=\"@drawable/ic_mila_brand\"" not in (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8"):
+    if token not in flutter_source:
+        fail(f"Flutter Material 3 app is missing a required product UI/interaction: {token}")
+
+# The product has precisely four bottom-navigation destinations, all rendered by Flutter.
+workspace_start = flutter_source.index("class _MainWorkspaceState")
+workspace_end = flutter_source.index("class _", workspace_start + len("class _MainWorkspaceState"))
+workspace_source = flutter_source[workspace_start:workspace_end]
+if workspace_source.count("NavigationDestination(") != 4:
+    fail("Flutter navigation must contain exactly Home, Automation, AI Chat and Settings")
+for label in ["Home", "Automation", "AI Chat", "Settings"]:
+    if f"label: '{label}'" not in workspace_source:
+        fail(f"Flutter navigation is missing the {label} tab")
+
+# Home is an overview only. The task list and runner controls belong in Automation/floating UI.
+home_start = flutter_source.index("  Widget _homePage()")
+home_end = flutter_source.index("  Widget _stat(", home_start)
+home_source = flutter_source[home_start:home_end]
+for forbidden in ["Text('Start')", "Text('Pause')", "Text('Resume')", "Text('Stop')"]:
+    if forbidden in home_source:
+        fail("Home must not expose run/pause/resume/stop controls")
+
+# Task name, task settings and the ordered step list must stay on one editor page.
+editor_start = flutter_source.index("class _AutomationEditorPageState")
+editor_end = flutter_source.index("class _TaskConfigListPage", editor_start)
+editor_source = flutter_source[editor_start:editor_end]
+if "_TaskConfigListPage(" not in editor_source or "Configure actions" in editor_source:
+    fail("Task creation must open the single-page inline step editor")
+if "Text('Task configuration')" in editor_source or "Maximum runtime" in editor_source:
+    fail("Normal task editing must hide technical task limits")
+
+# Every step uses the same expanded editor and shared picker. Advanced values are secondary.
+step_start = flutter_source.index("class _TaskConfigListPageState")
+step_end = flutter_source.index("class _ScreenColorPickerDialog", step_start) if "class _ScreenColorPickerDialog" in flutter_source[step_start:] else flutter_source.index("class _ActionEditorDialog", step_start)
+step_source = flutter_source[step_start:step_end]
+if "inline: true" not in step_source or "onSaved: (updated)" not in step_source:
+    fail("Each step must save through the same inline action editor")
+if "ExpansionTile(" not in step_source or "ReorderableListView.builder(" not in step_source:
+    fail("The task editor must be an expandable, reorderable numbered list")
+if "Switch.adaptive(" not in step_source or "ReorderableDragStartListener(" not in step_source:
+    fail("Each step must provide an enable switch and a drag handle")
+
+# Selection controls are shared and target-first; raw values stay out of the normal screen.
+action_start = flutter_source.index("class _ActionEditorDialogState")
+action_source = flutter_source[action_start:]
+if "FilledButton.tonalIcon(" not in action_source or "label: const Text('Pick')" not in action_source:
+    fail("Each target-based action must expose the shared Pick control")
+if "selectedTargetLabel" not in action_source or "Screen area selected" not in action_source:
+    fail("The selected target must be shown using a friendly summary")
+if "ExpansionTile(\n                title: const Text('More'),\n                initiallyExpanded: false" not in action_source:
+    fail("Technical settings must remain collapsed under More")
+if "X / left" not in action_source or "HEX" in action_source.split("final form = Column", 1)[0]:
+    fail("Raw coordinate/colour values must not appear in the normal action summary")
+
+# The live Flutter overlay also follows Material 3, rather than opening a screenshot editor.
+if "package:flutter/material.dart" not in overlay_ui_source or "useMaterial3: true" not in overlay_ui_source:
+    fail("The floating controller and picker overlay must use Flutter Material 3")
+for token in [
+    "case 'areaPicker':", "case 'pointPicker':", "case 'nodePicker':",
+    "_areaPicker(", "_pointPicker(", "_nodePicker(",
+    "Select", "Adjust", "Resize", "Clear", "Done", "Cancel",
+]:
+    if token not in overlay_ui_source:
+        fail(f"The shared floating picker is missing: {token}")
+
+if "android:icon=\\"@drawable/ic_mila_brand\\"" not in manifest_source:
     fail("Mila launcher icon must use the original Mila brand mark")
-for token in [
-    "if (recording)", "else if (!stopped)", "undoLastRecordedTouchGesture()",
-    "showFloatingMoreMenu()", "showFloatingTaskPicker()", "GLOBAL_ACTION_HOME",
-    "GLOBAL_ACTION_BACK", "GLOBAL_ACTION_RECENTS", "showLaunchAppPicker()",
-    "ACTION_OPEN_BUTTON_PICKER", "ACTION_OPEN_IMAGE_RECOGNITION",
-    "ACTION_OPEN_TEXT_RECOGNITION", "ACTION_OPEN_COLOR_RECOGNITION",
-]:
-    if token not in service_source:
-        fail(f"Reference-derived floating panel state/shortcut is missing: {token}")
-if "scrollDirection: Axis.horizontal" not in overlay_ui_source:
-    fail("Normal floating controls must remain a compact horizontal row, not a four-column grid")
-print("PASS: Reference-derived home, feature hub, Mila branding, and separate idle/running/recording floating controls")
+
+print("PASS: Flutter Material 3 four-tab navigation, single-page task editor, inline steps, shared Pick flow, collapsed advanced settings and Flutter floating picker")
