@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.10.23 — compact consumer UI and inline automation editor
+- Replaced the oversized Home banner and repeated page heading with compact service status, three small statistics, recent tasks and activity. Home remains overview-only.
+- Combined task naming, task settings and the ordered step list into one editor screen. The step list has numbered rows, action icons, enable switches, inline expansion, reordering, Pick and More controls, and one searchable Add library.
+- Made action settings Pick-first; technical timing, gesture, recognition, variable, condition and advanced controls are collapsed under More.
+- Routed screen-area and point selection through the live Accessibility overlay; colour sampling now reads a selected pixel in memory instead of opening a screenshot selection dialog.
+- Updated emulator smoke checks for the single-page editor and Pick workflow. Each adb tap, swipe, key event and text entry still produces its own numbered screenshot artifact.
+- Automated UI tests now assert the single-page editor and Pick-first interaction; API 30/32/35/37 emulator execution and fresh screenshots remain a release gate.
+
+
 ## 2.10.22 — shared text cursor and paste stride
 - Paste actions insert exactly one message, including legacy paste-all action records; blank entries are removed and every non-empty line is counted separately.
 - Normal Paste uses one shared, persistent cursor per task and saved text group, so intervening click, image, swipe, jump and other actions do not restart the list.
