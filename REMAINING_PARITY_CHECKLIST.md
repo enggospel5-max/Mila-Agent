@@ -1,4 +1,4 @@
-# AutoClicker+ parity checklist — Mila Agent v2.10.19
+# AutoClicker+ parity checklist — Mila Agent v2.10.20
 
 This checklist is an implementation audit, not a claim of one-to-one equivalence. The reference is a Flutter/AOT split APK, so the original Dart widget tree and private implementation cannot be reconstructed from its compiled resources alone. Each unresolved item below names the evidence required before it can be implemented without guessing.
 
@@ -51,6 +51,17 @@ This checklist is an implementation audit, not a claim of one-to-one equivalence
 - [ ] Variable-backed recognition (`textVariableKeyInfo`, `idVariableKeyInfo`, `descVariableKeyInfo`) and non-default recognition modes. Required evidence: populated export and observed matching results.
 - [ ] Exact recorder service semantics outside Accessibility events and the app's cooperative overlay. Required evidence: observed original recording/replay on a device, including cross-app and system-window gestures.
 - [ ] Exact Flutter widget tree, app typography and proprietary interaction transitions. Required evidence: screen recordings/screenshots of each original screen and interaction. The compiled AOT APK does not contain a readily reconstructable Dart source tree.
+
+## v2.10.20 product-spec shell
+
+- [x] Flutter app shell uses exactly four destinations: Home, Automation, AI Chat and Settings.
+- [x] Home is an overview page; run/record controls are hidden from Home task cards. Tapping a recent task title opens the shared editor.
+- [x] Automation provides task search, all/favourites filters, custom/name/priority/favourites sort modes, task creation, quick-clicker entry, and access to folders/schedules, history, backup/import-export and the daily checklist.
+- [x] A contextual question-mark guide gives a short visual, step-by-step guide for each of the four destinations.
+- [x] AI Chat uses the shared task model and action catalogue, optional HTTPS configuration, Android Keystore-backed token storage, type validation, and review in the same editor. Missing visual targets are marked for selection and their steps remain disabled.
+- [~] The Flutter widget tests cover the four tabs, overview-only Home, Automation entry points, unconfigured AI state, Settings/permissions/About and the contextual guide. The latest GitHub Actions run must complete before these are recorded as passing on this exact commit.
+- [~] Accessibility overlay/picker lifecycle is checked through native overlay logs because the Flutter overlay is a separate Android accessibility window; emulator drag/resize/confirm and real-device touch behavior still require runtime validation.
+- [ ] API 30/32/35/37 emulator matrix and ABI-specific APK builds for v2.10.20. Do not mark complete until the current Actions workflow and each smoke result finish.
 
 ## Runtime checklist
 
