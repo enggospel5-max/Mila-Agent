@@ -777,55 +777,56 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF7466D6), Color(0xFF4F469D)],
+          if (!enabled)
+            Card(
+              color: const Color(0xFFF1EFFA),
+              child: ListTile(
+                dense: true,
+                leading: const Icon(Icons.accessibility_new_rounded, color: Color(0xFF6558CC)),
+                title: const Text('Accessibility is off', style: TextStyle(fontWeight: FontWeight.w700)),
+                trailing: TextButton(
+                  onPressed: () => MilaNative.openSystemSettings('accessibility'),
+                  child: const Text('Enable'),
+                ),
               ),
-              borderRadius: BorderRadius.circular(25),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Home',
-                  style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  enabled ? 'Mila accessibility is connected' : 'Enable accessibility to run and record actions',
-                  style: const TextStyle(color: Color(0xFFE8E5FF), fontSize: 13),
-                ),
-                const SizedBox(height: 18),
-                Row(
+          Row(
+            children: [
+              _stat('Tasks', tasks.length.toString(), Icons.touch_app_rounded),
+              const SizedBox(width: 8),
+              _stat('Runs', _text(_data['totalExecutions'], '0'), Icons.play_circle_outline_rounded),
+              const SizedBox(width: 8),
+              _stat('Time', _duration(_int(_data['totalRuntimeMs'])), Icons.timer_outlined),
+            ],
+          ),
+          const SizedBox(height: 18),
+          _sectionHeader('Recent tasks', 'All', () => setState(() => _tab = 1)),
+          const SizedBox(height: 8),
+          if (recent.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                child: Row(
                   children: [
-                    _stat('Automations', tasks.length.toString()),
-                    _stat('Runs', _text(_data['totalExecutions'], '0')),
-                    _stat('Runtime', _duration(_int(_data['totalRuntimeMs']))),
+                    const Icon(Icons.playlist_add_rounded, size: 25, color: Color(0xFF6558CC)),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text('No tasks yet', style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => _tab = 1),
+                      child: const Text('Create'),
+                    ),
                   ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 15),
-          const SizedBox(height: 21),
-          _sectionHeader('Your tasks', 'See all', () => setState(() => _tab = 1)),
-          const SizedBox(height: 10),
-          if (recent.isEmpty)
-            _EmptyCard(
-              icon: Icons.bolt_rounded,
-              title: 'No automations yet',
-              detail: 'Create your first automation in the Automation tab',
+              ),
             )
           else
             ...recent.map(
               (task) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: _TaskCard(
                   task: task,
                   onRun: () => _run(task),
@@ -839,31 +840,37 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                 ),
               ),
             ),
-          if (tasks.length > recent.length)
-            OutlinedButton(
-              onPressed: () => setState(() => _tab = 1),
-              child: const Text('View all tasks'),
-            ),
-          const SizedBox(height: 18),
-          _sectionHeader('Task record', 'See all', _openTaskHistory),
+          const SizedBox(height: 10),
+          _sectionHeader('Activity', 'All', _openTaskHistory),
           const SizedBox(height: 8),
           if (_history.isEmpty)
-            const _EmptyCard(
-              icon: Icons.history_rounded,
-              title: 'No task records yet',
-              detail: 'Completed and stopped task runs will appear here',
-            )
-          else
-            ..._history.take(3).map((item) => Card(
-              margin: const EdgeInsets.only(bottom: 8),
+            Card(
               child: ListTile(
                 dense: true,
+                leading: const Icon(Icons.history_rounded, color: Color(0xFF817D95)),
+                title: const Text('No recent activity', style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            )
+          else
+            ..._history.take(4).map((item) => Card(
+              margin: const EdgeInsets.only(bottom: 6),
+              child: ListTile(
+                dense: true,
+                visualDensity: VisualDensity.compact,
                 leading: Icon(
-                  _text(item['status']) == 'success' ? Icons.check_circle_outline_rounded : Icons.history_rounded,
-                  color: const Color(0xFF6558CC),
+                  _text(item['status']) == 'success'
+                      ? Icons.check_circle_rounded
+                      : Icons.history_rounded,
+                  color: _text(item['status']) == 'success'
+                      ? const Color(0xFF27836A)
+                      : const Color(0xFF817D95),
                 ),
-                title: Text(_text(item['message'], 'Task run'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(_text(item['status'], 'info').toUpperCase()),
+                title: Text(
+                  _text(item['message'], 'Task run'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(_text(item['status'], 'info')),
                 onTap: _openTaskHistory,
               ),
             )),
@@ -872,15 +879,22 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     );
   }
 
-  Widget _stat(String label, String value) {
+  Widget _stat(String label, String value, IconData icon) {
     return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 19)),
-          const SizedBox(height: 2),
-          Text(label, style: const TextStyle(color: Color(0xFFE8E5FF), fontSize: 11)),
-        ],
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 11, 8, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 18, color: const Color(0xFF6558CC)),
+              const SizedBox(height: 7),
+              Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF77738E))),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -2739,6 +2753,8 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
   List<String> _recognitionGroups = <String>['Default'];
   bool _loading = true;
   bool _saving = false;
+  bool _repeatUntilStopped = false;
+  final GlobalKey<_TaskConfigListPageState> _stepListKey = GlobalKey<_TaskConfigListPageState>();
 
   late final TextEditingController _name;
   late final TextEditingController _folder;
@@ -2791,6 +2807,7 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     _successActions = TextEditingController(text: _pretty(_task['on_task_success_actions'] ?? <dynamic>[]));
     _failureActions = TextEditingController(text: _pretty(_task['on_task_failure_actions'] ?? <dynamic>[]));
     _favorite = _bool(_task['favorite']);
+    _repeatUntilStopped = _bool(_task['repeat_until_stopped']);
     _retainVariables = _bool(_task['retain_variables'], true);
     _resetTemporary = _bool(_task['reset_temporary_variables']);
     _dailyRequired = _bool(_task['daily_required']);
@@ -2854,22 +2871,8 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
   }
 
   Future<void> _openTaskConfiguration({String? initialActionType}) async {
-    final result = await Navigator.of(context).push<List<Map<String, dynamic>>>(
-      MaterialPageRoute<List<Map<String, dynamic>>>(
-        builder: (_) => _TaskConfigListPage(
-          taskId: _text(_task['id']),
-          initialSteps: _steps,
-          catalog: _catalog,
-          savedTasks: _savedTasks,
-          templates: _templates,
-          recognitionAssets: _recognitionAssets,
-          recognitionGroups: _recognitionGroups,
-          initialActionType: initialActionType,
-        ),
-      ),
-    );
-    if (result != null && mounted) {
-      setState(() => _steps = result.map(_copyMap).toList());
+    if (initialActionType != null && mounted) {
+      await _stepListKey.currentState?._addAction(initialActionType);
     }
   }
 
@@ -2892,6 +2895,7 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
   }
 
   Future<void> _save() async {
+    _steps = _stepListKey.currentState?.currentSteps ?? _steps;
     if (_name.text.trim().isEmpty) {
       _showMessage(context, 'Enter an automation name');
       return;
@@ -2912,7 +2916,8 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     setState(() => _saving = true);
     _task['name'] = _name.text.trim();
     _task['folder'] = _folder.text.trim();
-    _task['repeat'] = _int(_repeat.text, 1).clamp(1, 999);
+    _task['repeat'] = _repeatUntilStopped ? 1 : _int(_repeat.text, 1).clamp(1, 999);
+    _task['repeat_until_stopped'] = _repeatUntilStopped;
     _task['priority'] = _int(_priority.text).clamp(0, 100);
     _task['max_runtime_seconds'] = _int(_maxRuntime.text).clamp(0, 86400);
     _task['max_action_executions'] = _int(_maxActions.text).clamp(0, 50000);
@@ -2945,6 +2950,111 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     }
   }
 
+  Future<void> _showTaskSettings() async {
+    var favorite = _favorite;
+    var enabled = _enabled;
+    var repeatUntilStopped = _repeatUntilStopped;
+    var dailyRequired = _dailyRequired;
+    var notifyResult = _notifyResult;
+    var saveScreenshot = _saveResultScreenshot;
+    var repeatCount = <int>[1, 3, 5, 10].contains(_int(_repeat.text, 1)) ? _int(_repeat.text, 1) : 1;
+    final result = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 2, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Task settings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _folder,
+                    decoration: const InputDecoration(
+                      labelText: 'Folder',
+                      prefixIcon: Icon(Icons.folder_outlined),
+                    ),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Enabled'),
+                    value: enabled,
+                    onChanged: (value) => setSheetState(() => enabled = value),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Favourite'),
+                    value: favorite,
+                    onChanged: (value) => setSheetState(() => favorite = value),
+                  ),
+                  const Divider(height: 8),
+                  DropdownButtonFormField<int>(
+                    value: repeatCount,
+                    decoration: const InputDecoration(labelText: 'Repeat'),
+                    items: const [
+                      DropdownMenuItem(value: 1, child: Text('Once')),
+                      DropdownMenuItem(value: 3, child: Text('3 times')),
+                      DropdownMenuItem(value: 5, child: Text('5 times')),
+                      DropdownMenuItem(value: 10, child: Text('10 times')),
+                    ],
+                    onChanged: repeatUntilStopped
+                        ? null
+                        : (value) => setSheetState(() => repeatCount = value ?? 1),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Infinity'),
+                    value: repeatUntilStopped,
+                    onChanged: (value) => setSheetState(() => repeatUntilStopped = value),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Run once each day'),
+                    value: dailyRequired,
+                    onChanged: (value) => setSheetState(() => dailyRequired = value),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Notify when finished'),
+                    value: notifyResult,
+                    onChanged: (value) => setSheetState(() => notifyResult = value),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Save screenshot in History'),
+                    value: saveScreenshot,
+                    onChanged: (value) => setSheetState(() => saveScreenshot = value),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(sheetContext, true),
+                    child: const Text('Done'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (result == true && mounted) {
+      setState(() {
+        _favorite = favorite;
+        _enabled = enabled;
+        _repeatUntilStopped = repeatUntilStopped;
+        _repeat.text = repeatCount.toString();
+        _dailyRequired = dailyRequired;
+        _notifyResult = notifyResult;
+        _saveResultScreenshot = saveScreenshot;
+      });
+    }
+  }
+
   Widget _taskSwitch(String label, bool value, ValueChanged<bool> change) {
     return SwitchListTile(
       contentPadding: EdgeInsets.zero,
@@ -2969,148 +3079,55 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.task == null ? 'New automation' : 'Edit automation'),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save'),
+        titleSpacing: 0,
+        title: TextField(
+          controller: _name,
+          textInputAction: TextInputAction.done,
+          maxLines: 1,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          decoration: const InputDecoration(
+            hintText: 'Automation name',
+            border: InputBorder.none,
+            isDense: true,
           ),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Undo',
+            onPressed: () => _stepListKey.currentState?._undo(),
+            icon: const Icon(Icons.undo_rounded),
+          ),
+          IconButton(
+            tooltip: 'Redo',
+            onPressed: () => _stepListKey.currentState?._redo(),
+            icon: const Icon(Icons.redo_rounded),
+          ),
+          IconButton(
+            tooltip: 'Task settings',
+            onPressed: _showTaskSettings,
+            icon: const Icon(Icons.tune_rounded),
+          ),
+          IconButton(
+            tooltip: 'Save automation',
+            onPressed: _saving ? null : _save,
+            icon: _saving
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.save_rounded),
+          ),
+          const SizedBox(width: 4),
         ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-              children: [
-                _sectionCard(
-                  'Task details',
-                  [
-                    _field('Automation name', _name),
-                    _field('Folder (optional)', _folder),
-                    Row(
-                      children: [
-                        Expanded(child: _field('Repeat count', _repeat, number: true)),
-                        const SizedBox(width: 8),
-                        Expanded(child: _field('Priority', _priority, number: true)),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        Expanded(child: _field('Maximum runtime · seconds · 0 unlimited', _maxRuntime, number: true)),
-                        const SizedBox(width: 8),
-                        Expanded(child: _field('Maximum action attempts · 0 unlimited', _maxActions, number: true)),
-                      ],
-                    ),
-                    _taskSwitch('Automation enabled', _enabled, (v) => setState(() => _enabled = v)),
-                    _taskSwitch('Favorite', _favorite, (v) => setState(() => _favorite = v)),
-                    _taskSwitch('Keep variable values after this task ends', _retainVariables, (v) => setState(() => _retainVariables = v)),
-                    _taskSwitch('Delete temporary variables after this task ends', _resetTemporary, (v) => setState(() => _resetTemporary = v)),
-                    _taskSwitch('Require this automation to run once each day', _dailyRequired, (v) => setState(() => _dailyRequired = v)),
-                    _taskSwitch('Stop repeating after the first successful cycle', _stopAfterSuccess, (v) => setState(() => _stopAfterSuccess = v)),
-                    _taskSwitch('Notify after completion or failure', _notifyResult, (v) => setState(() => _notifyResult = v)),
-                    _taskSwitch('Save a screenshot when this run ends', _saveResultScreenshot, (v) => setState(() => _saveResultScreenshot = v)),
-                  ],
-                ),
-                _sectionCard(
-                  'Success condition',
-                  [
-                    DropdownButtonFormField<String>(
-                      value: _successCheckType,
-                      items: const [
-                        DropdownMenuItem(value: 'variable', child: Text('Variable')),
-                        DropdownMenuItem(value: 'page_text', child: Text('Page text')),
-                        DropdownMenuItem(value: 'foreground_app', child: Text('Foreground app')),
-                      ],
-                      onChanged: (v) => setState(() => _successCheckType = v ?? 'variable'),
-                      decoration: const InputDecoration(labelText: 'Check type'),
-                    ),
-                    const SizedBox(height: 10),
-                    _field('Variable name / optional', _successVariable),
-                    _field('Expected value / text / app package', _successValue),
-                    DropdownButtonFormField<String>(
-                      value: _successOperator,
-                      items: const ['equals', 'not_equals', 'contains', 'not_contains', 'greater', 'less', 'greater_equal', 'less_equal']
-                          .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-                          .toList(),
-                      onChanged: (v) => setState(() => _successOperator = v ?? 'equals'),
-                      decoration: const InputDecoration(labelText: 'Comparison'),
-                    ),
-                    const SizedBox(height: 10),
-                    _jsonField('Actions after task success · JSON array', _successActions),
-                    _jsonField('Actions after task failure · JSON array', _failureActions),
-                  ],
-                ),
-                _sectionCard(
-                  'Task configuration',
-                  [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(_steps.length.toString() + ' actions configured',
-                                style: const TextStyle(fontWeight: FontWeight.w800)),
-                              const SizedBox(height: 3),
-                              Text(
-                                _steps.isEmpty
-                                    ? 'Configure the ordered action list for this task'
-                                    : _steps.take(2).map((step) => _label(_text(step['type'], 'tap'))).join(' · ') +
-                                        (_steps.length > 2 ? ' · +' + (_steps.length - 2).toString() + ' more' : ''),
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF77738E)),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        FilledButton.icon(
-                          onPressed: _loading || _catalog.isEmpty ? null : _openTaskConfiguration,
-                          icon: const Icon(Icons.list_alt_rounded),
-                          label: const Text('Configure actions'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                _sectionCard(
-                  'Schedules and triggers',
-                  [
-                    if (_triggers.isEmpty)
-                      const Text('No triggers configured')
-                    else
-                      ..._triggers.asMap().entries.map((entry) {
-                        final index = entry.key;
-                        final trigger = entry.value;
-                        return Card(
-                          child: ListTile(
-                            title: Text(_triggerLabel(trigger)),
-                            subtitle: Text(_bool(trigger['enabled'], true) ? 'Enabled' : 'Disabled'),
-                            trailing: PopupMenuButton<String>(
-                              onSelected: (value) {
-                                if (value == 'edit') _editTrigger(index);
-                                if (value == 'toggle') setState(() => trigger['enabled'] = !_bool(trigger['enabled'], true));
-                                if (value == 'delete') setState(() => _triggers.removeAt(index));
-                              },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(value: 'edit', child: Text('Edit')),
-                                PopupMenuItem(value: 'toggle', child: Text('Enable / disable')),
-                                PopupMenuItem(value: 'delete', child: Text('Remove')),
-                              ],
-                            ),
-                            onTap: () => _editTrigger(index),
-                          ),
-                        );
-                      }),
-                    OutlinedButton.icon(
-                      onPressed: _addTrigger,
-                      icon: const Icon(Icons.add_alarm_rounded),
-                      label: const Text('Add schedule or trigger'),
-                    ),
-                  ],
-                ),
-              ],
+          : _TaskConfigListPage(
+              key: _stepListKey,
+              taskId: _text(_task['id']),
+              initialSteps: _steps,
+              catalog: _catalog,
+              savedTasks: _savedTasks,
+              templates: _templates,
+              recognitionAssets: _recognitionAssets,
+              recognitionGroups: _recognitionGroups,
             ),
     );
   }
@@ -3196,6 +3213,12 @@ class _TaskConfigListPage extends StatefulWidget {
 
 class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   late List<Map<String, dynamic>> _steps;
+  StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
+  int? _pickerStepIndex;
+
+  List<Map<String, dynamic>> get currentSteps => _steps.map(_copyMap).toList();
+  bool get canUndo => _editHistory.canUndo;
+  bool get canRedo => _editHistory.canRedo;
   late List<Map<String, dynamic>> _catalog;
   late List<Map<String, dynamic>> _savedTasks;
   late List<Map<String, dynamic>> _templates;
@@ -3217,6 +3240,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     _templates = widget.templates.map(_copyMap).toList();
     _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
     _recognitionGroups = List<String>.from(widget.recognitionGroups);
+    _selectionSubscription = MilaNative.selections.listen(_handleSelection);
     if (widget.initialActionType != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_initialActionOpened) {
@@ -3229,8 +3253,68 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
 
   @override
   void dispose() {
+    _selectionSubscription?.cancel();
     _groupName.dispose();
     super.dispose();
+  }
+
+  void _handleSelection(Map<dynamic, dynamic> event) {
+    if (_pickerStepIndex == null || _pickerStepIndex! < 0 || _pickerStepIndex! >= _steps.length) return;
+    final eventName = _text(event['event']);
+    final index = _pickerStepIndex!;
+    if (eventName == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED') {
+      final updated = _copyMap(_steps[index]);
+      final nodeText = _text(event['node_text']);
+      final nodeDescription = _text(event['node_description']);
+      final label = nodeText.trim().isNotEmpty ? nodeText : nodeDescription;
+      if (label.isNotEmpty) updated['target'] = label;
+      final viewId = _text(event['node_view_id']);
+      final packageName = _text(event['node_package']);
+      final className = _text(event['node_class']);
+      if (viewId.isNotEmpty) updated['view_id'] = viewId;
+      if (nodeDescription.isNotEmpty) updated['description'] = nodeDescription;
+      if (packageName.isNotEmpty) updated['target_package'] = packageName;
+      if (className.isNotEmpty) updated['target_class'] = className;
+      if (event['node_left'] != null) updated['x'] = _int(event['node_left']);
+      if (event['node_top'] != null) updated['y'] = _int(event['node_top']);
+      setState(() {
+        _recordUndo();
+        _steps[index] = updated;
+        _pickerStepIndex = null;
+      });
+    } else if (eventName == 'com.mila.agent.SCREEN_AREA_PICKED') {
+      final updated = _copyMap(_steps[index]);
+      updated['x'] = _int(event['area_left']);
+      updated['y'] = _int(event['area_top']);
+      updated['x2'] = _int(event['area_right']);
+      updated['y2'] = _int(event['area_bottom']);
+      setState(() {
+        _recordUndo();
+        _steps[index] = updated;
+        _pickerStepIndex = null;
+      });
+    }
+  }
+
+  Future<void> _pickActionTarget(int index) async {
+    if (index < 0 || index >= _steps.length) return;
+    final type = _text(_steps[index]['type']).toLowerCase();
+    if (type.contains('image') || type.contains('color') || type.contains('ocr') ||
+        type == 'find_text' || type == 'text_recognition') {
+      await _editAction(index);
+      return;
+    }
+    _pickerStepIndex = index;
+    try {
+      if (type == 'area_click' || type == 'random_tap' || type == 'swipe' || type == 'drag') {
+        await MilaNative.pickScreenArea();
+      } else {
+        await MilaNative.pickAccessibilityNode();
+      }
+    } catch (error) {
+      _pickerStepIndex = null;
+      if (mounted) _showMessage(context, 'Could not open Pick: ' + error.toString());
+    }
   }
 
   String _label(String type) {
@@ -3242,18 +3326,22 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
 
   String _summary(Map<String, dynamic> step) {
     final parts = <String>[];
-    if (_text(step['target']).isNotEmpty) parts.add(_text(step['target']));
-    if (step.containsKey('x') || step.containsKey('y')) {
-      parts.add('X ' + _text(step['x']) + ' · Y ' + _text(step['y']));
+    final target = _text(step['target']).trim();
+    if (target.isNotEmpty) {
+      parts.add(target);
+    } else if (step.containsKey('x') && step.containsKey('y')) {
+      parts.add('Target selected');
     }
-    if (step.containsKey('x2') || step.containsKey('y2')) {
-      parts.add('X2 ' + _text(step['x2']) + ' · Y2 ' + _text(step['y2']));
+    final count = _int(step['count'], _int(step['repeat_count']));
+    if (count > 1) parts.add(count.toString() + ' taps');
+    final delay = _int(step['delay_ms']);
+    if (delay >= 1000) {
+      parts.add('Wait ' + (delay / 1000).toStringAsFixed(delay % 1000 == 0 ? 0 : 1) + ' s');
+    } else if (delay > 0) {
+      parts.add('Short wait');
     }
-    if (step.containsKey('count')) parts.add(_text(step['count']) + ' taps');
-    if (step.containsKey('interval_ms')) parts.add(_text(step['interval_ms']) + ' ms interval');
-    if (step.containsKey('delay_ms')) parts.add(_text(step['delay_ms']) + ' ms delay');
-    if (_text(step['group_name']).isNotEmpty) parts.add('Group · ' + _text(step['group_name']));
-    return parts.isEmpty ? 'Tap to configure this action' : parts.join(' · ');
+    if (_text(step['group_name']).isNotEmpty) parts.add(_text(step['group_name']));
+    return parts.isEmpty ? 'Pick a target' : parts.join(' · ');
   }
 
   IconData _actionIcon(String type) {
@@ -3679,252 +3767,226 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   @override
   Widget build(BuildContext context) {
     final selectedCount = _selected.length;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Task configuration'),
-        actions: [
-          IconButton(
-            tooltip: 'Undo',
-            onPressed: !_editHistory.canUndo ? null : _undo,
-            icon: const Icon(Icons.undo_rounded),
-          ),
-          IconButton(
-            tooltip: 'Redo',
-            onPressed: !_editHistory.canRedo ? null : _redo,
-            icon: const Icon(Icons.redo_rounded),
-          ),
-          TextButton.icon(
-            onPressed: _finish,
-            icon: const Icon(Icons.check_rounded),
-            label: const Text('Done'),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_steps.length.toString() + ' actions', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                      const Text('Drag to reorder · Tap to edit', style: TextStyle(fontSize: 11, color: Color(0xFF77738E))),
-                    ],
-                  ),
-                ),
-                if (_steps.isNotEmpty)
-                  TextButton(
-                    onPressed: () => setState(() {
-                      if (_selected.length == _steps.length) {
-                        _selected.clear();
-                      } else {
-                        _selected
-                          ..clear()
-                          ..addAll(List<int>.generate(_steps.length, (i) => i));
-                      }
-                    }),
-                    child: Text(_selected.length == _steps.length ? 'Clear' : 'Select all'),
-                  ),
-              ],
-            ),
-          ),
-          if (selectedCount > 0)
-            Container(
-              width: double.infinity,
-              color: Theme.of(context).colorScheme.surfaceContainerLow,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text('$selectedCount selected', style: const TextStyle(fontWeight: FontWeight.w700))),
-                      IconButton(
-                        tooltip: 'Copy selected',
-                        onPressed: _copySelected,
-                        icon: const Icon(Icons.copy_rounded),
-                      ),
-                      IconButton(
-                        tooltip: 'Paste copied actions',
-                        onPressed: _copiedSteps.isEmpty ? null : _pasteCopied,
-                        icon: const Icon(Icons.content_paste_rounded),
-                      ),
-                      IconButton(
-                        tooltip: 'Enable selected',
-                        onPressed: () => _batchSet('enabled', true),
-                        icon: const Icon(Icons.check_circle_outline_rounded),
-                      ),
-                      IconButton(
-                        tooltip: 'Disable selected',
-                        onPressed: () => _batchSet('enabled', false),
-                        icon: const Icon(Icons.do_not_disturb_on_outlined),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete selected',
-                        onPressed: _deleteSelected,
-                        icon: const Icon(Icons.delete_outline_rounded),
-                      ),
-                    ],
-                  ),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      OutlinedButton(
-                        onPressed: () => _applyNumericBatch('delay_ms', 'Set selected action delay · ms', 250, 60000),
-                        child: const Text('Set delay'),
-                      ),
-                      OutlinedButton(
-                        onPressed: () => _applyNumericBatch('duration_ms', 'Set selected action duration · ms', 400, 600000),
-                        child: const Text('Set duration'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _groupName,
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            labelText: 'Group name',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton(onPressed: _saveGroupTemplate, child: const Text('Save group')),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: _steps.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.playlist_add_rounded, size: 42, color: Color(0xFF8279C8)),
-                          const SizedBox(height: 12),
-                          const Text('No actions yet', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 5),
-                          const Text('Add the first action to build this task', style: TextStyle(color: Color(0xFF77738E))),
-                          const SizedBox(height: 14),
-                          FilledButton.icon(
-                            onPressed: _busy ? null : () => _addAction(),
-                            icon: const Icon(Icons.add_rounded),
-                            label: const Text('Add action'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : ReorderableListView.builder(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-                    buildDefaultDragHandles: false,
-                    itemCount: _steps.length,
-                    onReorder: _moveAction,
-                    itemBuilder: (context,index) {
-                      final step = _steps[index];
-                      final type = _text(step['type'], 'reference_unsupported');
-                      final enabled = _bool(step['enabled'], true);
-                      final selected = _selected.contains(index);
-                      return Card(
-                        key: ValueKey(_text(step['id'], 'action-$index')),
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          leading: selected
-                              ? Checkbox(value:true,onChanged: (_) => _toggleSelected(index))
-                              : ReorderableDragStartListener(
-                                  index:index,
-                                  child: CircleAvatar(
-                                    backgroundColor: const Color(0xFFEAE7FF),
-                                    child: Text((index+1).toString(),style: const TextStyle(color: Color(0xFF6558CC),fontWeight: FontWeight.w800)),
-                                  ),
-                                ),
-                          title: Text(_label(type),maxLines:1,overflow:TextOverflow.ellipsis,
-                            style: TextStyle(fontWeight:FontWeight.w700,color:enabled?null:const Color(0xFF9A97A8))),
-                          subtitle: Text(_summary(step),maxLines:2,overflow:TextOverflow.ellipsis),
-                          trailing: PopupMenuButton<String>(
-                            onSelected:(value){
-                              switch(value){
-                                case 'edit': _editAction(index); break;
-                                case 'duplicate':
-                                  final copy=_copyMap(step);
-                                  copy['id']='copy-'+DateTime.now().microsecondsSinceEpoch.toString();
-                                  setState(() {
-                                    _recordUndo();
-                                    _steps.insert(index+1,copy);
-                                  });
-                                  break;
-                                case 'select': _toggleSelected(index); break;
-                                case 'toggle': setState(() {
-                                  _recordUndo();
-                                  step['enabled']=!enabled;
-                                }); break;
-                                case 'delete': _deleteAction(index); break;
-                                case 'preview': _showJsonDetail(context,_label(type),step); break;
-                              }
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value:'edit',child:Text('Edit action')),
-                              PopupMenuItem(value:'preview',child:Text('Preview action data')),
-                              PopupMenuItem(value:'duplicate',child:Text('Duplicate')),
-                              PopupMenuItem(value:'select',child:Text('Select for batch edit')),
-                              PopupMenuItem(value:'toggle',child:Text('Enable / disable')),
-                              PopupMenuItem(value:'delete',child:Text('Delete')),
-                            ],
-                          ),
-                          onTap:()=>_editAction(index),
-                          tileColor:!enabled?const Color(0xFFF4F3F7):null,
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        top:false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12,6,12,10),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 12, 6),
           child: Row(
             children: [
-              PopupMenuButton<String>(
-                tooltip:'Import actions',
-                onSelected:(value){
-                  if(value=='task') _importActions();
-                  if(value=='group') _importGroupTemplate();
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value:'task',child:Text('Import from another task')),
-                  PopupMenuItem(value:'group',child:Text('Import action group')),
-                ],
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal:8,vertical:12),
-                  child: Row(children:[Icon(Icons.file_download_outlined),SizedBox(width:5),Text('Import')]),
-                ),
-              ),
-              const SizedBox(width:8),
               Expanded(
-                child: FilledButton.icon(
-                  onPressed:_busy?null:()=>_addAction(),
-                  icon:const Icon(Icons.add_rounded),
-                  label:const Text('Add action'),
+                child: Text(
+                  _steps.length.toString() + ' steps',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
                 ),
               ),
+              if (_steps.isNotEmpty)
+                TextButton(
+                  onPressed: () => setState(() {
+                    if (_selected.length == _steps.length) {
+                      _selected.clear();
+                    } else {
+                      _selected
+                        ..clear()
+                        ..addAll(List<int>.generate(_steps.length, (i) => i));
+                    }
+                  }),
+                  child: Text(_selected.length == _steps.length ? 'Clear selection' : 'Select all'),
+                ),
             ],
           ),
         ),
-      ),
+        if (selectedCount > 0)
+          Container(
+            width: double.infinity,
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              children: [
+                Expanded(child: Text(selectedCount.toString() + ' selected', style: const TextStyle(fontWeight: FontWeight.w700))),
+                IconButton(tooltip: 'Copy', onPressed: _copySelected, icon: const Icon(Icons.copy_rounded)),
+                IconButton(tooltip: 'Paste', onPressed: _copiedSteps.isEmpty ? null : _pasteCopied, icon: const Icon(Icons.content_paste_rounded)),
+                IconButton(tooltip: 'Enable', onPressed: () => _batchSet('enabled', true), icon: const Icon(Icons.check_circle_outline_rounded)),
+                IconButton(tooltip: 'Disable', onPressed: () => _batchSet('enabled', false), icon: const Icon(Icons.do_not_disturb_on_outlined)),
+                IconButton(tooltip: 'Delete', onPressed: _deleteSelected, icon: const Icon(Icons.delete_outline_rounded)),
+              ],
+            ),
+          ),
+        Expanded(
+          child: _steps.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.touch_app_rounded, size: 34, color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(height: 10),
+                      const Text('Add your first step', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                )
+              : ReorderableListView.builder(
+                  padding: const EdgeInsets.fromLTRB(10, 2, 10, 12),
+                  buildDefaultDragHandles: false,
+                  itemCount: _steps.length,
+                  onReorder: _moveAction,
+                  itemBuilder: (context, index) {
+                    final step = _steps[index];
+                    final type = _text(step['type'], 'reference_unsupported');
+                    final enabled = _bool(step['enabled'], true);
+                    final selected = _selected.contains(index);
+                    return Card(
+                      key: ValueKey(_text(step['id'], 'action-$index')),
+                      margin: const EdgeInsets.only(bottom: 6),
+                      clipBehavior: Clip.antiAlias,
+                      child: ExpansionTile(
+                        key: PageStorageKey<String>('step-' + _text(step['id'], index.toString())),
+                        tilePadding: const EdgeInsets.fromLTRB(10, 2, 8, 2),
+                        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                        leading: CircleAvatar(
+                          radius: 16,
+                          backgroundColor: const Color(0xFFEAE7FF),
+                          child: Text(
+                            (index + 1).toString(),
+                            style: const TextStyle(color: Color(0xFF6558CC), fontWeight: FontWeight.w800, fontSize: 12),
+                          ),
+                        ),
+                        title: Row(
+                          children: [
+                            Icon(_actionIcon(type), size: 18, color: const Color(0xFF6558CC)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _label(type),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontWeight: FontWeight.w700, color: enabled ? null : const Color(0xFF9A97A8)),
+                              ),
+                            ),
+                          ],
+                        ),
+                        subtitle: Text(_summary(step), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Switch.adaptive(
+                              value: enabled,
+                              onChanged: (value) => setState(() {
+                                _recordUndo();
+                                step['enabled'] = value;
+                              }),
+                            ),
+                            ReorderableDragStartListener(
+                              index: index,
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 4),
+                                child: Icon(Icons.drag_handle_rounded, color: Color(0xFF817D95)),
+                              ),
+                            ),
+                          ],
+                        ),
+                        children: [
+                          if (_text(step['target']).trim().isNotEmpty)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Text(
+                                  _text(step['target']),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFF77738E)),
+                                ),
+                              ),
+                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => _pickActionTarget(index),
+                                  icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
+                                  label: const Text('Pick'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: FilledButton.tonalIcon(
+                                  onPressed: () => _editAction(index),
+                                  icon: const Icon(Icons.tune_rounded, size: 18),
+                                  label: const Text('More'),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              PopupMenuButton<String>(
+                                tooltip: 'Step actions',
+                                onSelected: (value) {
+                                  if (value == 'duplicate') {
+                                    final copy = _copyMap(step);
+                                    copy['id'] = 'copy-' + DateTime.now().microsecondsSinceEpoch.toString();
+                                    setState(() {
+                                      _recordUndo();
+                                      _steps.insert(index + 1, copy);
+                                    });
+                                  } else if (value == 'select') {
+                                    _toggleSelected(index);
+                                  } else if (value == 'delete') {
+                                    _deleteAction(index);
+                                  }
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
+                                  PopupMenuItem(value: 'select', child: Text('Select')),
+                                  PopupMenuItem(value: 'delete', child: Text('Delete')),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+        SafeArea(
+          top: false,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: Color(0xFFEAE8F1))),
+            ),
+            child: Row(
+              children: [
+                PopupMenuButton<String>(
+                  tooltip: 'More',
+                  onSelected: (value) {
+                    if (value == 'task') _importActions();
+                    if (value == 'group') _importGroupTemplate();
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'task', child: Text('Import from task')),
+                    PopupMenuItem(value: 'group', child: Text('Import action group')),
+                  ],
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    child: Icon(Icons.more_horiz_rounded),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : () => _addAction(),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Add'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
+}
+
 }
 
 class _ScreenColorPickerDialog extends StatefulWidget {
