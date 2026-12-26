@@ -199,7 +199,7 @@ home_page_source = flutter_main[
     flutter_main.index("Widget _homePage()"):
     flutter_main.index("Widget _automationsPage()")
 ]
-if any(token in home_page_source for token in ["Start now", "Record", "Pause", "Resume", "Stop", "Auto Clicker"]):
+if any(token in home_page_source for token in ["Start now", "Record", "Pause", "Resume", "Stop", "Auto Clicker", "Create task"]) or "showMenu: false" not in home_page_source:
     fail("Home must be an overview-only page without automation execution controls")
 if "_AutoClickerBuilderDialog" in flutter_main:
     fail("The cramped Auto Clicker modal must not return")
