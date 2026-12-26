@@ -969,16 +969,13 @@ class MilaNative {
   }
 
   static Future<Map<String, dynamic>?> pickTextListFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: <String>['txt', 'csv', 'json', 'text'],
-      withData: true,
-      allowMultiple: false,
     );
-    if (result == null || result.files.isEmpty) return null;
-    final file = result.files.single;
-    final bytes = file.bytes;
-    if (bytes == null) throw StateError('Could not read the selected text file.');
+    if (files.isEmpty) return null;
+    final file = files.single;
+    final bytes = await file.readAsBytes();
     return <String, dynamic>{
       'fileName': file.name,
       'content': utf8.decode(bytes),
@@ -986,22 +983,20 @@ class MilaNative {
   }
 
   static Future<void> exportTextListFile(String fileName, String content) async {
-    await FilePicker.platform.saveFile(
+    await FilePicker.saveFile(
       fileName: fileName,
       bytes: Uint8List.fromList(utf8.encode(content)),
     );
   }
 
   static Future<Map<String, dynamic>?> pickCmmbkArchive() async {
-    final result = await FilePicker.platform.pickFiles(
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: <String>['cmmbk', 'json'],
-      withData: true,
     );
-    if (result == null || result.files.isEmpty) return null;
-    final file = result.files.single;
-    final bytes = file.bytes;
-    if (bytes == null) throw StateError('Could not read the selected file.');
+    if (files.isEmpty) return null;
+    final file = files.single;
+    final bytes = await file.readAsBytes();
     return <String, dynamic>{
       'fileName': file.name,
       'content': utf8.decode(bytes, allowMalformed: true),
@@ -1017,14 +1012,10 @@ class MilaNative {
   }
 
   static Future<String?> pickImageTemplate() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return null;
-    final file = result.files.single;
-    final bytes = file.bytes;
-    if (bytes == null) throw StateError('Could not read the selected image.');
+    final files = await FilePicker.pickFiles(type: FileType.image);
+    if (files.isEmpty) return null;
+    final file = files.single;
+    final bytes = await file.readAsBytes();
     final extension = file.extension?.toLowerCase() ?? 'png';
     return 'data:image/' + extension + ';base64,' + base64Encode(bytes);
   }
@@ -1185,10 +1176,6 @@ class MilaNative {
       'event': 'recordingComplete',
       'taskId': task['id'],
     });
-  }
-
-  static Future<void> stopAutomation() async {
-    await _interpreter?.stop();
   }
 
   static Future<void> stopSingleStep() async {
