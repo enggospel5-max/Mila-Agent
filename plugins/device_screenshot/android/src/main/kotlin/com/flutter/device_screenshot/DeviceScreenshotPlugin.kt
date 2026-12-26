@@ -229,6 +229,10 @@ class DeviceScreenshotPlugin : FlutterPlugin,
         val result = pendingPermissionResult
         pendingPermissionResult = null
         result?.error(code, message, null)
+        val context = appContext
+        if (context != null && mediaProjection == null) {
+            context.stopService(Intent(context, MediaProjectionService::class.java))
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -357,6 +361,7 @@ class DeviceScreenshotPlugin : FlutterPlugin,
         pendingCaptureTimeout?.let(mainHandler::removeCallbacks)
         pendingCaptureTimeout = null
         captureInProgress.set(false)
+        imageReader?.setOnImageAvailableListener(null, null)
         result.error(code, message, null)
     }
 
@@ -455,6 +460,10 @@ class DeviceScreenshotPlugin : FlutterPlugin,
         activityBinding?.removeActivityResultListener(this)
         activityBinding = null
         activity = null
+        completePermissionError(
+            "ACTIVITY_UNAVAILABLE",
+            "Mila closed before screen access was approved."
+        )
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
