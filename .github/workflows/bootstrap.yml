@@ -117,7 +117,7 @@ jobs:
           echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
 
       - name: Build APKs
-        run: gradle --no-parallel --max-workers=2 assemblePreview assembleRelease --no-daemon
+        run: gradle -Pandroid.newDsl=false -Pandroid.builtInKotlin=true --no-parallel --max-workers=2 assemblePreview assembleRelease --no-daemon
 
       - name: Verify device APKs
         shell: bash
