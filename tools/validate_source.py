@@ -215,7 +215,7 @@ for token in ['case "getAiChatSettings"', 'case "saveAiChatSettings"', 'case "se
         fail(f"AI Chat native bridge is missing {token}")
 preflight_source = (ROOT / "flutter_module/lib/task_preflight.dart").read_text(encoding="utf-8")
 for token in [
-    "TaskPreflight.inspect", "accessibility_access", "notification_access",
+    "class TaskPreflight", "accessibility_access", "notification_access",
     "missing_target", "unsupported_import", "requiresScreenCapture",
     "on_success_actions", "on_failure_actions", "branches",
 ]:
