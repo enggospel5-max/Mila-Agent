@@ -63,10 +63,13 @@ void main() {
       history.record(one);
       history.record(two);
       history.record(three);
+      final current = <Map<String, dynamic>>[{'id': 'four'}];
 
       expect(history.undoCount, 2);
-      expect(history.undo(three)!.single['id'], 'two');
-      expect(history.undo(two)!.single['id'], 'one');
+      final restoredThree = history.undo(current)!;
+      expect(restoredThree.single['id'], 'three');
+      final restoredTwo = history.undo(restoredThree)!;
+      expect(restoredTwo.single['id'], 'two');
       expect(history.canUndo, isFalse);
     });
 
