@@ -530,13 +530,6 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     );
   }
 
-  Future<void> _openAutoClicker() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const _AutoClickerPage()),
-    );
-    await _refresh();
-  }
-
   Future<void> _openBuilder([Map<String, dynamic>? task]) async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -1037,7 +1030,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
         children: [
           Row(
             children: [
-              const Expanded(child: Text('Automation', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+              const Spacer(),
               PopupMenuButton<String>(
                 tooltip: 'Automation tools',
                 onSelected: (value) {
@@ -1089,35 +1082,22 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
             ],
           ),
           const SizedBox(height: 8),
-          TextField(
+          SearchBar(
             controller: _search,
+            hintText: 'Search',
+            leading: const Icon(Icons.search_rounded),
             onChanged: (value) => setState(() => _query = value),
-            decoration: InputDecoration(
-              hintText: 'Search automations',
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: _query.isEmpty
-                  ? null
-                  : IconButton(
-                      onPressed: () {
-                        _search.clear();
-                        setState(() => _query = '');
-                      },
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-            ),
-          ),
-          const SizedBox(height: 14),
-          _QuickAction(
-            icon: Icons.ads_click_rounded,
-            title: 'Quick clicker',
-            subtitle: 'Multi-point taps, intervals and random screen areas',
-            color: const Color(0xFFFFF0D9),
-            iconColor: const Color(0xFFB87518),
-            horizontal: true,
-            onTap: _openAutoClicker,
+            trailing: [
+              if (_query.isNotEmpty)
+                IconButton(
+                  tooltip: 'Clear',
+                  onPressed: () {
+                    _search.clear();
+                    setState(() => _query = '');
+                  },
+                  icon: const Icon(Icons.close_rounded),
+                ),
+            ],
           ),
           const SizedBox(height: 14),
           if (filtered.isEmpty)
@@ -7057,66 +7037,6 @@ class _TaskCard extends StatelessWidget {
                 ],
               ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.color,
-    required this.iconColor,
-    required this.onTap,
-    this.horizontal = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color color;
-  final Color iconColor;
-  final VoidCallback onTap;
-  final bool horizontal;
-
-  @override
-  Widget build(BuildContext context) {
-    final iconWidget = Container(
-      width: 38,
-      height: 38,
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(13)),
-      child: Icon(icon, color: iconColor, size: 21),
-    );
-    final labels = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-        const SizedBox(height: 3),
-        Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF817D95), fontSize: 10)),
-      ],
-    );
-    return Semantics(
-      container: true,
-      button: true,
-      label: title,
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(13),
-          child: horizontal
-              ? Row(children: [iconWidget, const SizedBox(width: 12), Expanded(child: labels), const Icon(Icons.chevron_right_rounded)])
-              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [iconWidget, const SizedBox(height: 10), labels]),
-        ),
-      ),
         ),
       ),
     );
