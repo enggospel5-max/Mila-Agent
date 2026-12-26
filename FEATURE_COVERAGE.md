@@ -29,7 +29,7 @@ The uploaded AutoClicker+ 1.5.0 split-APK is used as a feature and native-layout
 | Subtasks, stop/interrupt subtask | Implemented in source | Dependency warnings and nested branch reference scanning |
 | String/number/boolean variables, scopes, defaults, reset, options, operators | Implemented in source | Built-in value set is independently implemented |
 | Execution Counter / Task Counter / Time Counter | Implemented as action tools | These are selectable action types, not dashboard statistics |
-| App launch, page/time checks, notifications, clipboard, text groups, timers | Implemented in source | Explicitly random multi-item imported paste groups now use the existing random-item runner path; unverified text-group modes remain preserved. Some Android actions open the corresponding system UI rather than bypass its confirmation |
+| App launch, page/time checks, notifications, clipboard, text groups, timers | Implemented in source | Paste inserts one non-empty message per action; all paste actions using the same task/list share a persistent cursor; Random and Jump are action options. Full 500-item progress summary and interruption/resume UX remain pending. Some Android actions open the corresponding system UI rather than bypass its confirmation |
 | One-time/daily/weekly/interval scheduling and clock refresh | Implemented in source | Android may delay alarms due to power management |
 | Notification/app triggers | Implemented in source | Permission-gated; imported triggers disabled until reviewed |
 | Folder execution, favorites, task priority, daily-required tasks | Implemented in source | Independently recreated task-management screens |
