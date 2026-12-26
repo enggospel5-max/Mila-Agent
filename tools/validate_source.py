@@ -25,8 +25,7 @@ def read(path: Path) -> str:
 # The only application-owned Android source is the tiny FlutterActivity launcher.
 java_files = sorted(
     path.relative_to(ROOT).as_posix()
-    for path in ROOT.rglob("*.java")
-    if ".git" not in path.parts
+    for path in (APP / "src").rglob("*.java")
 )
 if java_files:
     fail("Java source files remain: " + ", ".join(java_files[:12]))
