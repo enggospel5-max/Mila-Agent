@@ -19,6 +19,26 @@ public final class TextGroupCursorPolicyHostTest {
         check(TextGroupCursorPolicy.nextIndex(0, 5) == 1, "success advances by one");
         check(TextGroupCursorPolicy.nextIndex(4, 5) == 5, "last success reaches end");
         check(TextGroupCursorPolicy.nextIndex(5, 5) == 5, "cursor never exceeds end");
+        check(TextGroupCursorPolicy.selectionIndex("0", 5, 0) == 0, "normal mode starts at message 1");
+        check(TextGroupCursorPolicy.selectionIndex("1", 5, 0) == 1, "normal mode continues at message 2");
+        check(TextGroupCursorPolicy.selectionIndex("0", 5, 1) == 1, "Jump 1 starts at message 2");
+        check(TextGroupCursorPolicy.selectionIndex("2", 5, 1) == 3, "Jump 1 continues at message 4");
+        check(TextGroupCursorPolicy.selectionIndex("4", 5, 1) == 5, "Jump 1 exhausts after message 5");
+        check(TextGroupCursorPolicy.selectionIndex("500", 500, 1) == 500, "jump cursor ends safely at item 500");
+        int cursor = 0;
+        for (int expected = 0; expected < 500; expected++) {
+            int selected = TextGroupCursorPolicy.selectionIndex(String.valueOf(cursor), 500, 0);
+            check(selected == expected, "sequential item " + (expected + 1));
+            cursor = TextGroupCursorPolicy.nextIndex(selected, 500);
+        }
+        check(cursor == 500, "500 messages are processed one at a time");
+        cursor = 0;
+        for (int expected = 1; expected < 500; expected += 2) {
+            int selected = TextGroupCursorPolicy.selectionIndex(String.valueOf(cursor), 500, 1);
+            check(selected == expected, "jump message " + (expected + 1));
+            cursor = TextGroupCursorPolicy.nextIndex(selected, 500);
+        }
+        check(cursor == 500, "Jump 1 reaches message 500 without exceeding the list");
         check(TextGroupCursorPolicy.variableName("", "text-My List").equals("text_group_text_my_list_index"),
                 "default cursor variable is derived from group reference");
         check(TextGroupCursorPolicy.variableName("custom.index", "group").equals("custom.index"),
