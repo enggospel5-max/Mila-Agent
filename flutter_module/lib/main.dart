@@ -3651,10 +3651,6 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'else_actions': 'Else actions · JSON array',
     'branches': 'Conditional branches · JSON array',
     'reference_warning': 'Reference warning',
-    'cursor_variable': 'Progress variable name',
-    'sequential': 'Process one item per loop and save progress',
-    'random_selection': 'Random message',
-    'jump_enabled': 'Enable jump',
     'jump_mode': 'Paste order',
     'skip_on_failure': 'Skip failed items and continue',
   };
@@ -3672,7 +3668,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'fail_skip', 'to_step', 'success_to_step', 'fail_to_step', 'retry_count',
     'retry_delay_ms', 'random_offset', 'interval_ms', 'notification_title',
     'duration_seconds', 'timeout_ms', 'poll_ms', 'status_var', 'http_method',
-    'http_headers', 'package', 'group_name', 'cursor_variable', 'jump_mode', 'points', 'fingers',
+    'http_headers', 'package', 'group_name', 'jump_mode', 'points', 'fingers',
     'recognition_region', 'microtask_steps', 'retry_actions',
     'on_success_actions', 'on_failure_actions', 'else_actions', 'branches',
   ];
@@ -3980,13 +3976,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       value: _switchValues[key] ?? false,
       onChanged: (value) => setState(() {
         _switchValues[key] = value;
-        if (key == 'random_selection' && value) {
-          _switchValues['jump_enabled'] = false;
-        } else if (key == 'jump_enabled' && value) {
-          _switchValues['random_selection'] = false;
-          final jump = _controllers['jump_count'];
-          if (jump != null && jump.text.trim().isEmpty) jump.text = '1';
-        }
+
       }),
     )).toList();
   }
@@ -4074,18 +4064,6 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     } catch (_) { }
   }
 
-  Future<void> _pickScreenColor() async {
-    if (!await _ensureAccessibilityAccess(context) || !mounted) return;
-    try {
-      final request = await MilaNative.pickScreenPoint(purpose: 'color');
-      if (request['requiresAccessibility'] == true && mounted) {
-        await _ensureAccessibilityAccess(context);
-      }
-    } catch (error) {
-      if (mounted) _showMessage(context, 'Could not open colour Pick');
-    }
-  }
-
   Future<void> _pickImageTemplate() async {
     try {
       final uri = await MilaNative.pickImageTemplate();
@@ -4119,16 +4097,6 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     } catch (_) {
       if (mounted) _showMessage(context, 'Could not open Pick');
     }
-  }
-
-  String _textGroupCursorName(String groupId) {
-    String slug(String value, String fallback) {
-      final normalized = value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-          .replaceAll(RegExp(r'^_+|_+$'), '');
-      return normalized.isEmpty ? fallback : normalized;
-    }
-    final generated = 'mila_text_${slug(widget.taskId, 'task')}_${slug(groupId, 'group')}_index';
-    return generated.length > 80 ? generated.substring(0, 80) : generated;
   }
 
   void _setJumpMode(String mode) {
@@ -4198,7 +4166,6 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       if (selected == null || !mounted) return;
       final id = _text(selected['id'], _text(selected['name']));
       _controllers['target']?.text = id;
-      _controllers['cursor_variable']?.text = _textGroupCursorName(id);
       if (mounted) _showMessage(context, 'Text group selected · ${_mapList(selected['items']).length} items');
     } catch (error) {
       if (mounted) _showMessage(context, 'Could not load text groups: ' + error.toString());
@@ -4691,8 +4658,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     }
     if (_type == 'microtask') {
       final steps = changed['microtask_steps'];
-      if (steps is! List || steps.isEmpty || steps.length > 500) {
-        setState(() => _error = 'A microtask needs 1–500 valid action objects');
+      if (steps is! List || steps.isEmpty) {
+        setState(() => _error = 'Add at least one action to this group');
         return;
       }
     }
