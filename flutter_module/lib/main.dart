@@ -258,8 +258,66 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
             initialCmmbkUri: _text(event['uri']),
           ),
         ));
+      } else if (type == 'overlayAction') {
+        _handleOverlayAction(
+          _text(event['action']),
+          Map<String, dynamic>.from(event),
+        );
       }
     });
+  }
+
+  Future<void> _handleOverlayAction(
+    String action,
+    Map<String, dynamic> values,
+  ) async {
+    try {
+      switch (action) {
+        case 'run':
+        case 'runLast':
+          final taskId = _text(values['taskId'] ?? values['id'] ?? values['task_id']);
+          if (taskId.isNotEmpty) {
+            final result = await MilaNative.run(taskId);
+            if (mounted) _showMessage(context, _text(result['message'], 'Automation finished'));
+          }
+          break;
+        case 'pause':
+        case 'pauseResume':
+          await MilaNative.pauseAutomation();
+          break;
+        case 'resume':
+          await MilaNative.resumeAutomation();
+          break;
+        case 'stop':
+          await MilaNative.stopAutomation();
+          break;
+        case 'record':
+          await MilaNative.record();
+          break;
+        case 'stopRecording':
+        case 'recordStop':
+          await MilaNative.stopRecording();
+          break;
+        case 'close':
+        case 'closeOverlay':
+        case 'hide':
+          await MilaNative.closeFloating();
+          break;
+        case 'expand':
+        case 'panel':
+          await MilaNative.refreshFloating();
+          break;
+        case 'nodePicker':
+        case 'buttonPicker':
+          await MilaNative.pickAccessibilityNode();
+          break;
+        case 'areaPicker':
+          await MilaNative.pickScreenArea();
+          break;
+      }
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not complete this action: $error');
+    }
   }
 
   Future<void> _showAutomationPrompt(
@@ -674,6 +732,11 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           ),
         );
         if (continueToConsent != true || !mounted) return;
+        final capture = await MilaNative.startScreenCapture();
+        if (!_bool(capture['granted'])) {
+          _showMessage(context, _text(capture['message'], 'Screen access was not granted'));
+          return;
+        }
       }
 
       final response = await MilaNative.run(_text(task['id']));
