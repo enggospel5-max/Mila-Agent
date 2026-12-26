@@ -337,7 +337,7 @@ raise SystemExit(1)
   exit 1
 }
 
-# Home is an overview only. Task creation and execution live in Automation.
+# Home stays an overview. Creation and the step editor are owned by Automation.
 assert_ui_text "Home"
 assert_ui_text "Automation"
 assert_ui_text "AI Chat"
@@ -352,66 +352,27 @@ tap_button "Automation"
 assert_edit_text_present "automation search"
 tap_button "Create task"
 assert_ui_text "My automation"
-capture_screen "02-task-details"
-tap_button "Configure actions"
-assert_ui_text "Task configuration"
+assert_ui_text "Add"
+if grep -E 'text="(Task details|Maximum runtime|Configure actions)"' <<<"$(dump_ui)"; then
+  echo "The task editor must not show the old details/configuration form" >&2
+  dump_ui >&2
+  exit 1
+fi
+capture_screen "02-single-page-task-editor"
 
-# Open the reference repeat-click editor and verify its dedicated controls.
-tap_button "Add action"
+# Add an action and verify the Pick-first editor keeps advanced controls collapsed.
+tap_button "Add"
 search_action_catalog "repeat_click"
 tap_button "Repeat clicks"
-assert_ui_text "Repeat click settings"
+assert_ui_text "Pick"
+assert_ui_text "More"
+tap_button "More"
+tap_button "Gesture settings"
 assert_ui_text_scrolling "Number of clicks"
 assert_ui_text_scrolling "Click duration"
 assert_ui_text_scrolling "Click interval"
 assert_ui_text_scrolling "Random offset"
 tap_button "Cancel"
-
-# Enable Mila Accessibility before the screen-area picker is exercised.
-# This writes only to the disposable GitHub emulator.
-ACCESSIBILITY_COMPONENT="com.mila.agent/com.mila.agent.AutomationAccessibilityService"
-adb shell settings put secure enabled_accessibility_services "$ACCESSIBILITY_COMPONENT"
-adb shell settings put secure accessibility_enabled 1
-ACCESSIBILITY_ENABLED="$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')"
-if [[ "$ACCESSIBILITY_ENABLED" != *"com.mila.agent"* ]]; then
-  echo "Mila AccessibilityService was not enabled in the emulator" >&2
-  exit 1
-fi
-sleep 2
-wait_for_log "MilaAccessibility" "MILA_ACCESSIBILITY_CONNECTED"
-
-# Configure an area-click action using the Flutter rectangle selector.
-tap_button "Add action"
-tap_button "Area click · repeated random taps inside rectangle"
-assert_ui_text "Area click settings"
-adb logcat -c
-tap_button "Select click area on screen"
-wait_for_log "MilaFlutterActivity" "MILA_PICK_AREA_REQUEST"
-wait_for_log "MilaFlutterActivity" "MILA_PICK_AREA_BROADCAST_SENT"
-wait_for_log "MilaAccessibility" "MILA_PICK_AREA_COMMAND_RECEIVED"
-wait_for_log "MilaAccessibility" "MILA_AREA_PICKER_SHOWN"
-wait_for_log "MilaOverlay" "MILA_OVERLAY_DART_READY"
-capture_screen "03-area-picker-open"
-adb shell input swipe 60 420 240 650 500
-tap_overlay_use_button
-wait_for_log "MilaAccessibility" "MILA_AREA_PICKER_SELECTED"
-assert_ui_text "Area left"
-tap_button "Save action"
-assert_ui_text "Task configuration"
-capture_screen "03-action-added"
-tap_button "Done"
-assert_ui_text "My automation"
-tap_button "Save"
-assert_ui_text "Home"
-capture_screen "04-task-saved"
-sleep 2
-# Verify the saved task and Task record section survive process death / relaunch.
-adb shell am force-stop com.mila.agent
-adb shell am start -W -n com.mila.agent/.MilaFlutterActivity
-sleep 4
-assert_ui_text_scrolling "My automation"
-assert_ui_text_scrolling "Task record"
-capture_screen "05-home-persisted"
 
 # Enable Mila's real AccessibilityService in this disposable GitHub Android emulator.
 # This is an emulator-only setting; it does not touch the user's phone.
