@@ -1,4 +1,4 @@
-# Mila Agent — product specification coverage (v2.10.20)
+# Mila Agent — product specification coverage (v2.10.22)
 
 This document maps the product requirements in `mila_agent_updated_spec.md` to the current Android/Flutter implementation. It separates source implementation, automated tests and Android runtime verification. A source handler or widget does not, by itself, prove that the feature works on every Android device.
 
@@ -24,7 +24,7 @@ This document maps the product requirements in `mila_agent_updated_spec.md` to t
 | Variables and counters | String/number/boolean variables, operators, scopes, reset policies; Execution, Task and Time Counter actions | Implemented in source |
 | Folders, favourites, priorities and schedules | TaskStore and scheduler services, app-open/notification triggers and time-based schedules | Implemented in source; Android power-management behavior varies |
 | Task/action history | Persisted run/action outcomes, durations and messages; history filtering and paging | Implemented in source; original reference database/query model is not reproduced one-for-one |
-| Saved-list processing up to 500 items with clear safe resume | TXT/CSV/JSON import, blank-line filtering, one-message Paste, task/list-shared persistent cursor, Random mode, Jump stride, retry/skip advancement | Implemented in source; end-to-end 500-item progress display and interruption/resume verification remain pending |
+| Saved-list processing up to 500 items with clear safe resume | TXT/CSV/JSON import, blank-line filtering, one-message Paste, task/list-shared persistent cursor, Random mode, Jump N stride, retry/skip advancement, legacy paste-all migrated to one-message behavior | Implemented in source with host regressions; end-to-end 500-item progress display and interruption/resume emulator verification remain pending |
 
 ## Target selection and recognition
 
