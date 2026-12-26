@@ -1,21 +1,22 @@
 package com.flutter.device_screenshot
 
-import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
 import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.DisplayMetrics
-import android.util.Log
+import android.view.Display
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import com.flutter.device_screenshot.src.MediaProjectionService
@@ -24,215 +25,405 @@ import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import io.flutter.plugin.common.MethodChannel.MethodCallHandler
-import io.flutter.plugin.common.MethodChannel.Result
 import io.flutter.plugin.common.PluginRegistry
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.nio.ByteBuffer
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
-class DeviceScreenshotPlugin : FlutterPlugin, MethodCallHandler, ActivityAware, PluginRegistry.ActivityResultListener {
-    private var context: Context? = null
-    private lateinit var channel: MethodChannel
-    private var activity: Activity? = null
-    private val requestCodeForegroundService = 145758
-    private lateinit var mediaProjectionManager: MediaProjectionManager
-    private var mediaProjection: MediaProjection? = null
-    private var activityBinding: ActivityPluginBinding? = null
+/**
+ * MediaProjection capability adapter.
+ *
+ * The Flutter/Dart runtime owns when capture is requested, how frames are
+ * consumed, and all recognition/selection behavior. This plugin only handles
+ * Android's consent screen, media-projection foreground service and frame API.
+ */
+class DeviceScreenshotPlugin : FlutterPlugin,
+    MethodChannel.MethodCallHandler,
+    ActivityAware,
+    PluginRegistry.ActivityResultListener {
 
-
-    override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
-        channel = MethodChannel(flutterPluginBinding.binaryMessenger, "device_screenshot")
-        channel.setMethodCallHandler(this)
-        context = flutterPluginBinding.applicationContext
-
-        mediaProjectionManager =
-            context?.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-
+    companion object {
+        private const val CHANNEL = "device_screenshot"
+        private const val REQUEST_MEDIA_PROJECTION = 145758
+        private const val CAPTURE_TIMEOUT_MS = 7000L
     }
 
-    override fun onMethodCall(call: MethodCall, result: Result) {
-        when (call.method) {
+    private var appContext: Context? = null
+    private var activity: Activity? = null
+    private var activityBinding: ActivityPluginBinding? = null
+    private var channel: MethodChannel? = null
+    private var projectionManager: MediaProjectionManager? = null
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingCaptureResult: MethodChannel.Result? = null
+    private var pendingCaptureTimeout: Runnable? = null
+
+    private var mediaProjection: MediaProjection? = null
+    private var projectionCallback: MediaProjection.Callback? = null
+    private var imageReader: ImageReader? = null
+    private var virtualDisplay: VirtualDisplay? = null
+    private var captureInProgress = AtomicBoolean(false)
+
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        appContext = binding.applicationContext
+        projectionManager = appContext?.getSystemService(
+            Context.MEDIA_PROJECTION_SERVICE
+        ) as? MediaProjectionManager
+        channel = MethodChannel(binding.binaryMessenger, CHANNEL).also {
+            it.setMethodCallHandler(this)
+        }
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
             "checkMediaProjectionService" -> {
-                val isRunning = isServiceRunning(context!!, MediaProjectionService::class.java)
-                val mps = mediaProjection.hashCode()
-                Log.d("MPS", "mps is $mps")
-                result.success(isRunning)
+                result.success(mediaProjection != null && virtualDisplay != null)
             }
+
+            "requestMediaProjection" -> requestMediaProjection(result)
 
             "stopMediaProjectionService" -> {
-                val stopIntent = Intent(context, MediaProjectionService::class.java)
-                stopIntent.action = MediaProjectionService.ACTION_STOP_SERVICE
-                activity?.startService(stopIntent)
+                stopCaptureSession()
+                result.success(null)
             }
 
-            "requestMediaProjection" -> {
-                requestMediaProjection()
-            }
+            "takeScreenshot" -> captureScreen(result)
 
-            "takeScreenshot" -> {
-                captureScreen(object : ImageAndUriAvailableCallback {
-                    override fun onImageAndUriAvailable(uri: Uri?) {
-                        if (uri != null) {
-                            result.success(uri.path)
-                        } else {
-                            result.notImplemented()
-                        }
-                    }
-                })
-            }
-
-            else -> {
-                result.notImplemented()
-            }
+            else -> result.notImplemented()
         }
     }
 
-    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-        channel.setMethodCallHandler(null)
-    }
-
-    interface ImageAndUriAvailableCallback {
-        fun onImageAndUriAvailable(uri: Uri?)
-    }
-
-    @SuppressLint("WrongConstant")
-    private fun captureScreen(callback: ImageAndUriAvailableCallback) {
-        try {
-            val metrics = DisplayMetrics()
-            val windowManager = context?.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-
-            windowManager.defaultDisplay.getMetrics(metrics)
-            val density = metrics.densityDpi
-            val width = metrics.widthPixels
-            val height = metrics.heightPixels
-
-            val imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-
-            val virtualDisplay = mediaProjection?.createVirtualDisplay(
-                "ScreenCapture",
-                width,
-                height,
-                density,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                imageReader.surface,
-                null,
+    private fun requestMediaProjection(result: MethodChannel.Result) {
+        if (mediaProjection != null && virtualDisplay != null) {
+            result.success(true)
+            return
+        }
+        val currentActivity = activity
+        val manager = projectionManager
+        if (currentActivity == null || manager == null) {
+            result.error(
+                "ACTIVITY_UNAVAILABLE",
+                "Open Mila before requesting screen access.",
                 null
             )
-
-
-            var singleTimeComplete = false
-            imageReader.setOnImageAvailableListener(
-                { reader ->
-                    if (!singleTimeComplete) {
-                        singleTimeComplete = true
-                        val image = reader.acquireLatestImage()
-                        val bitmap = image?.toBitmap()
-
-                        val dateFormat =
-                            SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.getDefault())
-                        val currentTimeStamp = dateFormat.format(Date())
-                        val imageName = "screenshot_${currentTimeStamp}_"
-
-                        val tempFile = File.createTempFile(imageName, ".png")
-
-                        val bytes = ByteArrayOutputStream()
-                        bitmap?.compress(Bitmap.CompressFormat.PNG, 100, bytes)
-                        val bitmapData = bytes.toByteArray()
-
-                        val fileOutPut = FileOutputStream(tempFile)
-                        fileOutPut.write(bitmapData)
-                        fileOutPut.flush()
-                        fileOutPut.close()
-                        val uri = Uri.fromFile(tempFile)
-                        callback.onImageAndUriAvailable(uri)
-
-                        image?.close()
-                        virtualDisplay?.release()
-//                        mediaProjection?.stop()
-                    }
-                },
-                null,
-            )
-        } catch (ex: Throwable) {
-            Log.e("take screenshot", "take screenshot error!")
+            return
         }
+        if (pendingPermissionResult != null) {
+            result.error(
+                "REQUEST_IN_PROGRESS",
+                "A screen-access request is already open.",
+                null
+            )
+            return
+        }
+
+        pendingPermissionResult = result
+        try {
+            currentActivity.startActivityForResult(
+                manager.createScreenCaptureIntent(),
+                REQUEST_MEDIA_PROJECTION
+            )
+        } catch (error: Exception) {
+            pendingPermissionResult = null
+            result.error(
+                "SCREEN_CAPTURE_UNAVAILABLE",
+                error.message ?: "Android could not open screen access.",
+                null
+            )
+        }
+    }
+
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ): Boolean {
+        if (requestCode != REQUEST_MEDIA_PROJECTION) return false
+
+        val result = pendingPermissionResult
+        pendingPermissionResult = null
+
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            result?.success(false)
+            return true
+        }
+
+        try {
+            // Android 14+ requires user consent before the mediaProjection
+            // foreground service is started, and the service must be in the
+            // foreground before getMediaProjection() is called.
+            startProjectionForegroundService()
+
+            val manager = projectionManager
+                ?: throw IllegalStateException("Screen access is unavailable.")
+            val projection = manager.getMediaProjection(resultCode, data)
+                ?: throw IllegalStateException("Android did not provide screen access.")
+
+            mediaProjection = projection
+            val callback = object : MediaProjection.Callback() {
+                override fun onStop() {
+                    releaseCaptureResources(stopProjection = false)
+                }
+            }
+            projectionCallback = callback
+            projection.registerCallback(callback, mainHandler)
+
+            createCaptureSurface(projection)
+            result?.success(true)
+        } catch (error: Exception) {
+            releaseCaptureResources(stopProjection = true)
+            result?.error(
+                "SCREEN_CAPTURE_START_FAILED",
+                error.message ?: "Mila could not start screen access.",
+                null
+            )
+        }
+        return true
+    }
+
+    private fun startProjectionForegroundService() {
+        val context = appContext
+            ?: throw IllegalStateException("Mila is not attached to Android.")
+        val intent = Intent(context, MediaProjectionService::class.java).apply {
+            action = MediaProjectionService.ACTION_START_SERVICE
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            ContextCompat.startForegroundService(context, intent)
+        } else {
+            context.startService(intent)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun createCaptureSurface(projection: MediaProjection) {
+        val context = appContext
+            ?: throw IllegalStateException("Mila is not attached to Android.")
+        val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val display = windowManager.defaultDisplay
+        val metrics = DisplayMetrics()
+        display.getRealMetrics(metrics)
+
+        val width = metrics.widthPixels.coerceAtLeast(1)
+        val height = metrics.heightPixels.coerceAtLeast(1)
+        val density = metrics.densityDpi.coerceAtLeast(1)
+
+        val reader = ImageReader.newInstance(
+            width,
+            height,
+            PixelFormat.RGBA_8888,
+            3
+        )
+        val displayHandle = projection.createVirtualDisplay(
+            "MilaScreenCapture",
+            width,
+            height,
+            density,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            reader.surface,
+            null,
+            mainHandler
+        ) ?: run {
+            reader.close()
+            throw IllegalStateException("Android could not start the screen capture surface.")
+        }
+
+        imageReader = reader
+        virtualDisplay = displayHandle
+    }
+
+    private fun captureScreen(result: MethodChannel.Result) {
+        if (mediaProjection == null || virtualDisplay == null || imageReader == null) {
+            result.error(
+                "SCREEN_ACCESS_REQUIRED",
+                "Enable screen access before selecting or recognising screen content.",
+                null
+            )
+            return
+        }
+        if (!captureInProgress.compareAndSet(false, true)) {
+            result.error(
+                "CAPTURE_IN_PROGRESS",
+                "A screen frame is already being captured.",
+                null
+            )
+            return
+        }
+
+        pendingCaptureResult = result
+        val timeout = Runnable {
+            completeCaptureError(
+                "SCREEN_CAPTURE_TIMEOUT",
+                "Android did not return a screen frame."
+            )
+        }
+        pendingCaptureTimeout = timeout
+        mainHandler.postDelayed(timeout, CAPTURE_TIMEOUT_MS)
+
+        try {
+            imageReader?.setOnImageAvailableListener({ reader ->
+                if (pendingCaptureResult == null) return@setOnImageAvailableListener
+                var image: Image? = null
+                var bitmap: Bitmap? = null
+                var output: Bitmap? = null
+                try {
+                    image = reader.acquireLatestImage()
+                    if (image == null) return@setOnImageAvailableListener
+                    bitmap = image.toBitmap()
+                    output = if (bitmap.width == image.width && bitmap.height == image.height) {
+                        bitmap
+                    } else {
+                        Bitmap.createBitmap(bitmap, 0, 0, image.width, image.height)
+                    }
+
+                    val context = appContext
+                        ?: throw IllegalStateException("Mila is not attached to Android.")
+                    val file = File.createTempFile("mila-screen-", ".png", context.cacheDir)
+                    FileOutputStream(file).use { stream ->
+                        if (!output.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                            throw IllegalStateException("The screen frame could not be saved.")
+                        }
+                        stream.flush()
+                    }
+                    completeCaptureSuccess(Uri.fromFile(file).path)
+                } catch (error: Exception) {
+                    completeCaptureError(
+                        "SCREEN_CAPTURE_FAILED",
+                        error.message ?: "Mila could not read the screen frame."
+                    )
+                } finally {
+                    image?.close()
+                    if (output != null && output !== bitmap) output.recycle()
+                    bitmap?.recycle()
+                    reader.setOnImageAvailableListener(null, null)
+                }
+            }, mainHandler)
+        } catch (error: Exception) {
+            completeCaptureError(
+                "SCREEN_CAPTURE_FAILED",
+                error.message ?: "Mila could not capture this screen."
+            )
+        }
+    }
+
+    private fun completeCaptureSuccess(path: String) {
+        val result = pendingCaptureResult ?: return
+        pendingCaptureResult = null
+        pendingCaptureTimeout?.let(mainHandler::removeCallbacks)
+        pendingCaptureTimeout = null
+        captureInProgress.set(false)
+        result.success(path)
+    }
+
+    private fun completeCaptureError(code: String, message: String) {
+        val result = pendingCaptureResult ?: return
+        pendingCaptureResult = null
+        pendingCaptureTimeout?.let(mainHandler::removeCallbacks)
+        pendingCaptureTimeout = null
+        captureInProgress.set(false)
+        result.error(code, message, null)
     }
 
     private fun Image.toBitmap(): Bitmap {
-        val buffer: ByteBuffer = planes[0].buffer
-        val pixelStride: Int = planes[0].pixelStride
-        val rowStride: Int = planes[0].rowStride
-        val rowPadding: Int = rowStride - pixelStride * width
-        val bitmap =
-            Bitmap.createBitmap(width + rowPadding / pixelStride, height, Bitmap.Config.ARGB_8888)
-        bitmap.copyPixelsFromBuffer(buffer)
-        return bitmap
+        val plane = planes.firstOrNull()
+            ?: throw IllegalStateException("Android returned an empty screen frame.")
+        val buffer = plane.buffer
+        val pixelStride = plane.pixelStride
+        val rowStride = plane.rowStride
+        val rowPadding = rowStride - pixelStride * width
+        val paddedWidth = width + rowPadding / pixelStride
+        val padded = Bitmap.createBitmap(
+            paddedWidth,
+            height,
+            Bitmap.Config.ARGB_8888
+        )
+        buffer.rewind()
+        padded.copyPixelsFromBuffer(buffer)
+        val cropped = Bitmap.createBitmap(padded, 0, 0, width, height)
+        if (cropped !== padded) padded.recycle()
+        return cropped
+    }
+
+    private fun stopCaptureSession() {
+        releaseCaptureResources(stopProjection = true)
+    }
+
+    private fun releaseCaptureResources(stopProjection: Boolean) {
+        pendingCaptureTimeout?.let(mainHandler::removeCallbacks)
+        pendingCaptureTimeout = null
+        pendingCaptureResult?.let {
+            it.error(
+                "SCREEN_ACCESS_ENDED",
+                "Screen access ended before the frame was captured.",
+                null
+            )
+        }
+        pendingCaptureResult = null
+        captureInProgress.set(false)
+
+        imageReader?.setOnImageAvailableListener(null, null)
+        virtualDisplay?.release()
+        virtualDisplay = null
+        imageReader?.close()
+        imageReader = null
+
+        val projection = mediaProjection
+        val callback = projectionCallback
+        mediaProjection = null
+        projectionCallback = null
+        if (projection != null && callback != null) {
+            try {
+                projection.unregisterCallback(callback)
+            } catch (_: Exception) {
+            }
+        }
+        if (stopProjection && projection != null) {
+            try {
+                projection.stop()
+            } catch (_: Exception) {
+            }
+        }
+
+        val context = appContext
+        if (context != null) {
+            try {
+                context.stopService(
+                    Intent(context, MediaProjectionService::class.java)
+                )
+            } catch (_: Exception) {
+            }
+        }
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activityBinding = binding
-        activityBinding?.addActivityResultListener(this)
-        this.activity = binding.activity
+        activity = binding.activity
+        binding.addActivityResultListener(this)
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
         activityBinding?.removeActivityResultListener(this)
         activityBinding = null
-        this.activity = null
+        activity = null
     }
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
-        TODO("Not yet implemented")
+        onAttachedToActivity(binding)
     }
 
     override fun onDetachedFromActivity() {
-        this.activity = null
+        activityBinding?.removeActivityResultListener(this)
+        activityBinding = null
+        activity = null
     }
 
-    private fun requestMediaProjection() {
-        val serviceIntent = Intent(activity, MediaProjectionService::class.java)
-        serviceIntent.action = "com.example.action.START_CAPTURE"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            ContextCompat.startForegroundService(activity!!, serviceIntent)
-        } else {
-            activity?.startService(serviceIntent)
-        }
-
-        activityBinding?.activity?.startActivityForResult(
-            mediaProjectionManager.createScreenCaptureIntent(),
-            requestCodeForegroundService
-        )
-    }
-
-    private fun isServiceRunning(context: Context, serviceClass: Class<*>): Boolean {
-        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager?
-        for (service in manager?.getRunningServices(Int.MAX_VALUE) ?: emptyList()) {
-            if (serviceClass.name == service.service.className) {
-                return true
-            }
-        }
-        return false
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
-        when (requestCode) {
-            requestCodeForegroundService -> {
-                if (resultCode == Activity.RESULT_OK && data != null) {
-                    mediaProjection = mediaProjectionManager.getMediaProjection(resultCode, data)
-                } else {
-                    val stopIntent = Intent(activity!!, MediaProjectionService::class.java)
-                    stopIntent.action = MediaProjectionService.ACTION_STOP_SERVICE
-                    activity?. startService(stopIntent)
-                    mediaProjection?.stop()
-                }
-            }
-        }
-        return  false
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        stopCaptureSession()
+        pendingPermissionResult?.success(false)
+        pendingPermissionResult = null
+        channel?.setMethodCallHandler(null)
+        channel = null
+        appContext = null
+        projectionManager = null
     }
 }
