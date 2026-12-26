@@ -14,7 +14,6 @@ import 'package:flutter_accessibility_service/flutter_accessibility_service.dart
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 import 'package:http/http.dart' as http;
-import 'package:share_plus/share_plus.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
@@ -47,6 +46,7 @@ class MilaNative {
     _testingMode = false;
   }
   static const FlutterSecureStorage _secure = FlutterSecureStorage();
+  static const MethodChannel _platformChannel = MethodChannel('mila.agent/platform');
   static final StreamController<Map<dynamic, dynamic>> _events =
       StreamController<Map<dynamic, dynamic>>.broadcast();
   static final StreamController<Map<dynamic, dynamic>> _selections =
@@ -1143,7 +1143,10 @@ class MilaNative {
   }
 
   static Future<void> shareText(String text) async {
-    await SharePlus.instance.share(ShareParams(text: text));
+    await _platformChannel.invokeMethod<bool>(
+      'shareText',
+      <String, dynamic>{'text': text},
+    );
   }
 
   static Future<Map<String, dynamic>> previewSharedTask(
