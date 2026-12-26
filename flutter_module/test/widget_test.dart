@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart' show ValueKey;
-import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
@@ -123,6 +122,46 @@ void main() {
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     expect(find.text('If success / If failed'), findsOneWidget);
+
+    await tester.tap(find.text('Done').last);
+    await tester.pumpAndSettle();
+    expect(find.text('1 step'), findsOneWidget);
+  });
+
+  testWidgets('Run another automation picks an existing saved task', (tester) async {
+    await MilaNative.saveTask(<String, dynamic>{
+      'id': 'child-automation',
+      'name': 'Child automation',
+      'enabled': true,
+      'steps': <dynamic>[
+        <String, dynamic>{'id': 'child-wait', 'type': 'wait', 'duration_ms': 100},
+      ],
+    });
+
+    await tester.pumpWidget(const MilaApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Automation').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add task').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('action-library-search')),
+      'Run another automation',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Run another automation').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose automation'), findsOneWidget);
+    await tester.tap(find.text('Choose automation'));
+    await tester.pumpAndSettle();
+    expect(find.text('Child automation'), findsOneWidget);
+    await tester.tap(find.text('Child automation'));
+    await tester.pumpAndSettle();
+    expect(find.text('Child automation'), findsOneWidget);
 
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
