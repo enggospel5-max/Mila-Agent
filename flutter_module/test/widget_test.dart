@@ -110,7 +110,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Automation editor is one Pick-first numbered step list', (tester) async {
+  testWidgets('Task editor keeps action settings inline with friendly defaults', (tester) async {
     await tester.pumpWidget(const MilaApp());
     await tester.pumpAndSettle();
 
@@ -141,7 +141,32 @@ void main() {
 
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
-    expect(find.text('1 steps'), findsOneWidget);
+    expect(find.text('1 step'), findsOneWidget);
+  });
+
+  testWidgets('Pick asks for Accessibility permission instead of silently failing', (tester) async {
+    await tester.pumpWidget(const MilaApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Automation').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create task').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add step'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tap').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pick'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enable Accessibility'), findsOneWidget);
+    expect(find.text('Mila needs this to pick controls and run your steps.'), findsOneWidget);
+    expect(find.text('Enable'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Enable Accessibility'), findsNothing);
   });
 
   testWidgets('AI Chat has an explicit unconfigured state rather than a fake response', (tester) async {
