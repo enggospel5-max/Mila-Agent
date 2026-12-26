@@ -116,11 +116,17 @@ class TaskPreflight {
     String value(Map<String, dynamic> step, String key) =>
         (step[key] ?? '').toString().trim();
 
+    bool isNumber(dynamic item) {
+      if (item is num) return true;
+      final text = item?.toString().trim() ?? '';
+      return text.isNotEmpty && num.tryParse(text) != null;
+    }
+
     bool hasCoordinatePair(Map<String, dynamic> step) {
-      return step['x'] is num &&
-          step['y'] is num &&
-          step['x2'] is num &&
-          step['y2'] is num;
+      return isNumber(step['x']) &&
+          isNumber(step['y']) &&
+          isNumber(step['x2']) &&
+          isNumber(step['y2']);
     }
 
     bool hasNodeIdentity(Map<String, dynamic> step) {
@@ -134,7 +140,7 @@ class TaskPreflight {
       if (type == 'reference_unsupported') return false;
       if (_coordinateTapTypes.contains(type)) {
         return hasNodeIdentity(step) ||
-            (step['x'] is num && step['y'] is num);
+            (isNumber(step['x']) && isNumber(step['y']));
       }
       if (_coordinateGestureTypes.contains(type)) {
         if (type == 'scroll') {
