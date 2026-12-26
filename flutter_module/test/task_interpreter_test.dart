@@ -1,0 +1,326 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mila_flutter_module/task_interpreter.dart';
+import 'package:mila_flutter_module/task_models.dart';
+
+class _FakeExecutor implements MilaStepExecutor {
+  final List<String> calls = <String>[];
+  final Map<String, List<MilaStepResult>> scripted = <String, List<MilaStepResult>>{};
+  final Map<String, MilaTask> subtasks = <String, MilaTask>{};
+  final Set<String> matchingBranches = <String>{};
+  int cancellations = 0;
+
+  @override
+  Future<MilaStepResult> execute(
+    MilaTask task,
+    MilaStep step, {
+    required int attempt,
+  }) async {
+    calls.add(step.id.isEmpty ? step.type : step.id);
+    final results = scripted[step.id];
+    if (results != null && results.isNotEmpty) return results.removeAt(0);
+    return MilaStepResult.ok(step.label);
+  }
+
+  @override
+  Future<bool> matchesBranch(MilaTask task, MilaActionBranch branch) async {
+    return matchingBranches.contains(branch.condition);
+  }
+
+  @override
+  Future<MilaTask?> loadTask(String taskId) async => subtasks[taskId];
+
+  @override
+  Future<void> cancelCurrentStep() async {
+    cancellations++;
+  }
+}
+
+MilaTask _task(
+  List<MilaStep> steps, {
+  List<MilaStep> onSuccess = const <MilaStep>[],
+  List<MilaStep> onFailure = const <MilaStep>[],
+  Map<String, dynamic> fields = const <String, dynamic>{},
+}) {
+  return MilaTask(
+    id: 'root',
+    name: 'Test task',
+    steps: steps,
+    onTaskSuccess: onSuccess,
+    onTaskFailure: onFailure,
+    fields: fields,
+  );
+}
+
+void main() {
+  test('runs ordered actions and retries a failed step before continuing', () async {
+    final executor = _FakeExecutor()
+      ..scripted['first'] = <MilaStepResult>[
+        MilaStepResult.fail('Not found'),
+        MilaStepResult.ok('Found'),
+      ];
+    final task = _task(
+      <MilaStep>[
+        MilaStep(
+          id: 'first',
+          type: 'if_text',
+          label: 'Find text',
+          fields: <String, dynamic>{
+            'on_fail': 'retry',
+            'retry_count': 1,
+            'retry_delay_ms': 0,
+          },
+        ),
+        MilaStep(id: 'second', type: 'tap', label: 'Tap'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(executor.calls, <String>['first', 'first', 'second']);
+    expect(result.status, MilaRunStatus.completed);
+    expect(result.completedActions, 2);
+    expect(result.failedActions, 1);
+    expect(result.retryCount, 1);
+  });
+
+  test('executes loop markers as repeated ordered action sequences', () async {
+    final executor = _FakeExecutor();
+    final task = _task(
+      <MilaStep>[
+        MilaStep(
+          id: 'loop',
+          type: 'loop',
+          fields: <String, dynamic>{'count': 3},
+        ),
+        MilaStep(id: 'repeat', type: 'tap', label: 'Repeat'),
+        MilaStep(id: 'loop-end', type: 'loop_end'),
+        MilaStep(id: 'after', type: 'back', label: 'After loop'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(executor.calls, <String>['repeat', 'repeat', 'repeat', 'after']);
+    expect(result.status, MilaRunStatus.completed);
+    expect(result.completedActions, 4);
+  });
+
+  test('break loop exits the nearest loop without running remaining body steps', () async {
+    final executor = _FakeExecutor();
+    final task = _task(
+      <MilaStep>[
+        MilaStep(id: 'loop', type: 'loop', fields: <String, dynamic>{'count': 5}),
+        MilaStep(id: 'first', type: 'tap'),
+        MilaStep(id: 'break', type: 'break_loop'),
+        MilaStep(id: 'skipped', type: 'tap'),
+        MilaStep(id: 'end', type: 'loop_end'),
+        MilaStep(id: 'after', type: 'back'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(executor.calls, <String>['first', 'after']);
+    expect(result.status, MilaRunStatus.completed);
+  });
+
+  test('jump resolves a step id and skips the intervening steps', () async {
+    final executor = _FakeExecutor();
+    final task = _task(
+      <MilaStep>[
+        MilaStep(
+          id: 'jump',
+          type: 'jump',
+          fields: <String, dynamic>{'to_step': 'destination'},
+        ),
+        MilaStep(id: 'skipped', type: 'tap'),
+        MilaStep(id: 'destination', type: 'back'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(executor.calls, <String>['destination']);
+    expect(result.status, MilaRunStatus.completed);
+  });
+
+  test('microtask runs its nested sequence and then the success follow-up', () async {
+    final executor = _FakeExecutor();
+    final task = _task(
+      <MilaStep>[
+        MilaStep(
+          id: 'group',
+          type: 'microtask',
+          sequences: <String, List<MilaStep>>{
+            'microtask_steps': <MilaStep>[
+              MilaStep(id: 'inside-1', type: 'tap'),
+              MilaStep(id: 'inside-2', type: 'wait'),
+            ],
+            'on_success_actions': <MilaStep>[
+              MilaStep(id: 'after-group', type: 'back'),
+            ],
+          },
+        ),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(executor.calls, <String>['inside-1', 'inside-2', 'after-group']);
+    expect(result.status, MilaRunStatus.completed);
+  });
+
+  test('subtask uses the same interpreter and resumes the parent sequence', () async {
+    final executor = _FakeExecutor();
+    executor.subtasks['child'] = _task(
+      <MilaStep>[MilaStep(id: 'child-action', type: 'tap')],
+    ).copyWith(id: 'child', name: 'Child task');
+    final task = _task(
+      <MilaStep>[
+        MilaStep(
+          id: 'subtask',
+          type: 'run_subtask',
+          fields: <String, dynamic>{'task_id': 'child'},
+        ),
+        MilaStep(id: 'parent-action', type: 'back'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(executor.calls, <String>['child-action', 'parent-action']);
+    expect(result.status, MilaRunStatus.completed);
+  });
+
+  test('conditional branch group uses the first matching branch', () async {
+    final executor = _FakeExecutor()..matchingBranches.add('ready');
+    final task = _task(
+      <MilaStep>[
+        MilaStep(
+          id: 'choose',
+          type: 'conditional_branch_group',
+          branches: <MilaActionBranch>[
+            MilaActionBranch(
+              condition: 'not-ready',
+              actions: <MilaStep>[MilaStep(id: 'wrong', type: 'tap')],
+            ),
+            MilaActionBranch(
+              condition: 'ready',
+              actions: <MilaStep>[MilaStep(id: 'selected', type: 'tap')],
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(executor.calls, <String>['selected']);
+    expect(result.status, MilaRunStatus.completed);
+  });
+
+  test('failed step can run its failure sequence and jump to a chosen destination', () async {
+    final executor = _FakeExecutor()
+      ..scripted['check'] = <MilaStepResult>[MilaStepResult.fail('Not ready')];
+    final task = _task(
+      <MilaStep>[
+        MilaStep(
+          id: 'check',
+          type: 'if_text',
+          fields: <String, dynamic>{
+            'on_fail': 'jump',
+            'fail_to_step': 'fallback',
+          },
+          sequences: <String, List<MilaStep>>{
+            'on_failure_actions': <MilaStep>[
+              MilaStep(id: 'failure-note', type: 'set_variable'),
+            ],
+          },
+        ),
+        MilaStep(id: 'skipped', type: 'tap'),
+        MilaStep(id: 'fallback', type: 'back'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(executor.calls, <String>['check', 'failure-note', 'fallback']);
+    expect(result.status, MilaRunStatus.completed);
+  });
+
+  test('task execution limit stops runaway action sequences', () async {
+    final executor = _FakeExecutor();
+    final task = _task(
+      <MilaStep>[
+        MilaStep(id: 'one', type: 'tap'),
+        MilaStep(id: 'two', type: 'tap'),
+        MilaStep(id: 'three', type: 'tap'),
+      ],
+      fields: <String, dynamic>{'max_action_executions': 2},
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(result.status, MilaRunStatus.stopped);
+    expect(executor.calls, <String>['one', 'two']);
+    expect(result.completedActions, 2);
+  });
+
+  test('pause waits at the next safe step boundary and resume continues', () async {
+    final executor = _FakeExecutor();
+    final firstAction = Completer<MilaStepResult>();
+    final calls = <String>[];
+    final controlled = _CompleterExecutor(executor, firstAction, calls);
+    final interpreter = MilaTaskInterpreter(executor: controlled);
+    final task = _task(
+      <MilaStep>[
+        MilaStep(id: 'first', type: 'tap'),
+        MilaStep(id: 'second', type: 'back'),
+      ],
+    );
+
+    final running = interpreter.run(task);
+    await Future<void>.delayed(Duration.zero);
+    await interpreter.pause();
+    firstAction.complete(MilaStepResult.ok());
+    await Future<void>.delayed(Duration.zero);
+    expect(interpreter.snapshot?.status, MilaRunStatus.paused);
+
+    await interpreter.resume();
+    final result = await running;
+
+    expect(calls, <String>['first', 'second']);
+    expect(result.status, MilaRunStatus.completed);
+  });
+}
+
+class _CompleterExecutor implements MilaStepExecutor {
+  _CompleterExecutor(this.delegate, this.firstAction, this.calls);
+
+  final _FakeExecutor delegate;
+  final Completer<MilaStepResult> firstAction;
+  final List<String> calls;
+
+  @override
+  Future<MilaStepResult> execute(
+    MilaTask task,
+    MilaStep step, {
+    required int attempt,
+  }) async {
+    calls.add(step.id);
+    if (step.id == 'first') return firstAction.future;
+    return MilaStepResult.ok();
+  }
+
+  @override
+  Future<bool> matchesBranch(MilaTask task, MilaActionBranch branch) =>
+      delegate.matchesBranch(task, branch);
+
+  @override
+  Future<MilaTask?> loadTask(String taskId) => delegate.loadTask(taskId);
+
+  @override
+  Future<void> cancelCurrentStep() => delegate.cancelCurrentStep();
+}
