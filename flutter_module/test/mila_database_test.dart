@@ -124,6 +124,34 @@ void main() {
     expect(remaining.single['id'], duplicate['id']);
   });
 
+  test('Jump 1 covers odd positions and includes 500', () {
+    var cursor = 0;
+    final selected = <int>[];
+    for (var attempt = 0; attempt < 251; attempt++) {
+      final index = MilaDatabase.textGroupSelectionIndex(cursor, 500, 'jump1');
+      if (index >= 500) break;
+      selected.add(index + 1);
+      cursor = MilaDatabase.textGroupNextIndex(index, 500, 'jump1');
+    }
+    expect(selected.take(4), <int>[1, 3, 5, 7]);
+    expect(selected.last, 500);
+    expect(selected.length, 251);
+  });
+
+  test('Jump 2 covers even positions and includes 500', () {
+    var cursor = 0;
+    final selected = <int>[];
+    for (var attempt = 0; attempt < 251; attempt++) {
+      final index = MilaDatabase.textGroupSelectionIndex(cursor, 500, 'jump2');
+      if (index >= 500) break;
+      selected.add(index + 1);
+      cursor = MilaDatabase.textGroupNextIndex(index, 500, 'jump2');
+    }
+    expect(selected.take(4), <int>[2, 4, 6, 8]);
+    expect(selected.last, 500);
+    expect(selected.length, 250);
+  });
+
   test('Jump 1 selects positions 1, 3, 5 and 7', () {
     var cursor = 0;
     final selected = <int>[];
