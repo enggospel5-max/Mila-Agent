@@ -319,6 +319,9 @@ class TaskPreflight {
         if (step['enabled'] == false || step['preview_only'] == true) continue;
         checked++;
         final type = value(step, 'type');
+        final inlineRepeat = type == 'loop' &&
+            step['microtask_steps'] is List &&
+            (step['microtask_steps'] as List).isNotEmpty;
         final label = value(step, 'label').isNotEmpty
             ? value(step, 'label')
             : type.replaceAll('_', ' ');
