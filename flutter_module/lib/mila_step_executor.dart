@@ -192,7 +192,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     final x = _int(step.fields[end ? 'x2' : 'x'], -1);
     final y = _int(step.fields[end ? 'y2' : 'y'], -1);
     if (x < 0 || y < 0) return null;
-    return GesturePoint(x, y);
+    return GesturePoint(x.toDouble(), y.toDouble());
   }
 
   Future<MilaStepResult> _tap(MilaTask task, MilaStep step) async {
@@ -268,7 +268,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         if (value is Map) {
           final x = _int(value['x'], -1);
           final y = _int(value['y'], -1);
-          if (x >= 0 && y >= 0) points.add(GesturePoint(x, y));
+          if (x >= 0 && y >= 0) points.add(GesturePoint(x.toDouble(), y.toDouble()));
         }
       }
     }
