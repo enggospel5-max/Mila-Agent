@@ -19,7 +19,6 @@ class MilaDatabase {
         _databasePath = databasePath;
 
   static const int schemaVersion = 1;
-  static const int maxTextItems = 500;
 
   final DatabaseFactory? _factory;
   final String? _databasePath;
@@ -151,7 +150,6 @@ class MilaDatabase {
         final rawItems = group['items'];
         if (name.isEmpty || rawItems is! List) continue;
         final items = rawItems.map((item) => item.toString()).toList();
-        if (items.length > maxTextItems) continue;
         final id = (group['id'] ?? '').toString().trim().isEmpty
             ? _newId('list-')
             : group['id'].toString();
@@ -364,9 +362,6 @@ class MilaDatabase {
   ) async {
     final normalizedName = name.trim();
     if (normalizedName.isEmpty) throw ArgumentError('List name is required.');
-    if (items.length > maxTextItems) {
-      throw ArgumentError('A saved list can contain at most 500 items.');
-    }
     if (items.any((item) => item.contains('\u0000'))) {
       throw ArgumentError('List items cannot contain a null character.');
     }
@@ -406,7 +401,6 @@ class MilaDatabase {
         final name = (group['name'] ?? '').toString().trim();
         final rawItems = group['items'];
         if (name.isEmpty || rawItems is! List) continue;
-        if (rawItems.length > maxTextItems) continue;
         final existing = await txn.query(
           'text_groups',
           columns: <String>['id'],
@@ -449,34 +443,39 @@ class MilaDatabase {
     int itemCount,
     Set<int> alreadySelected,
   ) {
-    final count = itemCount.clamp(0, maxTextItems).toInt();
+    final count = itemCount < 0 ? 0 : itemCount;
     return List<int>.generate(count, (index) => index)
         .where((index) => !alreadySelected.contains(index))
         .toList(growable: false);
   }
 
+  /// Returns the next zero-based text position for sequential, Jump 1 or
+  /// Jump 2 mode. The persisted cursor remains shared by every Paste step
+  /// in the same task and saved list.
   static int textGroupSelectionIndex(
     int storedCursor,
     int itemCount,
-    int jumpCount,
+    String jumpMode,
   ) {
-    final count = itemCount.clamp(0, maxTextItems).toInt();
-    final cursor = storedCursor.clamp(0, count).toInt();
-    if (cursor >= count) return count;
-    final jump = jumpCount.clamp(0, maxTextItems - 1).toInt();
-    return cursor == 0 ? jump.clamp(0, count).toInt() : cursor;
+    final count = itemCount < 0 ? 0 : itemCount;
+    if (count == 0) return 0;
+    final cursor = storedCursor < 0 ? 0 : storedCursor;
+    if (cursor > 0) return cursor;
+    if (jumpMode == 'jump2') return count > 1 ? 1 : count;
+    return 0;
   }
 
   static int textGroupNextIndex(
     int selectedIndex,
     int itemCount,
-    int jumpCount,
+    String jumpMode,
   ) {
-    final count = itemCount.clamp(0, maxTextItems).toInt();
+    final count = itemCount < 0 ? 0 : itemCount;
     if (count == 0) return 0;
-    final selected = selectedIndex.clamp(0, count - 1).toInt();
-    final jump = jumpCount.clamp(0, maxTextItems - 1).toInt();
-    return (selected + 1 + jump).clamp(0, count).toInt();
+    final selected = selectedIndex < 0 ? 0 : selectedIndex;
+    final stride = jumpMode == 'jump1' || jumpMode == 'jump2' ? 2 : 1;
+    final next = selected + stride;
+    return next > count ? count : next;
   }
 
   Future<int> textGroupCursor(String taskId, String listId) async {
