@@ -1096,7 +1096,7 @@ for token in [
     if token not in overlay_ui_source:
         fail(f"The shared floating picker is missing: {token}")
 
-if "android:icon=\\"@drawable/ic_mila_brand\\"" not in manifest_source:
+if 'android:icon="@drawable/ic_mila_brand"' not in manifest_source:
     fail("Mila launcher icon must use the original Mila brand mark")
 
 print("PASS: Flutter Material 3 four-tab navigation, single-page task editor, inline steps, shared Pick flow, collapsed advanced settings and Flutter floating picker")
