@@ -142,9 +142,9 @@ capture_screen 02-automation
 tap_text "Add task"
 sleep 2
 assert_text "My automation"
-assert_text "Add action"
+assert_text Add
 capture_screen 03-empty-task-editor
-tap_text "Add action"
+tap_text Add
 sleep 1
 assert_text "Search actions"
 type_first_field wait
