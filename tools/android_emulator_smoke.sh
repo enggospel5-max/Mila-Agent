@@ -63,7 +63,7 @@ adb logcat -c
 echo "Installing $APK"
 adb install -r "$APK"
 adb shell am force-stop com.mila.agent
-adb shell am start -W -n com.mila.agent/.MilaFlutterActivity
+adb shell am start -W -n com.mila.agent/.MainActivity
 sleep 5
 
 PID="$(adb shell pidof com.mila.agent | tr -d '\r')"
@@ -136,7 +136,7 @@ raise SystemExit(1)
     return 1
   fi
   adb shell am force-stop com.mila.agent
-  adb shell am start -W -n com.mila.agent/.MilaFlutterActivity
+  adb shell am start -W -n com.mila.agent/.MainActivity
   sleep 5
 }
 
@@ -409,7 +409,7 @@ capture_screen "08-home-task-card"
 
 # Verify the task survives process death / relaunch.
 adb shell am force-stop com.mila.agent
-adb shell am start -W -n com.mila.agent/.MilaFlutterActivity
+adb shell am start -W -n com.mila.agent/.MainActivity
 sleep 4
 assert_ui_text "Home"
 tap_button "Automation"
@@ -485,7 +485,7 @@ if [[ -z "$TASK_JSON_B64" ]]; then
   echo "Could not encode the local CI test automation payload" >&2
   exit 1
 fi
-adb shell am start -W -n com.mila.agent/.MilaFlutterActivity -a com.mila.agent.RUN_SHORTCUT --es task_json_base64 "$TASK_JSON_B64"
+adb shell am start -W -n com.mila.agent/.MainActivity -a com.mila.agent.RUN_SHORTCUT --es task_json_base64 "$TASK_JSON_B64"
 sleep 4
 capture_screen "11-core-runner-executed"
 

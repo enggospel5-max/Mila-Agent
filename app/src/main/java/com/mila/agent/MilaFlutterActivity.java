@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Flutter UI host and platform boundary for Mila's native automation services. */
-public final class MilaFlutterActivity extends FlutterActivity {
+public class MilaFlutterActivity extends FlutterActivity {
     private static final String CHANNEL = "mila.agent/native";
     private static final int REQUEST_SCREEN_CAPTURE = 7160;
     private static final int REQUEST_CMMBK_IMPORT = 7161;

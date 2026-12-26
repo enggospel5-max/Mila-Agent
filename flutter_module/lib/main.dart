@@ -3860,6 +3860,7 @@ class _ActionStepEditor extends StatefulWidget {
 class _ActionStepEditorState extends State<_ActionStepEditor> {
   late Map<String, dynamic> _step;
   late String _type;
+  String _pasteMode = 'next';
   late TextEditingController _extras;
   final Map<String, TextEditingController> _controllers = <String, TextEditingController>{};
   final Map<String, bool> _switchValues = <String, bool>{};
@@ -3959,7 +3960,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'fail_skip', 'to_step', 'success_to_step', 'fail_to_step', 'retry_count',
     'retry_delay_ms', 'random_offset', 'interval_ms', 'notification_title',
     'duration_seconds', 'timeout_ms', 'poll_ms', 'status_var', 'http_method',
-    'http_headers', 'package', 'group_name', 'cursor_variable', 'jump_count', 'points', 'fingers',
+    'http_headers', 'package', 'group_name', 'cursor_variable', 'jump_count', 'jump_mode', 'paste_mode', 'points', 'fingers',
     'recognition_region', 'microtask_steps', 'retry_actions',
     'on_success_actions', 'on_failure_actions', 'else_actions', 'branches',
   ];
@@ -3977,7 +3978,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'tolerance', 'width', 'height', 'threshold', 'recognition_repeat_count',
     'match_index', 'success_skip', 'fail_skip', 'to_step', 'success_to_step',
     'fail_to_step', 'retry_count', 'retry_delay_ms', 'random_offset',
-    'interval_ms', 'duration_seconds', 'timeout_ms', 'poll_ms', 'jump_count',
+    'interval_ms', 'duration_seconds', 'timeout_ms', 'poll_ms', 'jump_count', 'jump_mode',
   };
 
   static const Set<String> _jsonKeys = <String>{
@@ -3991,6 +3992,17 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     super.initState();
     _step = _copyMap(widget.initial);
     _type = widget.initialType;
+    final savedPasteMode = _text(_step['paste_mode']).toLowerCase();
+    if (const ['next', 'jump1', 'jump2', 'random'].contains(savedPasteMode)) {
+      _pasteMode = savedPasteMode;
+    } else if (_bool(_step['random_selection'])) {
+      _pasteMode = 'random';
+    } else if (_bool(_step['jump_enabled'])) {
+      // The previous Jump 1 selected even entries; that behavior is now Jump 2.
+      _pasteMode = _int(_step['jump_count'], 1) == 1 ? 'jump2' : 'jump1';
+    } else {
+      _pasteMode = 'next';
+    }
     _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
     _recognitionGroups = List<String>.from(widget.recognitionGroups);
     _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
@@ -4923,21 +4935,11 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       }
       changed['cursor_variable'] = _textGroupCursorName(target);
       changed['sequential'] = true;
-      final jump = changed['jump_count'];
-      if (changed['jump_enabled'] == true) {
-        final jumpCount = jump is num ? jump.toInt() : 1;
-        if (jumpCount < 0 || jumpCount > 499) {
-          setState(() => _error = 'Jump must be between 0 and 499');
-          return;
-        }
-        changed['jump_count'] = jumpCount;
-      } else {
-        changed['jump_count'] = 0;
-      }
-      if (changed['random_selection'] == true) {
-        changed['jump_enabled'] = false;
-        changed['jump_count'] = 0;
-      }
+      changed['paste_mode'] = _pasteMode;
+      changed['jump_mode'] = _pasteMode == 'jump1' ? 1 : _pasteMode == 'jump2' ? 2 : 0;
+      changed['jump_enabled'] = _pasteMode == 'jump1' || _pasteMode == 'jump2';
+      changed['jump_count'] = _pasteMode == 'jump1' ? 1 : _pasteMode == 'jump2' ? 2 : 0;
+      changed['random_selection'] = _pasteMode == 'random';
     }
     if (_type == 'send_broadcast' && changed['allow_broadcast'] != true) {
       setState(() => _error = 'Enable broadcast consent before saving this action');
@@ -5113,15 +5115,31 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                             icon: const Icon(Icons.list_alt_rounded),
                             label: const Text('Choose saved list'),
                           ),
-                          ..._switches(const <String>['random_selection']),
-                          ..._switches(const <String>['jump_enabled']),
-                          if (_switchValues['jump_enabled'] == true) ...[
-                            ..._fields(const <String>['jump_count']),
-                            const Text(
-                              '1 Jump → 2, 4, 6, 8 …',
-                              style: TextStyle(fontSize: 11, color: Color(0xFF77738E)),
+                          SegmentedButton<String>(
+                            showSelectedIcon: false,
+                            segments: const [
+                              ButtonSegment(value: 'next', label: Text('Next')),
+                              ButtonSegment(value: 'jump1', label: Text('Jump 1')),
+                              ButtonSegment(value: 'jump2', label: Text('Jump 2')),
+                              ButtonSegment(value: 'random', label: Text('Random')),
+                            ],
+                            selected: {_pasteMode},
+                            onSelectionChanged: (value) {
+                              if (value.isNotEmpty) setState(() => _pasteMode = value.first);
+                            },
+                          ),
+                          if (_pasteMode == 'jump1' || _pasteMode == 'jump2')
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                _pasteMode == 'jump1' ? '1, 3, 5, 7, …' : '2, 4, 6, 8, …',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
                             ),
-                          ],
                           ..._switches(const <String>['skip_on_failure']),
                           OutlinedButton.icon(
                             onPressed: _resetTextGroupProgress,

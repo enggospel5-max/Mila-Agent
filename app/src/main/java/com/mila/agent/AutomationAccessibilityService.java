@@ -1421,11 +1421,6 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     afterCondition(step, false, delay, "Text group not found: " + target);
                     return;
                 }
-                if (storedItems.length() > TextGroupCursorPolicy.MAX_ITEMS) {
-                    afterCondition(step, false, delay, "Text group exceeds the 500 item limit");
-                    return;
-                }
-
                 // Normalize legacy groups too: each non-empty saved line remains its own message.
                 JSONArray items = new JSONArray();
                 for (int i = 0; i < storedItems.length(); i++) {
@@ -1443,14 +1438,22 @@ public class AutomationAccessibilityService extends AccessibilityService {
                         || step.optInt("match_index", 0) < 0;
                 int selectedIndex;
                 int sequentialIndex = -1;
-                int jumpCount = step.optBoolean("jump_enabled", false)
-                        ? clamp(step.optInt("jump_count", 1), 0, TextGroupCursorPolicy.MAX_ITEMS - 1)
-                        : 0;
+                int jumpMode = step.optInt("jump_mode", -1);
+                if (jumpMode < 0) {
+                    if (!step.optBoolean("jump_enabled", false)) {
+                        jumpMode = 0;
+                    } else {
+                        // Legacy Jump 1 selected even messages; its new name is Jump 2.
+                        int legacyJump = step.optInt("jump_count", 1);
+                        jumpMode = legacyJump == 1 ? 2 : (legacyJump == 2 ? 1 : 0);
+                    }
+                }
+                jumpMode = clamp(jumpMode, 0, 2);
                 if (randomSelection) {
                     selectedIndex = random.nextInt(items.length());
                 } else {
                     selectedIndex = TextGroupCursorPolicy.selectionIndex(
-                            TaskStore.variable(this, cursorVariable, "0"), items.length(), jumpCount);
+                            TaskStore.variable(this, cursorVariable, "0"), items.length(), jumpMode);
                     if (selectedIndex >= items.length()) {
                         // A group can be shorter than its surrounding loop. End this list pass cleanly.
                         if (!loopFrames.isEmpty() && runningSteps != null) {
@@ -1478,7 +1481,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     if (pasted || skipFailedItem) {
                         // Advance only after a successful paste or an explicitly enabled skip.
                         // Every paste step using this group's cursor continues after intervening actions.
-                        int nextIndex = TextGroupCursorPolicy.nextIndex(sequentialIndex, items.length(), jumpCount);
+                        int nextIndex = TextGroupCursorPolicy.nextIndex(sequentialIndex, items.length(), jumpMode);
                         TaskStore.setVariable(this, cursorVariable, String.valueOf(nextIndex), "number", true, "0", false);
                     }
                     if (skipFailedItem) {

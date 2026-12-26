@@ -68,7 +68,7 @@ void main() {
       }
     });
 
-    test('rejects empty content, unsupported types and more than 500 items', () {
+    test('rejects empty content and unsupported types', () {
       expect(
         () => TextListCodec.decode(fileName: 'list.txt', content: '\n  \n'),
         throwsFormatException,
@@ -77,20 +77,15 @@ void main() {
         () => TextListCodec.decode(fileName: 'list.pdf', content: 'test'),
         throwsFormatException,
       );
-      expect(
-        () => TextListCodec.decode(
-          fileName: 'large.txt',
-          content: List<String>.generate(501, (index) => 'item$index').join('\n'),
-        ),
-        throwsFormatException,
-      );
-      expect(
-        () => TextListCodec.encode(
-          List<String>.generate(501, (index) => 'item$index'),
-          format: 'json',
-        ),
-        throwsFormatException,
-      );
+    });
+
+    test('imports and exports TXT groups larger than 500 messages', () {
+      final messages = List<String>.generate(750, (index) => 'message ${index + 1}');
+      final encoded = TextListCodec.encode(messages, format: 'txt');
+      final decoded = TextListCodec.decode(fileName: 'messages.txt', content: encoded);
+      expect(decoded, messages);
+      expect(decoded.first, 'message 1');
+      expect(decoded.last, 'message 750');
     });
   });
 }

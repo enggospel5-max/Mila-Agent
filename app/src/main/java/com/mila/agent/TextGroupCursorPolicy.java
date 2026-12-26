@@ -1,54 +1,39 @@
 package com.mila.agent;
 
-/** Pure bounds and cursor-selection policy for one-item saved text groups. */
+/** Cursor policy for a text list shared by every Paste step in one automation. */
 final class TextGroupCursorPolicy {
-    static final int MAX_ITEMS = 500;
-
     private TextGroupCursorPolicy() {}
 
     static int normalizeIndex(String storedValue, int itemCount) {
-        int safeCount = clamp(itemCount, 0, MAX_ITEMS);
+        int count = Math.max(0, itemCount);
         int parsed;
         try {
             parsed = Integer.parseInt(storedValue == null ? "0" : storedValue.trim());
         } catch (NumberFormatException invalid) {
             parsed = 0;
         }
-        return clamp(parsed, 0, safeCount);
+        return clamp(parsed, 0, count);
     }
 
-    /**
-     * Returns the zero-based item to paste. Jump N skips N items before the first paste
-     * and after every successful paste: Jump 1 therefore yields items 2, 4, 6, ...
-     * The stored cursor is the next unconsumed base index, shared by all paste actions.
-     */
-    static int selectionIndex(String storedValue, int itemCount, int jumpCount) {
-        int safeCount = clamp(itemCount, 0, MAX_ITEMS);
-        int cursor = normalizeIndex(storedValue, safeCount);
-        if (cursor >= safeCount) return safeCount;
-        int jump = clamp(jumpCount, 0, MAX_ITEMS - 1);
-
-        // A new Jump-mode list starts after the first skipped item (Jump 1 => message 2).
-        // If an earlier Paste already consumed message 1, resume exactly at message 2.
-        // Once an item is pasted, nextIndex applies the stride for subsequent messages.
-        return cursor == 0 ? Math.min(safeCount, jump) : cursor;
+    /** jumpMode: 0 = sequential, 1 = odd messages, 2 = even messages. */
+    static int selectionIndex(String storedValue, int itemCount, int jumpMode) {
+        int count = Math.max(0, itemCount);
+        int cursor = normalizeIndex(storedValue, count);
+        if (cursor >= count) return count;
+        if (jumpMode == 1 && (cursor & 1) != 0) cursor++;
+        if (jumpMode == 2 && (cursor & 1) == 0) cursor++;
+        return Math.min(count, cursor);
     }
 
     static boolean exhausted(int index, int itemCount) {
-        return normalizeIndex(String.valueOf(index), itemCount) >= clamp(itemCount, 0, MAX_ITEMS);
+        return normalizeIndex(String.valueOf(index), itemCount) >= Math.max(0, itemCount);
     }
 
-    /** Cursor advances after the pasted item and skips the configured number of messages. */
-    static int nextIndex(int selectedIndex, int itemCount) {
-        return nextIndex(selectedIndex, itemCount, 0);
-    }
-
-    static int nextIndex(int selectedIndex, int itemCount, int jumpCount) {
-        int safeCount = clamp(itemCount, 0, MAX_ITEMS);
-        if (safeCount == 0) return 0;
-        int safeSelected = clamp(selectedIndex, 0, safeCount - 1);
-        int jump = clamp(jumpCount, 0, MAX_ITEMS - 1);
-        return Math.min(safeCount, safeSelected + 1 + jump);
+    static int nextIndex(int selectedIndex, int itemCount, int jumpMode) {
+        int count = Math.max(0, itemCount);
+        if (count == 0) return 0;
+        int selected = clamp(selectedIndex, 0, count - 1);
+        return Math.min(count, selected + (jumpMode == 0 ? 1 : 2));
     }
 
     static String variableName(String requested, String groupReference) {
