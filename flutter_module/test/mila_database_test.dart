@@ -124,6 +124,41 @@ void main() {
     expect(remaining.single['id'], duplicate['id']);
   });
 
+  test('Jump 1 starts at item 2 then selects 4, 6 and 8', () {
+    var cursor = 0;
+    final selected = <int>[];
+    for (var i = 0; i < 4; i++) {
+      final index = MilaDatabase.textGroupSelectionIndex(cursor, 10, 1);
+      selected.add(index + 1);
+      cursor = MilaDatabase.textGroupNextIndex(index, 10, 1);
+    }
+    expect(selected, <int>[2, 4, 6, 8]);
+    expect(cursor, 8);
+  });
+
+  test('Jump 1 resumes at item 2 after a normal paste consumed item 1', () {
+    final cursorAfterNormal = MilaDatabase.textGroupNextIndex(0, 10, 0);
+    final selected = MilaDatabase.textGroupSelectionIndex(
+      cursorAfterNormal,
+      10,
+      1,
+    );
+    expect(selected + 1, 2);
+  });
+
+  test('normal saved-list mode consumes sequential items and clamps at the end', () {
+    var cursor = 0;
+    final selected = <int>[];
+    for (var i = 0; i < 5; i++) {
+      final index = MilaDatabase.textGroupSelectionIndex(cursor, 3, 0);
+      if (index >= 3) break;
+      selected.add(index + 1);
+      cursor = MilaDatabase.textGroupNextIndex(index, 3, 0);
+    }
+    expect(selected, <int>[1, 2, 3]);
+    expect(MilaDatabase.textGroupSelectionIndex(cursor, 3, 0), 3);
+  });
+
   test('saved lists enforce 500 items and retain a per-task cursor', () async {
     final items = List<String>.generate(500, (index) => 'message-' + (index + 1).toString());
     final saved = await database.saveTextGroup('Large list', items);
