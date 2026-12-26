@@ -44,7 +44,6 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   final Future<dynamic> Function(String name)? readVariable;
   final Future<void> Function(String name, dynamic value, bool persistent)? writeVariable;
   final List<AccessibilityEvent> _recentRoots = <AccessibilityEvent>[];
-  final Map<String, Set<int>> _randomUsed = <String, Set<int>>{};
   final Map<String, Stopwatch> _timeCounters = <String, Stopwatch>{};
   StreamSubscription<AccessibilityEvent>? _accessSubscription;
   Object? _lastStreamError;
@@ -411,42 +410,27 @@ class MilaDartStepExecutor implements MilaStepExecutor {
 
     final listId = _value(group['id']);
     final mode = _listMode(step);
-    var selectedIndex = 0;
-    var cursor = mode == 'random'
-        ? 0
-        : await database.textGroupCursor(task.id, listId);
+    final cursor = await database.textGroupCursor(task.id, listId);
+    if (cursor >= items.length) return MilaStepResult.ok('TXT list completed');
 
-    if (mode == 'random') {
-      final used = _randomUsed.putIfAbsent(
-        task.id + '::' + listId + '::random',
-        () => <int>{},
-      );
-      final available = MilaDatabase.availableRandomTextGroupIndices(items.length, used);
-      if (available.isEmpty) return MilaStepResult.ok('TXT list completed');
-      selectedIndex = available[math.Random().nextInt(available.length)];
-    } else {
-      selectedIndex = MilaDatabase.textGroupSelectionIndex(cursor, items.length, mode);
-      if (selectedIndex >= items.length) return MilaStepResult.ok('TXT list completed');
-    }
+    final selectedIndex = mode == 'random'
+        ? math.Random.secure().nextInt(items.length)
+        : MilaDatabase.textGroupSelectionIndex(cursor, items.length, mode);
+    if (selectedIndex >= items.length) return MilaStepResult.ok('TXT list completed');
 
     final result = await _pasteText(items[selectedIndex]);
     final skipOnFailure = _bool(step.fields['skip_on_failure']);
-    if (mode == 'random') {
-      if (result.success || skipOnFailure) {
-        _randomUsed[task.id + '::' + listId + '::random']!.add(selectedIndex);
-        if (!result.success) return MilaStepResult.ok('Skipped one TXT item after failure');
-      }
-      return result;
-    }
-
     if (result.success || skipOnFailure) {
-      cursor = MilaDatabase.textGroupNextIndex(selectedIndex, items.length, mode);
-      await database.setTextGroupCursor(task.id, listId, cursor);
-      if (!result.success) return MilaStepResult.ok('Skipped one TXT item after failure');
+      final nextCursor = mode == 'random'
+          ? MilaDatabase.textGroupNextRandomCursor(cursor, items.length)
+          : MilaDatabase.textGroupNextIndex(selectedIndex, items.length, mode);
+      await database.setTextGroupCursor(task.id, listId, nextCursor);
+      if (!result.success) {
+        return MilaStepResult.ok('Skipped one TXT item after failure');
+      }
     }
     return result;
   }
-
 
   String _variableName(MilaTask task, MilaStep step) {
     final raw = _value(
