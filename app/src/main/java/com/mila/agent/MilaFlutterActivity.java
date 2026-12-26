@@ -445,6 +445,11 @@ public final class MilaFlutterActivity extends FlutterActivity {
                                 "message", "Enable Mila Accessibility before running this action"));
                         return;
                     }
+                    if (!AutomationAccessibilityService.isServiceConnected()) {
+                        result.success(mapOf("started", false,
+                                "message", "Mila Accessibility is enabled but Android has not connected the service yet. Reopen Mila or the Accessibility settings."));
+                        return;
+                    }
                     JSONObject task = objectArgument(call, "task");
                     JSONObject step = objectArgument(call, "step");
                     String requestId = stringArgument(call, "requestId");
@@ -468,6 +473,11 @@ public final class MilaFlutterActivity extends FlutterActivity {
                 case "evaluateSingleBranch": {
                     if (!isAccessibilityEnabled()) {
                         result.success(mapOf("matched", false, "message", "Accessibility is not enabled"));
+                        return;
+                    }
+                    if (!AutomationAccessibilityService.isServiceConnected()) {
+                        result.success(mapOf("started", false, "matched", false,
+                                "message", "Mila Accessibility service is not connected"));
                         return;
                     }
                     JSONObject branch = objectArgument(call, "branch");
