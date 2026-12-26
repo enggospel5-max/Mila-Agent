@@ -8,10 +8,13 @@ import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 StreamSubscription<dynamic>? _overlayUpdates;
 
 @pragma('vm:entry-point')
-void milaOverlayMain() {
+void overlayMain() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const MilaFloatingOverlayApp());
 }
+
+@pragma('vm:entry-point')
+void milaOverlayMain() => overlayMain();
 
 class MilaFloatingOverlayApp extends StatefulWidget {
   const MilaFloatingOverlayApp({super.key});
