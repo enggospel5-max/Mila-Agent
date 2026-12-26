@@ -211,6 +211,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     beginNodePickMode(intent.getBooleanExtra(EXTRA_PICK_INPUT_ONLY, false));
                 }
                 else if (ACTION_PICK_AREA.equals(action)) {
+                    android.util.Log.i("MilaAccessibility", "MILA_PICK_AREA_COMMAND_RECEIVED");
                     beginAreaPickMode(intent.getStringExtra("area_title"));
                 }
                 else if (ACTION_PICK_POINT.equals(action)) {
