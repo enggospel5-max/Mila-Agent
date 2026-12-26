@@ -3190,6 +3190,9 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   late List<String> _recognitionGroups;
   final Set<int> _selected = <int>{};
   final TextEditingController _groupName = TextEditingController();
+  final List<List<Map<String, dynamic>>> _undoStack = <List<Map<String, dynamic>>>[];
+  final List<List<Map<String, dynamic>>> _redoStack = <List<Map<String, dynamic>>>[];
+  List<Map<String, dynamic>> _copiedSteps = <Map<String, dynamic>>[];
   bool _busy = false;
   bool _initialActionOpened = false;
 
@@ -3364,6 +3367,65 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     }
   }
 
+  List<Map<String, dynamic>> _snapshotSteps() =>
+      _steps.map(_copyMap).toList(growable: true);
+
+  void _recordUndo() {
+    _undoStack.add(_snapshotSteps());
+    if (_undoStack.length > 100) _undoStack.removeAt(0);
+    _redoStack.clear();
+  }
+
+  void _undo() {
+    if (_undoStack.isEmpty) return;
+    setState(() {
+      _redoStack.add(_snapshotSteps());
+      _steps = _undoStack.removeLast().map(_copyMap).toList(growable: true);
+      _selected.clear();
+    });
+  }
+
+  void _redo() {
+    if (_redoStack.isEmpty) return;
+    setState(() {
+      _undoStack.add(_snapshotSteps());
+      _steps = _redoStack.removeLast().map(_copyMap).toList(growable: true);
+      _selected.clear();
+    });
+  }
+
+  void _copySelected() {
+    if (_selected.isEmpty) return;
+    setState(() {
+      _copiedSteps = _selected
+          .toList()..sort();
+      _copiedSteps = _copiedSteps
+          .where((index) => index >= 0 && index < _steps.length)
+          .map((index) => _copyMap(_steps[index]))
+          .toList(growable: true);
+    });
+  }
+
+  void _pasteCopied() {
+    if (_copiedSteps.isEmpty) return;
+    setState(() {
+      _recordUndo();
+      final insertAt = _selected.isEmpty
+          ? _steps.length
+          : (_selected.reduce((a, b) => a > b ? a : b) + 1).clamp(0, _steps.length);
+      final pasted = _copiedSteps.map((source) {
+        final copy = _copyMap(source);
+        copy['id'] = 'paste-' + DateTime.now().microsecondsSinceEpoch.toString()
+            + '-' + _steps.length.toString() + '-' + _copiedSteps.indexOf(source).toString();
+        return copy;
+      }).toList();
+      _steps.insertAll(insertAt, pasted);
+      _selected
+        ..clear()
+        ..addAll(List<int>.generate(pasted.length, (index) => insertAt + index));
+    });
+  }
+
   Future<void> _addAction([String? initialType]) async {
     final type = initialType ?? await _chooseActionType();
     if (type == null || !mounted) return;
@@ -3386,7 +3448,12 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
         initialType: type,
       ),
     );
-    if (result != null && mounted) setState(() => _steps.add(result));
+    if (result != null && mounted) {
+      setState(() {
+        _recordUndo();
+        _steps.add(result);
+      });
+    }
   }
 
   Future<void> _editAction(int index) async {
@@ -3401,11 +3468,18 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
         initialType: _text(_steps[index]['type'], 'tap'),
       ),
     );
-    if (result != null && mounted) setState(() => _steps[index] = result);
+    if (result != null && mounted) {
+      setState(() {
+        _recordUndo();
+        _steps[index] = result;
+      });
+    }
   }
 
   void _moveAction(int oldIndex, int newIndex) {
+    if (oldIndex == newIndex || oldIndex < 0 || oldIndex >= _steps.length) return;
     setState(() {
+      _recordUndo();
       if (newIndex > oldIndex) newIndex -= 1;
       final item = _steps.removeAt(oldIndex);
       _steps.insert(newIndex, item);
@@ -3426,6 +3500,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   void _deleteAction(int index) {
     if (index < 0 || index >= _steps.length) return;
     setState(() {
+      _recordUndo();
       _steps.removeAt(index);
       final updated = _selected
           .where((value) => value != index)
@@ -3439,7 +3514,9 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
 
   void _deleteSelected() {
     final indexes = _selected.toList()..sort((a, b) => b.compareTo(a));
+    if (indexes.isEmpty) return;
     setState(() {
+      _recordUndo();
       for (final index in indexes) {
         if (index >= 0 && index < _steps.length) _steps.removeAt(index);
       }
@@ -3448,7 +3525,9 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   }
 
   void _batchSet(String key, dynamic value) {
+    if (_selected.isEmpty) return;
     setState(() {
+      _recordUndo();
       for (final index in _selected) {
         if (index >= 0 && index < _steps.length) _steps[index][key] = value;
       }
@@ -3512,7 +3591,9 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     );
     if (chosen == null || !mounted) return;
     final incoming = _mapList(chosen['steps']);
+    if (incoming.isEmpty) return;
     setState(() {
+      _recordUndo();
       for (var i = 0; i < incoming.length && _steps.length < 2000; i++) {
         final copy = _copyMap(incoming[i]);
         copy['id'] = 'imported-' + DateTime.now().microsecondsSinceEpoch.toString() + '-' + i.toString();
@@ -3548,7 +3629,9 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
       ),
     );
     if (template == null || !mounted) return;
+    if (_mapList(template['steps']).isEmpty) return;
     setState(() {
+      _recordUndo();
       for (final source in _mapList(template['steps'])) {
         if (_steps.length >= 2000) break;
         final copy = _copyMap(source);
@@ -3594,6 +3677,16 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
       appBar: AppBar(
         title: const Text('Task configuration'),
         actions: [
+          IconButton(
+            tooltip: 'Undo',
+            onPressed: _undoStack.isEmpty ? null : _undo,
+            icon: const Icon(Icons.undo_rounded),
+          ),
+          IconButton(
+            tooltip: 'Redo',
+            onPressed: _redoStack.isEmpty ? null : _redo,
+            icon: const Icon(Icons.redo_rounded),
+          ),
           TextButton.icon(
             onPressed: _finish,
             icon: const Icon(Icons.check_rounded),
@@ -3642,6 +3735,16 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                   Row(
                     children: [
                       Expanded(child: Text('$selectedCount selected', style: const TextStyle(fontWeight: FontWeight.w700))),
+                      IconButton(
+                        tooltip: 'Copy selected',
+                        onPressed: _copySelected,
+                        icon: const Icon(Icons.copy_rounded),
+                      ),
+                      IconButton(
+                        tooltip: 'Paste copied actions',
+                        onPressed: _copiedSteps.isEmpty ? null : _pasteCopied,
+                        icon: const Icon(Icons.content_paste_rounded),
+                      ),
                       IconButton(
                         tooltip: 'Enable selected',
                         onPressed: () => _batchSet('enabled', true),
@@ -3749,10 +3852,16 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                                 case 'duplicate':
                                   final copy=_copyMap(step);
                                   copy['id']='copy-'+DateTime.now().microsecondsSinceEpoch.toString();
-                                  setState(()=>_steps.insert(index+1,copy));
+                                  setState(() {
+                                    _recordUndo();
+                                    _steps.insert(index+1,copy);
+                                  });
                                   break;
                                 case 'select': _toggleSelected(index); break;
-                                case 'toggle': setState(()=>step['enabled']=!enabled); break;
+                                case 'toggle': setState(() {
+                                  _recordUndo();
+                                  step['enabled']=!enabled;
+                                }); break;
                                 case 'delete': _deleteAction(index); break;
                                 case 'preview': _showJsonDetail(context,_label(type),step); break;
                               }
