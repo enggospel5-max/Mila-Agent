@@ -46,6 +46,8 @@ public final class MilaFlutterActivity extends FlutterActivity {
     private final Map<String, JSONObject> pendingCmmbkReports = new HashMap<>();
     private final java.util.concurrent.ExecutorService importExecutor =
             java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ExecutorService aiExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
     private EventChannel.EventSink eventSink;
     private BroadcastReceiver selectionReceiver;
     private final List<Map<String, Object>> pendingLaunchEvents = new ArrayList<>();
@@ -337,6 +339,7 @@ public final class MilaFlutterActivity extends FlutterActivity {
         mainHandler.removeCallbacksAndMessages(null);
         pendingCmmbkReports.clear();
         importExecutor.shutdownNow();
+        aiExecutor.shutdownNow();
         super.onDestroy();
     }
 
@@ -357,6 +360,39 @@ public final class MilaFlutterActivity extends FlutterActivity {
                 case "previewCmmbkUri": {
                     Uri selected = Uri.parse(stringArgument(call, "uri"));
                     importCmmbkUri(selected, result);
+                    return;
+                }
+                case "getAiChatSettings":
+                    result.success(jsonValue(AiChatClient.settings(this)));
+                    return;
+                case "saveAiChatSettings": {
+                    JSONObject settings = AiChatClient.saveSettings(
+                            this,
+                            stringArgument(call, "endpoint"),
+                            stringArgument(call, "model"),
+                            stringArgument(call, "token"));
+                    result.success(jsonValue(settings));
+                    return;
+                }
+                case "clearAiChatSettings":
+                    result.success(jsonValue(AiChatClient.clearSettings(this)));
+                    return;
+                case "sendAiChatMessage": {
+                    String prompt = stringArgument(call, "prompt");
+                    JSONObject task = objectArgument(call, "task");
+                    JSONArray catalog = arrayArgument(call, "actionCatalog");
+                    aiExecutor.execute(() -> {
+                        try {
+                            JSONObject response = AiChatClient.complete(this, prompt, task, catalog);
+                            Object converted = jsonValue(response);
+                            runOnUiThread(() -> result.success(converted));
+                        } catch (Exception error) {
+                            String message = error.getMessage() == null
+                                    ? "AI request failed"
+                                    : error.getMessage();
+                            runOnUiThread(() -> result.error("AI_CHAT_ERROR", message, null));
+                        }
+                    });
                     return;
                 }
                 case "getDashboard":
