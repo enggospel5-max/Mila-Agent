@@ -4121,19 +4121,14 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
 
 class _ActionEditorDialog extends StatefulWidget {
   const _ActionEditorDialog({
-    super.key,
     required this.taskId,
     required this.catalog,
     required this.recognitionAssets,
     required this.recognitionGroups,
     required this.initial,
     required this.initialType,
-    this.inline = false,
-    this.onSaved,
   });
 
-  final bool inline;
-  final ValueChanged<Map<String, dynamic>>? onSaved;
   final String taskId;
   final List<Map<String, dynamic>> catalog;
   final List<Map<String, dynamic>> recognitionAssets;
@@ -5044,351 +5039,249 @@ class _ActionEditorDialogState extends State<_ActionEditorDialog> {
         return;
       }
     }
-    final onSaved = widget.onSaved;
-    if  Widget _buildFriendlyTiming() {
-    final isWait = _type == 'wait' || _type == 'delay' || _type == 'wait_until';
-    if (isWait) {
-      final duration = _int(_controllers['duration_ms']?.text, 1000);
-      final selected = duration <= 1000
-          ? '1 s'
-          : duration <= 2000
-              ? '2 s'
-              : duration <= 5000
-                  ? '5 s'
-                  : '10 s';
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Wait', style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: '1 s', label: Text('1 s')),
-              ButtonSegment(value: '2 s', label: Text('2 s')),
-              ButtonSegment(value: '5 s', label: Text('5 s')),
-              ButtonSegment(value: '10 s', label: Text('10 s')),
-            ],
-            selected: <String>{selected},
-            onSelectionChanged: (value) {
-              const values = <String, String>{
-                '1 s': '1000',
-                '2 s': '2000',
-                '5 s': '5000',
-                '10 s': '10000',
-              };
-              _controllers['duration_ms']?.text = values[value.first]!;
-              setState(() {});
-            },
-          ),
-        ],
-      );
-    }
-    final isTap = _type.contains('tap') || _type.contains('click') ||
-        _type.contains('press') || _type == 'swipe' || _type == 'drag';
-    if (!isTap) return const SizedBox.shrink();
-    final intervalKey = _type == 'repeat_click' || _type == 'area_click'
-        ? 'interval_ms'
-        : 'delay_ms';
-    final interval = _int(_controllers[intervalKey]?.text, 90);
-    final selected = interval <= 60 ? 'Faster' : interval >= 150 ? 'Slower' : 'Balanced';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Speed', style: TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
-        SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'Faster', label: Text('Faster')),
-            ButtonSegment(value: 'Balanced', label: Text('Balanced')),
-            ButtonSegment(value: 'Slower', label: Text('Slower')),
-          ],
-          selected: <String>{selected},
-          onSelectionChanged: (value) {
-            const values = <String, String>{
-              'Faster': '45',
-              'Balanced': '90',
-              'Slower': '180',
-            };
-            _controllers[intervalKey]?.text = values[value.first]!;
-            setState(() {});
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActionForm() {
-    final basic = <String>[
-      'target', 'group_name', 'delay_ms', 'before_delay_ms',
-      'repeat_count', 'prompt_timeout_seconds',
-    ];
-    final gesture = <String>[
-      'x', 'y', 'x2', 'y2', 'duration_ms', 'min_ms', 'max_ms',
-      'count', 'points', 'fingers', 'random_offset', 'interval_ms',
-    ];
-    final variables = <String>[
-      'var_name', 'value', 'choice_source_variable', 'builtin_name',
-      'variable_persistent', 'counter_key', 'counter_operation',
-      'counter_scope', 'counter_unit', 'counter_amount_expression',
-    ];
-    final recognition = <String>[
-      'view_id', 'description', 'target_package', 'target_class',
-      'match_index', 'match_mode', 'color', 'tolerance', 'width',
-      'height', 'image_uri', 'threshold', 'recognition_precision',
-      'recognition_script', 'recognition_repeat_mode',
-      'recognition_repeat_count', 'recognition_region',
-    ];
-    final logic = <String>[
-      'operator', 'value_type', 'on_fail', 'success_skip', 'fail_skip',
-      'to_step', 'success_to_step', 'fail_to_step', 'retry_count',
-      'retry_delay_ms', 'timeout_ms', 'poll_ms',
-    ];
-    final followups = <String>[
-      'microtask_steps', 'retry_actions', 'on_success_actions',
-      'on_failure_actions', 'else_actions', 'branches',
-    ];
-    final integrations = <String>[
-      'notification_title', 'duration_seconds', 'http_method',
-      'http_headers', 'status_var', 'package',
-    ];
-    final needsPicker = _type.contains('tap') || _type.contains('click') ||
-        _type.contains('press') || _type.contains('swipe') ||
-        _type.contains('drag') || _type.contains('scroll') ||
-        _type.contains('image') || _type.contains('color') ||
-        _type.contains('ocr') || _type == 'find_text' ||
-        _type == 'text_recognition';
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (needsPicker) ...[
-          OutlinedButton.icon(
-            onPressed: _pickVisibleTarget,
-            icon: const Icon(Icons.center_focus_strong_rounded),
-            label: const Text('Pick'),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
-            child: ListTile(
-              dense: true,
-              leading: Icon(
-                _type.contains('image')
-                    ? Icons.image_outlined
-                    : _type.contains('color')
-                        ? Icons.palette_outlined
-                        : _type.contains('text') || _type.contains('ocr')
-                            ? Icons.text_fields_rounded
-                            : Icons.touch_app_rounded,
-              ),
-              title: Text(
-                _controllers['target']?.text.trim().isNotEmpty == true
-                    ? _controllers['target']!.text
-                    : _type.contains('image')
-                        ? (_controllers['image_uri']?.text.trim().isNotEmpty == true
-                            ? 'Image selected'
-                            : 'No image selected')
-                        : _type.contains('color')
-                            ? (_controllers['color']?.text.trim().isNotEmpty == true
-                                ? 'Colour selected'
-                                : 'No colour selected')
-                            : 'No target selected',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              trailing: _controllers['target']?.text.trim().isNotEmpty == true ||
-                      _controllers['image_uri']?.text.trim().isNotEmpty == true ||
-                      _controllers['color']?.text.trim().isNotEmpty == true
-                  ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary)
-                  : null,
-            ),
-          ),
-          if (_type.contains('image'))
-            OutlinedButton.icon(
-              onPressed: _pickImageTemplate,
-              icon: const Icon(Icons.photo_library_outlined),
-              label: const Text('Choose image'),
-            ),
-          if (_type.contains('color'))
-            OutlinedButton.icon(
-              onPressed: _pickScreenColor,
-              icon: const Icon(Icons.palette_outlined),
-              label: const Text('Pick colour'),
-            ),
-        ],
-        if (_type == 'paste_text_group' || _type == 'paste_text_group_all')
-          ExpansionTile(
-            title: const Text('List options'),
-            initiallyExpanded: true,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _chooseTextGroup,
-                      icon: const Icon(Icons.list_alt_rounded),
-                      label: const Text('Choose list'),
-                    ),
-                    ..._switches(const <String>['random_selection']),
-                    ..._switches(const <String>['jump_enabled']),
-                    if (_switchValues['jump_enabled'] == true)
-                      ..._fields(const <String>['jump_count']),
-                    ..._switches(const <String>['skip_on_failure']),
-                    TextButton.icon(
-                      onPressed: _resetTextGroupProgress,
-                      icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                      label: const Text('Reset progress'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        if (_buildFriendlyTiming() is! SizedBox) ...[
-          const SizedBox(height: 12),
-          _buildFriendlyTiming(),
-        ],
-        const SizedBox(height: 8),
-        ExpansionTile(
-          title: const Text('More'),
-          initiallyExpanded: false,
-          children: [
-            ExpansionTile(title: const Text('Timing'), children: _fields(basic)),
-            ExpansionTile(title: const Text('Gesture'), children: _fields(gesture)),
-            ExpansionTile(
-              title: const Text('Recognition'),
-              children: [
-                ..._fields(recognition),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _chooseRecognitionResource,
-                      icon: const Icon(Icons.bookmark_outline_rounded),
-                      label: const Text('Saved target'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _saveRecognitionResource,
-                      icon: const Icon(Icons.save_outlined),
-                      label: const Text('Save target'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        if (!await _ensureAccessibilityAccess(context) || !mounted) return;
-                        await MilaNative.pickAccessibilityNode();
-                      },
-                      icon: const Icon(Icons.touch_app_rounded),
-                      label: const Text('Pick control'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        if (!await _ensureAccessibilityAccess(context) || !mounted) return;
-                        final result = await MilaNative.pickScreenArea();
-                        if (result['requiresAccessibility'] == true && mounted) {
-                          await _ensureAccessibilityAccess(context);
-                        }
-                      },
-                      icon: const Icon(Icons.crop_free_rounded),
-                      label: const Text('Pick area'),
-                    ),
-                  ],
-                ),
-                ..._switches(['preview_only']),
-              ],
-            ),
-            ExpansionTile(
-              title: const Text('Variables'),
-              children: [
-                ..._fields(variables.where((key) => key != 'variable_persistent')),
-                ..._switches(['variable_persistent', 'use_variable_options']),
-              ],
-            ),
-            ExpansionTile(
-              title: const Text('If success / If failed'),
-              children: [..._fields(logic), ..._fields(followups)],
-            ),
-            ExpansionTile(
-              title: const Text('App and network'),
-              children: [
-                ..._fields(integrations),
-                ..._switches(['sound', 'vibrate', 'allow_network', 'allow_broadcast', 'allow_intent_uri']),
-              ],
-            ),
-            ExpansionTile(
-              title: const Text('Advanced'),
-              children: [
-                TextField(
-                  controller: _extras,
-                  minLines: 3,
-                  maxLines: 8,
-                  decoration: const InputDecoration(
-                    labelText: 'Additional settings',
-                    alignLabelWithHint: true,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ..._switches(['enabled', 'save_failure_screenshot']),
-              ],
-            ),
-          ],
-        ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
-      ],
-    );
+    Navigator.pop(context, changed);
   }
 
   @override
   Widget build(BuildContext context) {
-    final form = _buildActionForm();
-    if (widget.inline) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    if (_isClickConfiguration) {
+      final width = MediaQuery.of(context).size.width;
+      final height = MediaQuery.of(context).size.height;
+      return AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        titlePadding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+        contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+        title: Row(
           children: [
-            form,
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.icon(
-                onPressed: _save,
-                icon: const Icon(Icons.check_rounded, size: 18),
-                label: const Text('Done'),
-              ),
+            Expanded(child: Text(_label(_type), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            IconButton(
+              tooltip: 'Close',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close_rounded),
             ),
           ],
         ),
+        content: SizedBox(
+          width: math.min(560, width - 52),
+          height: math.min(620, height - 190),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: _type,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Action', border: OutlineInputBorder()),
+                  items: widget.catalog.map((item) {
+                    final value = _text(item['type']);
+                    return DropdownMenuItem(value: value, child: Text(_text(item['label'], value)));
+                  }).toList(),
+                  onChanged: (value) => setState(() => _type = value ?? _type),
+                ),
+                const SizedBox(height: 12),
+                ..._clickActionSections(),
+                _clickSection('Action status', _switches(const <String>['enabled'])),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton.icon(
+            onPressed: _save,
+            icon: const Icon(Icons.check_rounded),
+            label: const Text('Save action'),
+          ),
+        ],
       );
     }
+    final basic = <String>['target', 'group_name', 'delay_ms', 'before_delay_ms', 'repeat_count', 'prompt_timeout_seconds'];
+    final gesture = <String>['x', 'y', 'x2', 'y2', 'duration_ms', 'min_ms', 'max_ms', 'count', 'points', 'fingers', 'random_offset', 'interval_ms'];
+    final variables = <String>['var_name', 'value', 'choice_source_variable', 'builtin_name', 'variable_persistent', 'counter_key', 'counter_operation', 'counter_scope', 'counter_unit', 'counter_amount_expression'];
+    final recognition = <String>['view_id', 'description', 'target_package', 'target_class', 'match_index', 'match_mode', 'color', 'tolerance', 'width', 'height', 'image_uri', 'threshold', 'recognition_precision', 'recognition_script', 'recognition_repeat_mode', 'recognition_repeat_count', 'recognition_region'];
+    final logic = <String>['operator', 'value_type', 'on_fail', 'success_skip', 'fail_skip', 'to_step', 'success_to_step', 'fail_to_step', 'retry_count', 'retry_delay_ms', 'timeout_ms', 'poll_ms'];
+    final followups = <String>['microtask_steps', 'retry_actions', 'on_success_actions', 'on_failure_actions', 'else_actions', 'branches'];
+    final integrations = <String>['notification_title', 'duration_seconds', 'http_method', 'http_headers', 'status_var', 'package'];
+    final needsPicker = _type.contains('tap') || _type.contains('click') || _type.contains('press') ||
+        _type.contains('swipe') || _type.contains('drag') || _type.contains('scroll') ||
+        _type.contains('image') || _type.contains('color') || _type.contains('ocr') ||
+        _type == 'find_text' || _type == 'text_recognition';
+
     return AlertDialog(
       title: Text(_label(_type)),
       content: SizedBox(
         width: 560,
-        child: SingleChildScrollView(child: form),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (needsPicker) ...[
+                OutlinedButton.icon(
+                  onPressed: _pickVisibleTarget,
+                  icon: const Icon(Icons.center_focus_strong_rounded),
+                  label: const Text('Pick'),
+                ),
+                if (_text(_controllers['target']?.text).trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 8),
+                    child: Text(
+                      _controllers['target']!.text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF77738E)),
+                    ),
+                  ),
+              ],
+              if (_type == 'paste_text_group' || _type == 'paste_text_group_all')
+                ExpansionTile(
+                  title: const Text('Paste options'),
+                  initiallyExpanded: true,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: _chooseTextGroup,
+                            icon: const Icon(Icons.list_alt_rounded),
+                            label: const Text('Choose saved list'),
+                          ),
+                          ..._switches(const <String>['random_selection']),
+                          ..._switches(const <String>['jump_enabled']),
+                          if (_switchValues['jump_enabled'] == true) ...[
+                            ..._fields(const <String>['jump_count']),
+                            const Text(
+                              '1 Jump → 2, 4, 6, 8 …',
+                              style: TextStyle(fontSize: 11, color: Color(0xFF77738E)),
+                            ),
+                          ],
+                          ..._switches(const <String>['skip_on_failure']),
+                          OutlinedButton.icon(
+                            onPressed: _resetTextGroupProgress,
+                            icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                            label: const Text('Reset progress'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ExpansionTile(
+                title: const Text('More'),
+                initiallyExpanded: false,
+                children: [
+                  ExpansionTile(title: const Text('Timing and repeat'), children: _fields(basic)),
+                  ExpansionTile(title: const Text('Gesture settings'), children: _fields(gesture)),
+                  ExpansionTile(title: const Text('Recognition settings'), children: [
+                    ..._fields(recognition),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (_type.contains('color'))
+                          OutlinedButton.icon(
+                            onPressed: _pickScreenColor,
+                            icon: const Icon(Icons.color_lens_outlined),
+                            label: const Text('Sample colour'),
+                          ),
+                        if (_type.contains('image'))
+                          OutlinedButton.icon(
+                            onPressed: _pickImageTemplate,
+                            icon: const Icon(Icons.image_outlined),
+                            label: const Text('Choose image'),
+                          ),
+                        OutlinedButton.icon(
+                          onPressed: _chooseRecognitionResource,
+                          icon: const Icon(Icons.bookmark_outline_rounded),
+                          label: const Text('Saved target'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _saveRecognitionResource,
+                          icon: const Icon(Icons.save_outlined),
+                          label: const Text('Save target'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            try {
+                              await MilaNative.pickAccessibilityNode();
+                              if (mounted) _showMessage(context, 'Select a control on the screen');
+                            } catch (_) {
+                              if (mounted) _showMessage(context, 'Enable Accessibility first');
+                            }
+                          },
+                          icon: const Icon(Icons.touch_app_rounded),
+                          label: const Text('Pick control'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            try {
+                              await MilaNative.pickScreenArea();
+                              if (mounted) _showMessage(context, 'Draw the target area');
+                            } catch (_) {
+                              if (mounted) _showMessage(context, 'Enable Accessibility first');
+                            }
+                          },
+                          icon: const Icon(Icons.crop_free_rounded),
+                          label: const Text('Pick area'),
+                        ),
+                      ],
+                    ),
+                    ..._switches(['preview_only']),
+                  ]),
+                  ExpansionTile(title: const Text('Variables'), children: [
+                    ..._fields(variables.where((key) => key != 'variable_persistent')),
+                    ..._switches(['variable_persistent', 'use_variable_options']),
+                  ]),
+                  ExpansionTile(title: const Text('If success / If failed'), children: [
+                    ..._fields(logic),
+                    ..._fields(followups),
+                  ]),
+                  ExpansionTile(title: const Text('App and network'), children: [
+                    ..._fields(integrations),
+                    ..._switches(['sound', 'vibrate', 'allow_network', 'allow_broadcast', 'allow_intent_uri']),
+                  ]),
+                  ExpansionTile(
+                    title: const Text('Advanced'),
+                    children: [
+                      TextField(
+                        controller: _extras,
+                        minLines: 4,
+                        maxLines: 12,
+                        decoration: const InputDecoration(
+                          labelText: 'Additional settings',
+                          alignLabelWithHint: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ..._switches(['enabled', 'save_failure_screenshot']),
+                    ],
+                  ),
+                ],
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                ),
+            ],
+          ),
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton.icon(
           onPressed: _save,
           icon: const Icon(Icons.check_rounded),
-          label: const Text('Done'),
-        ),
-      ],
-    );
-  }
- label: const Text('Save'),
+          label: const Text('Save'),
         ),
       ],
     );
