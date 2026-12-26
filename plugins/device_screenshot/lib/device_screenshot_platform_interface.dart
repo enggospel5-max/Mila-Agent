@@ -33,7 +33,7 @@ abstract class DeviceScreenshotPlatform extends PlatformInterface {
     throw UnimplementedError('takeScreenshot() has not been implemented.');
   }
 
-  void requestMediaProjection() {
+  Future<bool> requestMediaProjection() {
     throw UnimplementedError('requestMediaProjection() has not been implemented.');
   }
 
