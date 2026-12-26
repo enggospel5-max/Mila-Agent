@@ -3805,7 +3805,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'enabled', 'preview_only', 'allow_network', 'allow_broadcast',
     'allow_intent_uri', 'variable_persistent', 'use_variable_options',
     'save_failure_screenshot', 'sound', 'vibrate', 'is_random',
-    'sequential', 'skip_on_failure',
+    'sequential', 'skip_on_failure', 'infinite',
   ];
 
   static const Set<String> _numberKeys = <String>{
@@ -4587,6 +4587,51 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     );
   }
 
+  Widget _groupDestination() {
+    final groups = widget.availableSteps
+        .map((step) => _text(step['group_name']).trim())
+        .where((name) => name.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    final current = _controllers['group_name']?.text.trim() ?? '';
+    return DropdownButtonFormField<String>(
+      initialValue: groups.contains(current) ? current : null,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Action group'),
+      items: groups.map((name) => DropdownMenuItem<String>(
+        value: name,
+        child: Text(name, overflow: TextOverflow.ellipsis),
+      )).toList(),
+      onChanged: (value) => setState(() {
+        _controllers['group_name']?.text = value ?? '';
+      }),
+    );
+  }
+
+  Widget _friendlyLoopCountPreset() {
+    final current = _int(_controllers['count']?.text, 3);
+    const options = <int>[2, 3, 5, 10];
+    final selected = options.contains(current) ? current : 3;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Repeat steps', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        SegmentedButton<int>(
+          segments: options.map((value) => ButtonSegment<int>(
+            value: value,
+            label: Text(value.toString()),
+          )).toList(),
+          selected: <int>{selected},
+          onSelectionChanged: (values) => setState(() {
+            _controllers['count']?.text = values.first.toString();
+          }),
+        ),
+      ],
+    );
+  }
+
   Widget _stepOutcomeSettings() {
     const failureOptions = <String, String>{
       'continue': 'Continue',
@@ -4880,14 +4925,19 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final basic = <String>['group_name', 'prompt_timeout_seconds'];
-    // Coordinates and tap counts are controlled by the shared picker and visual presets.
-    final gesture = <String>[];
-    final variables = <String>['var_name', 'value'];
-    final integrations = <String>['notification_title', 'duration_seconds', 'package'];
-    final needsPicker = _type.contains('tap') || _type.contains('click') || _type.contains('press') ||
-        _type.contains('swipe') || _type.contains('drag') || _type.contains('scroll') ||
-        _type.contains('image') || _type.contains('color') || _type.contains('ocr') ||
+    final variableActions = const <String>{
+      'set_variable',
+      'math_variable',
+      'text_variable',
+      'random_number',
+      'set_variables',
+    }.contains(_type);
+    final needsPicker = _type.contains('tap') || _type.contains('click') ||
+        _type.contains('press') || _type.contains('swipe') ||
+        _type.contains('drag') || _type.contains('scroll') ||
+        _type.contains('image') || _type.contains('color') ||
+        _type.contains('ocr') || _type.contains('text') ||
+        _type.contains('button') || _type.contains('node') ||
         _type == 'find_text' || _type == 'text_recognition';
     final hasSelectedPoint = _controllers['x']?.text.trim().isNotEmpty == true &&
         _controllers['y']?.text.trim().isNotEmpty == true;
@@ -4921,6 +4971,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     final selectedColor = hasColorSample
         ? Color(int.parse('FF' + colorValue.substring(1), radix: 16))
         : null;
+    final isTextMatch = const <String>{
+      'if_text', 'tap_text', 'wait_text', 'if_ocr_text',
+      'tap_ocr_text', 'find_text', 'text_recognition',
+    }.contains(_type);
     final form = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4969,17 +5023,54 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 const SizedBox(height: 12),
                 friendlyCount,
               ],
-              if (_type.contains('text') || _type.contains('ocr')) ...[
+              if (isTextMatch) ...[
                 const SizedBox(height: 10),
                 TextField(
                   controller: _controllers['target'],
                   minLines: 1,
                   maxLines: 3,
                   decoration: const InputDecoration(
-                    labelText: 'Text to match',
+                    labelText: 'Text to find',
                     prefixIcon: Icon(Icons.text_fields_rounded),
                   ),
                 ),
+              ],
+              if (_type == 'paste_text') ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _controllers['target'],
+                  minLines: 2,
+                  maxLines: 5,
+                  decoration: const InputDecoration(
+                    labelText: 'Text to paste',
+                    prefixIcon: Icon(Icons.content_paste_rounded),
+                  ),
+                ),
+              ],
+              if (_type == 'set_text') ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _controllers['value'],
+                  minLines: 2,
+                  maxLines: 5,
+                  decoration: const InputDecoration(
+                    labelText: 'Text to enter',
+                    prefixIcon: Icon(Icons.text_fields_rounded),
+                  ),
+                ),
+              ],
+              if (_type == 'jump') ...[
+                const SizedBox(height: 8),
+                _stepDestination('target', 'Jump to'),
+              ],
+              if (_type == 'jump_group') ...[
+                const SizedBox(height: 8),
+                _groupDestination(),
+              ],
+              if (_type == 'loop') ...[
+                const SizedBox(height: 8),
+                _friendlyLoopCountPreset(),
+                ..._switches(const <String>['infinite']),
               ],
               if (_type.contains('image') && imageUri.startsWith('file:')) ...[
                 const SizedBox(height: 10),
@@ -5055,9 +5146,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 title: const Text('More'),
                 initiallyExpanded: false,
                 children: [
-                  ExpansionTile(title: const Text('Timing and repeat'), children: _fields(basic)),
-                  ExpansionTile(title: const Text('Gesture settings'), children: _fields(gesture)),
-                  ExpansionTile(title: const Text('Recognition settings'), children: [
+                  if (_type.contains('image') || _type.contains('color'))
+                    ExpansionTile(title: const Text('Recognition'), children: [
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
@@ -5082,10 +5172,11 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                     ),
                     ..._switches(['preview_only']),
                   ]),
-                  ExpansionTile(title: const Text('Values'), children: [
-                    ..._fields(variables),
-                    ..._switches(['variable_persistent', 'use_variable_options']),
-                  ]),
+                  if (variableActions)
+                    ExpansionTile(title: const Text('Values'), children: [
+                      ..._fields(const <String>['var_name', 'value']),
+                      ..._switches(['variable_persistent', 'use_variable_options']),
+                    ]),
                   ExpansionTile(title: const Text('If success / If failed'), children: [
                     _stepOutcomeSettings(),
                     _sequenceEditor('on_success_actions', 'After success'),
@@ -5093,10 +5184,15 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                     _sequenceEditor('retry_actions', 'Before retry'),
                     _sequenceEditor('else_actions', 'Otherwise'),
                   ]),
-                  ExpansionTile(title: const Text('App and network'), children: [
-                    ..._fields(integrations),
-                    ..._switches(['sound', 'vibrate', 'allow_network', 'allow_broadcast', 'allow_intent_uri']),
-                  ]),
+                  if (_type == 'request_get' || _type == 'online_recognition')
+                    ExpansionTile(title: const Text('Internet access'), children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Allow this action to connect'),
+                        value: _switchValues['allow_network'] ?? false,
+                        onChanged: (value) => setState(() => _switchValues['allow_network'] = value),
+                      ),
+                    ]),
                   ExpansionTile(
                     title: const Text('Advanced'),
                     children: [
