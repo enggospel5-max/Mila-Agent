@@ -54,6 +54,11 @@ import java.util.concurrent.Executors;
 
 /** Automation runner. Runs only user-authored steps through Android's Accessibility API. */
 public class AutomationAccessibilityService extends AccessibilityService {
+    private static volatile boolean serviceConnected;
+
+    public static boolean isServiceConnected() {
+        return serviceConnected;
+    }
     static final String ACTION_RUN_TASK = "com.mila.agent.RUN_TASK";
     static final String ACTION_EXECUTE_SINGLE_STEP = "com.mila.agent.EXECUTE_SINGLE_STEP";
     static final String ACTION_CANCEL_SINGLE_STEP = "com.mila.agent.CANCEL_SINGLE_STEP";
@@ -223,6 +228,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
 
     @Override public void onServiceConnected() {
         super.onServiceConnected();
+        serviceConnected = true;
         android.util.Log.i("MilaAccessibility", "MILA_ACCESSIBILITY_CONNECTED");
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         overlayDragLocked = MilaTheme.panelDragLocked(this);
@@ -4484,6 +4490,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
     }
 
     @Override public void onDestroy() {
+        serviceConnected = false;
         clearPendingSelectionFrame();
         if (hideTrailRunnable != null) handler.removeCallbacks(hideTrailRunnable);
         if (flutterGestureTrailOverlayHost != null) {
