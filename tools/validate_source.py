@@ -52,7 +52,13 @@ for token in (
 capture_plugin_manifest = read(
     ROOT / "plugins/device_screenshot/android/src/main/AndroidManifest.xml"
 )
-if 'android:name=".src.MediaProjectionService"' not in capture_plugin_manifest:
+if not any(
+    service_name in capture_plugin_manifest
+    for service_name in (
+        'android:name=".src.MediaProjectionService"',
+        'android:name="com.flutter.device_screenshot.src.MediaProjectionService"',
+    )
+):
     fail("Missing MediaProjection service in the local Flutter capture plugin")
 if "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" not in capture_plugin_manifest:
     fail("Screen-capture plugin is missing the Android 14+ MediaProjection foreground permission")
