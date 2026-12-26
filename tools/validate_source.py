@@ -966,7 +966,7 @@ for token in [
     'tap_overlay_use_button()', 'tap_button "Done"', "My automation",
     "wait_for_log()", "tap_button \"Variables\"", "Execution history", "Appearance and floating panel",
     'tap_button "Home"', 'tap_button "Automation"', 'tap_button "AI Chat"', 'tap_button "Settings"', 'tap_button "Floating panel"',
-    "Describe an automation", "Connect an AI model", "Task record",
+    "Describe an automation", "Connect an AI model", "Activity",
     "inline-wait-step", "area-selected-in-editor", "automation-saved", "home-task-card", "automation-persisted",
     "09-reference-home", "10-reference-automation", "11-reference-ai-chat", "12-reference-settings",
     "10-flutter-floating-bubble", "11-flutter-floating-panel",
