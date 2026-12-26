@@ -20,7 +20,7 @@ void main() {
           'recognitionAssets': <Object?>[],
           'assetGroups': <Object?>['Default'],
           'actionGroupTemplates': <Object?>[],
-          'actionCatalog': <Object?>[],
+          'actionCatalog': <Object?>[<String, Object?>{'type': 'tap', 'label': 'Tap'}],
           'applicationSettings': <String, Object?>{},
           'appearanceSettings': <String, Object?>{},
           'paletteOptions': <Object?>[],
@@ -109,6 +109,40 @@ void main() {
     expect(find.text('Execution history'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('Automation editor is one Pick-first numbered step list', (tester) async {
+    await tester.pumpWidget(const MilaApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Automation').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create task'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add your first step'), findsOneWidget);
+    expect(find.text('Task details'), findsNothing);
+    expect(find.text('Task configuration'), findsNothing);
+    expect(find.textContaining('Maximum runtime'), findsNothing);
+    expect(find.byTooltip('Task settings'), findsOneWidget);
+
+    await tester.tap(find.text('Add').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Search actions'), findsOneWidget);
+    await tester.tap(find.text('Tap').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pick'), findsOneWidget);
+    expect(find.text('More'), findsOneWidget);
+    expect(find.text('Timing and repeat'), findsNothing);
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Timing and repeat'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add your first step'), findsOneWidget);
   });
 
   testWidgets('AI Chat has an explicit unconfigured state rather than a fake response', (tester) async {
