@@ -8,8 +8,8 @@ android {
         applicationId 'com.mila.agent'
         minSdk 24
         targetSdk 35
-        versionCode 66
-        versionName '2.10.23'
+        versionCode 67
+        versionName '2.11.0'
     }
 
     splits {
@@ -45,11 +45,7 @@ android {
 }
 
 dependencies {
-    // Keep the same complete offline OCR language support on every ABI/device.
-    implementation 'com.google.mlkit:text-recognition:16.0.1'
-    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
-    implementation 'com.google.mlkit:text-recognition-devanagari:16.0.1'
-    implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
-    implementation 'com.google.mlkit:text-recognition-korean:16.0.1'
+    // Flutter/Dart owns UI, recognition logic, local data and automation execution.
+    // Android dependencies enter through the Flutter plugins declared in pubspec.yaml.
     implementation project(':flutter')
 }
