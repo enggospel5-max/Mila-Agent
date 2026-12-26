@@ -1291,7 +1291,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
                     if (pasted || skipFailedItem) {
                         // Advance only after a successful paste or an explicitly enabled skip.
                         // Every paste step using this group's cursor continues after intervening actions.
-                        int nextIndex = TextGroupCursorPolicy.nextIndex(sequentialIndex, items.length());
+                        int nextIndex = TextGroupCursorPolicy.nextIndex(sequentialIndex, items.length(), jumpCount);
                         TaskStore.setVariable(this, cursorVariable, String.valueOf(nextIndex), "number", true, "0", false);
                     }
                     if (skipFailedItem) {
