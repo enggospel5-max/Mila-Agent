@@ -182,19 +182,31 @@ if not all(token in overlay_host_source for token in [
     fail("Flutter overlay host is not connected to the Android window service")
 print("PASS: Flutter-owned floating controls, status, menu, automation/app pickers and clock")
 
-# Mila Agent product-spec navigation and task-editor flow.
+# Mila Agent product-spec navigation and single-page Flutter Material 3 editor.
 if not all(token in flutter_main for token in [
+    "import 'package:flutter/material.dart';", "useMaterial3: true", "ColorScheme.fromSeed(",
     "const <String>['Home', 'Automation', 'AI Chat', 'Settings'][_tab]",
     "label: 'Home'", "label: 'Automation'", "label: 'AI Chat'", "label: 'Settings'",
     "Widget _homePage()", "Widget _automationsPage()", "Widget _settingsPage()",
     "class _AiChatPage", "Task record", "Create task", "_AutomationEditorPage",
-    "Coordinates and gesture paths", "Task configuration", "Configure actions",
-    "class _TaskConfigListPage", "ReorderableListView.builder", "Import action group",
-    "_automationFavoritesOnly", "Folders and schedules", "Import and export",
+    "class _TaskConfigListPage", "ReorderableListView.builder", "onReorderItem: _moveAction",
+    "ExpansionTileController", "_tileControllerFor", "inline: true", "onSaved: (updated)",
+    "Widget? _friendlyTimingPreset()", "title: const Text('More')",
+    "label: const Text('Add')", "currentSteps", "_stepListKey",
+    "_ensureAccessibilityAccess", "Screen area selected",
+    "Import action group", "_automationFavoritesOnly", "Folders and schedules", "Import and export",
     "showControls: false", "_MilaGuideDialog", "_showGuide",
     "Favourites", "sort:name", "sort:priority", "sort:favorites",
 ]):
-    fail("Flutter app navigation and task/action editing do not follow the Mila product specification")
+    fail("Flutter app navigation or the single-page Material 3 step editor is incomplete")
+if "PageStorageKey<String>('step-' + stepId)" in flutter_main:
+    fail("Inline editable step rows must not restore expansion state as a TextField scroll offset")
+workspace_source = flutter_main[
+    flutter_main.index("class _MainWorkspaceState"):
+    flutter_main.index("class _AutomationEditorPage extends")
+]
+if "_openAutoClicker" in workspace_source or "Quick clicker" in workspace_source:
+    fail("All automation types must be created inside the shared task editor, not a separate clicker workspace")
 home_page_source = flutter_main[
     flutter_main.index("Widget _homePage()"):
     flutter_main.index("Widget _automationsPage()")
@@ -241,24 +253,16 @@ if not all(token in ai_client_source for token in [
     "SecurePrefs.get(context, TOKEN_KEY", "setInstanceFollowRedirects(false)",
 ]):
     fail("AI Chat must use a bounded HTTPS client with encrypted token storage")
-if not all(token in flutter_main for token in [
-    "class _AutoClickerPage", "CLICK WORKSPACE", "Choose and open target app",
-    "Pick point on this screen", "Random area", "Tap interval", "Tap duration",
-    "Repeat until Stop", "Save & open app", "SCREEN_POINT_PICKED",
-]):
-    fail("Dedicated Auto Clicker workspace is missing its live targets, timing or run controls")
-
+# Touch actions remain normal entries in the shared ordered task list.
 if not all(token in flutter_main for token in [
     "Map<String, dynamic> _defaultValuesForAction(String type)",
-    "'count': 3", "'count': 10", "'duration_ms': 65",
-    "bool get _isClickConfiguration", "Repeat click settings", "Click target",
-    "Click interval time · ms", "Click duration · ms", "Click delay time · ms", "Action repeat execution times",
-    "Select click area on screen", "Area click settings", "Number of area taps",
-    "if (_type == 'area_click' || _type == 'random_tap')",
+    "'repeat_click'", "'area_click'", "'double_tap'", "'long_press'", "'swipe'",
+    "label: const Text('Add')", "inline: true", "title: const Text('More')",
+    "Pick", "Screen area selected", "_friendlyTimingPreset",
     "_controllers['x2']?.text = right.toString()",
     "_hasCoordinates(changed, const <String>['x', 'y', 'x2', 'y2'])",
 ]):
-    fail("Reference-specific repeat-click or area-click action editor is missing its fields, area wiring or coordinate validation")
+    fail("Touch, repeat-click and area-click actions must be addable and editable in the shared numbered task list")
 if not all(token in service_source for token in [
     "ACTION_PICK_AREA", "ACTION_AREA_PICKED", "beginAreaPickMode",
     "dispatchRepeatedTaps", "dispatchAreaTaps", "tapDurationMs",
@@ -276,9 +280,9 @@ if not all(token in flutter_activity_source for token in [
     fail("Flutter point picker or target app launcher is not connected to Android")
 if not all(token in overlay_ui_source for token in [
     "case 'pointPicker': return _pointPicker", "Widget _pointPicker(",
-    "'pointPicker', 'Pick click point'", "pointSelected", "Use point",
+    "'pointPicker', 'Pick click point'", "pointSelected", "label: const Text('Done')",
 ]):
-    fail("Flutter floating controller is missing the full-screen point picker")
+    fail("Flutter floating controller is missing the Material 3 live point picker")
 if not all(token in overlay_ui_source for token in [
     "case 'bubble': return _bubble", "case 'panel': return _panel",
     "case 'recording': return _recordingToolbar", "case 'areaPicker': return _areaPicker",
@@ -953,22 +957,17 @@ if not all(token in workflow_source for token in [
 smoke_source = (ROOT / "tools/android_emulator_smoke.sh").read_text(encoding="utf-8")
 for token in [
     "getprop ro.build.version.sdk", "uiautomator dump", "Messenger has stopped", "Pixel Launcher", "close app",
-    "Home", "Automation", "AI Chat", "Settings", "Create task", "Task configuration", "Configure actions",
-    'tap_button "Quick clicker"', "CLICK WORKSPACE", 'tap_button "Pick point on this screen"',
-    "MILA_POINT_PICKER_SHOWN", "MILA_POINT_PICKER_SELECTED", "tap_overlay_use_button",
-    "tap_overlay_use_button", "Point 1", "07-point-picker-open",
-    'tap_button "Random area"', 'tap_button "Select click area on screen"',
+    "Home", "Automation", "AI Chat", "Settings", "Create task", "single-page-task-editor",
+    'tap_button "Add"', 'search_action_catalog "wait"', 'tap_button "Wait"',
+    'tap_button "More"', 'tap_button "Timing and repeat"', "Delay after action", "1 step",
     "MILA_AREA_PICKER_SHOWN", "MILA_AREA_PICKER_SELECTED", "MILA_OVERLAY_DART_READY",
-    "08-auto-clicker-area-picker-open", "Random click area",
-    'search_action_catalog "repeat_click"', "Repeat clicks", "Repeat click settings", "Number of clicks", "Click duration",
-    "Click interval", "Random offset", 'tap_button "Area click · repeated random taps inside rectangle"', "Area click settings",
-    'adb shell input swipe 60 420 240 650 500', "Area left",
-    "Save action", 'tap_button "Done"', "Task record", "if x2-x1 >= 8 and y2-y1 >= 8:",
-    "wait_for_log()", "tap_overlay_use_button()", "tap_button \"More\"", "tap_button \"Variables\"",
-    "Add action", 'tap_button "Save"', "My automation", "Execution history", "Appearance and floating panel",
+    "area-picker-open", "Screen area selected", "two-inline-steps", "Save automation",
+    'adb shell input swipe 60 420 240 650 500', 'tap_button "Pick"',
+    'tap_overlay_use_button()', 'tap_button "Done"', "My automation",
+    "wait_for_log()", "tap_button \"Variables\"", "Execution history", "Appearance and floating panel",
     'tap_button "Home"', 'tap_button "Automation"', 'tap_button "AI Chat"', 'tap_button "Settings"', 'tap_button "Floating panel"',
-    "Describe an automation", "Connect an AI model", "Task record", "04-task-saved", "05-home-persisted",
-    "07-point-picker-open", "08-auto-clicker-area-picker-open",
+    "Describe an automation", "Connect an AI model", "Task record",
+    "inline-wait-step", "area-selected-in-editor", "automation-saved", "home-task-card", "automation-persisted",
     "09-reference-home", "10-reference-automation", "11-reference-ai-chat", "12-reference-settings",
     "10-flutter-floating-bubble", "11-flutter-floating-panel",
 ]:
