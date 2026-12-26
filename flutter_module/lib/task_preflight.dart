@@ -165,7 +165,11 @@ class TaskPreflight {
       return true;
     }
 
-    void walk(List<dynamic> steps, {required int depth}) {
+    void walk(
+      List<dynamic> steps, {
+      required int depth,
+      int parentLoopDepth = 0,
+    }) {
       if (depth > 12) {
         addIssue(
           code: 'sequence_depth',
@@ -182,6 +186,7 @@ class TaskPreflight {
             (raw['id'] ?? '').toString().trim(),
       };
       final loopStarts = <int>[];
+      final loopDepthAtIndex = List<int>.filled(steps.length, parentLoopDepth);
 
       bool destinationExists(String destination) {
         final clean = destination.trim();
@@ -193,14 +198,13 @@ class TaskPreflight {
 
       for (var index = 0; index < steps.length; index++) {
         final candidate = steps[index];
+        loopDepthAtIndex[index] = parentLoopDepth + loopStarts.length;
         if (candidate is! Map || candidate['enabled'] == false) continue;
         final candidateStep = Map<String, dynamic>.from(candidate);
         final candidateType = value(candidateStep, 'type');
         if (candidateType == 'loop') {
           final inlineBody = candidateStep['microtask_steps'];
-          if (inlineBody is List && inlineBody.isNotEmpty) {
-            continue;
-          }
+          if (inlineBody is List && inlineBody.isNotEmpty) continue;
           loopStarts.add(index);
         } else if (candidateType == 'loop_end') {
           if (loopStarts.isEmpty) {
@@ -214,17 +218,6 @@ class TaskPreflight {
           } else {
             loopStarts.removeLast();
           }
-        } else if ((candidateType == 'break_loop' ||
-                candidateType == 'continue_loop' ||
-                candidateType == 'loop_jump') &&
-            loopStarts.isEmpty) {
-          addIssue(
-            code: 'loop_control_outside_repeat',
-            message: 'Move this action inside a Repeat group.',
-            name: value(candidateStep, 'label').isEmpty ? candidateType : value(candidateStep, 'label'),
-            index: index,
-            blocking: true,
-          );
         }
       }
       for (final unmatched in loopStarts) {
@@ -247,6 +240,21 @@ class TaskPreflight {
         final label = value(candidateStep, 'label').isEmpty
             ? type.replaceAll('_', ' ')
             : value(candidateStep, 'label');
+        final inlineRepeat = type == 'loop' &&
+            candidateStep['microtask_steps'] is List &&
+            (candidateStep['microtask_steps'] as List).isNotEmpty;
+        if ((type == 'break_loop' ||
+                type == 'continue_loop' ||
+                type == 'loop_jump') &&
+            loopDepthAtIndex[index] == 0) {
+          addIssue(
+            code: 'loop_control_outside_repeat',
+            message: 'Move this action inside a Repeat group.',
+            name: label,
+            index: index,
+            blocking: true,
+          );
+        }
         final jump = type == 'jump';
         final jumpTarget = value(candidateStep, 'target').isNotEmpty
             ? value(candidateStep, 'target')
@@ -364,7 +372,16 @@ class TaskPreflight {
           'else_actions',
         ]) {
           final nested = step[key];
-          if (nested is List) walk(nested, depth: depth + 1);
+          if (nested is List) {
+            final nestedLoopDepth = key == 'microtask_steps' && inlineRepeat
+                ? loopDepthAtIndex[index] + 1
+                : loopDepthAtIndex[index];
+            walk(
+              nested,
+              depth: depth + 1,
+              parentLoopDepth: nestedLoopDepth,
+            );
+          }
         }
 
         final branches = step['branches'];
@@ -419,7 +436,11 @@ class TaskPreflight {
                   blocking: true,
                 );
               }
-              walk(branchActions, depth: depth + 1);
+              walk(
+                branchActions,
+                depth: depth + 1,
+                parentLoopDepth: loopDepthAtIndex[index] + (inlineRepeat ? 1 : 0),
+              );
             } else {
               addIssue(
                 code: 'empty_condition_actions',
