@@ -124,7 +124,7 @@ void main() {
     expect(remaining.single['id'], duplicate['id']);
   });
 
-  test('Jump 1 covers odd positions and includes 500', () {
+  test('Jump 1 selects only odd-numbered messages in a 500-item list', () {
     var cursor = 0;
     final selected = <int>[];
     for (var attempt = 0; attempt < 251; attempt++) {
@@ -134,11 +134,12 @@ void main() {
       cursor = MilaDatabase.textGroupNextIndex(index, 500, 'jump1');
     }
     expect(selected.take(4), <int>[1, 3, 5, 7]);
-    expect(selected.last, 500);
-    expect(selected.length, 251);
+    expect(selected.last, 499);
+    expect(selected.length, 250);
+    expect(cursor, 500);
   });
 
-  test('Jump 2 covers even positions and includes 500', () {
+  test('Jump 2 selects only even-numbered messages in a 500-item list', () {
     var cursor = 0;
     final selected = <int>[];
     for (var attempt = 0; attempt < 251; attempt++) {
@@ -150,6 +151,36 @@ void main() {
     expect(selected.take(4), <int>[2, 4, 6, 8]);
     expect(selected.last, 500);
     expect(selected.length, 250);
+    expect(cursor, 500);
+  });
+
+  test('Jump 1 and Jump 2 keep strict parity for a 501-item list', () {
+    var cursor = 0;
+    final oddMessages = <int>[];
+    for (var attempt = 0; attempt < 252; attempt++) {
+      final index = MilaDatabase.textGroupSelectionIndex(cursor, 501, 'jump1');
+      if (index >= 501) break;
+      oddMessages.add(index + 1);
+      cursor = MilaDatabase.textGroupNextIndex(index, 501, 'jump1');
+    }
+    expect(oddMessages.first, 1);
+    expect(oddMessages.last, 501);
+    expect(oddMessages.every((message) => message.isOdd), isTrue);
+    expect(oddMessages.length, 251);
+
+    cursor = 0;
+    final evenMessages = <int>[];
+    for (var attempt = 0; attempt < 252; attempt++) {
+      final index = MilaDatabase.textGroupSelectionIndex(cursor, 501, 'jump2');
+      if (index >= 501) break;
+      evenMessages.add(index + 1);
+      cursor = MilaDatabase.textGroupNextIndex(index, 501, 'jump2');
+    }
+    expect(evenMessages.first, 2);
+    expect(evenMessages.last, 500);
+    expect(evenMessages.every((message) => message.isEven), isTrue);
+    expect(evenMessages.length, 250);
+    expect(evenMessages, isNot(contains(501)));
   });
 
   test('Jump 1 selects positions 1, 3, 5 and 7', () {
