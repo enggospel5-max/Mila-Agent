@@ -37,10 +37,15 @@ public final class MilaFlutterActivity extends FlutterActivity {
     private static final int REQUEST_CMMBK_IMPORT = 7161;
     private static final int REQUEST_IMAGE_PICK = 7162;
     private static final int REQUEST_WALLPAPER_PICK = 7163;
+    private static final int REQUEST_TEXT_LIST_PICK = 7164;
+    private static final int REQUEST_TEXT_LIST_EXPORT = 7165;
     private String pendingTaskId;
     private MethodChannel.Result pendingCmmbkPicker;
     private MethodChannel.Result pendingImagePicker;
     private MethodChannel.Result pendingWallpaperPicker;
+    private MethodChannel.Result pendingTextListPicker;
+    private MethodChannel.Result pendingTextListExporter;
+    private String pendingTextListExportContent;
     private MethodChannel.Result pendingColorFrameResult;
     private final android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Map<String, JSONObject> pendingCmmbkReports = new HashMap<>();
@@ -553,6 +558,48 @@ public final class MilaFlutterActivity extends FlutterActivity {
                 case "exportBackup":
                     result.success(TaskStore.exportAll(this).toString());
                     return;
+                case "pickTextListFile":
+                    if (pendingTextListPicker != null) {
+                        result.error("BUSY", "A text-list picker is already open", null);
+                        return;
+                    }
+                    pendingTextListPicker = result;
+                    try {
+                        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .setType("*/*")
+                                .addCategory(Intent.CATEGORY_OPENABLE)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                        startActivityForResult(picker, REQUEST_TEXT_LIST_PICK);
+                    } catch (Exception error) {
+                        pendingTextListPicker = null;
+                        result.error("PICKER_UNAVAILABLE", "Could not open Android's file picker", null);
+                    }
+                    return;
+                case "exportTextListFile": {
+                    if (pendingTextListExporter != null) {
+                        result.error("BUSY", "A text-list export is already open", null);
+                        return;
+                    }
+                    String content = stringArgument(call, "content");
+                    String fileName = stringArgument(call, "fileName");
+                    if (content.isEmpty()) throw new IllegalArgumentException("No text-list content to export");
+                    if (fileName.isEmpty()) fileName = "mila-text-list.txt";
+                    pendingTextListExportContent = content;
+                    pendingTextListExporter = result;
+                    try {
+                        Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                                .setType("text/plain")
+                                .addCategory(Intent.CATEGORY_OPENABLE)
+                                .putExtra(Intent.EXTRA_TITLE, fileName);
+                        startActivityForResult(picker, REQUEST_TEXT_LIST_EXPORT);
+                    } catch (Exception error) {
+                        pendingTextListExporter = null;
+                        pendingTextListExportContent = null;
+                        result.error("EXPORT_PICKER_UNAVAILABLE", "Could not open Android's save dialog", null);
+                    }
+                    return;
+                }
                 case "pickCmmbkArchive":
                     if (pendingCmmbkPicker != null) {
                         result.error("BUSY", "A reference archive picker is already open", null);
@@ -966,9 +1013,102 @@ public final class MilaFlutterActivity extends FlutterActivity {
         mainHandler.postDelayed(() -> deliverScreenColorFrame(attempt + 1), 250L);
     }
 
+    private void readTextListFile(Uri uri, MethodChannel.Result response) {
+        importExecutor.execute(() -> {
+            try {
+                String name = queryDisplayName(uri);
+                String content;
+                try (InputStream input = getContentResolver().openInputStream(uri);
+                     ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                    if (input == null) throw new java.io.IOException("Could not open the selected file");
+                    byte[] buffer = new byte[8192];
+                    int total = 0;
+                    int read;
+                    while ((read = input.read(buffer)) != -1) {
+                        total += read;
+                        if (total > 5 * 1024 * 1024) {
+                            throw new java.io.IOException("Text-list files are limited to 5 MiB");
+                        }
+                        output.write(buffer, 0, read);
+                    }
+                    content = output.toString(java.nio.charset.StandardCharsets.UTF_8.name());
+                }
+                String finalName = name;
+                String finalContent = content;
+                runOnUiThread(() -> response.success(mapOf(
+                        "fileName", finalName,
+                        "content", finalContent
+                )));
+            } catch (Exception error) {
+                String message = error.getMessage() == null
+                        ? "Could not read the selected text-list file"
+                        : error.getMessage();
+                runOnUiThread(() -> response.error("TEXT_LIST_READ_FAILED", message, null));
+            }
+        });
+    }
+
+    private String queryDisplayName(Uri uri) {
+        try (android.database.Cursor cursor = getContentResolver().query(
+                uri,
+                new String[]{android.provider.OpenableColumns.DISPLAY_NAME},
+                null, null, null
+        )) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int column = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if (column >= 0) {
+                    String name = cursor.getString(column);
+                    if (name != null && !name.trim().isEmpty()) return name;
+                }
+            }
+        } catch (Exception ignored) { }
+        String segment = uri.getLastPathSegment();
+        return segment == null ? "text-list.txt" : segment;
+    }
+
+    private void writeTextListFile(Uri uri, String content, MethodChannel.Result response) {
+        importExecutor.execute(() -> {
+            try (java.io.OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
+                if (output == null) throw new java.io.IOException("Could not open the destination file");
+                output.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                output.flush();
+                runOnUiThread(() -> response.success(mapOf("saved", true)));
+            } catch (Exception error) {
+                String message = error.getMessage() == null
+                        ? "Could not save the text-list file"
+                        : error.getMessage();
+                runOnUiThread(() -> response.error("TEXT_LIST_WRITE_FAILED", message, null));
+            }
+        });
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_TEXT_LIST_PICK) {
+            MethodChannel.Result response = pendingTextListPicker;
+            pendingTextListPicker = null;
+            if (response == null) return;
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                response.error("CANCELLED", "No text-list file was selected", null);
+                return;
+            }
+            readTextListFile(data.getData(), response);
+            return;
+        }
+        if (requestCode == REQUEST_TEXT_LIST_EXPORT) {
+            MethodChannel.Result response = pendingTextListExporter;
+            String content = pendingTextListExportContent;
+            pendingTextListExporter = null;
+            pendingTextListExportContent = null;
+            if (response == null) return;
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                response.error("CANCELLED", "Text-list export was cancelled", null);
+                return;
+            }
+            writeTextListFile(data.getData(), content == null ? "" : content, response);
+            return;
+        }
         if (requestCode == REQUEST_CMMBK_IMPORT) {
             MethodChannel.Result response = pendingCmmbkPicker;
             pendingCmmbkPicker = null;
