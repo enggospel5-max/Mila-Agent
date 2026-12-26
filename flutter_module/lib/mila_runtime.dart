@@ -15,6 +15,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:image/image.dart' as img;
+import 'package:path_provider/path_provider.dart';
 
 import 'mila_database.dart';
 import 'task_interpreter.dart';
@@ -48,6 +51,7 @@ class MilaNative {
   static Map<String, dynamic> _lastRun = <String, dynamic>{};
   static bool _overlayOpen = false;
   static int _idSequence = 0;
+  static String? _temporaryCapturePath;
 
   static String _text(dynamic value, [String fallback = '']) =>
       value == null ? fallback : value.toString();
@@ -174,7 +178,108 @@ class MilaNative {
     _pickSubscription?.cancel();
     _pickSubscription = null;
     if (completer != null && !completer.isCompleted) completer.complete(result);
+    final path = _temporaryCapturePath;
+    _temporaryCapturePath = null;
+    if (path != null) {
+      unawaited(File(path).delete().catchError((Object _) => File(path)));
+    }
     unawaited(FlutterScreenOverlay.closeOverlay().catchError((Object _) {}));
+  }
+
+  static Future<String?> _captureFrameForPicker() async {
+    if (!await DeviceScreenshot.instance.checkMediaProjectionService()) {
+      final access = await startScreenCapture();
+      if (!_bool(access['granted'])) return null;
+    }
+    final uri = await DeviceScreenshot.instance.takeScreenshot();
+    if (uri == null) return null;
+    final path = uri.toFilePath();
+    _temporaryCapturePath = path;
+    return path;
+  }
+
+  static Future<void> _emitVisualSelection(
+    String purpose,
+    Map<String, dynamic> result,
+    String capturePath,
+  ) async {
+    final left = _int(result['left']);
+    final top = _int(result['top']);
+    final right = _int(result['right']);
+    final bottom = _int(result['bottom']);
+    final bytes = await File(capturePath).readAsBytes();
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) throw StateError('The selected screen image could not be read.');
+
+    final scaleX = decoded.width / math.max(1, _int(result['screenWidth'], decoded.width));
+    final scaleY = decoded.height / math.max(1, _int(result['screenHeight'], decoded.height));
+    final x = (left * scaleX).round().clamp(0, decoded.width - 1);
+    final y = (top * scaleY).round().clamp(0, decoded.height - 1);
+    final width = ((right - left) * scaleX).round().clamp(1, decoded.width - x);
+    final height = ((bottom - top) * scaleY).round().clamp(1, decoded.height - y);
+
+    Map<String, dynamic> selection;
+    if (purpose == 'image') {
+      final crop = img.copyCrop(decoded, x: x, y: y, width: width, height: height);
+      final directory = await getApplicationSupportDirectory();
+      final targetDirectory = Directory(directory.path + '/targets');
+      if (!await targetDirectory.exists()) await targetDirectory.create(recursive: true);
+      final targetPath = targetDirectory.path + '/' + _newId('image-') + '.png';
+      await File(targetPath).writeAsBytes(img.encodePng(crop), flush: true);
+      selection = <String, dynamic>{
+        'event': 'com.mila.agent.SCREEN_IMAGE_PICKED',
+        'image_uri': Uri.file(targetPath).toString(),
+        'image_name': 'Selected image',
+        'image_left': left,
+        'image_top': top,
+        'image_right': right,
+        'image_bottom': bottom,
+      };
+    } else if (purpose == 'text') {
+      final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+      try {
+        final recognized = await recognizer.processImage(InputImage.fromFilePath(capturePath));
+        final rect = Rect.fromLTRB(
+          left.toDouble(), top.toDouble(), right.toDouble(), bottom.toDouble(),
+        );
+        final text = recognized.blocks
+            .where((block) => block.boundingBox.overlaps(rect))
+            .map((block) => block.text.trim())
+            .where((value) => value.isNotEmpty)
+            .join(' ');
+        if (text.isEmpty) throw StateError('No text was found in that selection.');
+        selection = <String, dynamic>{
+          'event': 'com.mila.agent.SCREEN_TEXT_PICKED',
+          'text': text,
+        };
+      } finally {
+        await recognizer.close();
+      }
+    } else if (purpose == 'color') {
+      final pixel = decoded.getPixel(x + (width ~/ 2), y + (height ~/ 2));
+      final red = pixel.r.toInt().clamp(0, 255);
+      final green = pixel.g.toInt().clamp(0, 255);
+      final blue = pixel.b.toInt().clamp(0, 255);
+      final color = ('#' +
+          red.toRadixString(16).padLeft(2, '0') +
+          green.toRadixString(16).padLeft(2, '0') +
+          blue.toRadixString(16).padLeft(2, '0')).toUpperCase();
+      selection = <String, dynamic>{
+        'event': 'com.mila.agent.SCREEN_COLOR_PICKED',
+        'color': color,
+      };
+    } else {
+      selection = <String, dynamic>{
+        'event': 'com.mila.agent.SCREEN_AREA_PICKED',
+        'area_left': left,
+        'area_top': top,
+        'area_right': right,
+        'area_bottom': bottom,
+        'screen_width_px': _int(result['screenWidth']),
+        'screen_height_px': _int(result['screenHeight']),
+      };
+    }
+    _selections.add(selection);
   }
 
   static Map<String, dynamic> _nodeSelection(AccessibilityEvent node) {
@@ -261,6 +366,14 @@ class MilaNative {
     if (!await FlutterAccessibilityService.isAccessibilityPermissionEnabled()) {
       await FlutterAccessibilityService.requestAccessibilityPermission();
     }
+    String? capturePath;
+    if (!point) {
+      capturePath = await _captureFrameForPicker();
+      if (capturePath == null) {
+        _finishPicker(<String, dynamic>{'cancelled': true});
+        throw StateError('Screen access is required to select that target.');
+      }
+    }
     if (!await FlutterScreenOverlay.isPermissionGranted()) {
       await FlutterScreenOverlay.requestPermission();
     }
@@ -282,7 +395,21 @@ class MilaNative {
       'mode': point ? 'pointPicker' : 'areaPicker',
       'title': title,
       'purpose': purpose,
+      if (capturePath != null) 'framePath': capturePath,
     });
+    if (capturePath != null) {
+      unawaited(completer.future.then((selection) async {
+        if (selection['cancelled'] == true) return;
+        try {
+          await _emitVisualSelection(purpose, selection, capturePath!);
+        } catch (error) {
+          _selections.add(<String, dynamic>{
+            'event': 'com.mila.agent.SCREEN_PICK_FAILED',
+            'message': error.toString(),
+          });
+        }
+      }));
+    }
     return completer.future.timeout(
       const Duration(minutes: 2),
       onTimeout: () {
@@ -457,6 +584,9 @@ class MilaNative {
 
   static Future<void> deleteTextGroup(String id) =>
       _database.deleteTextGroup(id);
+ 
+  static Future<void> resetTextGroupCursor(String taskId, String listId) =>
+      _database.resetTextGroupCursor(taskId, listId);
 
   static Future<void> saveVariable(Map<String, dynamic> variable) async {
     final values = await _snapshotList('variables');
