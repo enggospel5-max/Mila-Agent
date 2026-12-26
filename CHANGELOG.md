@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.10.22 — shared text cursor and paste stride
+- Paste actions insert exactly one message, including legacy paste-all action records; blank entries are removed and every non-empty line is counted separately.
+- Normal Paste uses one shared, persistent cursor per task and saved text group, so intervening click, image, swipe, jump and other actions do not restart the list.
+- Random mode selects a random message. Jump N skips N entries: Jump 1 selects 2, 4, 6 … 500, and when message 1 was already pasted, the next Jump-enabled Paste resumes at message 2.
+- Cursor advances only after a successful paste or an explicitly enabled skip-on-failure. Added regression checks for sequential 500-item processing, fresh Jump mode, and resuming after message 1.
+- Emulator smoke screenshots are captured after every ADB input interaction and uploaded per Android API. Current matrix still needs AccessibilityService activation to pass before the full overlay interaction run can be considered verified.
+
 ## 2.10.19 — Reference-based interface and panel rebuild
 - Replaced the home screen diagnostic/status blocks and long tool descriptions with direct Record, New automation and Floating controls actions, concise automation cards, and four simple navigation destinations.
 - Added a dedicated Automations list and a More hub so variables, text groups, recognition resources, schedules, daily tasks, backup/import and settings remain reachable without crowding Home.
