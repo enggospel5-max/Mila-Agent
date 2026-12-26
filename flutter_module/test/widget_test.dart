@@ -98,6 +98,12 @@ void main() {
     expect(find.text('Import and export'), findsOneWidget);
     expect(find.text('Name A–Z'), findsOneWidget);
     expect(find.text('Priority'), findsOneWidget);
+
+    await tester.tap(find.text('Task history'));
+    await tester.pumpAndSettle();
+    expect(find.text('Execution history'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('AI Chat has an explicit unconfigured state rather than a fake response', (tester) async {
