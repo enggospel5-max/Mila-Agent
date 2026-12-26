@@ -6,11 +6,8 @@ import 'package:sqflite/sqflite.dart';
 
 import 'task_models.dart';
 
-/// Flutter-owned local SQLite persistence for Mila tasks and saved text lists.
-///
-/// The native TaskStore is kept as a temporary compatibility mirror for
-/// Android alarms, legacy imports and the existing AccessibilityService. The
-/// Flutter repository is the authoritative source for editor task reads/writes.
+/// Flutter-owned local SQLite persistence for tasks, saved TXT lists,
+/// shared Paste progress, history and app settings.
 class MilaDatabase {
   MilaDatabase({
     DatabaseFactory? factory,
@@ -564,20 +561,12 @@ class MilaDatabase {
     );
   }
 
-  Future<void> resetTextGroupCursor(
-    String taskId,
-    String listId, {
-    String? mode,
-  }) async {
+  Future<void> resetTextGroupCursor(String taskId, String listId) async {
     final db = await database;
     await db.delete(
       'text_group_cursors',
-      where: mode == null
-          ? 'task_id = ? AND list_id = ?'
-          : 'task_id = ? AND list_id = ? AND mode = ?',
-      whereArgs: mode == null
-          ? <Object>[taskId, listId]
-          : <Object>[taskId, listId, mode],
+      where: 'task_id = ? AND list_id = ?',
+      whereArgs: <Object>[taskId, listId],
     );
   }
 
