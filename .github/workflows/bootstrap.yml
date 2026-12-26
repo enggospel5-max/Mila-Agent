@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mila-flutter-android-\${{ github.ref }}
+  group: mila-flutter-android-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -103,7 +103,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
-      version_name: \${{ steps.app_version.outputs.version_name }}
+      version_name: ${{ steps.app_version.outputs.version_name }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -179,7 +179,7 @@ jobs:
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: mila-agent-\${{ steps.app_version.outputs.version_name }}-apks
+          name: mila-agent-${{ steps.app_version.outputs.version_name }}-apks
           path: |
             app/build/outputs/apk/preview/*.apk
             app/build/outputs/apk/release/*.apk
@@ -211,7 +211,7 @@ jobs:
       - name: Download preview APKs
         uses: actions/download-artifact@v4
         with:
-          name: mila-agent-\${{ needs.android-build.outputs.version_name }}-apks
+          name: mila-agent-${{ needs.android-build.outputs.version_name }}-apks
           path: artifacts/apks
 
       - name: Set up Android SDK
@@ -219,23 +219,23 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Run on Android \${{ matrix.android_release }} API \${{ matrix.api_level }}
+      - name: Run on Android ${{ matrix.android_release }} API ${{ matrix.api_level }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: \${{ matrix.api_level }}
+          api-level: ${{ matrix.api_level }}
           target: google_apis
           arch: x86_64
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          working-directory: \${{ github.workspace }}
-          script: bash tools/android_emulator_smoke.sh x86_64 \${{ matrix.api_level }}
+          working-directory: ${{ github.workspace }}
+          script: bash tools/android_emulator_smoke.sh x86_64 ${{ matrix.api_level }}
 
       - name: Upload emulator screenshots and UI dumps
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mila-screenshots-api-\${{ matrix.api_level }}
-          path: artifacts/screenshots/api-\${{ matrix.api_level }}/
+          name: mila-screenshots-api-${{ matrix.api_level }}
+          path: artifacts/screenshots/api-${{ matrix.api_level }}/
           if-no-files-found: warn
           retention-days: 14
