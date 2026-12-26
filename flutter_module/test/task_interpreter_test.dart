@@ -274,6 +274,28 @@ void main() {
     expect(result.status, MilaRunStatus.completed);
   });
 
+  test('ordered Tap then Jump then Tap skips only the selected middle step', () async {
+    final executor = _FakeExecutor();
+    final task = _task(
+      <MilaStep>[
+        MilaStep(id: 'tap-first', type: 'tap', label: 'Tap first'),
+        MilaStep(
+          id: 'jump-over',
+          type: 'jump',
+          fields: <String, dynamic>{'to_step': 'tap-last'},
+        ),
+        MilaStep(id: 'tap-skipped', type: 'tap', label: 'Must be skipped'),
+        MilaStep(id: 'tap-last', type: 'tap', label: 'Tap last'),
+      ],
+    );
+
+    final result = await MilaTaskInterpreter(executor: executor).run(task);
+
+    expect(executor.calls, <String>['tap-first', 'tap-last']);
+    expect(result.status, MilaRunStatus.completed);
+    expect(result.completedActions, 2);
+  });
+
   test('microtask runs its nested sequence and then the success follow-up', () async {
     final executor = _FakeExecutor();
     final task = _task(
