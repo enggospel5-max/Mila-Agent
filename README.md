@@ -10,6 +10,8 @@ Mila Agent is an independent, local-first Android automation implementation info
 - AI Chat is optional and uses a user-configured HTTPS chat-completions endpoint. The key is stored with Android Keystore-backed encryption. Proposed actions are validated against Mila's real action catalogue; actions that lack a selected target remain disabled and the plan must be reviewed in the standard Automation editor before it can be saved or run.
 - The full Android automation runtime is retained: 108 registered action handlers, ordered task execution, conditional/loop/follow-up handling, retries, task scheduling, variables and counters, local OCR/image/colour recognition, accessibility selection, screen-area selection, recorder and floating controller.
 - The area/point picker emulator check now validates the separate Android accessibility-overlay window through native lifecycle markers. The picker is not expected to appear in the launch Activity's UIAutomator tree.
+- The Dart preflight checks enabled top-level/nested actions for missing target data, Accessibility and notification access, and flags image/colour/OCR steps that need Android screen-capture consent.
+- The working action runner and task persistence still live in Android Java/SharedPreferences. The requested full Dart interpreter, typed Dart task model and Drift/SQLite migration are not yet complete; see the architecture section of the coverage document.
 - See [PRODUCT_SPEC_COVERAGE.md](PRODUCT_SPEC_COVERAGE.md) for a requirement-by-requirement coverage and verification boundary. This is a source integration, not a claim of exact reproduction of proprietary code or completed physical-device testing.
 
 ## What's in v2.10.17
