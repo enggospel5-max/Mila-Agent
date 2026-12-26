@@ -11,6 +11,7 @@
 - R8 and resource shrinking remain enabled; the project emits ABI-specific APKs and no universal APK.
 - Flutter owns the main app screens, action editor, AI Chat, app navigation and floating overlay UI. Android services are the platform boundary for AccessibilityService, MediaProjection, scheduling, notifications, overlays and native gestures.
 - Product navigation is Home, Automation, AI Chat and Settings. Home is overview-only and contains no run/record/pause/stop controls.
+- The user-facing Flutter shell is implemented, but the task store/interpreter have not yet been migrated: `TaskStore.java` persists JSON in Android `SharedPreferences`, and `AutomationAccessibilityService.java` still runs the ordered action interpreter. The full Dart-owned interpreter, typed task models and Drift/SQLite storage in the MD remain unfinished.
 - The optional AI Chat uses an HTTPS endpoint selected by the user. Tokens are stored using Android Keystore-backed encryption. AI plans are checked against the action catalogue and reviewed in the shared Automation editor before use.
 - The GitHub Actions build, source validation, Flutter tests, ABI packaging and API 30/32/35/37 emulator matrix are currently pending verification for this commit. Do not publish this revision until those checks pass and the picker/floating-controller runtime tests have been inspected.
 - A Dart preflight now checks enabled actions and nested follow-ups for missing target data, Accessibility/notification access and screen-capture needs before run. Native MediaProjection gating also walks nested action sequences.
@@ -24,15 +25,6 @@
 - Ship only the matching CPU ABI APK to each device; do not bundle all ABIs in one download.
 - Use R8 and resource shrinking only when emulator tests confirm required components still work.
 - Record actual APK sizes. Never claim a target size without measured artifacts.
-
-## Size and parity policy
-
-- Keep all reference-derived feature families and all registered automation handlers.
-- Keep Latin, Chinese, Devanagari, Japanese and Korean OCR in every supported device build.
-- Ship only the matching CPU ABI APK to each device; do not bundle all four native ABIs in one download.
-- Use R8 and resource shrinking only when emulator tests confirm required components still work.
-- Record actual APK sizes. Never claim a target size without measured artifacts.
-
 
 ## v2.10.6 feature boundary
 
