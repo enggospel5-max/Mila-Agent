@@ -124,24 +124,36 @@ void main() {
     expect(remaining.single['id'], duplicate['id']);
   });
 
-  test('Jump 1 starts at item 2 then selects 4, 6 and 8', () {
+  test('Jump 1 selects positions 1, 3, 5 and 7', () {
     var cursor = 0;
     final selected = <int>[];
     for (var i = 0; i < 4; i++) {
-      final index = MilaDatabase.textGroupSelectionIndex(cursor, 10, 1);
+      final index = MilaDatabase.textGroupSelectionIndex(cursor, 10, 'jump1');
       selected.add(index + 1);
-      cursor = MilaDatabase.textGroupNextIndex(index, 10, 1);
+      cursor = MilaDatabase.textGroupNextIndex(index, 10, 'jump1');
+    }
+    expect(selected, <int>[1, 3, 5, 7]);
+    expect(cursor, 8);
+  });
+
+  test('Jump 2 selects positions 2, 4, 6 and 8', () {
+    var cursor = 0;
+    final selected = <int>[];
+    for (var i = 0; i < 4; i++) {
+      final index = MilaDatabase.textGroupSelectionIndex(cursor, 10, 'jump2');
+      selected.add(index + 1);
+      cursor = MilaDatabase.textGroupNextIndex(index, 10, 'jump2');
     }
     expect(selected, <int>[2, 4, 6, 8]);
     expect(cursor, 9);
   });
 
-  test('Jump 1 resumes at item 2 after a normal paste consumed item 1', () {
-    final cursorAfterNormal = MilaDatabase.textGroupNextIndex(0, 10, 0);
+  test('Jump 1 resumes from the shared cursor after a normal paste', () {
+    final cursorAfterNormal = MilaDatabase.textGroupNextIndex(0, 10, 'none');
     final selected = MilaDatabase.textGroupSelectionIndex(
       cursorAfterNormal,
       10,
-      1,
+      'jump1',
     );
     expect(selected + 1, 2);
   });
@@ -175,15 +187,17 @@ void main() {
     expect(MilaDatabase.textGroupSelectionIndex(cursor, 3, 0), 3);
   });
 
-  test('saved lists enforce 500 items and retain a per-task cursor', () async {
+  test('paste accepts 500 texts and does not reject a longer saved list', () async {
     final items = List<String>.generate(500, (index) => 'message-' + (index + 1).toString());
-    final saved = await database.saveTextGroup('Large list', items);
+    final saved = await database.saveTextGroup('500 texts', items);
     expect((saved['items'] as List).length, 500);
 
-    await expectLater(
-      database.saveTextGroup('Too large', <String>[...items, 'message-501']),
-      throwsArgumentError,
-    );
+    final longer = await database.saveTextGroup('More texts', <String>[
+      ...items,
+      'message-501',
+      'message-502',
+    ]);
+    expect((longer['items'] as List).length, 502);
 
     expect(await database.textGroupCursor('task-1', saved['id'] as String), 0);
     await database.setTextGroupCursor('task-1', saved['id'] as String, 42);
