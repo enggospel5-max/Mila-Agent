@@ -1142,16 +1142,9 @@ class MilaNative {
     }
     _recordingSubscription = FlutterAccessibilityService.accessStream.listen((node) {
       if (node.isClickable != true) return;
-      final bounds = node.screenBounds;
       final text = _text(node.text).trim();
       final nodeId = _text(node.nodeId).trim();
       if (text.isEmpty && nodeId.isEmpty) return;
-      final centerX = bounds == null
-          ? null
-          : ((bounds.left + bounds.right) / 2).round();
-      final centerY = bounds == null
-          ? null
-          : ((bounds.top + bounds.bottom) / 2).round();
       _recordedSteps.add(<String, dynamic>{
         'id': _newId('record-'),
         'type': 'tap_button',
@@ -1159,8 +1152,6 @@ class MilaNative {
         'target': text.isEmpty ? nodeId : text,
         'target_package': _text(node.packageName),
         'view_id': nodeId,
-        'x': centerX,
-        'y': centerY,
         'enabled': true,
       });
     });
