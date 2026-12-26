@@ -1092,15 +1092,36 @@ public final class MilaFlutterActivity extends FlutterActivity {
         String id = task.optString("id", "");
         if (!id.isEmpty() && !visited.add(id)) return false;
         JSONArray steps = task.optJSONArray("steps");
-        if (steps == null) return false;
+        return steps != null && requiresScreenCaptureSteps(steps, visited, depth);
+    }
+
+    private boolean requiresScreenCaptureSteps(JSONArray steps, java.util.Set<String> visited, int depth) {
+        if (steps == null || depth > 12) return false;
         for (int i = 0; i < steps.length(); i++) {
             JSONObject step = steps.optJSONObject(i);
-            if (step == null) continue;
+            if (step == null || !step.optBoolean("enabled", true) || step.optBoolean("preview_only", false)) continue;
             String type = step.optString("type", "");
             if (type.contains("image") || type.contains("color") || type.contains("ocr")
                     || "scan_text".equals(type)) return true;
             if ("run_subtask".equals(type)
                     && requiresScreenCapture(TaskStore.task(this, step.optString("task_id", "")), visited, depth + 1)) return true;
+
+            for (String key : new String[]{
+                    "microtask_steps", "retry_actions", "on_success_actions",
+                    "on_failure_actions", "else_actions"
+            }) {
+                JSONArray nested = step.optJSONArray(key);
+                if (nested != null && requiresScreenCaptureSteps(nested, visited, depth + 1)) return true;
+            }
+
+            JSONArray branches = step.optJSONArray("branches");
+            if (branches != null) {
+                for (int branchIndex = 0; branchIndex < branches.length(); branchIndex++) {
+                    JSONObject branch = branches.optJSONObject(branchIndex);
+                    if (branch != null && requiresScreenCaptureSteps(
+                            branch.optJSONArray("actions"), visited, depth + 1)) return true;
+                }
+            }
         }
         return false;
     }
