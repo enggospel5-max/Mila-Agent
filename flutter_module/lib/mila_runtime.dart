@@ -528,7 +528,7 @@ class MilaNative {
     <String, dynamic>{'type': 'take_screenshot', 'label': 'Take screenshot', 'category': 'Device'},
     <String, dynamic>{'type': 'wait_input', 'label': 'Wait for input field', 'category': 'Text'},
 
-    <String, dynamic>{'type': 'jump_group', 'label': 'Jump to action group', 'category': 'Flow'},
+
   ];
 
   static Future<Map<String, dynamic>> dashboard() async {
