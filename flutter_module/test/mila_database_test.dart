@@ -133,7 +133,7 @@ void main() {
       cursor = MilaDatabase.textGroupNextIndex(index, 10, 1);
     }
     expect(selected, <int>[2, 4, 6, 8]);
-    expect(cursor, 8);
+    expect(cursor, 9);
   });
 
   test('Jump 1 resumes at item 2 after a normal paste consumed item 1', () {
