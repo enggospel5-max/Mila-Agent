@@ -69,6 +69,7 @@ class TaskPreflight {
     Map<String, dynamic> task, {
     required bool accessibilityEnabled,
     required bool notificationListenerEnabled,
+    Set<String>? availableTaskIds,
   }) {
     final issues = <TaskPreflightIssue>[];
     final taskSteps = task['steps'];
@@ -127,6 +128,16 @@ class TaskPreflight {
     bool targetIsReady(String type, Map<String, dynamic> step) {
       if (step['needs_target'] == true) return false;
       if (type == 'reference_unsupported') return false;
+      if (type == 'run_subtask') {
+        final taskId = value(step, 'task_id').isNotEmpty
+            ? value(step, 'task_id')
+            : value(step, 'target');
+        if (taskId.isEmpty) return false;
+        if (availableTaskIds != null && !availableTaskIds.contains(taskId)) {
+          return false;
+        }
+        return true;
+      }
       if (type == 'multi_tap') {
         return (step['points'] is List && (step['points'] as List).isNotEmpty) ||
             hasNodeIdentity(step) ||
