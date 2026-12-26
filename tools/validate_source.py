@@ -191,7 +191,8 @@ if not all(token in flutter_main for token in [
     "Coordinates and gesture paths", "Task configuration", "Configure actions",
     "class _TaskConfigListPage", "ReorderableListView.builder", "Import action group",
     "_automationFavoritesOnly", "Folders and schedules", "Import and export",
-    "showControls: false",
+    "showControls: false", "_MilaGuideDialog", "_showGuide",
+    "Favourites", "sort:name", "sort:priority", "sort:favorites",
 ]):
     fail("Flutter app navigation and task/action editing do not follow the Mila product specification")
 home_page_source = flutter_main[
