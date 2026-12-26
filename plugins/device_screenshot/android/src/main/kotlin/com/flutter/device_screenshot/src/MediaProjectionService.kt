@@ -5,90 +5,165 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
-import android.util.Log
-import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 
+/**
+ * Android-only foreground-service boundary for a user-approved screen session.
+ * The app starts this service only after the user has accepted the consent UI.
+ */
 class MediaProjectionService : Service() {
     companion object {
-        const val NOTIFICATION_CHANNEL_ID = "MediaProjectionForegroundServiceChannel"
-        const val ACTION_STOP_SERVICE = "MediaProjectionForegroundServiceStop"
-        const val NOTIFICATION_ID = 1
+        const val NOTIFICATION_CHANNEL_ID = "mila_screen_access"
+        const val ACTION_START_SERVICE = "com.mila.agent.START_SCREEN_ACCESS"
+        const val ACTION_STOP_SERVICE = "com.mila.agent.STOP_SCREEN_ACCESS"
+        const val EXTRA_RESULT_CODE = "mila_projection_result_code"
+        const val EXTRA_RESULT_DATA = "mila_projection_result_data"
+        const val NOTIFICATION_ID = 7051
     }
 
-//    private var iconResourceId: String? = null
+    private var projection: MediaProjection? = null
 
-    override fun onBind(intent: Intent?): IBinder? {
-        return null
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-//        Log.d("icicic::", "${intent?.getStringExtra("iconResourceId")}")
-//        this.iconResourceId = intent?.getStringExtra("iconResourceId")
-        return when (intent?.action) {
+        when (intent?.action) {
             ACTION_STOP_SERVICE -> {
-                stopSelf()
-                START_NOT_STICKY
+                stopProjection()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf(startId)
+                return START_NOT_STICKY
             }
-
+            ACTION_START_SERVICE -> {
+                try {
+                    enterForeground()
+                    obtainProjection(intent)
+                } catch (error: Exception) {
+                    MediaProjectionSession.notifyError(
+                        error.message ?: "Android could not start screen access."
+                    )
+                    stopProjection()
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
+            }
             else -> {
-                START_STICKY
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun enterForeground() {
+        val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
+            .setContentTitle("Mila Agent")
+            .setContentText("Screen access is active")
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun obtainProjection(intent: Intent) {
+        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+        val resultData = if (Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            (intent.getParcelableExtra(EXTRA_RESULT_DATA) as? Intent)
+        }
+        if (resultData == null) {
+            throw IllegalStateException("Android did not return the screen-access grant.")
+        }
+
+        val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE)
+            as? MediaProjectionManager
+            ?: throw IllegalStateException("Screen capture is unavailable on this device.")
+        val grantedProjection = manager.getMediaProjection(resultCode, resultData)
+            ?: throw IllegalStateException("Android did not provide screen access.")
+
+        projection = grantedProjection
+        MediaProjectionSession.setProjection(grantedProjection)
+        MediaProjectionSession.notifyReady(grantedProjection)
+    }
+
+    private fun stopProjection() {
+        val active = projection
+        projection = null
+        if (active != null) {
+            MediaProjectionSession.clearProjection(active)
+            try {
+                active.stop()
+            } catch (_: Exception) {
             }
         }
     }
 
-//    private fun getDrawableResourceId(context: Context, drawableName: String): Int {
-//        return context.resources.getIdentifier(drawableName, "drawable", context.packageName)
-//    }
-
-    @RequiresApi(Build.VERSION_CODES.O)
-    override fun onCreate() {
-        super.onCreate()
-
-        createNotificationChannel()
-
-
-        val builder = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-            .setContentTitle("Foreground Service")
-            .setContentText("Running")
-            .setSmallIcon(android.R.drawable.ic_notification_overlay)
-
-//        Log.d("icon:::", "${iconResourceId}")
-//
-//        if (iconResourceId != "") {
-//            builder.setSmallIcon(getDrawableResourceId(this, this.iconResourceId!!))
-//        }
-
-        val notification = builder.build()
-
-
-        startForeground(NOTIFICATION_ID, notification)
+    override fun onDestroy() {
+        stopProjection()
+        super.onDestroy()
     }
 
-    fun closeNotification() {
-        val stopIntent = Intent(this, MediaProjectionService::class.java)
-        stopIntent.action = ACTION_STOP_SERVICE
-        startService(stopIntent)
-    }
-
-    @RequiresApi(Build.VERSION_CODES.O)
     private fun createNotificationChannel() {
-        val channelName = "Media Projection Foreground Service Channel"
-        val channelDescription = "Channel for Media Projection Foreground Service"
-
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
             NOTIFICATION_CHANNEL_ID,
-            channelName,
-            NotificationManager.IMPORTANCE_DEFAULT
+            "Screen access",
+            NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = channelDescription
-            // Add additional configuration here if needed
+            description = "Shown while Mila is using screen recognition."
         }
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(channel)
+    }
+}
 
-        val notificationManager =
-            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.createNotificationChannel(channel)
+/** In-process handoff from the foreground service to the Flutter plugin. */
+internal object MediaProjectionSession {
+    @Volatile
+    var projection: MediaProjection? = null
+        private set
+
+    @Volatile
+    var onReady: ((MediaProjection) -> Unit)? = null
+
+    @Volatile
+    var onError: ((String) -> Unit)? = null
+
+    fun setProjection(value: MediaProjection) {
+        projection = value
+    }
+
+    fun clearProjection(value: MediaProjection? = null) {
+        if (value == null || projection === value) projection = null
+    }
+
+    fun notifyReady(value: MediaProjection) {
+        onReady?.invoke(value)
+    }
+
+    fun notifyError(message: String) {
+        onError?.invoke(message)
     }
 }
