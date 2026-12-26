@@ -273,6 +273,77 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
             _showMessage(context, 'Choose an automation first');
             return;
           }
+          final preflight = await MilaNative.preflightTask(taskId);
+          if (preflight['canRun'] != true) {
+            final issues = preflight['issues'] is List
+                ? (preflight['issues'] as List)
+                    .whereType<Map>()
+                    .where((issue) => issue['blocking'] == true)
+                    .map((issue) => _text(issue['message']))
+                    .where((message) => message.isNotEmpty)
+                    .toList()
+                : <String>[];
+            final accessIssue = (preflight['issues'] as List? ?? const [])
+                .whereType<Map>()
+                .any((issue) => issue['code'] == 'accessibility_access');
+            final notificationIssue = (preflight['issues'] as List? ?? const [])
+                .whereType<Map>()
+                .any((issue) => issue['code'] == 'notification_access');
+            final fix = await showDialog<bool>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: const Text('Check automation'),
+                content: Text(issues.isEmpty
+                    ? 'Fix this automation before running it.'
+                    : issues.join('\n')),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('Cancel'),
+                  ),
+                  if (accessIssue || notificationIssue)
+                    FilledButton(
+                      onPressed: () => Navigator.pop(dialogContext, true),
+                      child: const Text('Enable'),
+                    ),
+                ],
+              ),
+            );
+            if (fix == true) {
+              await MilaNative.openSystemSettings(
+                accessIssue ? 'accessibility' : 'notifications',
+              );
+            }
+            return;
+          }
+          if (preflight['requiresScreenCapture'] == true &&
+              preflight['screenCaptureRunning'] != true) {
+            final consent = await showDialog<bool>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: const Text('Screen access needed'),
+                content: const Text(
+                  'Mila needs Android screen access for this recognition step.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('Cancel'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: const Text('Continue'),
+                  ),
+                ],
+              ),
+            );
+            if (consent != true) return;
+            final permission = await MilaNative.requestScreenCapture();
+            if (permission['granted'] != true) {
+              _showMessage(context, _text(permission['message'], 'Screen access was not granted'));
+              return;
+            }
+          }
           final response = await MilaNative.run(taskId);
           if (mounted) {
             _showMessage(
@@ -1528,6 +1599,39 @@ class MilaNative {
     return combined;
   }
 
+  static Future<Map<String, dynamic>> preflightTask(String id) async {
+    final database = await _database();
+    final rawTask = await database.task(id);
+    if (rawTask == null) {
+      return <String, dynamic>{
+        'canRun': false,
+        'requiresScreenCapture': false,
+        'issues': <Map<String, dynamic>>[
+          <String, dynamic>{'code': 'missing_task', 'message': 'Automation not found'},
+        ],
+      };
+    }
+    final status = await _channel.invokeMapMethod<String, dynamic>('getDashboard') ??
+        <String, dynamic>{};
+    final report = TaskPreflight.inspect(
+      rawTask,
+      accessibilityEnabled: _bool(status['accessibilityEnabled']),
+      notificationListenerEnabled: _bool(status['notificationListenerEnabled']),
+    );
+    return <String, dynamic>{
+      'canRun': report.canRun,
+      'requiresScreenCapture': report.requiresScreenCapture,
+      'screenCaptureRunning': _bool(status['screenCaptureRunning']),
+      'issues': report.issues.map((issue) => <String, dynamic>{
+        'code': issue.code,
+        'message': issue.message,
+        'stepName': issue.stepName,
+        'stepIndex': issue.stepIndex,
+        'blocking': issue.blocking,
+      }).toList(growable: false),
+    };
+  }
+
   static Future<Map<String, dynamic>> run(String id) async {
     if (_activeInterpreter?.isRunning == true) {
       return <String, dynamic>{
@@ -1535,6 +1639,30 @@ class MilaNative {
         'message': 'Another automation is already running',
       };
     }
+    final check = await preflightTask(id);
+    if (check['canRun'] != true) {
+      final issues = check['issues'] is List
+          ? (check['issues'] as List)
+              .whereType<Map>()
+              .map((issue) => _text(issue['message']))
+              .where((message) => message.isNotEmpty)
+              .toList()
+          : <String>[];
+      return <String, dynamic>{
+        'started': false,
+        'message': issues.isEmpty ? 'Fix this automation before running it' : issues.join('\n'),
+        'issues': check['issues'] ?? const <dynamic>[],
+      };
+    }
+    if (check['requiresScreenCapture'] == true &&
+        check['screenCaptureRunning'] != true) {
+      return <String, dynamic>{
+        'started': false,
+        'requiresScreenCapture': true,
+        'message': 'Screen access is required for image, text or colour recognition',
+      };
+    }
+
     final database = await _database();
     final rawTask = await database.task(id);
     if (rawTask == null) {
