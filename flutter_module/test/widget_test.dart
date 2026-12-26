@@ -20,7 +20,7 @@ void main() {
           'recognitionAssets': <Object?>[],
           'assetGroups': <Object?>['Default'],
           'actionGroupTemplates': <Object?>[],
-          'actionCatalog': <Object?>[<String, Object?>{'type': 'tap', 'label': 'Tap'}],
+          'actionCatalog': <Object?>[<String, Object?>{'type': 'tap', 'label': 'Tap'}, <String, Object?>{'type': 'wait', 'label': 'Wait'}],
           'applicationSettings': <String, Object?>{},
           'appearanceSettings': <String, Object?>{},
           'paletteOptions': <Object?>[],
@@ -83,14 +83,14 @@ void main() {
     expect(find.text('Check access'), findsNothing);
   });
 
-  testWidgets('Automation owns task creation and the quick-clicker entry', (tester) async {
+  testWidgets('Automation owns task creation in the unified task list', (tester) async {
     await tester.pumpWidget(const MilaApp());
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Automation').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Search automations'), findsOneWidget);
+    expect(find.text('Search'), findsOneWidget);
     expect(find.text('Create task'), findsWidgets);
     expect(find.text('All tasks'), findsOneWidget);
     expect(find.text('Favourites'), findsOneWidget);
@@ -125,13 +125,13 @@ void main() {
     expect(find.textContaining('Maximum runtime'), findsNothing);
     expect(find.byTooltip('Task settings'), findsOneWidget);
 
-    await tester.tap(find.text('Add').last);
+    await tester.tap(find.text('Add step').last);
     await tester.pumpAndSettle();
     expect(find.text('Search actions'), findsOneWidget);
-    await tester.tap(find.text('Tap').last);
+    await tester.tap(find.text('Wait').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Pick'), findsOneWidget);
+    expect(find.text('Pick'), findsNothing);
     expect(find.text('More'), findsOneWidget);
     expect(find.text('Timing and repeat'), findsNothing);
 
