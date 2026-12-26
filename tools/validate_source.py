@@ -145,8 +145,8 @@ for secret_marker in ("BEGIN PRIVATE KEY", "ghp_", "AIza", "Bearer ", "sk-"):
         fail("README contains a secret-looking value")
 
 android_build_script = read(ROOT / "build.gradle")
-if "com.android.application' version '9.3.1'" not in android_build_script:
-    fail("Android Gradle Plugin must match the Flutter 3.50 template baseline (9.3.1)")
+if "com.android.application' version '9.3.2'" not in android_build_script:
+    fail("Android Gradle Plugin must include the AGP 9.3.2 lint fix")
 
 gradle_properties = read(ROOT / "gradle.properties")
 if "android.newDsl=false" not in gradle_properties:
