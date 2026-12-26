@@ -20,8 +20,8 @@ capture_screen() {
 ANDROID_ADB_BIN="$(command -v adb)"
 INTERACTION_SEQUENCE=0
 adb() {
-  "$ANDROID_ADB_BIN" "$@"
-  local status=$?
+  local status=0
+  "$ANDROID_ADB_BIN" "$@" || status=$?
   if [[ "$status" -eq 0 && "${1:-}" == "shell" && "${2:-}" == "input" ]]; then
     sleep 1
     INTERACTION_SEQUENCE=$((INTERACTION_SEQUENCE + 1))
