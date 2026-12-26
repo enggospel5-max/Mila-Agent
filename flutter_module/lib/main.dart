@@ -681,10 +681,15 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
       if (!mounted) return;
       setState(() => _data = current);
 
+      final availableTaskIds = _mapList(current['tasks'])
+          .map((saved) => _text(saved['id']).trim())
+          .where((savedId) => savedId.isNotEmpty)
+          .toSet();
       final report = TaskPreflight.inspect(
         task,
         accessibilityEnabled: _bool(current['accessibilityEnabled']),
         notificationListenerEnabled: _bool(current['notificationListenerEnabled']),
+        availableTaskIds: availableTaskIds,
       );
       if (!report.canRun) {
         final hasAccessibilityIssue = report.issues.any(
