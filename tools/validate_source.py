@@ -45,10 +45,15 @@ if "MilaFlutterActivity" in manifest or "AutomationAccessibilityService" in mani
 for token in (
     "slayer.accessibility.service.flutter_accessibility_service.AccessibilityListener",
     "flutter.overlay.window.flutter_overlay_window.OverlayService",
-    "com.flutter.device_screenshot.src.MediaProjectionService",
 ):
     if token not in manifest:
         fail("Missing Flutter platform plugin service: " + token)
+
+capture_plugin_manifest = read(
+    ROOT / "plugins/device_screenshot/android/src/main/AndroidManifest.xml"
+)
+if "com.flutter.device_screenshot.src.MediaProjectionService" not in capture_plugin_manifest:
+    fail("Missing MediaProjection service in the local Flutter capture plugin")
 
 for path in ROOT.rglob("*.xml"):
     try:
