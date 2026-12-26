@@ -891,6 +891,15 @@ public class AutomationAccessibilityService extends AccessibilityService {
         sendBroadcast(response);
     }
 
+    private void finishSingleAction(boolean success, String message) {
+        if (!singleActionMode) return;
+        String requestId = singleActionRequestId;
+        singleActionMode = false;
+        singleActionSucceeded = false;
+        singleActionRequestId = "";
+        sendSingleStepResult(requestId, success, message);
+    }
+
     private void startSingleStep(JSONObject sourceTask, JSONObject step, String requestId) {
         if (requestId == null || requestId.trim().isEmpty()) return;
         if (singleActionMode || (runningSteps != null && !stopped)) {
