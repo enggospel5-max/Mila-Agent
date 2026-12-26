@@ -3283,13 +3283,16 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
         _pickerStepIndex = null;
       });
     } else if (eventName == 'com.mila.agent.SCREEN_POINT_PICKED') {
-      _controllers['x']?.text = _text(event['screen_x']);
-      _controllers['y']?.text = _text(event['screen_y']);
-      final pending = _pointPickCompleter;
-      if (pending != null && !pending.isCompleted) {
-        pending.complete(Map<dynamic, dynamic>.from(event));
-      }
-      if (mounted) setState(() => _error = null);
+      final updated = _copyMap(_steps[index]);
+      updated['x'] = _int(event['screen_x']);
+      updated['y'] = _int(event['screen_y']);
+      updated['screen_width_px'] = _int(event['screen_width_px']);
+      updated['screen_height_px'] = _int(event['screen_height_px']);
+      setState(() {
+        _recordUndo();
+        _steps[index] = updated;
+        _pickerStepIndex = null;
+      });
     } else if (eventName == 'com.mila.agent.SCREEN_AREA_PICKED') {
       final updated = _copyMap(_steps[index]);
       updated['x'] = _int(event['area_left']);
@@ -3998,8 +4001,6 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
       ],
     );
   }
-}
-
 }
 
 class _ScreenColorPickerDialog extends StatefulWidget {
