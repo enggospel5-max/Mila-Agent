@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show ValueKey;
+import 'package:flutter/material.dart' show ListTile;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
@@ -112,8 +113,8 @@ void main() {
       'Wait',
     );
     await tester.pumpAndSettle();
-    expect(find.text('Wait'), findsNWidgets(2));
-    await tester.tap(find.text('Wait').last);
+    expect(find.widgetWithText(ListTile, 'Wait'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ListTile, 'Wait'));
     await tester.pumpAndSettle();
 
     expect(find.text('Pick'), findsNothing);
@@ -151,14 +152,22 @@ void main() {
       'Run another automation',
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Run another automation').last);
+    expect(
+      find.widgetWithText(ListTile, 'Run another automation'),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.widgetWithText(ListTile, 'Run another automation'),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Choose automation'), findsOneWidget);
     await tester.tap(find.text('Choose automation'));
     await tester.pumpAndSettle();
     expect(find.text('Child automation'), findsOneWidget);
-    await tester.tap(find.text('Child automation'));
+    await tester.tap(
+      find.widgetWithText(ListTile, 'Child automation'),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Child automation'), findsOneWidget);
 
