@@ -117,10 +117,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Pick'), findsNothing);
-    expect(find.text('Wait time'), findsOneWidget);
     expect(find.text('More'), findsOneWidget);
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
+    expect(find.text('Duration'), findsOneWidget);
     expect(find.text('If success / If failed'), findsOneWidget);
 
     await tester.tap(find.text('Done').last);
