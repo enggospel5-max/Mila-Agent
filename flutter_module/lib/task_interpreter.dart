@@ -277,16 +277,23 @@ class MilaTaskInterpreter {
 
       final type = step.type;
       if (type == 'loop') {
-        final end = _findLoopEnd(steps, index);
-        if (end < 0) {
+        // New workflows store repeat actions inside the Loop row, so the
+        // editor remains a single ordered list. The marker form is still read
+        // for older imported automations.
+        final nestedBody = step.sequence('microtask_steps');
+        final end = nestedBody.isEmpty ? _findLoopEnd(steps, index) : -1;
+        if (nestedBody.isEmpty && end < 0) {
           return _handleStepFailure(
             task,
             step,
-            'Loop end is missing',
+            'Add actions to repeat',
             depth,
             subtaskStack,
           );
         }
+        final bodySteps = nestedBody.isNotEmpty
+            ? nestedBody
+            : steps.sublist(index + 1, end);
         final total = _bounded(
           step.fields['count'],
           min: 1,
@@ -324,7 +331,7 @@ class MilaTaskInterpreter {
           try {
             body = await _runSequence(
               task,
-              steps.sublist(index + 1, end),
+              bodySteps,
               depth: depth + 1,
               subtaskStack: subtaskStack,
               loopDepth: loopDepth + 1,
@@ -350,7 +357,7 @@ class MilaTaskInterpreter {
             throw const _RuntimeLimit();
           }
         }
-        if (!jumped) index = end + 1;
+        if (!jumped) index += nestedBody.isNotEmpty ? 1 : end - index + 1;
         continue;
       }
 
