@@ -1511,7 +1511,6 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           _ToolItem(Icons.palette_outlined, 'Appearance', '', () => _openTool('settings')),
           _ToolItem(Icons.widgets_outlined, 'Floating controls', '', _floating),
           _ToolItem(Icons.backup_outlined, 'Backup', '', () => _openTool('backup')),
-          _ToolItem(Icons.settings_suggest_outlined, 'Defaults', '', () => _openTool('settings')),
           _ToolItem(Icons.security_outlined, 'Permissions', '', () => _openTool('permissions')),
         ]),
         const SizedBox(height: 20),
@@ -2007,37 +2006,69 @@ class _AiChatPageState extends State<_AiChatPage> {
   @override
   Widget build(BuildContext context) {
     final configured = _bool(_settings['configured']);
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
+          padding: const EdgeInsets.fromLTRB(16, 4, 12, 5),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
             children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: configured ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 19,
+                  color: configured ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                configured ? 'Connected' : 'Optional',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               IconButton(
-                tooltip: 'AI connection settings',
+                tooltip: 'AI settings',
                 onPressed: _settingsLoading ? null : _configure,
                 icon: const Icon(Icons.tune_rounded),
-              ),
-              Icon(
-                configured ? Icons.verified_rounded : Icons.cloud_off_rounded,
-                color: configured ? const Color(0xFF27856F) : const Color(0xFF9D8A51),
-                size: 18,
               ),
             ],
           ),
         ),
         if (!configured)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: Card(
-              child: ListTile(
-                leading: const Icon(Icons.lock_outline_rounded),
-                title: const Text('Connect an AI model'),
-                subtitle: const Text('Use your own HTTPS endpoint and API key. Local automations do not need AI.'),
-                trailing: FilledButton(
-                  onPressed: _settingsLoading ? null : _configure,
-                  child: const Text('Set up'),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Material(
+              color: scheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: _settingsLoading ? null : _configure,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
+                  child: Row(
+                    children: [
+                      Icon(Icons.cloud_off_rounded, color: scheme.onSecondaryContainer),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Connect AI',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            color: scheme.onSecondaryContainer,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: scheme.onSecondaryContainer),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -2049,15 +2080,15 @@ class _AiChatPageState extends State<_AiChatPage> {
               value: _selectedTaskId,
               isExpanded: true,
               decoration: const InputDecoration(
-                labelText: 'Automation to edit',
+                hintText: 'Choose task to edit',
+                prefixIcon: Icon(Icons.list_alt_rounded),
                 isDense: true,
-                border: OutlineInputBorder(),
               ),
               items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('Create a new automation')),
+                const DropdownMenuItem<String?>(value: null, child: Text('New task')),
                 ...widget.tasks.map((task) => DropdownMenuItem<String?>(
                   value: _text(task['id']),
-                  child: Text(_text(task['name'], 'Untitled automation'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: Text(_text(task['name'], 'Task'), maxLines: 1, overflow: TextOverflow.ellipsis),
                 )),
               ],
               onChanged: (value) => setState(() => _selectedTaskId = value),
@@ -2065,20 +2096,25 @@ class _AiChatPageState extends State<_AiChatPage> {
           ),
         Expanded(
           child: _messages.isEmpty
-              ? const Center(
+              ? Center(
                   child: Padding(
-                    padding: EdgeInsets.all(28),
+                    padding: const EdgeInsets.all(28),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.auto_awesome_rounded, size: 36, color: Color(0xFF7568D9)),
-                        SizedBox(height: 12),
-                        Text('Describe an automation', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                        SizedBox(height: 6),
+                        Container(
+                          width: 60,
+                          height: 60,
+                          decoration: BoxDecoration(
+                            color: scheme.tertiaryContainer,
+                            borderRadius: BorderRadius.circular(21),
+                          ),
+                          child: Icon(Icons.auto_awesome_rounded, size: 30, color: scheme.onTertiaryContainer),
+                        ),
+                        const SizedBox(height: 14),
                         Text(
-                          'AI can draft or edit the same ordered actions used by Automation. Review the plan before opening it in the editor.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: Color(0xFF77738E)),
+                          'Describe an automation',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
@@ -2102,33 +2138,34 @@ class _AiChatPageState extends State<_AiChatPage> {
                       }).length;
                       return Card(
                         margin: const EdgeInsets.only(top: 8),
+                        color: scheme.surfaceContainerLow,
                         child: Padding(
                           padding: const EdgeInsets.all(14),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(children: [
-                                const Icon(Icons.fact_check_outlined, color: Color(0xFF6558CC)),
+                                Icon(Icons.fact_check_outlined, color: scheme.primary),
                                 const SizedBox(width: 8),
                                 Expanded(child: Text(_text(_draft!['name']), style: const TextStyle(fontWeight: FontWeight.w800))),
                               ]),
                               const SizedBox(height: 8),
                               Text(steps.length.toString() + ' actions · ' +
-                                  (needsPick == 0 ? 'targets configured' : needsPick.toString() + ' targets need picking')),
+                                  (needsPick == 0 ? 'ready to review' : needsPick.toString() + ' targets to pick')),
                               const SizedBox(height: 10),
                               ...steps.take(8).map((step) => ListTile(
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
-                                leading: const Icon(Icons.drag_indicator_rounded, size: 18),
+                                leading: Icon(Icons.drag_indicator_rounded, size: 18, color: scheme.onSurfaceVariant),
                                 title: Text(_text(step['type']).replaceAll('_', ' ')),
-                                subtitle: Text(_text(step['target_text'], needsPick == 0 ? 'Review in editor' : 'Select target in editor')),
+                                subtitle: Text(_text(step['target_text'], 'Review in editor')),
                               )),
                               SizedBox(
                                 width: double.infinity,
                                 child: FilledButton.icon(
                                   onPressed: _applyDraft,
                                   icon: const Icon(Icons.edit_note_rounded),
-                                  label: const Text('Review in Automation'),
+                                  label: const Text('Review task'),
                                 ),
                               ),
                             ],
@@ -2145,10 +2182,13 @@ class _AiChatPageState extends State<_AiChatPage> {
                         margin: const EdgeInsets.only(bottom: 9),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isUser ? const Color(0xFFEAE7FF) : Theme.of(context).colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(15),
+                          color: isUser ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(18),
                         ),
-                        child: Text(message['content'] ?? ''),
+                        child: Text(
+                          message['content'] ?? '',
+                          style: TextStyle(color: isUser ? scheme.onPrimaryContainer : scheme.onSurface),
+                        ),
                       ),
                     );
                   },
@@ -2158,7 +2198,7 @@ class _AiChatPageState extends State<_AiChatPage> {
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -2169,8 +2209,8 @@ class _AiChatPageState extends State<_AiChatPage> {
                     maxLines: 4,
                     textCapitalization: TextCapitalization.sentences,
                     decoration: const InputDecoration(
-                      hintText: 'Describe what you want to automate',
-                      border: OutlineInputBorder(),
+                      hintText: 'Message Mila',
+                      prefixIcon: Icon(Icons.chat_bubble_outline_rounded),
                       contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     ),
                     onSubmitted: (_) => _send(),
@@ -3506,9 +3546,12 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     ];
     return Card(
       key: ValueKey<String>('step-' + stepId),
+      color: scheme.surfaceContainerLow,
       margin: EdgeInsets.only(bottom: grouped ? 6 : 8, left: grouped ? 8 : 0, right: grouped ? 8 : 0),
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
+        backgroundColor: scheme.surfaceContainerLow,
+        collapsedBackgroundColor: scheme.surfaceContainerLow,
         controller: expansionController,
         initiallyExpanded: _expandedStepId == stepId,
         maintainState: true,
@@ -3533,15 +3576,22 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
             borderRadius: BorderRadius.circular(24),
             onTap: () => _toggleSelected(index),
             onLongPress: () => _toggleSelected(index),
-            child: CircleAvatar(
-              radius: 18,
-              backgroundColor: selected ? scheme.secondaryContainer : scheme.primaryContainer,
-              foregroundColor: selected ? scheme.onSecondaryContainer : scheme.onPrimaryContainer,
+            child: Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? scheme.secondaryContainer : scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: selected
-                  ? const Icon(Icons.check_rounded, size: 20)
+                  ? Icon(Icons.check_rounded, size: 19, color: scheme.onSecondaryContainer)
                   : Text(
                       (index + 1).toString(),
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: scheme.onSurface,
+                      ),
                     ),
             ),
           ),
@@ -3789,8 +3839,8 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
             child: FilledButton.icon(
               onPressed: _busy ? null : () => _addAction(),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Add'),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              label: const Text('Add action'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             ),
           ),
         ),
