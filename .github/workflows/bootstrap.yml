@@ -127,6 +127,9 @@ jobs:
           cp "$bootstrap_dir/mila_flutter_module/.metadata" .metadata
           flutter pub get
 
+      - name: Patch dynamic_color for the add-to-app host
+        run: python3 tools/patch_dynamic_color_gradle.py
+
       - name: Set up Java 17 for Android Gradle
         uses: actions/setup-java@v4
         with:

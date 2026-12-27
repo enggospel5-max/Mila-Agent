@@ -185,6 +185,12 @@ for profile in ("pixel_4", "pixel_5", "pixel_7", "pixel_9"):
 if "javac " in workflow or "java -cp " in workflow:
     fail("Build workflow still compiles or runs Java host tests")
 
+dynamic_color_patch = read(ROOT / "tools/patch_dynamic_color_gradle.py")
+if "compileSdk = 36" not in dynamic_color_patch or 'apply(plugin = "org.jetbrains.kotlin.android")' not in dynamic_color_patch:
+    fail("The dynamic-color add-to-app Gradle compatibility patch is missing")
+if "Patch dynamic_color for the add-to-app host" not in workflow:
+    fail("Android build does not patch dynamic_color before Gradle configuration")
+
 proguard_rules = read(APP / "proguard-rules.pro")
 if "-keep class io.flutter.plugins.GeneratedPluginRegistrant" not in proguard_rules:
     fail("R8 must preserve Flutter's generated plugin registrant")
