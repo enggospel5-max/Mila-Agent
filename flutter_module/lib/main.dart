@@ -1245,7 +1245,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
             value,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w800,
-              fontFeatures: const [FontFeature.tabularFigures()],
+              
             ),
           ),
           const SizedBox(height: 2),
@@ -1283,7 +1283,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
               Expanded(
                 child: Text(
                   'Tasks',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w750),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
               IconButton(
@@ -1497,7 +1497,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
       children: [
-        Text('Settings', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w750)),
+        Text('Settings', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 16),
         _toolGroup('Automation', [
           _ToolItem(Icons.tune_rounded, 'Variables', '', () => _openTool('variables')),
@@ -1619,7 +1619,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                             item.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w650),
+                            style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
@@ -1641,7 +1641,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
         Expanded(
           child: Text(
             title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w750),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
         TextButton.icon(
@@ -7762,61 +7762,85 @@ class _TaskCard extends StatelessWidget {
     final enabled = _bool(task['enabled'], true);
     final steps = _mapList(task['steps']);
     return Card(
+      color: scheme.surfaceContainerLow,
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          ListTile(
-            onTap: onEdit,
-            contentPadding: const EdgeInsetsDirectional.fromSTEB(14, 5, 4, 5),
-            leading: CircleAvatar(
-              backgroundColor: scheme.primaryContainer,
-              foregroundColor: scheme.onPrimaryContainer,
-              child: const Icon(Icons.bolt_rounded),
-            ),
-            title: Text(
-              _text(task['name'], 'Untitled automation'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              steps.length.toString() + (steps.length == 1 ? ' step' : ' steps'),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            trailing: showMenu
-                ? PopupMenuButton<String>(
-                    tooltip: 'Automation actions',
-                    onSelected: (value) {
-                      if (value == 'edit') onEdit();
-                      if (value == 'delete') onDelete();
-                      if (value == 'share') onShare();
-                      if (value == 'duplicate') onDuplicate();
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'edit', child: Text('Edit')),
-                      PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
-                      PopupMenuItem(value: 'share', child: Text('Share encrypted copy')),
-                      PopupMenuItem(value: 'delete', child: Text('Delete')),
-                    ],
-                  )
-                : const Icon(Icons.chevron_right_rounded),
+      child: ListTile(
+        onTap: onEdit,
+        minVerticalPadding: 8,
+        contentPadding: const EdgeInsetsDirectional.fromSTEB(12, 5, 6, 5),
+        leading: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: enabled ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(15),
           ),
-          if (showControls)
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 12, 10),
-              child: Row(
-                children: [
-                  Switch.adaptive(value: enabled, onChanged: onToggle),
-                  const Spacer(),
-                  FilledButton.tonalIcon(
-                    onPressed: enabled ? onRun : null,
-                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                    label: const Text('Run'),
-                  ),
-                ],
+          child: Icon(
+            Icons.ads_click_rounded,
+            color: enabled ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+            size: 22,
+          ),
+        ),
+        title: Text(
+          _text(task['name'], 'Untitled automation'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Row(
+            children: [
+              Text(
+                steps.length.toString() + (steps.length == 1 ? ' step' : ' steps'),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
-            ),
-        ],
+              if (_bool(task['favorite'])) ...[
+                const SizedBox(width: 7),
+                Icon(Icons.favorite_rounded, size: 12, color: scheme.tertiary),
+              ],
+              if (!enabled) ...[
+                const SizedBox(width: 7),
+                Text(
+                  'Off',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.error),
+                ),
+              ],
+            ],
+          ),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showControls)
+              IconButton.filledTonal(
+                tooltip: enabled ? 'Run' : 'Task disabled',
+                onPressed: enabled ? onRun : null,
+                icon: const Icon(Icons.play_arrow_rounded),
+              ),
+            if (showMenu)
+              PopupMenuButton<String>(
+                tooltip: 'Task options',
+                onSelected: (value) {
+                  if (value == 'edit') onEdit();
+                  if (value == 'toggle') onToggle(!enabled);
+                  if (value == 'duplicate') onDuplicate();
+                  if (value == 'share') onShare();
+                  if (value == 'delete') onDelete();
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                  PopupMenuItem(value: 'toggle', child: Text(enabled ? 'Turn off' : 'Turn on')),
+                  const PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
+                  const PopupMenuItem(value: 'share', child: Text('Share')),
+                  const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                ],
+                icon: const Icon(Icons.more_vert_rounded),
+              )
+            else if (!showControls)
+              Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+          ],
+        ),
       ),
     );
   }
