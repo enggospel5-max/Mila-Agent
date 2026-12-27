@@ -1340,6 +1340,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           if (_automationSearchOpen) ...[
             const SizedBox(height: 6),
             SearchBar(
+              key: const ValueKey<String>('automation-search'),
               controller: _search,
               hintText: 'Search tasks',
               leading: const Icon(Icons.search_rounded),

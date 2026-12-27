@@ -73,7 +73,7 @@ void main() {
     expect(find.byTooltip('Search'), findsOneWidget);
     await tester.tap(find.byTooltip('Search'));
     await tester.pumpAndSettle();
-    expect(find.byHintText('Search tasks'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('automation-search')), findsOneWidget);
     expect(find.byTooltip('Add task'), findsOneWidget);
     expect(find.text('All'), findsOneWidget);
     expect(find.text('Favourites'), findsOneWidget);
