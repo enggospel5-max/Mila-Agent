@@ -5,3 +5,10 @@
 # Keep it and its plugin references when R8 shrinks the preview/release APK.
 -keep class io.flutter.plugins.GeneratedPluginRegistrant { *; }
 -keep class com.tekartik.sqflite.** { *; }
+
+# ML Kit's Flutter bridge references optional script recognizers. Mila currently
+# ships Latin OCR only, so keep the optional language packs out of every APK.
+-dontwarn com.google.mlkit.vision.text.chinese.**
+-dontwarn com.google.mlkit.vision.text.devanagari.**
+-dontwarn com.google.mlkit.vision.text.japanese.**
+-dontwarn com.google.mlkit.vision.text.korean.**
