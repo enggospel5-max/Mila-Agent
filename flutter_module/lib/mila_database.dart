@@ -500,10 +500,12 @@ class MilaDatabase {
     final cursor = storedCursor.clamp(0, count).toInt();
     if (cursor >= count) return count;
 
-    // The cursor advances once per successful Paste. Jump 1 always selects
-    // odd-numbered messages; Jump 2 always selects even-numbered messages.
-    // Neither mode pulls in the final item unless its parity matches.
+    // The cursor advances once per successful Paste. Jump 1 follows odd
+    // positions and also includes the final text when an even-length paste
+    // ends on an even-numbered item (for example: 1, 3, 5, 7, ... 500).
+    // Jump 2 follows even positions. Both modes share the same cursor.
     if (jumpMode == 'jump1') {
+      if (cursor == count - 1) return cursor;
       return cursor.isEven ? cursor : (cursor + 1).clamp(0, count).toInt();
     }
     if (jumpMode == 'jump2') {

@@ -124,20 +124,19 @@ void main() {
     expect(remaining.single['id'], duplicate['id']);
   });
 
-  test('Jump 1 selects only odd-numbered messages in a 500-item list', () {
+  test('Jump 1 follows odd positions and includes text 500 at the end', () {
     var cursor = 0;
     final selected = <int>[];
-    for (var attempt = 0; attempt < 251; attempt++) {
+    for (var attempt = 0; attempt < 252; attempt++) {
       final index = MilaDatabase.textGroupSelectionIndex(cursor, 500, 'jump1');
       if (index >= 500) break;
       selected.add(index + 1);
       cursor = MilaDatabase.textGroupNextIndex(index, 500, 'jump1');
     }
     expect(selected.take(4), <int>[1, 3, 5, 7]);
-    expect(selected.last, 499);
-    expect(selected.length, 250);
-    // Message 500 was not consumed, so sequential mode can still use it.
-    expect(cursor, 499);
+    expect(selected.last, 500);
+    expect(selected.length, 251);
+    expect(cursor, 500);
   });
 
   test('Jump 2 selects only even-numbered messages in a 500-item list', () {
@@ -155,7 +154,7 @@ void main() {
     expect(cursor, 500);
   });
 
-  test('Jump 1 and Jump 2 keep strict parity for a 501-item list', () {
+  test('Jump 1 and Jump 2 keep their order for a 501-item list', () {
     var cursor = 0;
     final oddMessages = <int>[];
     for (var attempt = 0; attempt < 252; attempt++) {
