@@ -99,7 +99,7 @@ void main() {
 
     await tester.tap(find.text('Automation').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add task').last);
+    await tester.tap(find.byTooltip('Add task'));
     await tester.pumpAndSettle();
 
     expect(find.text('Add a step'), findsOneWidget);
@@ -146,7 +146,7 @@ void main() {
 
     await tester.tap(find.text('Automation').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add task').last);
+    await tester.tap(find.byTooltip('Add task'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add action').last);
     await tester.pumpAndSettle();
@@ -185,7 +185,7 @@ void main() {
 
     await tester.tap(find.text('Automation').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add task').last);
+    await tester.tap(find.byTooltip('Add task'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add action'));
     await tester.pumpAndSettle();
