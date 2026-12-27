@@ -8,6 +8,7 @@ environment:
   flutter: '>=3.10.0'
 
 dependencies:
+  dynamic_color: ^2.1.0
   flutter:
     sdk: flutter
   path: ^1.9.1
