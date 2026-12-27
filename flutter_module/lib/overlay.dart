@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 
 StreamSubscription<dynamic>? _overlayUpdates;
