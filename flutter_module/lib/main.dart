@@ -3820,7 +3820,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                       Icon(Icons.touch_app_rounded, size: 36, color: scheme.primary),
                       const SizedBox(height: 10),
                       Text(
-                        'Add your first step',
+                        'Add a step',
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ],
