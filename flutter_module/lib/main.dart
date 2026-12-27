@@ -235,16 +235,20 @@ class MilaApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
-        final light = lightDynamic ?? ColorScheme.fromSeed(
-          seedColor: const Color(0xFF496F91),
-          brightness: Brightness.light,
-          dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
-        );
-        final dark = darkDynamic ?? ColorScheme.fromSeed(
-          seedColor: const Color(0xFF496F91),
-          brightness: Brightness.dark,
-          dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
-        );
+        final ColorScheme light = lightDynamic is ColorScheme
+            ? lightDynamic
+            : ColorScheme.fromSeed(
+                seedColor: const Color(0xFF496F91),
+                brightness: Brightness.light,
+                dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+              );
+        final ColorScheme dark = darkDynamic is ColorScheme
+            ? darkDynamic
+            : ColorScheme.fromSeed(
+                seedColor: const Color(0xFF496F91),
+                brightness: Brightness.dark,
+                dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+              );
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'Mila Agent',
