@@ -70,20 +70,23 @@ void main() {
     await tester.tap(find.text('Automation').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Search'), findsOneWidget);
-    expect(find.text('Add task'), findsWidgets);
-    expect(find.text('All tasks'), findsOneWidget);
+    expect(find.byTooltip('Search'), findsOneWidget);
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
+    expect(find.byHintText('Search tasks'), findsOneWidget);
+    expect(find.byTooltip('Add task'), findsOneWidget);
+    expect(find.text('All'), findsOneWidget);
     expect(find.text('Favourites'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Automation tools'));
+    await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
-    expect(find.text('Task history'), findsOneWidget);
-    expect(find.text('Folders and schedules'), findsOneWidget);
-    expect(find.text('Import and export'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
+    expect(find.text('Folders'), findsOneWidget);
+    expect(find.text('Import / export'), findsOneWidget);
     expect(find.text('Name A–Z'), findsOneWidget);
     expect(find.text('Priority'), findsOneWidget);
 
-    await tester.tap(find.text('Task history'));
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('Execution history'), findsOneWidget);
     await tester.pageBack();
@@ -99,13 +102,13 @@ void main() {
     await tester.tap(find.text('Add task').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Add your first step'), findsOneWidget);
+    expect(find.text('Add a step'), findsOneWidget);
     expect(find.text('Task details'), findsNothing);
     expect(find.text('Task configuration'), findsNothing);
     expect(find.textContaining('Maximum runtime'), findsNothing);
     expect(find.byTooltip('Task settings'), findsOneWidget);
 
-    await tester.tap(find.text('Add').last);
+    await tester.tap(find.text('Add action').last);
     await tester.pumpAndSettle();
     expect(find.text('Search actions'), findsOneWidget);
     await tester.enterText(
@@ -145,7 +148,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add task').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add').last);
+    await tester.tap(find.text('Add action').last);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey<String>('action-library-search')),
@@ -184,7 +187,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add task').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add'));
+    await tester.tap(find.text('Add action'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tap').last);
     await tester.pumpAndSettle();
@@ -209,8 +212,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Describe an automation'), findsOneWidget);
-    expect(find.text('Connect an AI model'), findsOneWidget);
-    expect(find.text('Set up'), findsOneWidget);
+    expect(find.text('Connect AI'), findsOneWidget);
+    expect(find.byTooltip('AI settings'), findsOneWidget);
   });
 
   testWidgets('Settings keeps Android permissions and About information', (tester) async {
@@ -221,11 +224,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.text('Android permissions'),
+      find.text('Permissions'),
       220,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Android permissions'), findsOneWidget);
+    expect(find.text('Permissions'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('About Mila'),
