@@ -185,6 +185,12 @@ for profile in ("pixel_4", "pixel_5", "pixel_7", "pixel_9"):
 if "javac " in workflow or "java -cp " in workflow:
     fail("Build workflow still compiles or runs Java host tests")
 
+proguard_rules = read(APP / "proguard-rules.pro")
+if "-keep class io.flutter.plugins.GeneratedPluginRegistrant" not in proguard_rules:
+    fail("R8 must preserve Flutter's generated plugin registrant")
+if "-keep class com.tekartik.sqflite." not in proguard_rules:
+    fail("R8 must preserve the Dart SQLite platform plugin")
+
 smoke = read(ROOT / "tools/android_emulator_smoke.sh")
 if "com.mila.agent/.MainActivity" not in smoke:
     fail("Emulator test launches the retired native Activity instead of Flutter MainActivity")
