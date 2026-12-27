@@ -615,7 +615,9 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     try {
       final next = await MilaNative.dashboard();
       if (mounted) setState(() => _data = next);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      debugPrint('[Mila] Dashboard load failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (mounted && _data.isEmpty) {
         setState(() => _data = <String, dynamic>{
           'tasks': <dynamic>[],

@@ -20,7 +20,16 @@ capture_screen() {
   adb shell uiautomator dump /sdcard/mila-ui.xml >/dev/null 2>&1 || true
   adb exec-out cat /sdcard/mila-ui.xml > "$SCREENSHOT_DIR/$name.xml" 2>/dev/null || true
 }
-trap 'capture_screen 99-final-state >/dev/null 2>&1 || true' EXIT
+capture_diagnostics() {
+  capture_screen 99-final-state >/dev/null 2>&1 || true
+  adb logcat -d -v threadtime -s flutter:V SQLiteLog:V Sqflite:V AndroidRuntime:E \
+    > "$SCREENSHOT_DIR/99-logcat.txt" 2>/dev/null || true
+  adb shell dumpsys activity activities \
+    > "$SCREENSHOT_DIR/99-activities.txt" 2>/dev/null || true
+  adb shell dumpsys accessibility \
+    > "$SCREENSHOT_DIR/99-accessibility.txt" 2>/dev/null || true
+}
+trap 'capture_diagnostics' EXIT
 
 adb wait-for-device
 for attempt in $(seq 1 45); do
@@ -36,13 +45,19 @@ fi
 adb logcat -c
 adb install -r "$APK"
 adb shell am force-stop com.mila.agent
-adb shell am start -W -n com.mila.agent/.MainActivity
-sleep 8
-if [[ -z "$(adb shell pidof com.mila.agent | tr -d '\r')" ]]; then
+adb shell am start -n com.mila.agent/.MainActivity
+APP_PID=""
+for attempt in $(seq 1 90); do
+  APP_PID="$(adb shell pidof com.mila.agent | tr -d '\\r' || true)"
+  [[ -n "$APP_PID" ]] && break
+  sleep 1
+done
+if [[ -z "$APP_PID" ]]; then
   echo "Mila Agent did not remain alive after launch" >&2
-  adb logcat -d -s AndroidRuntime:E >&2
+  adb logcat -d -v threadtime -s flutter:V SQLiteLog:V Sqflite:V AndroidRuntime:E >&2
   exit 1
 fi
+sleep 3
 capture_screen 01-home
 
 ui_xml() {
@@ -52,22 +67,29 @@ ui_xml() {
 
 assert_text() {
   local expected="$1"
-  local xml
-  xml="$(ui_xml)"
-  if ! printf '%s' "$xml" | python3 -c '
+  local xml=""
+  for attempt in $(seq 1 15); do
+    xml="$(ui_xml)"
+    if printf '%s' "$xml" | python3 -c '
 import sys, xml.etree.ElementTree as ET
 needle=sys.argv[1].strip().casefold()
-root=ET.fromstring(sys.stdin.read())
+try:
+    root=ET.fromstring(sys.stdin.read())
+except ET.ParseError:
+    raise SystemExit(2)
 for node in root.iter():
     values=(node.attrib.get("text",""), node.attrib.get("content-desc",""))
     if any(value.strip().casefold()==needle for value in values):
         raise SystemExit(0)
 raise SystemExit(1)
-' "$expected"; then
-    echo "Expected visible UI text: $expected" >&2
-    printf '%s\n' "$xml" >&2
-    exit 1
-  fi
+' "$expected" 2>/dev/null; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "Expected visible UI text: $expected" >&2
+  printf '%s\\n' "$xml" >&2
+  exit 1
 }
 
 tap_text() {

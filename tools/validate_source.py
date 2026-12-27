@@ -166,8 +166,14 @@ if not re.search(r'api_level:\s*"37\.0"', workflow):
     fail("Android 17 must use the versioned android-37.0 SDK package")
 if not re.search(r'smoke_api_level:\s*"37"', workflow):
     fail("Android 17 smoke checks must validate runtime API 37")
-if 'ANDROID_I_WANT_MY_TCG: "yes"' not in workflow:
-    fail("Linux emulator runs must explicitly enable the supported TCG software-CPU fallback")
+if 'ANDROID_I_WANT_MY_TCG: "yes"' in workflow:
+    fail("Emulator matrix must not force slow software CPU emulation")
+if "Enable KVM hardware acceleration" not in workflow or 'KERNEL=="kvm"' not in workflow:
+    fail("Linux emulator jobs must enable GitHub-hosted KVM hardware acceleration")
+if "sudo chmod 0666 /dev/kvm" not in workflow or "disable-linux-hw-accel: false" not in workflow:
+    fail("Emulator runner must access /dev/kvm and require hardware acceleration")
+if "-gpu swiftshader " not in workflow or "swiftshader_indirect" in workflow:
+    fail("Use the current SwiftShader renderer instead of the deprecated indirect mode")
 if "cmdline-tools;22.0" not in workflow or "cmdline-tools/22.0" not in workflow:
     fail("Android 17 requires current command-line tools for versioned SDK package IDs")
 for api in ("28", "29", "31", "33", "34", "36"):
