@@ -109,7 +109,7 @@ class MilaApp extends StatelessWidget {
         titleTextStyle: TextStyle(
           color: scheme.onSurface,
           fontSize: 20,
-          fontWeight: FontWeight.w750,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.35,
         ),
       ),
@@ -145,12 +145,6 @@ class MilaApp extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18),
           shape: const StadiumBorder(),
           visualDensity: VisualDensity.standard,
-        ),
-      ),
-      filledButtonTonalTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(44, 44),
-          shape: const StadiumBorder(),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -646,6 +640,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
   String _query = '';
   String _historyStatus = 'All';
   bool _automationFavoritesOnly = false;
+  bool _automationSearchOpen = false;
 
   List<Map<String, dynamic>> get _tasks => _mapList(_data['tasks']);
   List<Map<String, dynamic>> get _history => _mapList(_data['history']);
@@ -1012,27 +1007,24 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
       ),
       _settingsPage(),
     ];
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 16,
         title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(12),
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(13),
               ),
-              child: Icon(
-                Icons.ads_click_rounded,
-                color: Theme.of(context).colorScheme.onPrimaryContainer,
-              ),
+              child: Icon(Icons.ads_click_rounded, color: scheme.onPrimaryContainer, size: 21),
             ),
             const SizedBox(width: 10),
-            Text(
-              const <String>['Home', 'Automation', 'AI Chat', 'Settings'][_tab],
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-            ),
+            const Text('Mila'),
           ],
         ),
         actions: [
@@ -1046,7 +1038,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
             onPressed: _refresh,
             icon: const Icon(Icons.refresh_rounded),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 4),
         ],
       ),
       body: _loading && _data.isEmpty
@@ -1059,10 +1051,26 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           if (index != 0) _refresh();
         },
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.touch_app_outlined), selectedIcon: Icon(Icons.touch_app_rounded), label: 'Automation'),
-          NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome_rounded), label: 'AI Chat'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: 'Settings'),
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.touch_app_outlined),
+            selectedIcon: Icon(Icons.touch_app_rounded),
+            label: 'Automation',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.auto_awesome_outlined),
+            selectedIcon: Icon(Icons.auto_awesome_rounded),
+            label: 'AI Chat',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings_rounded),
+            label: 'Settings',
+          ),
         ],
       ),
     );
@@ -1072,113 +1080,154 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     final tasks = _tasks;
     final recent = tasks.take(4).toList();
     final enabled = _bool(_data['accessibilityEnabled']);
+    final scheme = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 22),
         children: [
-          if (!enabled)
-            Card(
-              color: Theme.of(context).colorScheme.secondaryContainer,
-              child: ListTile(
-                dense: true,
-                leading: Icon(
-                  Icons.accessibility_new_rounded,
-                  color: Theme.of(context).colorScheme.onSecondaryContainer,
-                ),
-                title: const Text('Accessibility is off', style: TextStyle(fontWeight: FontWeight.w700)),
-                trailing: TextButton(
-                  onPressed: () => MilaNative.openSystemSettings('accessibility'),
-                  child: const Text('Enable'),
-                ),
-              ),
+          Container(
+            decoration: BoxDecoration(
+              color: enabled ? scheme.primaryContainer : scheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(18),
             ),
-          Row(
-            children: [
-              _stat('Tasks', tasks.length.toString(), Icons.touch_app_rounded),
-              const SizedBox(width: 8),
-              _stat('Runs', _text(_data['totalExecutions'], '0'), Icons.play_circle_outline_rounded),
-              const SizedBox(width: 8),
-              _stat('Time', _duration(_int(_data['totalRuntimeMs'])), Icons.timer_outlined),
-            ],
-          ),
-          const SizedBox(height: 18),
-          _sectionHeader('Recent tasks', 'All', () => setState(() => _tab = 1)),
-          const SizedBox(height: 8),
-          if (recent.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.playlist_add_rounded,
-                      size: 25,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Text('No tasks yet', style: TextStyle(fontWeight: FontWeight.w700)),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() => _tab = 1),
-                      child: const Text('Create'),
-                    ),
-                  ],
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+            child: Row(
+              children: [
+                Icon(
+                  enabled ? Icons.check_circle_rounded : Icons.accessibility_new_rounded,
+                  color: enabled ? scheme.onPrimaryContainer : scheme.onSecondaryContainer,
+                  size: 21,
                 ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    enabled ? 'Ready' : 'Accessibility off',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: enabled ? scheme.onPrimaryContainer : scheme.onSecondaryContainer,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (!enabled)
+                  FilledButton.tonal(
+                    onPressed: () => MilaNative.openSystemSettings('accessibility'),
+                    child: const Text('Enable'),
+                  )
+                else
+                  Icon(Icons.chevron_right_rounded, color: scheme.onPrimaryContainer),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
+            child: Row(
+              children: [
+                _stat('Tasks', tasks.length.toString(), Icons.touch_app_rounded),
+                Container(width: 1, height: 38, color: scheme.outlineVariant.withValues(alpha: 0.55)),
+                _stat('Runs', _text(_data['totalExecutions'], '0'), Icons.play_circle_outline_rounded),
+                Container(width: 1, height: 38, color: scheme.outlineVariant.withValues(alpha: 0.55)),
+                _stat('Time', _duration(_int(_data['totalRuntimeMs'])), Icons.timer_outlined),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          _sectionHeader('Recent', 'All', () => setState(() => _tab = 1)),
+          const SizedBox(height: 9),
+          if (recent.isEmpty)
+            Container(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              padding: const EdgeInsets.fromLTRB(18, 24, 18, 22),
+              child: Column(
+                children: [
+                  Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Icon(Icons.touch_app_rounded, size: 29, color: scheme.onSecondaryContainer),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'No automations yet',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: () => _openBuilder(),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Create task'),
+                  ),
+                ],
               ),
             )
           else
-            ...recent.map(
-              (task) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _TaskCard(
-                  task: task,
-                  onRun: () => _run(task),
-                  showControls: false,
-                  showMenu: false,
-                  onEdit: () => _openBuilder(task),
-                  onToggle: (value) => _setTaskEnabled(task, value),
-                  onDelete: () => _deleteTask(task),
-                  onShare: () => _shareTask(task),
-                  onDuplicate: () => _duplicateTask(task),
-                ),
+            ...recent.map((task) => Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: _TaskCard(
+                task: task,
+                onRun: () => _run(task),
+                showControls: false,
+                showMenu: false,
+                onEdit: () => _openBuilder(task),
+                onToggle: (value) => _setTaskEnabled(task, value),
+                onDelete: () => _deleteTask(task),
+                onShare: () => _shareTask(task),
+                onDuplicate: () => _duplicateTask(task),
               ),
-            ),
-          const SizedBox(height: 10),
+            )),
+          const SizedBox(height: 20),
           _sectionHeader('Activity', 'All', _openTaskHistory),
           const SizedBox(height: 8),
           if (_history.isEmpty)
-            Card(
-              child: ListTile(
-                dense: true,
-                leading: const Icon(Icons.history_rounded, color: Color(0xFF817D95)),
-                title: const Text('No recent activity', style: TextStyle(fontWeight: FontWeight.w600)),
+            Container(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+              child: Row(
+                children: [
+                  Icon(Icons.history_rounded, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 12),
+                  Text('No recent activity', style: Theme.of(context).textTheme.bodyMedium),
+                ],
               ),
             )
           else
-            ..._history.take(4).map((item) => Card(
-              margin: const EdgeInsets.only(bottom: 6),
-              child: ListTile(
-                dense: true,
-                visualDensity: VisualDensity.compact,
-                leading: Icon(
-                  _text(item['status']) == 'success'
-                      ? Icons.check_circle_rounded
-                      : Icons.history_rounded,
-                  color: _text(item['status']) == 'success'
-                      ? Theme.of(context).colorScheme.tertiary
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
+            ..._history.take(4).map((item) {
+              final success = _text(item['status']) == 'success';
+              return Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                title: Text(
-                  _text(item['message'], 'Task run'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: ListTile(
+                  leading: Icon(
+                    success ? Icons.check_circle_rounded : Icons.history_rounded,
+                    color: success ? scheme.tertiary : scheme.onSurfaceVariant,
+                  ),
+                  title: Text(
+                    _text(item['message'], 'Task run'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(_text(item['status'], 'info'), style: Theme.of(context).textTheme.labelSmall),
+                  onTap: _openTaskHistory,
                 ),
-                subtitle: Text(_text(item['status'], 'info')),
-                onTap: _openTaskHistory,
-              ),
-            )),
+              );
+            }),
         ],
       ),
     );
@@ -1187,20 +1236,21 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
   Widget _stat(String label, String value, IconData icon) {
     final scheme = Theme.of(context).colorScheme;
     return Expanded(
-      child: Card(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 11, 8, 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 18, color: scheme.primary),
-              const SizedBox(height: 7),
-              Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-              Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF77738E))),
-            ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: scheme.primary),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
-        ),
+          const SizedBox(height: 2),
+          Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+        ],
       ),
     );
   }
@@ -1222,16 +1272,33 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           ? _text(a['name']).toLowerCase().compareTo(_text(b['name']).toLowerCase())
           : (_bool(b['favorite']) ? 1 : -1));
     }
+    final scheme = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 22),
         children: [
           Row(
             children: [
-              const Spacer(),
+              Expanded(
+                child: Text(
+                  'Tasks',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w750),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Search',
+                onPressed: () => setState(() {
+                  _automationSearchOpen = !_automationSearchOpen;
+                  if (!_automationSearchOpen) {
+                    _search.clear();
+                    _query = '';
+                  }
+                }),
+                icon: Icon(_automationSearchOpen ? Icons.close_rounded : Icons.search_rounded),
+              ),
               PopupMenuButton<String>(
-                tooltip: 'Automation tools',
+                tooltip: 'More',
                 onSelected: (value) {
                   if (value == 'history') _openTaskHistory();
                   if (value == 'textGroups') _openTool('textGroups');
@@ -1242,10 +1309,10 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                   if (value.startsWith('sort:')) _setAppSetting('task_sort_mode', value.substring(5));
                 },
                 itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'history', child: Text('Task history')),
+                  const PopupMenuItem(value: 'history', child: Text('History')),
                   const PopupMenuItem(value: 'textGroups', child: Text('Text groups')),
-                  const PopupMenuItem(value: 'folders', child: Text('Folders and schedules')),
-                  const PopupMenuItem(value: 'backup', child: Text('Import and export')),
+                  const PopupMenuItem(value: 'folders', child: Text('Folders')),
+                  const PopupMenuItem(value: 'backup', child: Text('Import / export')),
                   const PopupMenuItem(value: 'daily', child: Text('Daily checklist')),
                   const PopupMenuItem(value: 'record', child: Text('Record actions')),
                   const PopupMenuDivider(),
@@ -1254,74 +1321,93 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                   PopupMenuItem(value: 'sort:priority', child: Text(sortMode == 'priority' ? '✓ Priority' : 'Priority')),
                   PopupMenuItem(value: 'sort:favorites', child: Text(sortMode == 'favorites' ? '✓ Favourites first' : 'Favourites first')),
                 ],
-                icon: const Icon(Icons.more_horiz_rounded),
+                icon: const Icon(Icons.more_vert_rounded),
               ),
-              FilledButton.icon(
+              const SizedBox(width: 2),
+              FilledButton(
                 onPressed: () => _openBuilder(),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Add task'),
+                child: const Icon(Icons.add_rounded),
               ),
             ],
           ),
+          if (_automationSearchOpen) ...[
+            const SizedBox(height: 6),
+            SearchBar(
+              controller: _search,
+              hintText: 'Search tasks',
+              leading: const Icon(Icons.search_rounded),
+              onChanged: (value) => setState(() => _query = value),
+              trailing: [
+                if (_query.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Clear',
+                    onPressed: () {
+                      _search.clear();
+                      setState(() => _query = '');
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            children: [
-              ChoiceChip(
-                label: const Text('All tasks'),
-                selected: !_automationFavoritesOnly,
-                onSelected: (_) => setState(() => _automationFavoritesOnly = false),
-              ),
-              ChoiceChip(
-                avatar: const Icon(Icons.favorite_rounded, size: 15),
-                label: const Text('Favourites'),
-                selected: _automationFavoritesOnly,
-                onSelected: (_) => setState(() => _automationFavoritesOnly = true),
-              ),
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('All'), icon: Icon(Icons.list_rounded)),
+              ButtonSegment(value: true, label: Text('Favourites'), icon: Icon(Icons.favorite_outline_rounded)),
             ],
-          ),
-          const SizedBox(height: 8),
-          SearchBar(
-            controller: _search,
-            hintText: 'Search',
-            leading: const Icon(Icons.search_rounded),
-            onChanged: (value) => setState(() => _query = value),
-            trailing: [
-              if (_query.isNotEmpty)
-                IconButton(
-                  tooltip: 'Clear',
-                  onPressed: () {
-                    _search.clear();
-                    setState(() => _query = '');
-                  },
-                  icon: const Icon(Icons.close_rounded),
-                ),
-            ],
+            selected: <bool>{_automationFavoritesOnly},
+            onSelectionChanged: (value) => setState(() => _automationFavoritesOnly = value.first),
+            showSelectedIcon: false,
+            style: const ButtonStyle(
+              visualDensity: VisualDensity.compact,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
           ),
           const SizedBox(height: 14),
           if (filtered.isEmpty)
-            _EmptyCard(
-              icon: Icons.search_off_rounded,
-              title: _query.isEmpty ? 'No automations yet' : 'No matches found',
-              detail: _query.isEmpty ? 'Your saved tasks will appear here' : 'Try another automation name',
-              buttonLabel: _query.isEmpty ? 'Add task' : null,
-              onPressed: _query.isEmpty ? () => _openBuilder() : null,
+            Container(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              padding: const EdgeInsets.fromLTRB(18, 28, 18, 24),
+              child: Column(
+                children: [
+                  Icon(
+                    _query.isEmpty ? Icons.touch_app_rounded : Icons.search_off_rounded,
+                    size: 34,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    _query.isEmpty ? 'No tasks yet' : 'No matches',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  if (_query.isEmpty) ...[
+                    const SizedBox(height: 14),
+                    FilledButton.icon(
+                      onPressed: () => _openBuilder(),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('New task'),
+                    ),
+                  ],
+                ],
+              ),
             )
           else
-            ...filtered.map(
-              (task) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _TaskCard(
-                  task: task,
-                  onRun: () => _run(task),
-                  onEdit: () => _openBuilder(task),
-                  onToggle: (value) => _setTaskEnabled(task, value),
-                  onDelete: () => _deleteTask(task),
-                  onShare: () => _shareTask(task),
-                  onDuplicate: () => _duplicateTask(task),
-                ),
+            ...filtered.map((task) => Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: _TaskCard(
+                task: task,
+                onRun: () => _run(task),
+                onEdit: () => _openBuilder(task),
+                onToggle: (value) => _setTaskEnabled(task, value),
+                onDelete: () => _deleteTask(task),
+                onShare: () => _shareTask(task),
+                onDuplicate: () => _duplicateTask(task),
               ),
-            ),
+            )),
         ],
       ),
     );
@@ -1409,22 +1495,26 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
 
   Widget _settingsPage() {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
       children: [
+        Text('Settings', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w750)),
+        const SizedBox(height: 16),
         _toolGroup('Automation', [
           _ToolItem(Icons.tune_rounded, 'Variables', '', () => _openTool('variables')),
           _ToolItem(Icons.text_fields_rounded, 'Text groups', '', () => _openTool('textGroups')),
-          _ToolItem(Icons.center_focus_strong_rounded, 'Recognition library', '', () => _openTool('recognitionLibrary')),
-          _ToolItem(Icons.folder_open_rounded, 'Folders and schedules', '', () => _openTool('foldersAndSchedules')),
-          _ToolItem(Icons.checklist_rounded, 'Daily checklist', '', () => _openTool('dailyTasks')),
+          _ToolItem(Icons.center_focus_strong_rounded, 'Recognition', '', () => _openTool('recognitionLibrary')),
+          _ToolItem(Icons.folder_open_rounded, 'Folders', '', () => _openTool('foldersAndSchedules')),
+          _ToolItem(Icons.checklist_rounded, 'Daily tasks', '', () => _openTool('dailyTasks')),
         ]),
-        const SizedBox(height: 12),
+        const SizedBox(height: 20),
         _toolGroup('App', [
-          _ToolItem(Icons.open_in_full_rounded, 'Floating panel', '', _floating),
-          _ToolItem(Icons.backup_rounded, 'Backup and import', '', () => _openTool('backup')),
-          _ToolItem(Icons.settings_rounded, 'Automation defaults', '', () => _openTool('settings')),
-          _ToolItem(Icons.security_rounded, 'Android permissions', '', () => _openTool('permissions')),
+          _ToolItem(Icons.palette_outlined, 'Appearance', '', () => _openTool('settings')),
+          _ToolItem(Icons.widgets_outlined, 'Floating controls', '', _floating),
+          _ToolItem(Icons.backup_outlined, 'Backup', '', () => _openTool('backup')),
+          _ToolItem(Icons.settings_suggest_outlined, 'Defaults', '', () => _openTool('settings')),
+          _ToolItem(Icons.security_outlined, 'Permissions', '', () => _openTool('permissions')),
         ]),
+        const SizedBox(height: 20),
         _toolGroup('About', [
           _ToolItem(
             Icons.info_outline_rounded,
@@ -1433,7 +1523,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
             () => showAboutDialog(
               context: context,
               applicationName: 'Mila Agent',
-              applicationVersion: '2.10.23',
+              applicationVersion: '2.11.0',
               applicationIcon: const Icon(Icons.ads_click_rounded),
               children: const [
                 Text('User-controlled automation runs locally after Android permissions are granted.'),
@@ -1493,40 +1583,73 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
 
   Widget _toolGroup(String title, List<_ToolItem> items) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 15, 16, 5),
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w700,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            color: scheme.primary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 9),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = (constraints.maxWidth - 10) / 2;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: items.map((item) => SizedBox(
+                width: width,
+                child: Material(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: item.onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(13, 14, 10, 13),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(item.icon, size: 22, color: scheme.primary),
+                          const SizedBox(height: 11),
+                          Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w650),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-            ),
-          ),
-          ...items.map(
-            (item) => ListTile(
-              minVerticalPadding: 8,
-              leading: Icon(item.icon, color: scheme.primary),
-              title: Text(item.title, style: Theme.of(context).textTheme.titleMedium),
-              trailing: Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
-              onTap: item.onTap,
-            ),
-          ),
-        ],
-      ),
+                ),
+              )).toList(),
+            );
+          },
+        ),
+      ],
     );
   }
 
   Widget _sectionHeader(String title, String action, VoidCallback onTap) {
+    final scheme = Theme.of(context).colorScheme;
     return Row(
       children: [
-        Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-        TextButton(onPressed: onTap, child: Text(action)),
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w750),
+          ),
+        ),
+        TextButton.icon(
+          onPressed: onTap,
+          icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+          label: Text(action),
+          style: TextButton.styleFrom(foregroundColor: scheme.primary),
+        ),
       ],
     );
   }
