@@ -48,7 +48,7 @@ adb shell am force-stop com.mila.agent
 adb shell am start -n com.mila.agent/.MainActivity
 APP_PID=""
 for attempt in $(seq 1 90); do
-  APP_PID="$(adb shell pidof com.mila.agent | tr -d '\\r' || true)"
+  APP_PID="$(adb shell pidof com.mila.agent | tr -d '\r' || true)"
   [[ -n "$APP_PID" ]] && break
   sleep 1
 done
@@ -61,8 +61,8 @@ sleep 3
 capture_screen 01-home
 
 ui_xml() {
-  adb shell uiautomator dump /sdcard/mila-ui.xml >/dev/null 2>&1
-  adb exec-out cat /sdcard/mila-ui.xml
+  adb shell uiautomator dump /sdcard/mila-ui.xml >/dev/null 2>&1 || true
+  adb exec-out cat /sdcard/mila-ui.xml 2>/dev/null || true
 }
 
 assert_text() {
