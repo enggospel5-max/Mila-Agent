@@ -5752,7 +5752,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                  child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ),
             ],
     );
@@ -6828,7 +6828,9 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
                   valueListenable: items,
                   builder: (context, value, _) => Text(
                     '${value.text.split('\n').where((entry) => entry.trim().isNotEmpty).length} text entries',
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF77738E)),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -7589,9 +7591,11 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
+        Text(
           'Mila backups include automations, variables, folders, history, action-group templates, recognition resources and settings.',
-          style: TextStyle(color: Color(0xFF77738E)),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 12),
         const Text('Password-protected task sharing', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -7831,9 +7835,11 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
         const SizedBox(height: 24),
         const Text('Online recognition', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Optional service you control or trust. Screen content is sent off-device only when an Online recognition action is run and its per-action consent is enabled. The bearer token is stored with Android Keystore-backed encryption and is not returned to Flutter.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF77738E)),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 8),
         TextField(
@@ -7868,9 +7874,11 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
         const SizedBox(height: 24),
         const Text('Automation keep-alive wallpaper', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Choose an image to preview the optional Mila live wallpaper. Android asks you to confirm before changing your Home-screen wallpaper.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF77738E)),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
@@ -7970,9 +7978,11 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
           onPressed: () => MilaNative.openSystemSettings('autostart'),
         ),
         const SizedBox(height: 10),
-        const Text(
+        Text(
           'Android requires explicit user approval for accessibility and screen capture. Mila does not silently grant these permissions.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF77738E)),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
@@ -8071,7 +8081,8 @@ class _VariableDialogState extends State<_VariableDialog> {
                   onChanged: (value) => setState(() => _resetOnRun = value),
                 ),
               ),
-              if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
+              if (_error != null)
+                Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ],
           ),
         ),
@@ -8468,19 +8479,6 @@ String _dateLabel(DateTime date) {
   final hour = local.hour.toString().padLeft(2, '0');
   final minute = local.minute.toString().padLeft(2, '0');
   return day + '/' + month + ' ' + hour + ':' + minute;
-}
-
-Color _statusColor(String status) {
-  switch (status.toLowerCase()) {
-    case 'success':
-    case 'completed': return const Color(0xFF27856F);
-    case 'failed':
-    case 'error':
-    case 'stopped': return const Color(0xFFC64B69);
-    case 'queued':
-    case 'running': return const Color(0xFFB17A2D);
-    default: return const Color(0xFF7466D6);
-  }
 }
 
 IconData _statusIcon(String status) {
