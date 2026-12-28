@@ -79,6 +79,7 @@ void main() {
     expect(find.byKey(const ValueKey<String>('automation-search')), findsOneWidget);
     expect(find.byTooltip('Add task'), findsOneWidget);
     final semanticsHandle = tester.ensureSemantics();
+    await tester.pump();
     final addTaskSemantics = find.bySemanticsLabel('Add task');
     expect(addTaskSemantics, findsOneWidget);
     expect(
