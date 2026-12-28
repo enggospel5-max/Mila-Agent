@@ -294,53 +294,23 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
       child: M3ECard(
         variant: primary ? M3ECardVariant.filled : M3ECardVariant.outlined,
-        expanded: false,
+        expanded: true,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
         onPressed: () => _action(action),
-        child: SizedBox(width: 54, child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(_icon(item['icon']), color: primary ? scheme.onPrimaryContainer : ink, size: 21),
-          const SizedBox(height: 3),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: primary ? scheme.onPrimaryContainer : ink, fontWeight: FontWeight.w700)),
-        ])),
-      ),
-    );
-  }
-) {
-    final action = (item['action'] ?? '').toString();
-    final label = (item['label'] ?? action).toString();
-    final primary = item['primary'] == true;
-    final color = primary ? accent : ink.withValues(alpha: .09);
-    final foreground = primary ? Colors.white : ink;
-    return Semantics(
-      button: true,
-      label: label,
-      onTap: () => _action(action),
-      child: ExcludeSemantics(
-        child: Padding(
-      padding: EdgeInsets.symmetric(horizontal: dense ? 2 : 4, vertical: dense ? 2 : 1),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _action(action),
-        child: Container(
-          width: dense ? double.infinity : 55,
-          padding: EdgeInsets.symmetric(horizontal: dense ? 8 : 2, vertical: 5),
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
-          child: dense
-              ? Row(children: [Icon(_icon(item['icon']), size: 19, color: foreground), const SizedBox(width: 8),
-                  Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w700)))])
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(_icon(item['icon']), size: 20, color: foreground),
-                    const SizedBox(height: 2),
-                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: foreground, fontSize: 9, fontWeight: FontWeight.w700)),
-                  ],
-                ),
-        ),
-      ),
+        child: SizedBox(
+          width: 54,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(_icon(item['icon']), color: primary ? scheme.onPrimaryContainer : ink, size: 21),
+              const SizedBox(height: 3),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: primary ? scheme.onPrimaryContainer : ink,
+                  fontWeight: FontWeight.w700,
+                )),
+            ],
+          ),
         ),
       ),
     );
@@ -400,7 +370,12 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   }
 
 
-  Widget _sheet({required String title, required Color panel, required Color ink, required List<Widget> children}) {
+  Widget _sheet({
+    required String title,
+    required Color panel,
+    required Color ink,
+    required List<Widget> children,
+  }) {
     return Align(
       alignment: Alignment.topRight,
       child: Padding(
@@ -414,40 +389,13 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 8, 7, 5),
-                child: Row(children: [
-                  Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: ink, fontWeight: FontWeight.w800))),
-                  M3EIconButton(tooltip: 'Close', variant: M3EIconButtonVariant.standard,
-                    onPressed: () => _action('closeMenu'), icon: Icon(Icons.close_rounded, color: ink, size: 19)),
-                ]),
-              ),
-              Divider(height: 1, color: ink.withValues(alpha: .14)),
-              Expanded(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4), children: children)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-) {
-    return Align(
-      alignment: Alignment.topRight,
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Material(
-          color: panel,
-          elevation: 12,
-          borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 9, 8, 7),
                 child: Row(
                   children: [
-                    Expanded(child: Text(title, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 13))),
-                    IconButton(
+                    Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: ink, fontWeight: FontWeight.w800))),
+                    M3EIconButton(
                       tooltip: 'Close',
-                      visualDensity: VisualDensity.compact,
+                      variant: M3EIconButtonVariant.standard,
                       onPressed: () => _action('closeMenu'),
                       icon: Icon(Icons.close_rounded, color: ink, size: 19),
                     ),
@@ -455,7 +403,10 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                 ),
               ),
               Divider(height: 1, color: ink.withValues(alpha: .14)),
-              Expanded(child: ListView(padding: EdgeInsets.zero, children: children)),
+              Expanded(child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                children: children,
+              )),
             ],
           ),
         ),
