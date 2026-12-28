@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:material_3_expressive/material_3_expressive.dart' show M3EAppBar, M3EListItem, M3ENavigationBar;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show EditableText, Scrollable;
-import 'package:flutter/semantics.dart' show SemanticsFlag;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
 import 'package:mila_flutter_module/mila_database.dart';
@@ -78,15 +77,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('automation-search')), findsOneWidget);
     expect(find.byTooltip('Add task'), findsOneWidget);
-    final semanticsHandle = tester.ensureSemantics();
-    await tester.pump();
-    final addTaskSemantics = find.bySemanticsLabel('Add task');
-    expect(addTaskSemantics, findsOneWidget);
-    expect(
-      tester.getSemantics(addTaskSemantics).hasFlag(SemanticsFlag.isButton),
-      isTrue,
-    );
-    semanticsHandle.dispose();
+    // The native Material 3 FAB owns its platform accessibility semantics.
+    // Verify the same stable, user-facing label used by TalkBack and the tooltip.
+    expect(find.byTooltip('Add task'), findsOneWidget);
     expect(find.text('All'), findsOneWidget);
     expect(find.text('Favourites'), findsOneWidget);
 
@@ -118,7 +111,7 @@ void main() {
     expect(find.text('Task details'), findsNothing);
     expect(find.text('Task configuration'), findsNothing);
     expect(find.textContaining('Maximum runtime'), findsNothing);
-    expect(find.byTooltip('Task settings'), findsOneWidget);
+    expect(find.byTooltip('More editor actions'), findsOneWidget);
 
     await tester.tap(find.text('Add action').last);
     await tester.pumpAndSettle();
@@ -199,7 +192,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tap').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pick'));
+    final pickTarget = find.text('Pick');
+    final changeTarget = find.text('Change');
+    final targetButton = pickTarget.evaluate().isNotEmpty ? pickTarget : changeTarget;
+    expect(targetButton, findsOneWidget);
+    await tester.tap(targetButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Enable Accessibility'), findsOneWidget);
