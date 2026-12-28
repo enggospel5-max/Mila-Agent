@@ -4151,6 +4151,12 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
           'bottom': bottom,
         };
         _step['recognition_region'] = region;
+        if (event['screen_width_px'] != null) {
+          _step['screen_width_px'] = _int(event['screen_width_px']);
+        }
+        if (event['screen_height_px'] != null) {
+          _step['screen_height_px'] = _int(event['screen_height_px']);
+        }
         _controllers['recognition_region']?.text = _pretty(region);
       }
       if (mounted) setState(() => _error = null);
@@ -4415,6 +4421,56 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     } catch (error) {
       if (mounted) _showMessage(context, 'Could not select an image: ' + error.toString());
     }
+  }
+
+  Future<void> _pickImageSearchArea() async {
+    if (!await _ensureAccessibilityAccess(context) || !mounted) return;
+    try {
+      final request = await MilaNative.pickScreenArea(
+        purpose: 'area',
+        title: 'Pick image search area',
+      );
+      if (request['requiresAccessibility'] == true && mounted) {
+        await _ensureAccessibilityAccess(context);
+      }
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not select an image search area: ' + error.toString());
+    }
+  }
+
+  Widget _imageTapMatchSelector() {
+    final selected = _controllers['match_mode']?.text.trim() ?? 'best';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('When the image is found', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            M3EChip(
+              label: 'Tap best match',
+              type: M3EChipType.filter,
+              selected: selected != 'all',
+              onPressed: () => setState(() => _controllers['match_mode']?.text = 'best'),
+            ),
+            M3EChip(
+              label: 'Tap all matches',
+              type: M3EChipType.filter,
+              selected: selected == 'all',
+              onPressed: () => setState(() => _controllers['match_mode']?.text = 'all'),
+            ),
+          ],
+        ),
+        Text(
+          'All matches is limited to eight confident results inside the selected area.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _aiMatchChoice() {
@@ -5370,6 +5426,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                   _tapDurationControl(),
                 ],
               ],
+              if (_type == 'tap' && _tapMode == 'image') ...[
+                const SizedBox(height: 10),
+                _imageTapMatchSelector(),
+              ],
               if (needsPicker) ...[
                 M3ECard(
                   variant: hasSelectedTarget ? M3ECardVariant.filled : M3ECardVariant.outlined,
@@ -5515,12 +5575,18 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    if (_type.contains('image') || (_type == 'tap' && _tapMode == 'image'))
+                    if (_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) ...[
                       OutlinedButton.icon(
                         onPressed: _pickImageTemplate,
                         icon: const Icon(Icons.image_outlined),
                         label: const Text('From device'),
                       ),
+                      OutlinedButton.icon(
+                        onPressed: _pickImageSearchArea,
+                        icon: const Icon(Icons.crop_free_rounded),
+                        label: const Text('Search area'),
+                      ),
+                    ],
                     OutlinedButton.icon(
                       onPressed: _chooseRecognitionResource,
                       icon: const Icon(Icons.bookmark_outline_rounded),
