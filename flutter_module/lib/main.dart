@@ -1312,6 +1312,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
               const SizedBox(width: 2),
               Semantics(
                 button: true,
+                mergeSemantics: true,
                 label: 'Add task',
                 child: Tooltip(
                   message: 'Add task',

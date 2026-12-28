@@ -67,6 +67,8 @@ void main() {
   });
 
   testWidgets('Automation owns task creation in the unified task list', (tester) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
     await tester.pumpWidget(const MilaApp());
     await tester.pumpAndSettle();
 
