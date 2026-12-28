@@ -6620,17 +6620,22 @@ class _TriggerEditorDialogState extends State<_TriggerEditorDialog> {
                 _simpleField('Notification text contains', _body),
               ],
               if (_mode == 'once') _simpleField('Date and time · ISO format', _date),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Queue until the phone is unlocked'),
-                value: _queueUnlock,
-                onChanged: (value) => setState(() => _queueUnlock = value),
+              M3EListItem(
+                headline: 'Queue until the phone is unlocked',
+                supportingText: 'Hold this trigger until the device is unlocked.',
+                trailing: M3ESwitch(
+                  value: _queueUnlock,
+                  semanticLabel: 'Queue until the phone is unlocked',
+                  onChanged: (value) => setState(() => _queueUnlock = value),
+                ),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Trigger enabled'),
-                value: _enabled,
-                onChanged: (value) => setState(() => _enabled = value),
+              M3EListItem(
+                headline: 'Trigger enabled',
+                trailing: M3ESwitch(
+                  value: _enabled,
+                  semanticLabel: 'Trigger enabled',
+                  onChanged: (value) => setState(() => _enabled = value),
+                ),
               ),
             ],
           ),
@@ -7712,23 +7717,30 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
           onSave: (value) => _setAppSetting(entry.key, value),
         )),
         const SizedBox(height: 8),
-        ...boolSettings.entries.map((entry) => SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(entry.value, style: const TextStyle(fontSize: 13)),
-          value: _bool(settings[entry.key]),
-          onChanged: (value) => _setAppSetting(entry.key, value),
+        ...boolSettings.entries.map((entry) => M3EListItem(
+          headline: entry.value,
+          trailing: M3ESwitch(
+            value: _bool(settings[entry.key]),
+            semanticLabel: entry.value,
+            onChanged: (value) => _setAppSetting(entry.key, value),
+          ),
         )),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Reset persistent variables before the first automation run each day'),
-          value: _bool(_data['dailyPersistentResetEnabled']),
-          onChanged: (value) => _setAppSetting('daily_persistent_reset_enabled', value),
+        M3EListItem(
+          headline: 'Reset persistent variables before the first automation run each day',
+          supportingText: 'Clear persistent values once per day before the first task.',
+          trailing: M3ESwitch(
+            value: _bool(_data['dailyPersistentResetEnabled']),
+            semanticLabel: 'Reset persistent variables daily',
+            onChanged: (value) => _setAppSetting('daily_persistent_reset_enabled', value),
+          ),
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Show gesture trails'),
-          value: _bool(_data['gestureTrailsEnabled']),
-          onChanged: (value) => _setAppSetting('gesture_trails_enabled', value),
+        M3EListItem(
+          headline: 'Show gesture trails',
+          trailing: M3ESwitch(
+            value: _bool(_data['gestureTrailsEnabled']),
+            semanticLabel: 'Show gesture trails',
+            onChanged: (value) => _setAppSetting('gesture_trails_enabled', value),
+          ),
         ),
         DropdownButtonFormField<String>(
           value: _text(settings['recognition_precision'], _text(_data['recognitionPrecision'], 'balanced')),
@@ -7786,11 +7798,14 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
           decoration: const InputDecoration(labelText: 'Color palette'),
         ),
         const SizedBox(height: 10),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Lock floating controls in place'),
-          value: _bool(appearance['panel_drag_locked']),
-          onChanged: (value) => _setAppearance('panel_drag_locked', value),
+        M3EListItem(
+          headline: 'Lock floating controls in place',
+          supportingText: 'Prevent the floating panel from being dragged.',
+          trailing: M3ESwitch(
+            value: _bool(appearance['panel_drag_locked']),
+            semanticLabel: 'Lock floating controls in place',
+            onChanged: (value) => _setAppearance('panel_drag_locked', value),
+          ),
         ),
         _SettingNumberTile(
           label: 'Floating panel horizontal offset · dp',
@@ -8038,23 +8053,30 @@ class _VariableDialogState extends State<_VariableDialog> {
                 onChanged: (value) => setState(() => _type = value ?? _type),
                 decoration: const InputDecoration(labelText: 'Value type'),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Persistent variable'),
-                value: _persistent,
-                onChanged: (value) => setState(() => _persistent = value),
+              M3EListItem(
+                headline: 'Persistent variable',
+                supportingText: 'Keep the current value between sessions.',
+                trailing: M3ESwitch(
+                  value: _persistent,
+                  semanticLabel: 'Persistent variable',
+                  onChanged: (value) => setState(() => _persistent = value),
+                ),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Reset to default each day'),
-                value: _dailyReset,
-                onChanged: (value) => setState(() => _dailyReset = value),
+              M3EListItem(
+                headline: 'Reset to default each day',
+                trailing: M3ESwitch(
+                  value: _dailyReset,
+                  semanticLabel: 'Reset to default each day',
+                  onChanged: (value) => setState(() => _dailyReset = value),
+                ),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Reset before every automation run'),
-                value: _resetOnRun,
-                onChanged: (value) => setState(() => _resetOnRun = value),
+              M3EListItem(
+                headline: 'Reset before every automation run',
+                trailing: M3ESwitch(
+                  value: _resetOnRun,
+                  semanticLabel: 'Reset before every automation run',
+                  onChanged: (value) => setState(() => _resetOnRun = value),
+                ),
               ),
               if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
             ],
