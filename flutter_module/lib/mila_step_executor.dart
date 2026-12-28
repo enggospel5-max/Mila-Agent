@@ -700,7 +700,10 @@ class MilaDartStepExecutor implements MilaStepExecutor {
 
   Duration _screenPollInterval(MilaStep step) {
     final imageWait = step.type == 'wait_image' || step.type == 'wait_image_gone';
-    final defaultMs = imageWait ? 333 : 250;
+    final aiWait = step.type == 'ai_wait_for' || step.type == 'ai_wait_until_gone';
+    // AI waits upload a frame to a remote model on each poll; keep the default
+    // at one request per second instead of sharing the local 4 Hz screen cadence.
+    final defaultMs = aiWait ? 1000 : imageWait ? 333 : 250;
     return Duration(
       milliseconds: _bounded(step.fields['poll_ms'], defaultMs, 100, 5000),
     );
