@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:material_3_expressive/material_3_expressive.dart' show M3EAppBar, M3EListItem, M3ENavigationBar;
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show EditableText, Scrollable;
+import 'package:flutter/widgets.dart' show EditableText;
+import 'package:material_ui/material_ui.dart' show ReorderableListView;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
 import 'package:mila_flutter_module/mila_database.dart';
@@ -126,12 +127,10 @@ void main() {
     expect(find.text('More'), findsNothing);
     expect(find.text('On success / failure'), findsOneWidget);
 
-    await tester.tap(find.text('Done').last);
-    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Done'),
       180,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(ReorderableListView).first,
     );
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
@@ -182,7 +181,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Done'),
       180,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(ReorderableListView).first,
     );
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
@@ -204,7 +203,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Pick'),
       180,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(ReorderableListView).first,
     );
     expect(find.text('Pick'), findsOneWidget);
     await tester.tap(find.text('Pick').last);
@@ -303,14 +302,14 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Permissions'),
       220,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(ReorderableListView).first,
     );
     expect(find.text('Permissions'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('About Mila'),
       220,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(ReorderableListView).first,
     );
     await tester.tap(find.text('About Mila'));
     await tester.pumpAndSettle();
