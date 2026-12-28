@@ -14,11 +14,13 @@ Future<void> _dragUntilVisible(
   required Finder viewport,
   required Finder target,
 }) async {
-  for (var attempt = 0; attempt < 12 && target.evaluate().isEmpty; attempt++) {
+  for (var attempt = 0;
+      attempt < 12 && target.hitTestable().evaluate().isEmpty;
+      attempt++) {
     await tester.drag(viewport, const Offset(0, -320));
     await tester.pumpAndSettle();
   }
-  expect(target, findsOneWidget);
+  expect(target.hitTestable(), findsOneWidget);
 }
 
 void main() {
