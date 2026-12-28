@@ -55,5 +55,13 @@ void main() {
       expect(MilaActionEditorModel.needsDuration('image'), isFalse);
       expect(MilaActionEditorModel.needsDuration('color'), isFalse);
     });
+
+    test('tap mode defaults provide a real long press duration', () {
+      expect(MilaActionEditorModel.defaultDurationForMode('single'), 65);
+      expect(MilaActionEditorModel.defaultDurationForMode('double'), 45);
+      expect(MilaActionEditorModel.defaultDurationForMode('hold'), 600);
+      expect(MilaActionEditorModel.defaultDurationForMode('repeat'), 45);
+      expect(MilaActionEditorModel.defaultDurationForMode('area'), 45);
+    });
   });
 }
