@@ -6390,9 +6390,7 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
                           ),
                           const SizedBox(height: 8),
                           if (_text(_branches[index]['type']) == 'image')
-                            ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
+                            M3EListItem(
                               leading: _text(_branches[index]['image_uri']).startsWith('file:')
                                   ? ClipRRect(
                                       borderRadius: BorderRadius.circular(8),
@@ -6405,16 +6403,12 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
                                       ),
                                     )
                                   : const Icon(Icons.image_outlined),
-                              title: Text(
-                                _text(_branches[index]['image_uri']).isEmpty
-                                    ? 'No image selected'
-                                    : 'Image selected',
-                              ),
+                              headline: _text(_branches[index]['image_uri']).isEmpty
+                                  ? 'No image selected'
+                                  : 'Image selected',
                             )
                           else if (_text(_branches[index]['type']) == 'color')
-                            ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
+                            M3EListItem(
                               leading: Container(
                                 width: 30,
                                 height: 30,
@@ -6425,11 +6419,9 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
                                   border: Border.all(color: scheme.outlineVariant),
                                 ),
                               ),
-                              title: Text(
-                                _branchColor(_text(_branches[index]['color'])) == null
-                                    ? 'No colour selected'
-                                    : 'Colour selected',
-                              ),
+                              headline: _branchColor(_text(_branches[index]['color'])) == null
+                                  ? 'No colour selected'
+                                  : 'Colour selected',
                             )
                           else
                             TextFormField(
