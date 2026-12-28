@@ -1041,17 +1041,21 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           ],
         ),
         actions: [
-          M3EIconButton(
-            tooltip: 'Guide',
-            variant: M3EIconButtonVariant.standard,
-            icon: const Icon(Icons.help_outline_rounded),
-            onPressed: _showGuide,
+          Tooltip(
+            message: 'Guide',
+            child: M3EIconButton(
+              variant: M3EIconButtonVariant.standard,
+              icon: const Icon(Icons.help_outline_rounded),
+              onPressed: _showGuide,
+            ),
           ),
-          M3EIconButton(
-            tooltip: 'Refresh',
-            variant: M3EIconButtonVariant.standard,
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _refresh,
+          Tooltip(
+            message: 'Refresh',
+            child: M3EIconButton(
+              variant: M3EIconButtonVariant.standard,
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _refresh,
+            ),
           ),
         ],
       ),
