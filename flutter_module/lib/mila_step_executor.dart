@@ -19,6 +19,7 @@ import 'mila_database.dart';
 import 'task_interpreter.dart';
 import 'task_models.dart';
 import 'ai_vision_response.dart';
+import 'image_template_matcher.dart';
 
 class _MilaAiScreenAnalysis {
   const _MilaAiScreenAnalysis({
@@ -991,10 +992,28 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   ) {
     final raw = step.fields['recognition_region'];
     if (raw is Map) {
-      final left = _bounded(raw['left'], 0, 0, frame.width - 1);
-      final top = _bounded(raw['top'], 0, 0, frame.height - 1);
-      final right = _bounded(raw['right'], frame.width, left + 1, frame.width);
-      final bottom = _bounded(raw['bottom'], frame.height, top + 1, frame.height);
+      final sourceWidth = _bounded(step.fields['screen_width_px'], frame.width, 1, 20000);
+      final sourceHeight = _bounded(step.fields['screen_height_px'], frame.height, 1, 20000);
+      final sourceLeft = _int(raw['left']);
+      final sourceTop = _int(raw['top']);
+      final sourceRight = _int(raw['right'], sourceWidth);
+      final sourceBottom = _int(raw['bottom'], sourceHeight);
+      final left = (sourceLeft * frame.width / sourceWidth)
+          .round()
+          .clamp(0, frame.width - 1)
+          .toInt();
+      final top = (sourceTop * frame.height / sourceHeight)
+          .round()
+          .clamp(0, frame.height - 1)
+          .toInt();
+      final right = (sourceRight * frame.width / sourceWidth)
+          .round()
+          .clamp(left + 1, frame.width)
+          .toInt();
+      final bottom = (sourceBottom * frame.height / sourceHeight)
+          .round()
+          .clamp(top + 1, frame.height)
+          .toInt();
       return (left: left, top: top, right: right, bottom: bottom);
     }
     return (left: 0, top: 0, right: frame.width, bottom: frame.height);
@@ -1065,31 +1084,6 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     }
   }
 
-  List<double> _imageSignature(img.Image image, {int size = 10}) {
-    final signature = <double>[];
-    for (var y = 0; y < size; y++) {
-      for (var x = 0; x < size; x++) {
-        final sx = ((x + 0.5) * image.width / size).floor().clamp(0, image.width - 1);
-        final sy = ((y + 0.5) * image.height / size).floor().clamp(0, image.height - 1);
-        final pixel = image.getPixel(sx, sy);
-        signature
-          ..add(pixel.r.toDouble())
-          ..add(pixel.g.toDouble())
-          ..add(pixel.b.toDouble());
-      }
-    }
-    return signature;
-  }
-
-  double _imageSimilarity(List<double> a, List<double> b) {
-    if (a.length != b.length || a.isEmpty) return 0;
-    var difference = 0.0;
-    for (var i = 0; i < a.length; i++) {
-      difference += (a[i] - b[i]).abs();
-    }
-    return 1 - difference / (a.length * 255);
-  }
-
   Future<MilaStepResult> _screenImage(
     MilaStep step, {
     bool tap = false,
@@ -1100,45 +1094,47 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     if (frame == null) return MilaStepResult.fail('Allow screen access first');
     final template = img.decodeImage(bytes);
     if (template == null) return MilaStepResult.fail('The selected image could not be read');
+
     final area = _visualRegion(step, frame);
-    final reference = _imageSignature(template);
-    const scales = <double>[0.7, 0.85, 1.0, 1.15, 1.3];
-    var best = 0.0;
-    var bestX = -1;
-    var bestY = -1;
-    var bestWidth = 0;
-    var bestHeight = 0;
-    for (final scale in scales) {
-      final width = (template.width * scale).round();
-      final height = (template.height * scale).round();
-      if (width < 8 || height < 8 ||
-          width > area.right - area.left ||
-          height > area.bottom - area.top) continue;
-      final stepX = math.max(2, width ~/ 6);
-      final stepY = math.max(2, height ~/ 6);
-      for (var y = area.top; y + height <= area.bottom; y += stepY) {
-        for (var x = area.left; x + width <= area.right; x += stepX) {
-          final sample = img.copyCrop(frame, x: x, y: y, width: width, height: height);
-          final score = _imageSimilarity(reference, _imageSignature(sample));
-          if (score > best) {
-            best = score;
-            bestX = x;
-            bestY = y;
-            bestWidth = width;
-            bestHeight = height;
-          }
-        }
+    final precision = _value(step.fields['recognition_precision'], 'balanced').toLowerCase();
+    final configuredThreshold = num.tryParse(_value(step.fields['threshold']));
+    final minScore = (configuredThreshold ??
+            (precision == 'exact' ? 0.92 : precision == 'flexible' ? 0.62 : 0.78))
+        .clamp(0.1, 1.0)
+        .toDouble();
+    final tapAll = tap && _value(step.fields['match_mode'], 'best') == 'all';
+    final matches = MilaImageTemplateMatcher.findMatches(
+      frame: frame,
+      template: template,
+      regionLeft: area.left,
+      regionTop: area.top,
+      regionRight: area.right,
+      regionBottom: area.bottom,
+      minScore: minScore,
+      maxMatches: tapAll ? 8 : 1,
+    );
+    if (matches.isEmpty) {
+      return MilaStepResult.fail('The selected image was not found in the search area');
+    }
+    if (!tap) return MilaStepResult.ok('Image found (' + (matches.first.score * 100).round().toString() + '% match)');
+
+    var tapped = 0;
+    final duration = _bounded(step.fields['duration_ms'], 65, 1, 2000);
+    final delay = _bounded(step.fields['delay_ms'], 120, 0, 5000);
+    for (final match in matches) {
+      final result = await _tapPoint(
+        GesturePoint(match.centerX.toDouble(), match.centerY.toDouble()),
+        durationMs: duration,
+      );
+      if (!result.success) return result;
+      tapped++;
+      if (tapped < matches.length && delay > 0 &&
+          !await _interruptibleDelay(Duration(milliseconds: delay))) {
+        return MilaStepResult.fail('Automation stopped');
       }
     }
-    final precision = _value(step.fields['recognition_precision']).toLowerCase();
-    final threshold = precision == 'exact' ? 0.92 : precision == 'flexible' ? 0.62 : 0.78;
-    if (bestX < 0 || best < threshold) return MilaStepResult.fail('The selected image is not visible');
-    if (!tap) return MilaStepResult.ok('Image found');
-    return _tapPoint(
-      GesturePoint(
-        (bestX + bestWidth / 2).toDouble(),
-        (bestY + bestHeight / 2).toDouble(),
-      ),
+    return MilaStepResult.ok(
+      tapped == 1 ? 'Tapped the best image match' : 'Tapped ' + tapped.toString() + ' image matches',
     );
   }
 
