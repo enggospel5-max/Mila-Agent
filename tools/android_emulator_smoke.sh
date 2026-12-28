@@ -241,6 +241,11 @@ tap_text "Find on screen"
 sleep 2
 assert_text "When found"
 assert_text "Check now"
+tap_text Text
+tap_text AI
+assert_text "What should AI look for?"
+assert_text "Allow screen sharing"
+capture_screen 05-ai-screen-consent
 capture_screen 04-find-on-screen
 
 # Remove the targetless screen-finding test step before the Tap controls test.
@@ -261,7 +266,7 @@ tap_text "Tap style"
 assert_text "Long press"
 tap_text "Long press"
 assert_text "Press duration"
-capture_screen 05-tap-long-press
+capture_screen 06-tap-long-press
 
 # Remove the targetless UI-test Tap before creating the runnable Wait action.
 long_press_text "Select step 1"
@@ -278,13 +283,13 @@ assert_text Wait
 tap_text Wait
 sleep 2
 assert_text "On success / failure"
-capture_screen 06-wait-step
+capture_screen 07-wait-step
 tap_text Done
 sleep 1
 tap_text "Save automation"
 sleep 3
 assert_text "My automation"
-capture_screen 07-task-saved
+capture_screen 08-task-saved
 
 # Enable the plugin-provided AccessibilityService in this disposable emulator.
 # This only changes this GitHub-hosted test device, not the user's phone.
@@ -303,24 +308,24 @@ capture_interaction "accessibility-service-enabled"
 # Run the Wait action using the Dart task interpreter and check the run history.
 tap_text Run
 sleep 4
-capture_screen 08-task-run
+capture_screen 09-task-run
 tap_text "More"
 sleep 1
 tap_text "History"
 sleep 3
 assert_text "Execution history"
-capture_screen 09-run-history
+capture_screen 10-run-history
 
 # Verify all four tabs remain reachable after running.
 tap_text Home
 assert_text Home
-capture_screen 10-home-after-run
+capture_screen 11-home-after-run
 tap_text "AI Chat"
 assert_text "Describe an automation"
-capture_screen 11-ai-chat
+capture_screen 12-ai-chat
 tap_text Settings
 assert_text Settings
-capture_screen 12-settings
+capture_screen 13-settings
 
 # Confirm the process is alive and has not emitted a fatal exception or ANR.
 if ! adb shell pidof com.mila.agent >/dev/null; then
