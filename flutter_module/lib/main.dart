@@ -4962,6 +4962,24 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   }
 
 
+  Widget? _friendlyScanRatePreset() {
+    if (_type != 'wait_image' && _type != 'wait_image_gone') return null;
+    final pollMs = _int(_controllers['poll_ms']?.text, 333);
+    const rates = <String, int>{
+      '0.5/sec': 2000,
+      '1/sec': 1000,
+      '2/sec': 500,
+      '3/sec': 333,
+      '5/sec': 200,
+    };
+    final selected = rates.entries.reduce((a, b) =>
+      (a.value - pollMs).abs() <= (b.value - pollMs).abs() ? a : b).key;
+    return _choiceRow('Scan rate', rates.keys.toList(growable: false), selected, (value) {
+      _controllers['poll_ms']?.text = rates[value]!.toString();
+      setState(() {});
+    });
+  }
+
   Widget? _friendlyTapCountPreset() {
     final repeatTap = _type == 'repeat_click' || (_type == 'tap' && _tapMode == 'repeat');
     final areaTap = _type == 'area_click' || (_type == 'tap' && _tapMode == 'area');
@@ -5430,6 +5448,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     final friendlyTiming = _friendlyTimingPreset();
     final friendlyMatch = _friendlyMatchPreset();
     final friendlyCount = _friendlyTapCountPreset();
+    final friendlyScanRate = _friendlyScanRatePreset();
     final imageUri = _controllers['image_uri']?.text.trim() ?? '';
     final colorValue = _controllers['color']?.text.trim() ?? '';
     final hasColorSample = RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(colorValue);
@@ -5564,12 +5583,16 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 const SizedBox(height: 12),
                 friendlyMatch,
               ],
+              if (friendlyScanRate != null) ...[
+                const SizedBox(height: 12),
+                friendlyScanRate,
+              ],
               if (friendlyCount != null) ...[
                 const SizedBox(height: 12),
                 friendlyCount,
               ],
               if (_type == 'wait_image' || _type == 'wait_image_gone') ...[
-                ..._fields(const <String>['timeout_ms', 'poll_ms', 'recognition_precision']),
+                ..._fields(const <String>['timeout_ms', 'recognition_precision']),
               ],
               if (_type == 'wait_color' || _type == 'wait_color_gone' ||
                   _type == 'wait_text_gone') ...[
