@@ -2137,14 +2137,14 @@ class _AiChatPageState extends State<_AiChatPage> {
                             leading: const Icon(Icons.ads_click_rounded),
                             onTap: () => _useSuggestion('Wait until the Continue button is visible, then tap it once.'),
                           ),
-                          const M3EDivider(inset: 12),
+                          const M3EDivider(inset: M3EDividerInset.middle),
                           M3EListItem(
                             headline: 'Repeat a screen workflow',
                             supportingText: 'Find target · repeat · stop condition',
                             leading: const Icon(Icons.repeat_rounded),
                             onTap: () => _useSuggestion('Find the Submit button and tap it repeatedly, stopping when the Success message appears.'),
                           ),
-                          const M3EDivider(inset: 12),
+                          const M3EDivider(inset: M3EDividerInset.middle),
                           M3EListItem(
                             headline: 'Paste from a saved text list',
                             supportingText: 'Sequential paste · shared cursor',
@@ -2188,7 +2188,7 @@ class _AiChatPageState extends State<_AiChatPage> {
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                               const SizedBox(height: 10),
                               for (var i = 0; i < steps.take(6).length; i++) ...[
-                                if (i > 0) const M3EDivider(inset: 4),
+                                if (i > 0) const M3EDivider(inset: M3EDividerInset.middle),
                                 M3EListItem(
                                   headline: _text(steps[i]['type']).replaceAll('_', ' '),
                                   supportingText: _text(steps[i]['ai_prompt'], _text(steps[i]['target_text'], _text(steps[i]['target'], 'Target review in editor'))),
@@ -3627,7 +3627,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
               ],
             ),
             if (expanded) ...[
-              const M3EDivider(inset: 2),
+              const M3EDivider(inset: M3EDividerInset.middle),
               const SizedBox(height: 7),
               _ActionStepEditor(
                 key: ValueKey<String>('editor-' + stepId + '-' + jsonEncode(step)),
