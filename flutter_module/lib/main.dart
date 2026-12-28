@@ -3624,12 +3624,14 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
           ),
         ),
     ];
-    return Card(
+    return Padding(
       key: ValueKey<String>('step-' + stepId),
-      color: scheme.surfaceContainerLow,
-      margin: EdgeInsets.only(bottom: grouped ? 6 : 8, left: grouped ? 8 : 0, right: grouped ? 8 : 0),
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
+      padding: EdgeInsets.only(bottom: grouped ? 6 : 8, left: grouped ? 8 : 0, right: grouped ? 8 : 0),
+      child: M3ECard(
+        variant: selected ? M3ECardVariant.outlined : M3ECardVariant.filled,
+        expanded: true,
+        padding: EdgeInsets.zero,
+        child: ExpansionTile(
         backgroundColor: scheme.surfaceContainerLow,
         collapsedBackgroundColor: scheme.surfaceContainerLow,
         controller: expansionController,
@@ -3719,6 +3721,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
           ),
         ],
       ),
+    ),
     );
   }
 
@@ -4347,18 +4350,16 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       final label = _actionFieldLabel(key);
       return Padding(
         padding: const EdgeInsets.only(bottom: 9),
-        child: TextField(
+        child: M3ETextField(
           controller: _controllers[key],
+          label: label,
           minLines: multiline ? 2 : 1,
           maxLines: multiline ? 4 : 1,
           keyboardType: _numberKeys.contains(key)
               ? const TextInputType.numberWithOptions(decimal: true, signed: true)
               : TextInputType.text,
-          decoration: InputDecoration(
-            labelText: label,
-            alignLabelWithHint: multiline,
-            border: const OutlineInputBorder(),
-          ),
+          textInputAction: multiline ? TextInputAction.newline : TextInputAction.next,
+          showClearButton: true,
         ),
       );
     }).toList();
@@ -4510,34 +4511,245 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
   Widget _screenKindSelector() {
     const options = <(String, String)>[
-      ('text', 'Text'), ('image', 'Image'), ('color', 'Colour'),
-      ('button', 'Button'), ('ai', 'AI'),
+      ('text', 'Text'),
+      ('image', 'Image'),
+      ('color', 'Colour'),
+      ('button', 'Button'),
+      ('ai', 'AI'),
     ];
-    return DropdownButtonFormField<String>(
-      initialValue: options.any((item) => item.$1 == _screenKind) ? _screenKind : 'text',
-      decoration: const InputDecoration(labelText: 'Find'),
-      items: options.map((item) => DropdownMenuItem<String>(value: item.$1, child: Text(item.$2))).toList(),
-      onChanged: (value) => setState(() {
-        if (value == null) return;
-        _screenKind = value;
-        final available = MilaScreenActionEditorModel.modesFor(value);
-        if (!available.contains(_screenMode)) _screenMode = available.first;
-        _error = null;
-      }),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Find', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: options.map((item) => M3EChip(
+            label: item.$2,
+            type: M3EChipType.filter,
+            selected: _screenKind == item.$1,
+            onPressed: () => setState(() {
+              _screenKind = item.$1;
+              final available = MilaScreenActionEditorModel.modesFor(item.$1);
+              if (!available.contains(_screenMode)) _screenMode = available.first;
+              _error = null;
+            }),
+          )).toList(),
+        ),
+      ],
     );
   }
 
   Widget _screenModeSelector() {
     final modes = MilaScreenActionEditorModel.modesFor(_screenKind);
-    return DropdownButtonFormField<String>(
-      initialValue: modes.contains(_screenMode) ? _screenMode : modes.first,
-      decoration: const InputDecoration(labelText: 'When found'),
-      items: modes.map((mode) => DropdownMenuItem<String>(value: mode, child: Text(MilaScreenActionEditorModel.modeLabel(mode)))).toList(),
-      onChanged: (value) => setState(() {
-        if (value == null) return;
-        _screenMode = value;
-        _error = null;
-      }),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('When found', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: modes.map((mode) => M3EChip(
+            label: MilaScreenActionEditorModel.modeLabel(mode),
+            type: M3EChipType.filter,
+            selected: _screenMode == mode,
+            onPressed: () => setState(() {
+              _screenMode = mode;
+              _error = null;
+            }),
+          )).toList(),
+        ),
+      ],
+    );
+  }
+
+  Widget _screenWaitControls() {
+    const timeOptions = <(int, String)>[
+      (5000, '5 s'),
+      (15000, '15 s'),
+      (30000, '30 s'),
+      (60000, '1 min'),
+    ];
+    const intervalOptions = <(int, String)>[
+      (500, 'Fast'),
+      (1000, 'Normal'),
+      (2000, 'Light'),
+    ];
+    final timeoutValue = int.tryParse(_controllers['timeout_ms']?.text ?? '') ?? 30000;
+    final intervalValue = int.tryParse(_controllers['poll_ms']?.text ?? '') ?? 1000;
+    final selectedTimeout = timeOptions.reduce((best, item) =>
+        (item.$1 - timeoutValue).abs() < (best.$1 - timeoutValue).abs() ? item : best);
+    final selectedInterval = intervalOptions.reduce((best, item) =>
+        (item.$1 - intervalValue).abs() < (best.$1 - intervalValue).abs() ? item : best);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Time limit', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: timeOptions.map((item) => M3EChip(
+            label: item.$2,
+            type: M3EChipType.filter,
+            selected: selectedTimeout.$1 == item.$1,
+            onPressed: () => setState(() => _controllers['timeout_ms']?.text = item.$1.toString()),
+          )).toList(),
+        ),
+        const SizedBox(height: 10),
+        Text('Check frequency', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          children: intervalOptions.map((item) => M3EChip(
+            label: item.$2,
+            type: M3EChipType.filter,
+            selected: selectedInterval.$1 == item.$1,
+            onPressed: () => setState(() => _controllers['poll_ms']?.text = item.$1.toString()),
+          )).toList(),
+        ),
+      ],
+    );
+  }
+
+  Widget _screenImagePrecisionControls() {
+    const options = <(String, String)>[
+      ('flexible', 'Flexible'),
+      ('balanced', 'Balanced'),
+      ('exact', 'Exact'),
+    ];
+    final current = _controllers['recognition_precision']?.text.trim() ?? '';
+    final selected = options.any((item) => item.$1 == current) ? current : 'balanced';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Match accuracy', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          children: options.map((item) => M3EChip(
+            label: item.$2,
+            type: M3EChipType.filter,
+            selected: selected == item.$1,
+            onPressed: () => setState(() => _controllers['recognition_precision']?.text = item.$1),
+          )).toList(),
+        ),
+      ],
+    );
+  }
+
+  Widget _screenImageTapControls() {
+    final multiple = _controllers['recognition_repeat_mode']?.text.trim() == 'multiple';
+    final countValue = int.tryParse(_controllers['recognition_repeat_count']?.text ?? '') ?? 3;
+    final intervalValue = int.tryParse(_controllers['interval_ms']?.text ?? '') ?? 350;
+    const counts = <int>[2, 3, 5, 10];
+    const intervals = <(int, String)>[
+      (150, 'Fast'),
+      (350, 'Normal'),
+      (800, 'Slow'),
+    ];
+    final selectedInterval = intervals.reduce((best, item) =>
+        (item.$1 - intervalValue).abs() < (best.$1 - intervalValue).abs() ? item : best);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Tap matches', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          children: [
+            M3EChip(
+              label: 'Best match',
+              type: M3EChipType.filter,
+              selected: !multiple,
+              onPressed: () => setState(() => _controllers['recognition_repeat_mode']?.text = 'best'),
+            ),
+            M3EChip(
+              label: 'All matches',
+              type: M3EChipType.filter,
+              selected: multiple,
+              onPressed: () => setState(() => _controllers['recognition_repeat_mode']?.text = 'multiple'),
+            ),
+          ],
+        ),
+        if (multiple) ...[
+          const SizedBox(height: 10),
+          Text('Maximum matches', style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            children: counts.map((count) => M3EChip(
+              label: count.toString(),
+              type: M3EChipType.filter,
+              selected: countValue == count,
+              onPressed: () => setState(() => _controllers['recognition_repeat_count']?.text = count.toString()),
+            )).toList(),
+          ),
+          const SizedBox(height: 10),
+          Text('Time between taps', style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            children: intervals.map((item) => M3EChip(
+              label: item.$2,
+              type: M3EChipType.filter,
+              selected: selectedInterval.$1 == item.$1,
+              onPressed: () => setState(() => _controllers['interval_ms']?.text = item.$1.toString()),
+            )).toList(),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _screenColorToleranceControls() {
+    const options = <(int, String)>[
+      (8, 'Exact'),
+      (24, 'Balanced'),
+      (48, 'Similar'),
+    ];
+    final current = int.tryParse(_controllers['tolerance']?.text ?? '') ?? 24;
+    final selected = options.reduce((best, item) =>
+        (item.$1 - current).abs() < (best.$1 - current).abs() ? item : best);
+    final raw = _controllers['color']?.text.trim() ?? '';
+    final color = RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(raw)
+        ? Color(int.parse('FF' + raw.substring(1), radix: 16))
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (color != null)
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Text('Colour selected', style: Theme.of(context).textTheme.labelLarge),
+            ],
+          ),
+        Text('Colour matching', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          children: options.map((item) => M3EChip(
+            label: item.$2,
+            type: M3EChipType.filter,
+            selected: selected.$1 == item.$1,
+            onPressed: () => setState(() => _controllers['tolerance']?.text = item.$1.toString()),
+          )).toList(),
+        ),
+      ],
     );
   }
 
@@ -4547,16 +4759,14 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(children: [
-          Expanded(child: _screenKindSelector()),
-          const SizedBox(width: 8),
-          Expanded(child: _screenModeSelector()),
-        ]),
+        _screenKindSelector(),
         const SizedBox(height: 10),
+        _screenModeSelector(),
+        const SizedBox(height: 12),
         if (isAi) ...[
           ..._fields(const <String>['ai_prompt']),
           if (_screenMode == 'read') ..._fields(const <String>['var_name']),
-          SwitchListTile(
+          SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             title: const Text('Allow screen sharing'),
             subtitle: Text(_screenMode == 'wait_visible' || _screenMode == 'wait_gone'
@@ -4571,48 +4781,44 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
             icon: const Icon(Icons.image_outlined),
             label: Text(_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Change image' : 'Choose image'),
           ),
-          const SizedBox(height: 8),
-          ..._fields(const <String>['recognition_precision']),
+          const SizedBox(height: 10),
+          _screenImagePrecisionControls(),
           if (_screenMode == 'tap') ...[
-            DropdownButtonFormField<String>(
-              key: ValueKey<String>('image-match-mode-' +
-                  (_controllers['recognition_repeat_mode']?.text.trim().isNotEmpty == true
-                      ? _controllers['recognition_repeat_mode']!.text.trim()
-                      : 'best')),
-              initialValue: _controllers['recognition_repeat_mode']?.text.trim().isNotEmpty == true
-                  ? _controllers['recognition_repeat_mode']!.text.trim()
-                  : 'best',
-              decoration: const InputDecoration(labelText: 'Tap matches'),
-              items: const <DropdownMenuItem<String>>[
-                DropdownMenuItem(value: 'best', child: Text('Best match')),
-                DropdownMenuItem(value: 'multiple', child: Text('Tap multiple matches')),
-              ],
-              onChanged: (value) => setState(() {
-                _controllers['recognition_repeat_mode']?.text = value ?? 'best';
-                _error = null;
-              }),
-            ),
-            if (_controllers['recognition_repeat_mode']?.text.trim() == 'multiple') ...[
-              const SizedBox(height: 8),
-              ..._fields(const <String>['recognition_repeat_count', 'interval_ms']),
-            ] else ...[
-              const SizedBox(height: 8),
-              ..._fields(const <String>['match_index']),
-            ],
+            const SizedBox(height: 10),
+            _screenImageTapControls(),
           ],
         ] else if (_screenKind == 'color') ...[
-          ..._fields(const <String>['color', 'tolerance']),
+          _screenColorToleranceControls(),
         ] else if (_screenKind == 'text') ...[
-          ..._fields(const <String>['target', 'match_mode', 'match_index']),
+          ..._fields(const <String>['target']),
+          Text('Text matching', style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            children: <(String, String)>[
+              ('contains', 'Contains'),
+              ('exact', 'Exact'),
+              ('starts_with', 'Starts with'),
+              ('ends_with', 'Ends with'),
+              ('any', 'Any text'),
+            ].map((item) => M3EChip(
+              label: item.$2,
+              type: M3EChipType.filter,
+              selected: (_controllers['match_mode']?.text.trim().isNotEmpty == true
+                  ? _controllers['match_mode']!.text.trim()
+                  : 'contains') == item.$1,
+              onPressed: () => setState(() => _controllers['match_mode']?.text = item.$1),
+            )).toList(),
+          ),
         ] else ...[
-          ..._fields(const <String>['target', 'view_id', 'description']),
+          ..._fields(const <String>['target']),
         ],
         if (isWait) ...[
-          const SizedBox(height: 4),
-          ..._fields(const <String>['timeout_ms', 'poll_ms']),
+          const SizedBox(height: 10),
+          _screenWaitControls(),
         ],
         if (_screenMode == 'tap') ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           ..._fields(const <String>['duration_ms']),
         ],
       ],
@@ -5822,28 +6028,24 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 ),
             ],
     );
-    return Card(
-      margin: EdgeInsets.zero,
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              form,
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.icon(
-                  onPressed: _save,
-                  icon: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text('Done'),
-                ),
-              ),
-            ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          form,
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: _save,
+              icon: const Icon(Icons.check_rounded, size: 18),
+              label: const Text('Done'),
+            ),
           ),
-        ),
-      );
+        ],
+      ),
+    );
   }
 }
 
@@ -5877,7 +6079,7 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
     'tap_text', 'tap_button', 'if_text', 'if_button', 'if_ocr_text', 'tap_ocr_text',
     'wait_text', 'wait_text_gone', 'if_image', 'wait_image', 'wait_image_gone', 'tap_image',
     'if_color', 'wait_color', 'wait_color_gone', 'tap_color', 'wait_button',
-    'ai_screen_check', 'ai_read_value', 'ai_find_tap',
+    'ai_screen_check', 'ai_read_value', 'ai_find_tap', 'ai_wait_for', 'ai_wait_until_gone',
   };
   static const Set<String> _tapVariants = <String>{
     'double_tap', 'long_press', 'repeat_click',
@@ -5928,37 +6130,31 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(widget.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              Text(widget.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
-              TextField(
+              M3ETextField(
                 key: widget.searchFieldKey,
                 controller: _search,
-                onChanged: (_) => setState(() {}),
+                label: 'Search actions',
+                leading: const Icon(Icons.search_rounded),
+                showClearButton: true,
                 textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Search actions',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  isDense: true,
-                  filled: true,
-                  fillColor: scheme.surfaceContainerHighest.withValues(alpha: .45),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
-                ),
+                onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 10),
               SizedBox(
-                height: 38,
+                height: 40,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: _categories.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 6),
                   itemBuilder: (context, index) {
                     final category = _categories[index];
-                    return ChoiceChip(
-                      label: Text(category),
+                    return M3EChip(
+                      label: category,
+                      type: M3EChipType.filter,
                       selected: _category == category,
-                      onSelected: (_) => setState(() => _category = category),
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      onPressed: () => setState(() => _category = category),
                     );
                   },
                 ),
@@ -5967,43 +6163,38 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
               Expanded(
                 child: filtered.isEmpty
                     ? Center(child: Text(query.isEmpty ? 'No actions here' : 'No matching actions'))
-                    : GridView.builder(
+                    : ListView.separated(
                         padding: const EdgeInsets.only(top: 2, bottom: 4),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 8,
-                          crossAxisSpacing: 8,
-                          childAspectRatio: 2.8,
-                        ),
                         itemCount: filtered.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 6),
                         itemBuilder: (context, index) {
-                          final item = filtered[index];
-                          final type = _text(item['type']);
+                          final type = _text(filtered[index]['type']);
                           return M3ECard(
                             variant: M3ECardVariant.filled,
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            expanded: true,
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                             onPressed: () => Navigator.of(context).pop(type),
                             child: Row(
                               children: [
                                 Container(
-                                  width: 34,
-                                  height: 34,
+                                  width: 38,
+                                  height: 38,
                                   decoration: BoxDecoration(
                                     color: scheme.secondaryContainer,
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
-                                  child: Icon(widget.iconFor(type), color: scheme.onSecondaryContainer, size: 19),
+                                  child: Icon(widget.iconFor(type), color: scheme.onSecondaryContainer, size: 20),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
                                     widget.labelFor(type),
-                                    maxLines: 2,
+                                    maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                                   ),
                                 ),
-                                Icon(Icons.add_rounded, size: 17, color: scheme.primary),
+                                Icon(Icons.add_rounded, size: 19, color: scheme.primary),
                               ],
                             ),
                           );
