@@ -1384,20 +1384,12 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           Positioned(
             right: 18,
             bottom: 18,
-            child: Semantics(
-              container: true,
-              button: true,
-              label: 'Add task',
-              child: Tooltip(
-                message: 'Add task',
-                child: M3EFab(
-                  icon: const Icon(Icons.add_rounded),
-                  tooltip: 'Add task',
-                  size: M3EFabSize.regular,
-                  color: M3EFabColor.primary,
-                  onPressed: () => _openBuilder(),
-                ),
-              ),
+            M3EFab(
+              icon: const Icon(Icons.add_rounded),
+              tooltip: 'Add task',
+              size: M3EFabSize.regular,
+              color: M3EFabColor.primary,
+              onPressed: () => _openBuilder(),
             ),
           ),
         ],
@@ -2069,11 +2061,14 @@ class _AiChatPageState extends State<_AiChatPage> {
                   onPressed: _chooseTaskContext,
                 ),
               const SizedBox(width: 4),
-              M3EIconButton(
-                tooltip: 'AI settings',
-                onPressed: _settingsLoading ? null : _configure,
-                icon: const Icon(Icons.tune_rounded),
-                variant: M3EIconButtonVariant.standard,
+              Tooltip(
+                message: 'AI settings',
+                child: M3EIconButton(
+                  tooltip: '',
+                  onPressed: _settingsLoading ? null : _configure,
+                  icon: const Icon(Icons.tune_rounded),
+                  variant: M3EIconButtonVariant.standard,
+                ),
               ),
             ],
           ),
@@ -2691,12 +2686,46 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
     return Scaffold(
       appBar: M3EAppBar.top(
         leading: Tooltip(message: 'Back', child: M3EIconButton(icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Back', variant: M3EIconButtonVariant.standard, onPressed: () => Navigator.of(context).maybePop())),
-        title: SizedBox(width: 230, child: TextField(controller: _name, textInputAction: TextInputAction.done, maxLines: 1, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700), decoration: const InputDecoration(hintText: 'Automation name', border: InputBorder.none, isDense: true))),
+        title: TextField(
+          controller: _name,
+          textInputAction: TextInputAction.done,
+          maxLines: 1,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          decoration: const InputDecoration(
+            hintText: 'Automation name',
+            border: InputBorder.none,
+            isDense: true,
+          ),
+        ),
         actions: [
-          M3EIconButton(tooltip: 'Undo', variant: M3EIconButtonVariant.standard, onPressed: () => _stepListKey.currentState?._undo(), icon: const Icon(Icons.undo_rounded)),
-          M3EIconButton(tooltip: 'Redo', variant: M3EIconButtonVariant.standard, onPressed: () => _stepListKey.currentState?._redo(), icon: const Icon(Icons.redo_rounded)),
-          Tooltip(message: 'Task settings', child: M3EIconButton(tooltip: 'Task settings', variant: M3EIconButtonVariant.standard, onPressed: _showTaskSettings, icon: const Icon(Icons.tune_rounded))),
-          M3EIconButton(tooltip: 'Save automation', variant: M3EIconButtonVariant.filled, onPressed: _saving ? null : _save, icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_rounded)),
+          PopupMenuButton<String>(
+            tooltip: 'More editor actions',
+            icon: const Icon(Icons.more_vert_rounded),
+            onSelected: (value) {
+              switch (value) {
+                case 'undo':
+                  _stepListKey.currentState?._undo();
+                case 'redo':
+                  _stepListKey.currentState?._redo();
+                case 'settings':
+                  _showTaskSettings();
+              }
+            },
+            itemBuilder: (_) => const <PopupMenuEntry<String>>[
+              PopupMenuItem(value: 'undo', child: Text('Undo')),
+              PopupMenuItem(value: 'redo', child: Text('Redo')),
+              PopupMenuDivider(),
+              PopupMenuItem(value: 'settings', child: Text('Task settings')),
+            ],
+          ),
+          M3EIconButton(
+            tooltip: 'Save automation',
+            variant: M3EIconButtonVariant.filled,
+            onPressed: _saving ? null : _save,
+            icon: _saving
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.save_rounded),
+          ),
           const SizedBox(width: 4),
         ],
       ),
@@ -4470,13 +4499,20 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       items: modes.map((mode) => DropdownMenuItem<String>(value: mode.$1, child: Text(mode.$2))).toList(),
       onChanged: (value) => setState(() {
         if (value == null) return;
+        final previousMode = _tapMode;
+        final durationController = _controllers['duration_ms'];
+        final currentDuration = int.tryParse(durationController?.text.trim() ?? '');
+        final previousDefault = MilaActionEditorModel.defaultDurationForMode(previousMode);
+        final nextDefault = MilaActionEditorModel.defaultDurationForMode(value);
         _tapMode = value;
+        if (currentDuration == null ||
+            currentDuration == previousDefault ||
+            (value == 'hold' && currentDuration < 350)) {
+          durationController?.text = nextDefault.toString();
+        }
         if (value == 'repeat') {
           if ((_controllers['count']?.text.trim() ?? '').isEmpty) _controllers['count']?.text = '3';
           if ((_controllers['interval_ms']?.text.trim() ?? '').isEmpty) _controllers['interval_ms']?.text = '90';
-          if ((_controllers['duration_ms']?.text.trim() ?? '').isEmpty) _controllers['duration_ms']?.text = '45';
-        } else if (value == 'hold' && (_controllers['duration_ms']?.text.trim() ?? '').isEmpty) {
-          _controllers['duration_ms']?.text = '600';
         }
         _error = null;
       }),
@@ -4485,8 +4521,9 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
   Widget _tapDurationControl() {
     final maximum = _tapMode == 'hold' ? 5000 : 1000;
-    final fallback = _tapMode == 'hold' ? 600 : (_tapMode == 'double' ? 45 : 65);
-    final duration = _int(_controllers['duration_ms']?.text, fallback).clamp(1, maximum).toDouble();
+    final minimum = _tapMode == 'hold' ? 350 : 1;
+    final fallback = MilaActionEditorModel.defaultDurationForMode(_tapMode);
+    final duration = _int(_controllers['duration_ms']?.text, fallback).clamp(minimum, maximum).toDouble();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -4496,7 +4533,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         ]),
         Slider(
           value: duration,
-          min: 1,
+          min: minimum.toDouble(),
           max: maximum.toDouble(),
           divisions: maximum > 1000 ? 99 : 49,
           onChanged: (value) => setState(() {
@@ -4591,16 +4628,11 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         context: context,
         builder: (dialogContext) => SimpleDialog(
           title: const Text('Choose automation'),
-          children: tasks.map((task) => SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext, task),
-            child: ListTile(
-              dense: true,
-              leading: const Icon(Icons.playlist_play_rounded),
-              title: Text(_text(task['name'], 'Automation')),
-              subtitle: Text(
-                _mapList(task['steps']).length.toString() + ' steps',
-              ),
-            ),
+          children: tasks.map((task) => M3EListItem(
+            headline: _text(task['name'], 'Automation'),
+            supportingText: _mapList(task['steps']).length.toString() + ' steps',
+            leading: const Icon(Icons.playlist_play_rounded),
+            onTap: () => Navigator.pop(dialogContext, task),
           )).toList(growable: false),
         ),
       );
@@ -5400,11 +5432,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                   label: const Text('Choose automation'),
                 ),
                 if (_controllers['task_name']?.text.trim().isNotEmpty == true)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
+                  M3EListItem(
+                    headline: _controllers['task_name']!.text,
+                    supportingText: 'Automation selected',
                     leading: const Icon(Icons.check_circle_rounded),
-                    title: Text(_controllers['task_name']!.text),
                   ),
               ],
               if (_type == 'jump') ...[
