@@ -160,6 +160,61 @@ void main() {
       expect(report.stepsChecked, 1);
     });
 
+    test('AI screen actions require a prompt, screenshot consent and screen capture', () {
+      final missingConsent = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{
+              'type': 'ai_screen_check',
+              'ai_prompt': 'Is the order confirmed?',
+            },
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+      expect(missingConsent.canRun, isFalse);
+      expect(
+        missingConsent.blockers.any((issue) => issue.code == 'ai_screen_consent'),
+        isTrue,
+      );
+      expect(missingConsent.requiresScreenCapture, isTrue);
+
+      final approved = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{
+              'type': 'ai_read_value',
+              'ai_prompt': 'Read the order number',
+              'var_name': 'order_number',
+              'allow_ai_screen_upload': true,
+            },
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+      expect(approved.canRun, isTrue);
+      expect(approved.requiresScreenCapture, isTrue);
+    });
+
+    test('image, colour and text appearance or disappearance waits need targets', () {
+      final report = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{'type': 'wait_image'},
+            <String, dynamic>{'type': 'wait_color_gone'},
+            <String, dynamic>{'type': 'wait_text_gone'},
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+      expect(report.canRun, isFalse);
+      expect(report.blockers.where((issue) => issue.code == 'missing_target').length, 3);
+      expect(report.requiresScreenCapture, isTrue);
+    });
+
     test('conditional text, image and colour branches require screen access', () {
       for (final type in <String>['text', 'image', 'color']) {
         final targetField = type == 'image'

@@ -18,6 +18,7 @@ import 'package:flutter_accessibility_service/gesture_description.dart';
 import 'mila_database.dart';
 import 'task_interpreter.dart';
 import 'task_models.dart';
+import 'ai_vision_response.dart';
 
 /// Executes one action at a time. Dart owns sequencing, retries, loops, jumps,
 /// branching, task repeat and list progress. The plugin supplies only Android
@@ -27,6 +28,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     required this.database,
     this.defaultWaitTimeout = const Duration(seconds: 10),
     this.captureFrame,
+    this.analyzeScreenWithAi,
     this.readVariable,
     this.writeVariable,
   }) {
@@ -41,6 +43,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   final MilaDatabase database;
   final Duration defaultWaitTimeout;
   final Future<Uint8List?> Function()? captureFrame;
+  final Future<MilaAiVisionResponse> Function(String prompt, Uint8List screenshot, String mode)? analyzeScreenWithAi;
   final Future<dynamic> Function(String name)? readVariable;
   final Future<void> Function(String name, dynamic value, bool persistent)? writeVariable;
   final List<AccessibilityEvent> _recentRoots = <AccessibilityEvent>[];
@@ -678,6 +681,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     }
   }
 
+  Duration _screenPollInterval(MilaStep step) =>
+      Duration(milliseconds: _bounded(step.fields['poll_ms'], 250, 100, 5000));
+
   Future<MilaStepResult> _waitScreenText(
     MilaTask task,
     MilaStep step,
@@ -690,11 +696,8 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       if (last.success) return last;
       final remaining = timeout - watch.elapsed;
       if (remaining <= Duration.zero) break;
-      await Future<void>.delayed(
-        remaining < const Duration(milliseconds: 250)
-            ? remaining
-            : const Duration(milliseconds: 250),
-      );
+      final poll = _screenPollInterval(step);
+      await Future<void>.delayed(remaining < poll ? remaining : poll);
     }
     return _cancelled
         ? MilaStepResult.fail('Automation stopped')
@@ -703,6 +706,152 @@ class MilaDartStepExecutor implements MilaStepExecutor {
                 _value(step.fields['target']) +
                 '"',
           );
+  }
+
+  Future<MilaStepResult> _waitScreenTextGone(
+    MilaTask task,
+    MilaStep step,
+  ) async {
+    final timeout = _stepTimeout(step);
+    final watch = Stopwatch()..start();
+    while (!_cancelled && watch.elapsed < timeout) {
+      final result = await _screenText(task, step);
+      if (!result.success) {
+        if (result.message == 'Text not found') {
+          return MilaStepResult.ok('Text disappeared');
+        }
+        return result;
+      }
+      final remaining = timeout - watch.elapsed;
+      if (remaining <= Duration.zero) break;
+      final poll = _screenPollInterval(step);
+      await Future<void>.delayed(remaining < poll ? remaining : poll);
+    }
+    return _cancelled
+        ? MilaStepResult.fail('Automation stopped')
+        : MilaStepResult.fail('Timed out waiting for text to disappear');
+  }
+
+  Future<MilaStepResult> _waitScreenImage(
+    MilaStep step, {
+    required bool visible,
+  }) async {
+    final timeout = _stepTimeout(step);
+    final watch = Stopwatch()..start();
+    while (!_cancelled && watch.elapsed < timeout) {
+      final result = await _screenImage(step);
+      if (result.success && visible) return MilaStepResult.ok('Image appeared');
+      if (!result.success && !visible &&
+          result.message == 'The selected image is not visible') {
+        return MilaStepResult.ok('Image disappeared');
+      }
+      if (!result.success && result.message != 'The selected image is not visible') {
+        return result;
+      }
+      final remaining = timeout - watch.elapsed;
+      if (remaining <= Duration.zero) break;
+      final poll = _screenPollInterval(step);
+      await Future<void>.delayed(remaining < poll ? remaining : poll);
+    }
+    return _cancelled
+        ? MilaStepResult.fail('Automation stopped')
+        : MilaStepResult.fail(visible
+            ? 'Timed out waiting for the image'
+            : 'Timed out waiting for the image to disappear');
+  }
+
+  Future<MilaStepResult> _waitScreenColor(
+    MilaStep step, {
+    required bool visible,
+  }) async {
+    final timeout = _stepTimeout(step);
+    final watch = Stopwatch()..start();
+    while (!_cancelled && watch.elapsed < timeout) {
+      final result = await _screenColor(step);
+      if (result.success && visible) return MilaStepResult.ok('Colour appeared');
+      if (!result.success && !visible &&
+          result.message == 'The selected colour is not visible') {
+        return MilaStepResult.ok('Colour disappeared');
+      }
+      if (!result.success && result.message != 'The selected colour is not visible') {
+        return result;
+      }
+      final remaining = timeout - watch.elapsed;
+      if (remaining <= Duration.zero) break;
+      final poll = _screenPollInterval(step);
+      await Future<void>.delayed(remaining < poll ? remaining : poll);
+    }
+    return _cancelled
+        ? MilaStepResult.fail('Automation stopped')
+        : MilaStepResult.fail(visible
+            ? 'Timed out waiting for the colour'
+            : 'Timed out waiting for the colour to disappear');
+  }
+
+  Future<MilaStepResult> _aiScreenAction(
+    MilaTask task,
+    MilaStep step,
+  ) async {
+    if (!_bool(step.fields['allow_ai_screen_upload'])) {
+      return MilaStepResult.fail('Allow this action to share a screenshot with your configured AI service');
+    }
+    final prompt = _value(step.fields['ai_prompt']).trim();
+    if (prompt.isEmpty) return MilaStepResult.fail('Describe what the AI should find');
+    final capture = captureFrame;
+    final analyze = analyzeScreenWithAi;
+    if (capture == null || analyze == null) {
+      return MilaStepResult.fail('AI screen analysis is unavailable');
+    }
+    final bytes = await capture();
+    if (bytes == null || bytes.isEmpty) {
+      return MilaStepResult.fail('Allow screen access before this AI action runs');
+    }
+    final mode = switch (step.type) {
+      'ai_screen_check' => 'check',
+      'ai_read_value' => 'read',
+      'ai_find_tap' => 'tap',
+      _ => '',
+    };
+    try {
+      final result = await analyze(prompt, bytes, mode);
+      if (!result.found) {
+        return MilaStepResult.fail(
+          result.explanation.isEmpty ? 'AI could not find a confident match' : result.explanation,
+        );
+      }
+      if (mode == 'check') return MilaStepResult.ok('AI screen check matched');
+      if (mode == 'read') {
+        if (result.value.isEmpty) return MilaStepResult.fail('AI did not find a readable value');
+        if (_variableName(task, step).isEmpty || writeVariable == null) {
+          return MilaStepResult.fail('Choose a variable to store the screen value');
+        }
+        await _writeVariable(task, step, result.value);
+        return MilaStepResult.ok('Screen value saved');
+      }
+      if (result.confidence < 0.82 || result.bounds == null) {
+        return MilaStepResult.fail('AI target was uncertain; no tap was sent');
+      }
+      final frame = img.decodeImage(bytes);
+      if (frame == null) return MilaStepResult.fail('The screen image could not be decoded');
+      final bounds = result.bounds!;
+      final left = (bounds.left * frame.width).round();
+      final top = (bounds.top * frame.height).round();
+      final right = (bounds.right * frame.width).round();
+      final bottom = (bounds.bottom * frame.height).round();
+      final area = _visualRegion(step, frame);
+      if (left < area.left || top < area.top || right > area.right || bottom > area.bottom) {
+        return MilaStepResult.fail('AI target is outside the selected screen area');
+      }
+      return _tapPoint(
+        GesturePoint(
+          (left + right) / 2,
+          (top + bottom) / 2,
+        ),
+        durationMs: _bounded(step.fields['duration_ms'], 65, 1, 2000),
+      );
+    } catch (error) {
+      return MilaStepResult.fail('AI screen action failed: ' + _friendlyError(error));
+    }
   }
 
   Future<MilaStepResult> _screenText(
@@ -717,13 +866,21 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       final blocks = await _readFrameText(frame);
       final expected = _value(step.fields['target'] ?? step.fields['value']).trim();
       final mode = _value(step.fields['match_mode'] ?? 'contains');
+      final area = _visualRegion(step, frame);
       final matches = blocks.where((block) {
+        final bounds = block.boundingBox;
+        final inRegion = bounds.center.dx >= area.left &&
+            bounds.center.dx <= area.right &&
+            bounds.center.dy >= area.top &&
+            bounds.center.dy <= area.bottom;
+        if (!inRegion) return false;
         if (anyText && block.text.trim().isNotEmpty) return true;
         return _textMatches(block.text, expected, mode);
       }).toList(growable: false);
       if (matches.isEmpty) return MilaStepResult.fail('Text not found');
+      final selectedIndex = (_bounded(step.fields['match_index'], 1, 1, matches.length) - 1).toInt();
       if (tap) {
-        final bounds = matches.first.boundingBox;
+        final bounds = matches[selectedIndex].boundingBox;
         return _gesture(<GestureStroke>[
           GestureStroke(
             path: <GesturePoint>[
@@ -1199,16 +1356,30 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         return _screenText(task, step);
       case 'wait_text':
         return _waitScreenText(task, step);
+      case 'wait_text_gone':
+        return _waitScreenTextGone(task, step);
       case 'tap_ocr_text':
         return _screenText(task, step, tap: true);
       case 'if_image':
         return _screenImage(step);
+      case 'wait_image':
+        return _waitScreenImage(step, visible: true);
+      case 'wait_image_gone':
+        return _waitScreenImage(step, visible: false);
       case 'tap_image':
         return _screenImage(step, tap: true);
       case 'if_color':
         return _screenColor(step);
+      case 'wait_color':
+        return _waitScreenColor(step, visible: true);
+      case 'wait_color_gone':
+        return _waitScreenColor(step, visible: false);
       case 'tap_color':
         return _screenColor(step, tap: true);
+      case 'ai_screen_check':
+      case 'ai_read_value':
+      case 'ai_find_tap':
+        return _aiScreenAction(task, step);
       case 'scan_text':
       case 'read_page_text':
         return _screenText(task, step, anyText: true);

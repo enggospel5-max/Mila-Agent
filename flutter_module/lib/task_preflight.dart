@@ -46,7 +46,19 @@ class TaskPreflight {
   };
 
   static const Set<String> _textTargetTypes = <String>{
-    'tap_text', 'if_text', 'wait_text', 'if_ocr_text', 'tap_ocr_text',
+    'tap_text', 'if_text', 'wait_text', 'wait_text_gone', 'if_ocr_text', 'tap_ocr_text',
+  };
+
+  static const Set<String> _aiScreenTypes = <String>{
+    'ai_screen_check', 'ai_read_value', 'ai_find_tap',
+  };
+
+  static const Set<String> _imageWaitTypes = <String>{
+    'wait_image', 'wait_image_gone',
+  };
+
+  static const Set<String> _colorWaitTypes = <String>{
+    'wait_color', 'wait_color_gone',
   };
 
   static const Set<String> _buttonTargetTypes = <String>{
@@ -156,6 +168,18 @@ class TaskPreflight {
       }
       if (type == 'multi_swipe') {
         return step['fingers'] is List && (step['fingers'] as List).isNotEmpty;
+      }
+      if (_aiScreenTypes.contains(type)) {
+        return value(step, 'ai_prompt').isNotEmpty &&
+            (type != 'ai_read_value' || value(step, 'var_name').isNotEmpty);
+      }
+      if (_imageWaitTypes.contains(type) || type == 'if_image' || type == 'tap_image') {
+        return value(step, 'image_uri').isNotEmpty || value(step, 'asset_id').isNotEmpty;
+      }
+      if (_colorWaitTypes.contains(type) || type == 'if_color' || type == 'tap_color') {
+        return value(step, 'color').isNotEmpty ||
+            value(step, 'asset_id').isNotEmpty ||
+            value(step, 'target').isNotEmpty;
       }
       if (_textTargetTypes.contains(type)) {
         return value(step, 'target').isNotEmpty;
@@ -340,8 +364,21 @@ class TaskPreflight {
         if (type.contains('image') ||
             type.contains('color') ||
             type.contains('ocr') ||
-            _visualCaptureTypes.contains(type)) {
+            _visualCaptureTypes.contains(type) ||
+            _aiScreenTypes.contains(type) ||
+            _imageWaitTypes.contains(type) ||
+            _colorWaitTypes.contains(type) ||
+            type == 'wait_text_gone') {
           capture = true;
+        }
+        if (_aiScreenTypes.contains(type) && step['allow_ai_screen_upload'] != true) {
+          addIssue(
+            code: 'ai_screen_consent',
+            message: 'Allow this AI step to send a screenshot to your configured AI service.',
+            name: label,
+            index: index,
+            blocking: true,
+          );
         }
 
         if (type == 'wait_notification' && !notificationListenerEnabled) {

@@ -1940,10 +1940,14 @@ class _AiChatPageState extends State<_AiChatPage> {
     });
 
     try {
+      final history = _messages.length > 1
+          ? _messages.take(_messages.length - 1).toList(growable: false)
+          : const <Map<String, String>>[];
       final response = await MilaNative.sendAiChatMessage(
         prompt,
         contextTask,
         widget.actionCatalog,
+        history: history,
       );
       final reply = _text(response['reply'], 'The AI service returned no reply.');
       Map<String, dynamic>? candidate;
@@ -1967,10 +1971,20 @@ class _AiChatPageState extends State<_AiChatPage> {
             'tap', 'tap_text', 'tap_button', 'repeat_click', 'random_tap',
             'area_click', 'if_image', 'tap_image', 'if_color', 'tap_color',
             'if_ocr_text', 'tap_ocr_text',
+            'ai_screen_check', 'ai_read_value', 'ai_find_tap',
           };
-          final needsTarget = targetTypes.contains(type) &&
-              step['target'] == null && step['target_text'] == null && step['x'] == null;
-          if (needsTarget) {
+          final needsTarget = type.startsWith('ai_')
+              ? _text(step['ai_prompt']).trim().isEmpty
+              : targetTypes.contains(type) &&
+                  step['target'] == null && step['target_text'] == null &&
+                  step['x'] == null && step['ai_prompt'] == null;
+          if (type.startsWith('ai_')) {
+            // Model-proposed AI screen steps stay disabled until the user opens
+            // the editor and explicitly approves sending screenshots.
+            step['allow_ai_screen_upload'] = false;
+            step['enabled'] = false;
+            step['needs_target'] = needsTarget;
+          } else if (needsTarget) {
             step['needs_target'] = true;
             step['enabled'] = false;
           } else {
@@ -2143,9 +2157,12 @@ class _AiChatPageState extends State<_AiChatPage> {
                           'tap', 'tap_text', 'tap_button', 'repeat_click', 'random_tap',
                           'area_click', 'if_image', 'tap_image', 'if_color', 'tap_color',
                           'if_ocr_text', 'tap_ocr_text',
+                          'ai_screen_check', 'ai_read_value', 'ai_find_tap',
                         };
-                        return targetTypes.contains(type) &&
-                            step['target'] == null && step['target_text'] == null && step['x'] == null;
+                        return type.startsWith('ai_')
+                            ? step['allow_ai_screen_upload'] != true || step['ai_prompt'] == null
+                            : targetTypes.contains(type) &&
+                                step['target'] == null && step['target_text'] == null && step['x'] == null;
                       }).length;
                       return Card(
                         margin: const EdgeInsets.only(top: 8),
@@ -3918,6 +3935,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
   static const Map<String, String> _fieldLabels = <String, String>{
     'target': 'Target',
+    'ai_prompt': 'What should AI look for?',
     'task_id': 'Saved automation',
     'task_name': 'Automation name',
     'x': 'Selected point',
@@ -3994,7 +4012,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   };
 
   static const List<String> _fieldKeys = <String>[
-    'target', 'task_id', 'task_name', 'x', 'y', 'x2', 'y2', 'before_delay_ms', 'delay_ms',
+    'target', 'ai_prompt', 'task_id', 'task_name', 'x', 'y', 'x2', 'y2', 'before_delay_ms', 'delay_ms',
     'duration_ms', 'repeat_count', 'prompt_timeout_seconds', 'min_ms',
     'max_ms', 'count', 'var_name', 'value', 'choice_source_variable',
     'builtin_name', 'counter_key', 'counter_operation', 'counter_scope',
@@ -4015,7 +4033,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'enabled', 'preview_only', 'allow_network', 'allow_broadcast',
     'allow_intent_uri', 'variable_persistent', 'use_variable_options',
     'save_failure_screenshot', 'sound', 'vibrate', 'is_random',
-    'sequential', 'skip_on_failure', 'infinite',
+    'sequential', 'skip_on_failure', 'infinite', 'allow_ai_screen_upload',
   ];
 
   static const Set<String> _numberKeys = <String>{
@@ -4184,6 +4202,14 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       'if_ocr_text': 'Text on screen appears',
       'tap_ocr_text': 'Tap detected text',
       'wait_text': 'Wait for text',
+      'wait_text_gone': 'Wait for text to disappear',
+      'wait_image': 'Wait for image',
+      'wait_image_gone': 'Wait for image to disappear',
+      'wait_color': 'Wait for colour',
+      'wait_color_gone': 'Wait for colour to disappear',
+      'ai_screen_check': 'AI screen check',
+      'ai_read_value': 'AI read value',
+      'ai_find_tap': 'AI find and tap',
       'wait_button': 'Wait for button',
       'set_text': 'Type text',
       'paste_text': 'Paste text',
@@ -4276,7 +4302,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
   List<Widget> _fields(Iterable<String> keys) {
     return keys.where((key) => !_jsonKeys.contains(key)).map((key) {
-      final multiline = key == 'value' || key == 'target';
+      final multiline = key == 'value' || key == 'target' || key == 'ai_prompt';
       final label = _actionFieldLabel(key);
       return Padding(
         padding: const EdgeInsets.only(bottom: 9),
@@ -5155,6 +5181,20 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       changed.remove('jump_count');
       changed.remove('random_selection');
     }
+    if (const <String>{'ai_screen_check', 'ai_read_value', 'ai_find_tap'}.contains(_type)) {
+      if (_text(changed['ai_prompt']).trim().isEmpty) {
+        setState(() => _error = 'Describe what AI should look for');
+        return;
+      }
+      if (changed['allow_ai_screen_upload'] != true) {
+        setState(() => _error = 'Allow screen sharing for this AI step before saving');
+        return;
+      }
+      if (_type == 'ai_read_value' && _text(changed['var_name']).trim().isEmpty) {
+        setState(() => _error = 'Choose a variable to store the value');
+        return;
+      }
+    }
     if (_type == 'send_broadcast' && changed['allow_broadcast'] != true) {
       setState(() => _error = 'Enable broadcast consent before saving this action');
       return;
@@ -5341,6 +5381,19 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+              if (_aiScreenTypes.contains(_type)) ...[
+                _fields(const <String>['ai_prompt']),
+                if (_type == 'ai_read_value') ...[
+                  _fields(const <String>['var_name']),
+                ],
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Allow screen sharing for this step'),
+                  subtitle: const Text('A screenshot is sent only when this AI step runs.'),
+                  value: _switchValues['allow_ai_screen_upload'] ?? false,
+                  onChanged: (value) => setState(() => _switchValues['allow_ai_screen_upload'] = value),
+                ),
+              ],
               if (_type == 'tap') ...[
                 _tapModeSelector(),
                 if (MilaActionEditorModel.needsDuration(_tapMode)) ...[
@@ -5391,6 +5444,13 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
               if (friendlyCount != null) ...[
                 const SizedBox(height: 12),
                 friendlyCount,
+              ],
+              if (_type == 'wait_image' || _type == 'wait_image_gone') ...[
+                _fields(const <String>['timeout_ms', 'poll_ms', 'recognition_precision']),
+              ],
+              if (_type == 'wait_color' || _type == 'wait_color_gone' ||
+                  _type == 'wait_text_gone') ...[
+                _fields(const <String>['timeout_ms', 'poll_ms']),
               ],
               if (isTextMatch) ...[
                 const SizedBox(height: 10),

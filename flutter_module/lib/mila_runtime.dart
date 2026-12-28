@@ -22,6 +22,7 @@ import 'package:path_provider/path_provider.dart';
 import 'mila_database.dart';
 import 'task_interpreter.dart';
 import 'task_models.dart';
+import 'ai_vision_response.dart';
 import 'mila_step_executor.dart';
 import 'task_preflight.dart';
 
@@ -494,15 +495,24 @@ class MilaNative {
     <String, dynamic>{'type': 'if_ocr_text', 'label': 'If text appears', 'category': 'Screen'},
     <String, dynamic>{'type': 'tap_ocr_text', 'label': 'Tap detected text', 'category': 'Screen'},
     <String, dynamic>{'type': 'wait_text', 'label': 'Wait for text', 'category': 'Screen'},
+    <String, dynamic>{'type': 'wait_text_gone', 'label': 'Wait for text to disappear', 'category': 'Screen'},
     <String, dynamic>{'type': 'scan_text', 'label': 'Read screen text', 'category': 'Screen'},
     <String, dynamic>{'type': 'read_page_text', 'label': 'Read page text', 'category': 'Screen'},
     <String, dynamic>{'type': 'if_image', 'label': 'If image appears', 'category': 'Screen'},
+    <String, dynamic>{'type': 'wait_image', 'label': 'Wait for image', 'category': 'Screen'},
+    <String, dynamic>{'type': 'wait_image_gone', 'label': 'Wait for image to disappear', 'category': 'Screen'},
     <String, dynamic>{'type': 'tap_image', 'label': 'Tap image', 'category': 'Screen'},
     <String, dynamic>{'type': 'if_color', 'label': 'If colour appears', 'category': 'Screen'},
+    <String, dynamic>{'type': 'wait_color', 'label': 'Wait for colour', 'category': 'Screen'},
+    <String, dynamic>{'type': 'wait_color_gone', 'label': 'Wait for colour to disappear', 'category': 'Screen'},
     <String, dynamic>{'type': 'tap_color', 'label': 'Tap colour', 'category': 'Screen'},
     <String, dynamic>{'type': 'if_node_enabled', 'label': 'If control is enabled', 'category': 'Screen'},
     <String, dynamic>{'type': 'if_node_selected', 'label': 'If control is selected', 'category': 'Screen'},
     <String, dynamic>{'type': 'wait_button', 'label': 'Wait for button', 'category': 'Screen'},
+
+    <String, dynamic>{'type': 'ai_screen_check', 'label': 'AI screen check', 'category': 'AI'},
+    <String, dynamic>{'type': 'ai_read_value', 'label': 'AI read value', 'category': 'AI'},
+    <String, dynamic>{'type': 'ai_find_tap', 'label': 'AI find and tap', 'category': 'AI'},
 
     <String, dynamic>{'type': 'copy_node_text', 'label': 'Copy control text', 'category': 'Text'},
     <String, dynamic>{'type': 'get_input_text', 'label': 'Read input text', 'category': 'Text'},
@@ -642,6 +652,8 @@ class MilaNative {
     final executor = MilaDartStepExecutor(
       database: _database,
       captureFrame: pickScreenColorFrame,
+      analyzeScreenWithAi: (prompt, screenshot, mode) =>
+          analyzeScreenWithAi(prompt, screenshot, mode: mode),
       readVariable: readVariableValue,
       writeVariable: (name, value, persistent) => setVariableValue(
         name,
@@ -970,7 +982,17 @@ class MilaNative {
 
   static Future<Map<String, dynamic>> getAiChatSettings() async {
     final settings = await _snapshotMap('aiChatSettings');
-    settings['token'] = await _secure.read(key: 'mila.ai.token') ?? '';
+    final token = await _secure.read(key: 'mila.ai.token') ?? '';
+    final endpoint = _text(settings['endpoint']).trim();
+    final uri = Uri.tryParse(endpoint);
+    final localEndpoint = uri != null && uri.scheme == 'http' &&
+        const <String>{'localhost', '127.0.0.1', '10.0.2.2'}.contains(uri.host);
+    settings['token'] = token;
+    settings['tokenConfigured'] = token.isNotEmpty;
+    settings['configured'] = endpoint.isNotEmpty &&
+        (token.isNotEmpty || localEndpoint) &&
+        uri != null &&
+        (uri.scheme == 'https' || localEndpoint);
     return settings;
   }
 
@@ -980,8 +1002,11 @@ class MilaNative {
     String token,
   ) async {
     final uri = Uri.tryParse(endpoint.trim());
-    if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http') || uri.host.isEmpty) {
-      throw FormatException('Enter a valid AI endpoint URL.');
+    final localEndpoint = uri != null && uri.scheme == 'http' &&
+        const <String>{'localhost', '127.0.0.1', '10.0.2.2'}.contains(uri.host);
+    if (uri == null || uri.host.isEmpty ||
+        !(uri.scheme == 'https' || localEndpoint)) {
+      throw FormatException('Use HTTPS, or HTTP only for localhost / Android emulator host.');
     }
     await _database.saveSnapshot('aiChatSettings', <String, dynamic>{
       'endpoint': endpoint.trim(),
@@ -998,37 +1023,56 @@ class MilaNative {
   static Future<Map<String, dynamic>> sendAiChatMessage(
     String prompt,
     Map<String, dynamic> task,
-    List<Map<String, dynamic>> actionCatalog,
-  ) async {
+    List<Map<String, dynamic>> actionCatalog, {
+    List<Map<String, String>> history = const <Map<String, String>>[],
+  }) async {
     final settings = await getAiChatSettings();
     final endpoint = _text(settings['endpoint']).trim();
     final model = _text(settings['model']).trim();
     final token = _text(settings['token']).trim();
-    if (endpoint.isEmpty || token.isEmpty) {
-      throw StateError('Add an AI endpoint and key in AI Chat settings first.');
+    if (endpoint.isEmpty || model.isEmpty) {
+      throw StateError('Add an AI endpoint and model in AI Chat settings first.');
     }
+    final uri = Uri.tryParse(endpoint);
+    final isLocal = uri != null && uri.scheme == 'http' &&
+        const <String>{'localhost', '127.0.0.1', '10.0.2.2'}.contains(uri.host);
+    if (token.isEmpty && !isLocal) {
+      throw StateError('Add an API key for this HTTPS AI endpoint.');
+    }
+
+    final messages = <Map<String, dynamic>>[
+      <String, dynamic>{
+        'role': 'system',
+        'content': 'You are Mila, an Android automation assistant. Help the user design and refine a single ordered automation. Return one JSON object with "reply" and optional "task". Never invent accessibility selectors, image assets, screen coordinates or credentials. Use only action types from the supplied catalogue. If a target is unknown, leave its target field empty so the user can pick it. Prefer screen-aware wait/find actions over arbitrary long delays. AI screen actions must be explicitly reviewed and require per-step screen-sharing consent. Never execute an automation or claim an action has been performed.',
+      },
+    ];
+    for (final item in history.take(12)) {
+      final role = item['role'];
+      final content = (item['content'] ?? '').trim();
+      if ((role == 'user' || role == 'assistant') && content.isNotEmpty) {
+        messages.add(<String, dynamic>{
+          'role': role,
+          'content': content.length > 6000 ? content.substring(0, 6000) : content,
+        });
+      }
+    }
+    messages.add(<String, dynamic>{
+      'role': 'user',
+      'content': jsonEncode(<String, dynamic>{
+        'request': prompt,
+        'currentTask': task,
+        'actions': actionCatalog,
+      }),
+    });
+
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (token.isNotEmpty) headers['Authorization'] = 'Bearer ' + token;
     final response = await http.post(
       Uri.parse(endpoint),
-      headers: <String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + token,
-      },
+      headers: headers,
       body: jsonEncode(<String, dynamic>{
         'model': model,
-        'messages': <Map<String, String>>[
-          <String, String>{
-            'role': 'system',
-            'content': 'Return JSON only. Suggest an ordered automation draft. Never invent target selectors. Use action types from the supplied catalogue. Do not execute or claim actions were performed.',
-          },
-          <String, String>{
-            'role': 'user',
-            'content': jsonEncode(<String, dynamic>{
-              'request': prompt,
-              'currentTask': task,
-              'actions': actionCatalog,
-            }),
-          },
-        ],
+        'messages': messages,
         'temperature': 0.2,
       }),
     ).timeout(const Duration(seconds: 45));
@@ -1050,6 +1094,74 @@ class MilaNative {
     }
     if (draft is! Map) throw const FormatException('The AI response did not contain a task draft.');
     return Map<String, dynamic>.from(draft);
+  }
+
+  static Future<MilaAiVisionResponse> analyzeScreenWithAi(
+    String prompt,
+    Uint8List screenshot, {
+    required String mode,
+  }) async {
+    final settings = await getAiChatSettings();
+    final endpoint = _text(settings['endpoint']).trim();
+    final model = _text(settings['model']).trim();
+    final token = _text(settings['token']).trim();
+    if (endpoint.isEmpty || model.isEmpty) {
+      throw StateError('Configure an AI endpoint and model in AI Chat settings first.');
+    }
+    final uri = Uri.tryParse(endpoint);
+    final isLocal = uri != null && uri.scheme == 'http' &&
+        const <String>{'localhost', '127.0.0.1', '10.0.2.2'}.contains(uri.host);
+    if (token.isEmpty && !isLocal) {
+      throw StateError('Configure an API key for the selected AI service.');
+    }
+
+    final instruction = switch (mode) {
+      'check' => 'Decide whether the screenshot satisfies the user condition. Return JSON only: {"found":boolean,"confidence":number,"explanation":"short reason"}.',
+      'read' => 'Extract the exact requested value from the screenshot. Do not infer missing characters. Return JSON only: {"found":boolean,"value":"exact value or empty","confidence":number,"explanation":"short reason"}.',
+      'tap' => 'Find the one UI target described by the user. Return JSON only: {"found":boolean,"confidence":number,"bounds":{"left":0.0,"top":0.0,"right":1.0,"bottom":1.0},"explanation":"short reason"}. Bounds must be normalized 0..1 relative to the full image. Return found=false when uncertain, ambiguous or obscured. Never choose destructive controls or anything unrelated to the requested target.',
+      _ => throw ArgumentError.value(mode, 'mode', 'Unsupported screen analysis mode'),
+    };
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (token.isNotEmpty) headers['Authorization'] = 'Bearer ' + token;
+    final response = await http.post(
+      Uri.parse(endpoint),
+      headers: headers,
+      body: jsonEncode(<String, dynamic>{
+        'model': model,
+        'messages': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'role': 'system',
+            'content': 'You are a constrained screen understanding helper. ' + instruction +
+                ' Do not return code, scripts, extra actions or text outside the JSON object.',
+          },
+          <String, dynamic>{
+            'role': 'user',
+            'content': <Map<String, dynamic>>[
+              <String, dynamic>{'type': 'text', 'text': prompt},
+              <String, dynamic>{
+                'type': 'image_url',
+                'image_url': <String, dynamic>{
+                  'url': 'data:image/png;base64,' + base64Encode(screenshot),
+                  'detail': 'high',
+                },
+              },
+            ],
+          },
+        ],
+        'temperature': 0,
+      }),
+    ).timeout(const Duration(seconds: 45));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw HttpException('AI endpoint returned ' + response.statusCode.toString() + '.');
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map) throw const FormatException('The AI response is not valid JSON.');
+    final choices = decoded['choices'];
+    final content = choices is List && choices.isNotEmpty && choices.first is Map &&
+            choices.first['message'] is Map
+        ? choices.first['message']['content']
+        : null;
+    return MilaAiVisionResponse.parse(content);
   }
 
   static Future<Map<String, dynamic>> setApplicationSetting(
