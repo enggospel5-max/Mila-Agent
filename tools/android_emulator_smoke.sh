@@ -187,23 +187,58 @@ raise SystemExit(1)
   exit 1
 }
 
+tap_semantic_card_offset() {
+  local expected="$1" fraction="\${2:-0.083}" bounds
+  bounds="$(ui_xml | python3 -c '
+import re, sys, xml.etree.ElementTree as ET
+needle=sys.argv[1].strip().casefold()
+fraction=float(sys.argv[2])
+root=ET.fromstring(sys.stdin.read())
+for node in root.iter():
+    if node.attrib.get("enabled","true")!="true":
+        continue
+    value=node.attrib.get("content-desc","").strip()
+    if not (value.casefold()==needle or value.casefold().startswith(needle+"\n")):
+        continue
+    match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
+    if match:
+        x1,y1,x2,y2=map(int,match.groups())
+        if x2>x1 and y2>y1:
+            print((x1+x2)//2, y1+int((y2-y1)*fraction))
+            raise SystemExit(0)
+raise SystemExit(1)
+' "$expected" "$fraction" 2>/dev/null || true)"
+  if [[ -z "$bounds" ]]; then
+    echo "Could not locate the expanded $expected control" >&2
+    ui_xml >&2
+    exit 1
+  fi
+  read -r x y <<<"$bounds"
+  adb shell input tap "$x" "$y"
+  sleep 1
+  capture_interaction "tap-$expected-field"
+}
+
 type_first_field() {
   local value="$1" bounds
   bounds="$(ui_xml | python3 -c '
 import re,sys,xml.etree.ElementTree as ET
 root=ET.fromstring(sys.stdin.read())
+fields=[]
 for node in root.iter():
     if node.attrib.get("class","").endswith("EditText") and node.attrib.get("enabled","true")=="true":
         match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
         if match:
             x1,y1,x2,y2=map(int,match.groups())
             if x2>x1 and y2>y1:
-                print((x1+x2)//2,(y1+y2)//2)
-                raise SystemExit(0)
+                fields.append(((x1+x2)//2,(y1+y2)//2))
+if fields:
+    print(*fields[-1])
+    raise SystemExit(0)
 raise SystemExit(1)
 ' 2>/dev/null || true)"
   if [[ -z "$bounds" ]]; then
-    echo "Could not find the action search field" >&2
+    echo "Could not find the action-library search field" >&2
     ui_xml >&2
     exit 1
   fi
@@ -237,7 +272,8 @@ sleep 1
 tap_text Tap
 sleep 2
 assert_text "Tap style"
-tap_text "Tap style"
+# Tap the dropdown field, not the centre of its merged parent card.
+tap_semantic_card_offset "Tap style" 0.083
 assert_text "Long press"
 tap_text "Long press"
 assert_text "Press duration"
