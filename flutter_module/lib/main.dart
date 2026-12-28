@@ -1857,7 +1857,7 @@ class _AiChatPageState extends State<_AiChatPage> {
                   controller: endpoint,
                   keyboardType: TextInputType.url,
                   decoration: const InputDecoration(
-                    labelText: 'HTTPS chat-completions endpoint',
+                    labelText: 'HTTPS or local model endpoint',
                     hintText: 'https://api.openai.com/v1/chat/completions',
                   ),
                 ),
@@ -1878,7 +1878,7 @@ class _AiChatPageState extends State<_AiChatPage> {
                 ),
                 const SizedBox(height: 10),
                 const Text(
-                  'HTTPS only. The API key is encrypted with Android Keystore and is never returned to the app UI.',
+                  'Use HTTPS for remote services. Local loopback endpoints are also allowed for on-device or emulator-hosted models. Remote API keys are encrypted with Android Keystore.',
                   style: TextStyle(fontSize: 12),
                 ),
               ],
@@ -1918,19 +1918,21 @@ class _AiChatPageState extends State<_AiChatPage> {
     }
 
     final selected = widget.tasks.where((task) => _text(task['id']) == _selectedTaskId).firstOrNull;
-    final contextTask = selected == null
-        ? <String, dynamic>{
-            'id': 'task-' + DateTime.now().microsecondsSinceEpoch.toString(),
-            'name': 'New automation',
-            'enabled': true,
-            'repeat': 1,
-            'priority': 0,
-            'max_runtime_seconds': 0,
-            'max_action_executions': 0,
-            'steps': <dynamic>[],
-            'triggers': <dynamic>[],
-          }
-        : _copyMap(selected);
+    final previousDraft = _draft == null ? null : _copyMap(_draft!);
+    final contextTask = selected != null
+        ? _copyMap(selected)
+        : previousDraft ??
+            <String, dynamic>{
+              'id': 'task-' + DateTime.now().microsecondsSinceEpoch.toString(),
+              'name': 'New automation',
+              'enabled': true,
+              'repeat': 1,
+              'priority': 0,
+              'max_runtime_seconds': 0,
+              'max_action_executions': 0,
+              'steps': <dynamic>[],
+              'triggers': <dynamic>[],
+            };
 
     setState(() {
       _messages.add(<String, String>{'role': 'user', 'content': prompt});
@@ -1950,7 +1952,7 @@ class _AiChatPageState extends State<_AiChatPage> {
         history: history,
       );
       final reply = _text(response['reply'], 'The AI service returned no reply.');
-      Map<String, dynamic>? candidate;
+      Map<String, dynamic>? candidate = previousDraft;
       if (response['task'] is Map) {
         candidate = Map<String, dynamic>.from(response['task'] as Map);
         final rawSteps = candidate['steps'];
@@ -3922,6 +3924,8 @@ class _ActionStepEditor extends StatefulWidget {
 }
 
 class _ActionStepEditorState extends State<_ActionStepEditor> {
+  static const Set<String> _aiScreenTypes = <String>{'ai_screen_check', 'ai_read_value', 'ai_find_tap'};
+
   late Map<String, dynamic> _step;
   late String _type;
   late String _tapMode;
@@ -4438,6 +4442,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       } else if (_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) {
         request = await MilaNative.pickScreenArea(purpose: 'image', title: 'Pick image');
       } else if (_type.contains('ocr') || _type == 'find_text' || _type == 'text_recognition' ||
+          _type == 'wait_text' || _type == 'wait_text_gone' || _type == 'if_text' ||
+          _type == 'scan_text' || _type == 'read_page_text' ||
           (_type == 'tap' && _tapMode == 'text')) {
         request = await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
       } else if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' || _type == 'drag' ||
@@ -5374,7 +5380,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         ? Color(int.parse('FF' + colorValue.substring(1), radix: 16))
         : null;
     final isTextMatch = const <String>{
-      'if_text', 'tap_text', 'wait_text', 'if_ocr_text',
+      'if_text', 'tap_text', 'wait_text', 'wait_text_gone', 'if_ocr_text',
       'tap_ocr_text', 'find_text', 'text_recognition',
     }.contains(_type) || (_type == 'tap' && (_tapMode == 'text' || _tapMode == 'text_control'));
     final form = Column(
@@ -5382,9 +5388,9 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
               if (_aiScreenTypes.contains(_type)) ...[
-                _fields(const <String>['ai_prompt']),
+                ..._fields(const <String>['ai_prompt']),
                 if (_type == 'ai_read_value') ...[
-                  _fields(const <String>['var_name']),
+                  ..._fields(const <String>['var_name']),
                 ],
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -5446,11 +5452,11 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 friendlyCount,
               ],
               if (_type == 'wait_image' || _type == 'wait_image_gone') ...[
-                _fields(const <String>['timeout_ms', 'poll_ms', 'recognition_precision']),
+                ..._fields(const <String>['timeout_ms', 'poll_ms', 'recognition_precision']),
               ],
               if (_type == 'wait_color' || _type == 'wait_color_gone' ||
                   _type == 'wait_text_gone') ...[
-                _fields(const <String>['timeout_ms', 'poll_ms']),
+                ..._fields(const <String>['timeout_ms', 'poll_ms']),
               ],
               if (isTextMatch) ...[
                 const SizedBox(height: 10),
