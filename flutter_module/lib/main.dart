@@ -4501,8 +4501,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     const modes = <(String, String)>[
       ('sequential', '1 → 2 → 3'),
       ('random', 'Random'),
-      ('jump1', '1, 3, 5…'),
-      ('jump2', '2, 4, 6…'),
+      ('jump1', 'Jump1 · 1, 3, 5…'),
+      ('jump2', 'Jump2 · 2, 4, 6…'),
     ];
     return Wrap(
       spacing: 7,
