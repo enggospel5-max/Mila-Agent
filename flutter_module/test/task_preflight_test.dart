@@ -198,6 +198,30 @@ void main() {
       expect(approved.requiresScreenCapture, isTrue);
     });
 
+    test('AI visible/gone waits require prompt, consent and screen capture', () {
+      for (final type in <String>['ai_wait_for', 'ai_wait_until_gone']) {
+        final blocked = TaskPreflight.inspect(
+          <String, dynamic>{'steps': <dynamic>[{'type': type, 'ai_prompt': 'A confirmation banner'}]},
+          accessibilityEnabled: true,
+          notificationListenerEnabled: true,
+        );
+        expect(blocked.canRun, isFalse, reason: type);
+        expect(blocked.requiresScreenCapture, isTrue, reason: type);
+        expect(blocked.blockers.any((issue) => issue.code == 'ai_screen_consent'), isTrue, reason: type);
+        final approved = TaskPreflight.inspect(
+          <String, dynamic>{'steps': <dynamic>[{
+            'type': type,
+            'ai_prompt': 'A confirmation banner',
+            'allow_ai_screen_upload': true,
+          }]},
+          accessibilityEnabled: true,
+          notificationListenerEnabled: true,
+        );
+        expect(approved.canRun, isTrue, reason: type);
+        expect(approved.requiresScreenCapture, isTrue, reason: type);
+      }
+    });
+
     test('image, colour and text appearance or disappearance waits need targets', () {
       final report = TaskPreflight.inspect(
         <String, dynamic>{

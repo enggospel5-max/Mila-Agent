@@ -4550,7 +4550,9 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Allow screen sharing'),
-            subtitle: const Text('This step sends one screenshot to your configured AI model when it runs.'),
+            subtitle: Text(_screenMode == 'wait_visible' || _screenMode == 'wait_gone'
+                ? 'Screen images are shared while this step waits, until it matches or times out.'
+                : 'A screen image is shared when this step runs.'),
             value: _switchValues['allow_ai_screen_upload'] ?? false,
             onChanged: (value) => setState(() => _switchValues['allow_ai_screen_upload'] = value),
           ),

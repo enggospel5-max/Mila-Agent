@@ -51,6 +51,7 @@ class TaskPreflight {
 
   static const Set<String> _aiScreenTypes = <String>{
     'ai_screen_check', 'ai_read_value', 'ai_find_tap',
+    'ai_wait_for', 'ai_wait_until_gone',
   };
 
   static const Set<String> _imageWaitTypes = <String>{

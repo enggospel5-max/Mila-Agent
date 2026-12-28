@@ -23,6 +23,8 @@ class MilaScreenActionEditorModel {
     'ai_screen_check': 'ai',
     'ai_read_value': 'ai',
     'ai_find_tap': 'ai',
+    'ai_wait_for': 'ai',
+    'ai_wait_until_gone': 'ai',
   };
 
   static const Map<String, String> _modeByType = <String, String>{
@@ -46,6 +48,8 @@ class MilaScreenActionEditorModel {
     'ai_screen_check': 'check',
     'ai_read_value': 'read',
     'ai_find_tap': 'tap',
+    'ai_wait_for': 'wait_visible',
+    'ai_wait_until_gone': 'wait_gone',
   };
 
   static const Set<String> _validKinds = <String>{
@@ -71,7 +75,7 @@ class MilaScreenActionEditorModel {
   static List<String> modesFor(String kind) {
     switch (kind) {
       case 'ai':
-        return const <String>['check', 'read', 'tap'];
+        return const <String>['check', 'wait_visible', 'wait_gone', 'read', 'tap'];
       case 'button':
         return const <String>['check', 'wait_visible', 'tap'];
       case 'text':
@@ -104,6 +108,8 @@ class MilaScreenActionEditorModel {
       case ('ai', 'check'): return 'ai_screen_check';
       case ('ai', 'read'): return 'ai_read_value';
       case ('ai', 'tap'): return 'ai_find_tap';
+      case ('ai', 'wait_visible'): return 'ai_wait_for';
+      case ('ai', 'wait_gone'): return 'ai_wait_until_gone';
       default: throw ArgumentError('Unsupported screen action: $kind / $mode');
     }
   }

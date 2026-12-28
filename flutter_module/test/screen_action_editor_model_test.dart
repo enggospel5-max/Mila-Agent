@@ -11,6 +11,7 @@ void main() {
         'if_image', 'wait_image', 'wait_image_gone', 'tap_image',
         'if_color', 'wait_color', 'wait_color_gone', 'tap_color',
         'ai_screen_check', 'ai_read_value', 'ai_find_tap',
+        'ai_wait_for', 'ai_wait_until_gone',
       ];
       for (final type in types) {
         expect(MilaScreenActionEditorModel.isScreenAction(type), isTrue);
@@ -25,6 +26,8 @@ void main() {
       expect(MilaScreenActionEditorModel.screenMode('tap_ocr_text'), 'tap');
       expect(MilaScreenActionEditorModel.screenKind('ai_read_value'), 'ai');
       expect(MilaScreenActionEditorModel.screenMode('ai_read_value'), 'read');
+      expect(MilaScreenActionEditorModel.screenMode('ai_wait_for'), 'wait_visible');
+      expect(MilaScreenActionEditorModel.screenMode('ai_wait_until_gone'), 'wait_gone');
     });
 
     test('maps kind and intent to existing Dart executor IDs', () {
@@ -47,6 +50,8 @@ void main() {
         ('ai', 'check', 'ai_screen_check'),
         ('ai', 'read', 'ai_read_value'),
         ('ai', 'tap', 'ai_find_tap'),
+        ('ai', 'wait_visible', 'ai_wait_for'),
+        ('ai', 'wait_gone', 'ai_wait_until_gone'),
       ];
       for (final entry in expected) {
         expect(
@@ -57,7 +62,7 @@ void main() {
     });
 
     test('limits impossible modes and only requests AI consent for AI', () {
-      expect(MilaScreenActionEditorModel.modesFor('ai'), ['check', 'read', 'tap']);
+      expect(MilaScreenActionEditorModel.modesFor('ai'), ['check', 'wait_visible', 'wait_gone', 'read', 'tap']);
       expect(MilaScreenActionEditorModel.modesFor('button'), ['check', 'wait_visible', 'tap']);
       expect(MilaScreenActionEditorModel.needsScreenPicker('ai'), isFalse);
       expect(MilaScreenActionEditorModel.needsScreenPicker('image'), isTrue);

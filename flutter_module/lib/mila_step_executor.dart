@@ -698,7 +698,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       final remaining = timeout - watch.elapsed;
       if (remaining <= Duration.zero) break;
       final poll = _screenPollInterval(step);
-      await Future<void>.delayed(remaining < poll ? remaining : poll);
+      if (!await _interruptibleDelay(remaining < poll ? remaining : poll)) {
+        return MilaStepResult.fail('Automation stopped');
+      }
     }
     return _cancelled
         ? MilaStepResult.fail('Automation stopped')
@@ -726,7 +728,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       final remaining = timeout - watch.elapsed;
       if (remaining <= Duration.zero) break;
       final poll = _screenPollInterval(step);
-      await Future<void>.delayed(remaining < poll ? remaining : poll);
+      if (!await _interruptibleDelay(remaining < poll ? remaining : poll)) {
+        return MilaStepResult.fail('Automation stopped');
+      }
     }
     return _cancelled
         ? MilaStepResult.fail('Automation stopped')
@@ -752,7 +756,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       final remaining = timeout - watch.elapsed;
       if (remaining <= Duration.zero) break;
       final poll = _screenPollInterval(step);
-      await Future<void>.delayed(remaining < poll ? remaining : poll);
+      if (!await _interruptibleDelay(remaining < poll ? remaining : poll)) {
+        return MilaStepResult.fail('Automation stopped');
+      }
     }
     return _cancelled
         ? MilaStepResult.fail('Automation stopped')
@@ -780,13 +786,66 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       final remaining = timeout - watch.elapsed;
       if (remaining <= Duration.zero) break;
       final poll = _screenPollInterval(step);
-      await Future<void>.delayed(remaining < poll ? remaining : poll);
+      if (!await _interruptibleDelay(remaining < poll ? remaining : poll)) {
+        return MilaStepResult.fail('Automation stopped');
+      }
     }
     return _cancelled
         ? MilaStepResult.fail('Automation stopped')
         : MilaStepResult.fail(visible
             ? 'Timed out waiting for the colour'
             : 'Timed out waiting for the colour to disappear');
+  }
+
+  Future<MilaStepResult> _waitForAiScreen(
+    MilaStep step, {
+    required bool visible,
+  }) async {
+    if (!_bool(step.fields['allow_ai_screen_upload'])) {
+      return MilaStepResult.fail(
+        'Allow this action to share screen images with your configured AI service',
+      );
+    }
+    final prompt = _value(step.fields['ai_prompt']).trim();
+    if (prompt.isEmpty) return MilaStepResult.fail('Describe what AI should look for');
+    final capture = captureFrame;
+    final analyze = analyzeScreenWithAi;
+    if (capture == null || analyze == null) {
+      return MilaStepResult.fail('AI screen analysis is unavailable');
+    }
+
+    final timeout = Duration(milliseconds: _bounded(step.fields['timeout_ms'], 30000, 1000, 300000));
+    final poll = Duration(milliseconds: _bounded(step.fields['poll_ms'], 1000, 250, 10000));
+    final watch = Stopwatch()..start();
+    while (!_cancelled && watch.elapsed < timeout) {
+      final remaining = timeout - watch.elapsed;
+      if (remaining <= Duration.zero) break;
+      try {
+        final bytes = await capture();
+        if (bytes == null || bytes.isEmpty) {
+          return MilaStepResult.fail('Allow screen access before this AI action runs');
+        }
+        final result = await analyze(prompt, bytes, 'check').timeout(remaining);
+        if (result.confidence >= 0.68 && result.found == visible) {
+          return MilaStepResult.ok(visible ? 'AI target became visible' : 'AI target disappeared');
+        }
+      } on TimeoutException {
+        break;
+      } catch (error) {
+        return MilaStepResult.fail('AI screen wait failed: ' + _friendlyError(error));
+      }
+      final afterAnalysis = timeout - watch.elapsed;
+      if (afterAnalysis <= Duration.zero) break;
+      final pause = afterAnalysis < poll ? afterAnalysis : poll;
+      if (!await _interruptibleDelay(pause)) {
+        return MilaStepResult.fail('Automation stopped');
+      }
+    }
+    return _cancelled
+        ? MilaStepResult.fail('Automation stopped')
+        : MilaStepResult.fail(visible
+            ? 'Timed out waiting for the AI target to appear'
+            : 'Timed out waiting for the AI target to disappear');
   }
 
   Future<MilaStepResult> _aiScreenAction(
@@ -1403,6 +1462,10 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       case 'ai_read_value':
       case 'ai_find_tap':
         return _aiScreenAction(task, step);
+      case 'ai_wait_for':
+        return _waitForAiScreen(step, visible: true);
+      case 'ai_wait_until_gone':
+        return _waitForAiScreen(step, visible: false);
       case 'scan_text':
       case 'read_page_text':
         return _screenText(task, step, anyText: true);
