@@ -1,5 +1,6 @@
 import 'action_history.dart';
 import 'text_list_codec.dart';
+import 'action_editor_model.dart';
 import 'overlay.dart' show milaOverlayMain;
 import 'dart:async';
 import 'dart:convert';
@@ -2873,6 +2874,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   }
 
   String _label(String type) {
+    if (MilaActionEditorModel.isTapAction(type)) return 'Tap';
     for (final action in _catalog) {
       if (_text(action['type']) == type) return _text(action['label'], type);
     }
@@ -3582,7 +3584,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
           label: selected ? 'Deselect step ' + (index + 1).toString() : 'Select step ' + (index + 1).toString(),
           child: InkWell(
             borderRadius: BorderRadius.circular(24),
-            onTap: () => _toggleSelected(index),
+            onTap: null,
             onLongPress: () => _toggleSelected(index),
             child: Container(
               width: 34,
@@ -3886,6 +3888,7 @@ class _ActionStepEditor extends StatefulWidget {
 class _ActionStepEditorState extends State<_ActionStepEditor> {
   late Map<String, dynamic> _step;
   late String _type;
+  late String _tapMode;
   final Map<String, dynamic> _extraFields = <String, dynamic>{};
   final Map<String, TextEditingController> _controllers = <String, TextEditingController>{};
   final Map<String, bool> _switchValues = <String, bool>{};
@@ -4024,7 +4027,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     _step.remove('jump_count');
     _step.remove('random_selection');
     _step.remove('cursor_variable');
-    _type = widget.initialType;
+    _type = MilaActionEditorModel.editorType(widget.initialType);
+    _tapMode = MilaActionEditorModel.tapMode(widget.initialType, _text(_step['tap_mode']));
     _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
     _recognitionGroups = List<String>.from(widget.recognitionGroups);
     _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
@@ -4412,13 +4416,67 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     });
   }
 
+  Widget _tapModeSelector() {
+    const modes = <(String, String)>[
+      ('single', 'Single'),
+      ('double', 'Double'),
+      ('hold', 'Long press'),
+      ('repeat', 'Repeat'),
+    ];
+    return DropdownButtonFormField<String>(
+      initialValue: modes.any((mode) => mode.$1 == _tapMode) ? _tapMode : 'single',
+      decoration: const InputDecoration(
+        labelText: 'Tap style',
+        prefixIcon: Icon(Icons.touch_app_rounded),
+        isDense: true,
+      ),
+      items: modes.map((mode) => DropdownMenuItem<String>(value: mode.$1, child: Text(mode.$2))).toList(),
+      onChanged: (value) => setState(() {
+        if (value == null) return;
+        _tapMode = value;
+        if (value == 'repeat') {
+          if ((_controllers['count']?.text.trim() ?? '').isEmpty) _controllers['count']?.text = '3';
+          if ((_controllers['interval_ms']?.text.trim() ?? '').isEmpty) _controllers['interval_ms']?.text = '90';
+          if ((_controllers['duration_ms']?.text.trim() ?? '').isEmpty) _controllers['duration_ms']?.text = '45';
+        } else if (value == 'hold' && (_controllers['duration_ms']?.text.trim() ?? '').isEmpty) {
+          _controllers['duration_ms']?.text = '600';
+        }
+        _error = null;
+      }),
+    );
+  }
+
+  Widget _tapDurationControl() {
+    final maximum = _tapMode == 'hold' ? 5000 : 1000;
+    final fallback = _tapMode == 'hold' ? 600 : (_tapMode == 'double' ? 45 : 65);
+    final duration = _int(_controllers['duration_ms']?.text, fallback).clamp(1, maximum).toDouble();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          const Expanded(child: Text('Press duration')),
+          Text('${duration.round()} ms'),
+        ]),
+        Slider(
+          value: duration,
+          min: 1,
+          max: maximum.toDouble(),
+          divisions: maximum > 1000 ? 99 : 49,
+          onChanged: (value) => setState(() {
+            _controllers['duration_ms']?.text = value.round().toString();
+          }),
+        ),
+      ],
+    );
+  }
+
   Widget _pasteModeSelector() {
     final selected = _controllers['jump_mode']?.text.trim() ?? 'sequential';
     const modes = <(String, String)>[
-      ('sequential', 'In order'),
+      ('sequential', '1 → 2 → 3'),
       ('random', 'Random'),
-      ('jump1', 'Jump 1'),
-      ('jump2', 'Jump 2'),
+      ('jump1', '1, 3, 5…'),
+      ('jump2', '2, 4, 6…'),
     ];
     return Wrap(
       spacing: 7,
@@ -4651,7 +4709,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     final isClick = _type.contains('tap') || _type.contains('click') ||
         _type.contains('press') || _type == 'swipe' || _type == 'drag';
     if (!isClick) return null;
-    final intervalKey = _type == 'repeat_click' || _type == 'area_click'
+    final intervalKey = _type == 'repeat_click' || _type == 'area_click' || (_type == 'tap' && _tapMode == 'repeat')
         ? 'interval_ms'
         : 'delay_ms';
     final current = _int(_controllers[intervalKey]?.text, 90);
@@ -4771,7 +4829,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   }
 
   Widget? _friendlyTapCountPreset() {
-    if (_type != 'repeat_click' && _type != 'area_click' && _type != 'loop') return null;
+    final repeatTap = _type == 'repeat_click' || (_type == 'tap' && _tapMode == 'repeat');
+    if (!repeatTap && _type != 'area_click' && _type != 'loop') return null;
     final raw = int.tryParse(_controllers['count']?.text ?? '') ?? 1;
     final options = const <int>[1, 3, 5, 10];
     final selected = options.contains(raw) ? raw : 1;
@@ -4977,7 +5036,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       }
       changed[entry.key] = entry.value;
     }
-    if (_type == 'repeat_click') {
+    if (_type == 'repeat_click' || (_type == 'tap' && _tapMode == 'repeat')) {
       if (_text(changed['target']).trim().isEmpty &&
           !_hasCoordinates(changed, const <String>['x', 'y'])) {
         setState(() => _error = 'Pick a target first');
@@ -5086,6 +5145,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
           return;
         }
       }
+    }
+    if (_type == 'tap') {
+      changed['tap_mode'] = _tapMode;
+      changed['type'] = MilaActionEditorModel.executionType(_type, _tapMode);
     }
     widget.onSaved(changed);
   }
@@ -5222,6 +5285,11 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+              if (_type == 'tap') ...[
+                _tapModeSelector(),
+                const SizedBox(height: 8),
+                _tapDurationControl(),
+              ],
               if (needsPicker) ...[
                 FilledButton.tonalIcon(
                   onPressed: _pickVisibleTarget,
@@ -5376,33 +5444,27 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 _branchEditor(),
                 _sequenceEditor('else_actions', 'Otherwise'),
               ],
-              if (_type == 'paste_text_group' || _type == 'paste_text_group_all')
-                ExpansionTile(
-                  title: const Text('Paste options'),
-                  initiallyExpanded: false,
+              if (_type == 'paste_text_group' || _type == 'paste_text_group_all') ...[
+                Row(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: _chooseTextGroup,
-                            icon: const Icon(Icons.list_alt_rounded),
-                            label: const Text('Choose saved list'),
-                          ),
-                          _pasteModeSelector(),
-                          ..._switches(const <String>['skip_on_failure']),
-                          OutlinedButton.icon(
-                            onPressed: _resetTextGroupProgress,
-                            icon: const Icon(Icons.restart_alt_rounded, size: 17),
-                            label: const Text('Reset progress'),
-                          ),
-                        ],
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _chooseTextGroup,
+                        icon: const Icon(Icons.list_alt_rounded),
+                        label: const Text('Choose text list'),
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'Reset progress',
+                      onPressed: _resetTextGroupProgress,
+                      icon: const Icon(Icons.restart_alt_rounded),
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                _pasteModeSelector(),
+                ..._switches(const <String>['skip_on_failure']),
+              ],
               ExpansionTile(
                 title: const Text('More'),
                 initiallyExpanded: false,
@@ -5437,13 +5499,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                       ..._fields(const <String>['var_name', 'value']),
                       ..._switches(['variable_persistent', 'use_variable_options']),
                     ]),
-                  ExpansionTile(title: const Text('If success / If failed'), children: [
-                    _stepOutcomeSettings(),
-                    _sequenceEditor('on_success_actions', 'After success'),
-                    _sequenceEditor('on_failure_actions', 'After failure'),
-                    _sequenceEditor('retry_actions', 'Before retry'),
-                    _sequenceEditor('else_actions', 'Otherwise'),
-                  ]),
+                  ExpansionTile(
+                    title: const Text('On success / failure'),
+                    children: [_stepOutcomeSettings()],
+                  ),
                   if (_type == 'request_get' || _type == 'online_recognition')
                     ExpansionTile(title: const Text('Internet access'), children: [
                       SwitchListTile(
@@ -5511,6 +5570,16 @@ class _ActionTypePickerSheet extends StatefulWidget {
 
 class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
   late final TextEditingController _search;
+  String _category = 'Quick';
+
+  static const Set<String> _tapVariants = <String>{'double_tap', 'long_press', 'repeat_click'};
+  static const Set<String> _quick = <String>{
+    'tap', 'swipe', 'wait', 'paste_text_group', 'set_text',
+    'if_image', 'if_ocr_text', 'jump', 'loop', 'launch_app',
+  };
+  static const List<String> _categories = <String>[
+    'Quick', 'Touch', 'Screen', 'Text', 'Timing', 'Flow', 'Device', 'Apps', 'Values', 'All',
+  ];
 
   @override
   void initState() {
@@ -5528,25 +5597,27 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
     final filtered = widget.catalog.where((item) {
+      final type = _text(item['type']);
+      if (_tapVariants.contains(type)) return false;
       final label = _text(item['label']).toLowerCase();
-      final type = _text(item['type']).toLowerCase();
-      return query.isEmpty || label.contains(query) || type.contains(query);
+      final category = _text(item['category']);
+      final matches = query.isEmpty || label.contains(query) || type.toLowerCase().contains(query);
+      if (!matches) return false;
+      if (query.isNotEmpty || _category == 'All') return true;
+      if (_category == 'Quick') return _quick.contains(type);
+      return category.toLowerCase() == _category.toLowerCase();
     }).toList(growable: false);
+    final scheme = Theme.of(context).colorScheme;
 
     return SafeArea(
       child: SizedBox(
         height: MediaQuery.of(context).size.height * widget.heightFactor,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  widget.title,
-                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-                ),
-              ),
+              Text(widget.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
               TextField(
                 key: widget.searchFieldKey,
@@ -5554,46 +5625,75 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
                 onChanged: (_) => setState(() {}),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Search actions',
+                  hintText: 'Find an action',
                   prefixIcon: const Icon(Icons.search_rounded),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+                  isDense: true,
+                  filled: true,
+                  fillColor: scheme.surfaceContainerHighest.withValues(alpha: .45),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 38,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _categories.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 6),
+                  itemBuilder: (context, index) {
+                    final category = _categories[index];
+                    return ChoiceChip(
+                      label: Text(category),
+                      selected: _category == category,
+                      onSelected: (_) => setState(() => _category = category),
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 8),
               Expanded(
                 child: filtered.isEmpty
-                    ? const Center(child: Text('No matching actions'))
-                    : ListView.separated(
+                    ? Center(child: Text(query.isEmpty ? 'No actions here' : 'No matching actions'))
+                    : GridView.builder(
+                        padding: const EdgeInsets.only(top: 2, bottom: 4),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                          childAspectRatio: 2.8,
+                        ),
                         itemCount: filtered.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final item = filtered[index];
                           final type = _text(item['type']);
-                          return ListTile(
-                            dense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 1,
-                            ),
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  Theme.of(context).colorScheme.primaryContainer,
-                              child: Icon(
-                                widget.iconFor(type),
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onPrimaryContainer,
-                                size: 19,
+                          return Material(
+                            color: scheme.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(16),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => Navigator.of(context).pop(type),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 34,
+                                      height: 34,
+                                      decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(12)),
+                                      child: Icon(widget.iconFor(type), color: scheme.onSecondaryContainer, size: 19),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(widget.labelFor(type), maxLines: 2, overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+                                    ),
+                                    Icon(Icons.add_rounded, size: 17, color: scheme.primary),
+                                  ],
+                                ),
                               ),
                             ),
-                            title: Text(
-                              widget.labelFor(type),
-                              style: const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            trailing: const Icon(Icons.add_circle_outline_rounded),
-                            onTap: () => Navigator.of(context).pop(type),
                           );
                         },
                       ),
