@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:material_3_expressive/material_3_expressive.dart' show M3EAppBar, M3EListItem, M3ENavigationBar;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show EditableText, Scrollable;
-import 'package:material_ui/material_ui.dart' show Semantics;
+import 'package:flutter/semantics.dart' show SemanticsFlag;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
 import 'package:mila_flutter_module/mila_database.dart';
@@ -78,12 +78,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('automation-search')), findsOneWidget);
     expect(find.byTooltip('Add task'), findsOneWidget);
+    final semantics = SemanticsTester(tester);
     expect(
-      find.byWidgetPredicate(
-        (widget) => widget is Semantics && widget.properties.label == 'Add task',
+      semantics,
+      includesNodeWith(
+        label: 'Add task',
+        flags: <SemanticsFlag>[SemanticsFlag.isButton],
       ),
-      findsOneWidget,
     );
+    semantics.dispose();
     expect(find.text('All'), findsOneWidget);
     expect(find.text('Favourites'), findsOneWidget);
 
