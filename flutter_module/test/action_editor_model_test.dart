@@ -42,6 +42,13 @@ void main() {
       }
     });
 
+    test('area styles use the rectangular screen picker', () {
+      expect(MilaActionEditorModel.needsAreaSelection('area'), isTrue);
+      expect(MilaActionEditorModel.needsAreaSelection('random_area'), isTrue);
+      expect(MilaActionEditorModel.needsAreaSelection('image'), isFalse);
+      expect(MilaActionEditorModel.needsAreaSelection('color'), isFalse);
+    });
+
     test('gesture modes show duration controls but image/color modes do not', () {
       expect(MilaActionEditorModel.needsDuration('single'), isTrue);
       expect(MilaActionEditorModel.needsDuration('hold'), isTrue);

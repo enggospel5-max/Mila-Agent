@@ -4127,7 +4127,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       final top = _int(event['area_top']);
       final right = _int(event['area_right']);
       final bottom = _int(event['area_bottom']);
-      if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' || _type == 'drag') {
+      if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' || _type == 'drag' ||
+          (_type == 'tap' && MilaActionEditorModel.needsAreaSelection(_tapMode))) {
         _controllers['x']?.text = left.toString();
         _controllers['y']?.text = top.toString();
         _controllers['x2']?.text = right.toString();
