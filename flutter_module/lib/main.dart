@@ -3531,6 +3531,130 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   }) {
     final step = _steps[index];
     final stepId = _text(step['id'], 'action-' + index.toString());
+    final type = _text(step['type'], 'reference_unsupported');
+    final enabled = _bool(step['enabled'], true);
+    final selected = _selected.contains(index);
+    final expanded = _expandedStepId == stepId;
+    return Padding(
+      key: ValueKey<String>('step-' + stepId),
+      padding: EdgeInsets.only(bottom: grouped ? 6 : 8, left: grouped ? 8 : 0, right: grouped ? 8 : 0),
+      child: M3ECard(
+        variant: selected ? M3ECardVariant.outlined : M3ECardVariant.filled,
+        expanded: true,
+        padding: const EdgeInsets.fromLTRB(11, 10, 7, 10),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Semantics(
+                  button: true,
+                  selected: selected,
+                  label: selected ? 'Deselect step ' + (index + 1).toString() : 'Select step ' + (index + 1).toString(),
+                  child: GestureDetector(
+                    onLongPress: () => _toggleSelected(index),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: selected ? scheme.secondaryContainer : scheme.surfaceContainerHighest,
+                        borderRadius: const BorderRadius.all(Radius.circular(12)),
+                      ),
+                      child: selected
+                          ? Icon(Icons.check_rounded, size: 19, color: scheme.onSecondaryContainer)
+                          : Text((index + 1).toString(), style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => setState(() => _expandedStepId = expanded ? null : stepId),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            Icon(_actionIcon(type), size: 18, color: scheme.primary),
+                            const SizedBox(width: 7),
+                            Expanded(child: Text(_label(type), maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: enabled ? scheme.onSurface : scheme.onSurfaceVariant))),
+                          ]),
+                          const SizedBox(height: 3),
+                          Text(_summary(step), maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                M3ESwitch(
+                  value: enabled,
+                  semanticLabel: 'Enable step ' + (index + 1).toString(),
+                  onChanged: (value) => setState(() {
+                    _recordUndo();
+                    step['enabled'] = value;
+                  }),
+                ),
+                if (grouped) ...[
+                  M3EIconButton(
+                    tooltip: 'Move up',
+                    variant: M3EIconButtonVariant.standard,
+                    onPressed: index > 0 && _text(_steps[index - 1]['group_name']).trim() == _text(step['group_name']).trim()
+                        ? () => _moveGroupedStep(index, -1) : null,
+                    icon: const Icon(Icons.keyboard_arrow_up_rounded),
+                  ),
+                  M3EIconButton(
+                    tooltip: 'Move down',
+                    variant: M3EIconButtonVariant.standard,
+                    onPressed: index + 1 < _steps.length && _text(_steps[index + 1]['group_name']).trim() == _text(step['group_name']).trim()
+                        ? () => _moveGroupedStep(index, 1) : null,
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                  ),
+                ] else
+                  ReorderableDragStartListener(
+                    index: dragIndex,
+                    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Icon(Icons.drag_indicator_rounded, color: scheme.onSurfaceVariant)),
+                  ),
+                M3EIconButton(
+                  tooltip: expanded ? 'Collapse step' : 'Edit step',
+                  variant: expanded ? M3EIconButtonVariant.tonal : M3EIconButtonVariant.standard,
+                  onPressed: () => setState(() => _expandedStepId = expanded ? null : stepId),
+                  icon: Icon(expanded ? Icons.expand_less_rounded : Icons.tune_rounded),
+                ),
+              ],
+            ),
+            if (expanded) ...[
+              const M3EDivider(inset: 2),
+              const SizedBox(height: 7),
+              _ActionStepEditor(
+                key: ValueKey<String>('editor-' + stepId + '-' + jsonEncode(step)),
+                taskId: widget.taskId,
+                catalog: _catalog,
+                recognitionAssets: _recognitionAssets,
+                recognitionGroups: _recognitionGroups,
+                availableSteps: _steps,
+                initial: _copyMap(step),
+                initialType: type,
+                onSaved: (updated) {
+                  _recordUndo();
+                  setState(() {
+                    _steps[index] = _copyMap(updated);
+                    _expandedStepId = null;
+                  });
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+) {
+    final step = _steps[index];
+    final stepId = _text(step['id'], 'action-' + index.toString());
     final expansionController = _tileControllerFor(stepId);
     final type = _text(step['type'], 'reference_unsupported');
     final enabled = _bool(step['enabled'], true);
@@ -3752,72 +3876,49 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
           ),
         ),
         if (selectedCount > 0)
-          Material(
-            color: scheme.secondaryContainer,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: M3ECard(
+              variant: M3ECardVariant.filled,
+              color: scheme.secondaryContainer,
+              expanded: true,
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
               child: Row(
                 children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      selectedCount.toString(),
-                      style: TextStyle(
-                        color: scheme.onSecondaryContainer,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                    child: Text(selectedCount.toString(), style: TextStyle(color: scheme.onSecondaryContainer, fontWeight: FontWeight.w800)),
                   ),
-                  IconButton(
-                    tooltip: 'Copy',
-                    onPressed: _copySelected,
-                    icon: const Icon(Icons.copy_rounded),
-                  ),
-                  IconButton(
-                    tooltip: 'Duplicate',
-                    onPressed: _duplicateSelected,
-                    icon: const Icon(Icons.control_point_duplicate_rounded),
-                  ),
-                  IconButton(
-                    tooltip: 'Paste',
-                    onPressed: _copiedSteps.isEmpty ? null : _pasteCopied,
-                    icon: const Icon(Icons.content_paste_rounded),
-                  ),
-                  IconButton(
-                    tooltip: 'Move up',
-                    onPressed: () => _moveSelected(-1),
-                    icon: const Icon(Icons.arrow_upward_rounded),
-                  ),
-                  IconButton(
-                    tooltip: 'Move down',
-                    onPressed: () => _moveSelected(1),
-                    icon: const Icon(Icons.arrow_downward_rounded),
-                  ),
-                  IconButton(
-                    tooltip: 'Replace',
-                    onPressed: _replaceSelected,
-                    icon: const Icon(Icons.swap_horiz_rounded),
-                  ),
-                  IconButton(
-                    tooltip: 'Enable',
-                    onPressed: () => _batchSet('enabled', true),
-                    icon: const Icon(Icons.check_circle_outline_rounded),
-                  ),
-                  IconButton(
-                    tooltip: 'Disable',
-                    onPressed: () => _batchSet('enabled', false),
-                    icon: const Icon(Icons.do_not_disturb_on_outlined),
-                  ),
-                  IconButton(
-                    tooltip: 'Create group',
-                    onPressed: _createGroupFromSelection,
-                    icon: const Icon(Icons.create_new_folder_outlined),
-                  ),
-                  IconButton(
+                  M3EIconButton(
                     tooltip: 'Delete',
                     onPressed: _deleteSelected,
-                    icon: const Icon(Icons.delete_outline_rounded),
+                    icon: Icon(Icons.delete_outline_rounded, color: scheme.error),
+                    variant: M3EIconButtonVariant.tonal,
+                  ),
+                  M3EIconButton(tooltip: 'Copy', onPressed: _copySelected, icon: const Icon(Icons.copy_rounded), variant: M3EIconButtonVariant.standard),
+                  M3EIconButton(tooltip: 'Duplicate', onPressed: _duplicateSelected, icon: const Icon(Icons.control_point_duplicate_rounded), variant: M3EIconButtonVariant.standard),
+                  const Spacer(),
+                  PopupMenuButton<String>(
+                    tooltip: 'More selection actions',
+                    onSelected: (value) {
+                      if (value == 'paste' && _copiedSteps.isNotEmpty) _pasteCopied();
+                      if (value == 'up') _moveSelected(-1);
+                      if (value == 'down') _moveSelected(1);
+                      if (value == 'replace') _replaceSelected();
+                      if (value == 'enable') _batchSet('enabled', true);
+                      if (value == 'disable') _batchSet('enabled', false);
+                      if (value == 'group') _createGroupFromSelection();
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: 'paste', enabled: _copiedSteps.isNotEmpty, child: const Text('Paste')),
+                      const PopupMenuItem(value: 'up', child: Text('Move up')),
+                      const PopupMenuItem(value: 'down', child: Text('Move down')),
+                      const PopupMenuItem(value: 'replace', child: Text('Replace')),
+                      const PopupMenuItem(value: 'enable', child: Text('Enable')),
+                      const PopupMenuItem(value: 'disable', child: Text('Disable')),
+                      const PopupMenuItem(value: 'group', child: Text('Create group')),
+                    ],
+                    child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.more_horiz_rounded, color: scheme.onSecondaryContainer)),
                   ),
                 ],
               ),
@@ -4292,32 +4393,29 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       final label = _actionFieldLabel(key);
       return Padding(
         padding: const EdgeInsets.only(bottom: 9),
-        child: TextField(
+        child: M3ETextField(
           controller: _controllers[key],
+          label: label,
+          placeholder: 'Enter ' + label.toLowerCase(),
           minLines: multiline ? 2 : 1,
           maxLines: multiline ? 4 : 1,
           keyboardType: _numberKeys.contains(key)
               ? const TextInputType.numberWithOptions(decimal: true, signed: true)
               : TextInputType.text,
-          decoration: InputDecoration(
-            labelText: label,
-            alignLabelWithHint: multiline,
-            border: const OutlineInputBorder(),
-          ),
+          textCapitalization: key == 'target' || key == 'value' ? TextCapitalization.sentences : TextCapitalization.none,
         ),
       );
     }).toList();
   }
 
   List<Widget> _switches(Iterable<String> keys) {
-    return keys.map<Widget>((key) => SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(_fieldLabels[key] ?? key),
-      value: _switchValues[key] ?? false,
-      onChanged: (value) => setState(() {
-        _switchValues[key] = value;
-
-      }),
+    return keys.map<Widget>((key) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(children: [
+        Expanded(child: Text(_fieldLabels[key] ?? key, style: Theme.of(context).textTheme.bodyMedium)),
+        M3ESwitch(value: _switchValues[key] ?? false, semanticLabel: _fieldLabels[key] ?? key,
+          onChanged: (value) => setState(() => _switchValues[key] = value)),
+      ]),
     )).toList();
   }
 
@@ -4542,16 +4640,12 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       ('jump1', 'Jump1 · 1, 3, 5…'),
       ('jump2', 'Jump2 · 2, 4, 6…'),
     ];
-    return Wrap(
-      spacing: 7,
-      runSpacing: 7,
-      children: modes.map((mode) => ChoiceChip(
-        label: Text(mode.$2),
-        selected: selected == mode.$1,
-        onSelected: (_) => _setJumpMode(mode.$1),
-      )).toList(),
-    );
+    return Wrap(spacing: 7, runSpacing: 7, children: modes.map((mode) => M3EChip(
+      label: mode.$2, type: M3EChipType.filter, selected: selected == mode.$1,
+      onPressed: () => _setJumpMode(mode.$1),
+    )).toList());
   }
+
 
   Future<void> _resetTextGroupProgress() async {
     final groupId = _controllers['target']?.text.trim() ?? '';
@@ -4737,193 +4831,93 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   Widget? _friendlyTimingPreset() {
     if (_type == 'wait' || _type == 'delay') {
       final current = _int(_controllers['duration_ms']?.text, 1000);
-      final selected = current <= 1000
-          ? '1 s'
-          : current <= 2000
-              ? '2 s'
-              : current <= 5000
-                  ? '5 s'
-                  : '10 s';
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Wait time', style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: '1 s', label: Text('1 s')),
-              ButtonSegment(value: '2 s', label: Text('2 s')),
-              ButtonSegment(value: '5 s', label: Text('5 s')),
-              ButtonSegment(value: '10 s', label: Text('10 s')),
-            ],
-            selected: <String>{selected},
-            onSelectionChanged: (values) {
-              const milliseconds = <String, String>{
-                '1 s': '1000',
-                '2 s': '2000',
-                '5 s': '5000',
-                '10 s': '10000',
-              };
-              _controllers['duration_ms']?.text = milliseconds[values.first]!;
-              setState(() {});
-            },
-          ),
-        ],
-      );
+      final selected = current <= 1000 ? '1 s' : current <= 2000 ? '2 s' : current <= 5000 ? '5 s' : '10 s';
+      return _choiceRow('Wait time', const ['1 s', '2 s', '5 s', '10 s'], selected, (value) {
+        const milliseconds = <String, String>{'1 s': '1000', '2 s': '2000', '5 s': '5000', '10 s': '10000'};
+        _controllers['duration_ms']?.text = milliseconds[value]!;
+        setState(() {});
+      });
     }
-    final isClick = _type.contains('tap') || _type.contains('click') ||
-        _type.contains('press') || _type == 'swipe' || _type == 'drag';
+    final isClick = _type.contains('tap') || _type.contains('click') || _type.contains('press') || _type == 'swipe' || _type == 'drag';
     if (!isClick) return null;
-    final intervalKey = _type == 'repeat_click' || _type == 'area_click' ||
-            (_type == 'tap' && (_tapMode == 'repeat' || _tapMode == 'area'))
-        ? 'interval_ms'
-        : 'delay_ms';
+    final intervalKey = _type == 'repeat_click' || _type == 'area_click' || (_type == 'tap' && (_tapMode == 'repeat' || _tapMode == 'area'))
+        ? 'interval_ms' : 'delay_ms';
     final current = _int(_controllers[intervalKey]?.text, 90);
     final selected = current <= 60 ? 'Fast' : current >= 150 ? 'Slow' : 'Normal';
+    return _choiceRow('Speed', const ['Fast', 'Normal', 'Slow'], selected, (value) {
+      const milliseconds = <String, String>{'Fast': '45', 'Normal': '90', 'Slow': '180'};
+      _controllers[intervalKey]?.text = milliseconds[value]!;
+      setState(() {});
+    });
+  }
+
+  Widget _choiceRow(String title, List<String> options, String selected, ValueChanged<String> onSelected) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Speed', style: TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
-        SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'Fast', label: Text('Fast')),
-            ButtonSegment(value: 'Normal', label: Text('Normal')),
-            ButtonSegment(value: 'Slow', label: Text('Slow')),
-          ],
-          selected: <String>{selected},
-          onSelectionChanged: (values) {
-            const milliseconds = <String, String>{
-              'Fast': '45',
-              'Normal': '90',
-              'Slow': '180',
-            };
-            _controllers[intervalKey]?.text = milliseconds[values.first]!;
-            setState(() {});
-          },
-        ),
+        Text(title, style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 7),
+        Wrap(spacing: 7, runSpacing: 7, children: options.map((value) => M3EChip(
+          label: value, type: M3EChipType.filter, selected: selected == value, onPressed: () => onSelected(value),
+        )).toList()),
       ],
     );
   }
+
 
   Widget? _friendlyMatchPreset() {
     if (_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) {
       final raw = num.tryParse(_controllers['threshold']?.text ?? '') ?? 0.82;
       final selected = raw < 0.75 ? 'Flexible' : raw < 0.9 ? 'Balanced' : 'Exact';
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Match', style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'Flexible', label: Text('Flexible')),
-              ButtonSegment(value: 'Balanced', label: Text('Balanced')),
-              ButtonSegment(value: 'Exact', label: Text('Exact')),
-            ],
-            selected: <String>{selected},
-            onSelectionChanged: (values) {
-              const thresholds = <String, String>{
-                'Flexible': '0.68',
-                'Balanced': '0.82',
-                'Exact': '0.94',
-              };
-              _controllers['threshold']?.text = thresholds[values.first]!;
-              setState(() {});
-            },
-          ),
-        ],
-      );
+      return _choiceRow('Match', const ['Flexible', 'Balanced', 'Exact'], selected, (value) {
+        const values = <String, String>{'Flexible': '0.68', 'Balanced': '0.82', 'Exact': '0.94'};
+        _controllers['threshold']?.text = values[value]!;
+        setState(() {});
+      });
     }
     if (_type.contains('color') || (_type == 'tap' && _tapMode == 'color')) {
       final raw = _int(_controllers['tolerance']?.text, 20);
       final selected = raw >= 35 ? 'Similar' : raw >= 12 ? 'Balanced' : 'Exact';
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Colour match', style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'Similar', label: Text('Similar')),
-              ButtonSegment(value: 'Balanced', label: Text('Balanced')),
-              ButtonSegment(value: 'Exact', label: Text('Exact')),
-            ],
-            selected: <String>{selected},
-            onSelectionChanged: (values) {
-              const tolerances = <String, String>{
-                'Similar': '45',
-                'Balanced': '20',
-                'Exact': '6',
-              };
-              _controllers['tolerance']?.text = tolerances[values.first]!;
-              setState(() {});
-            },
-          ),
-        ],
-      );
+      return _choiceRow('Colour match', const ['Similar', 'Balanced', 'Exact'], selected, (value) {
+        const values = <String, String>{'Similar': '45', 'Balanced': '20', 'Exact': '6'};
+        _controllers['tolerance']?.text = values[value]!;
+        setState(() {});
+      });
     }
     if (_type.contains('text') || _type.contains('ocr') || (_type == 'tap' && (_tapMode == 'text' || _tapMode == 'text_control'))) {
       final raw = (_controllers['match_mode']?.text ?? 'contains').toLowerCase();
       final selected = raw == 'exact' ? 'Exact' : raw == 'any' ? 'Any text' : 'Contains';
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Text match', style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'Contains', label: Text('Contains')),
-              ButtonSegment(value: 'Exact', label: Text('Exact')),
-              ButtonSegment(value: 'Any text', label: Text('Any text')),
-            ],
-            selected: <String>{selected},
-            onSelectionChanged: (values) {
-              const modes = <String, String>{
-                'Contains': 'contains',
-                'Exact': 'exact',
-                'Any text': 'any',
-              };
-              _controllers['match_mode']?.text = modes[values.first]!;
-              setState(() {});
-            },
-          ),
-        ],
-      );
+      return _choiceRow('Text match', const ['Contains', 'Exact', 'Any text'], selected, (value) {
+        const values = <String, String>{'Contains': 'contains', 'Exact': 'exact', 'Any text': 'any'};
+        _controllers['match_mode']?.text = values[value]!;
+        setState(() {});
+      });
     }
     return null;
   }
+
 
   Widget? _friendlyTapCountPreset() {
     final repeatTap = _type == 'repeat_click' || (_type == 'tap' && _tapMode == 'repeat');
     final areaTap = _type == 'area_click' || (_type == 'tap' && _tapMode == 'area');
     if (!repeatTap && !areaTap && _type != 'loop') return null;
     final raw = int.tryParse(_controllers['count']?.text ?? '') ?? 1;
-    final options = const <int>[1, 3, 5, 10];
+    const options = <int>[1, 3, 5, 10];
     final selected = options.contains(raw) ? raw : 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          _type == 'loop' ? 'Repeat' : 'Taps per target',
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        SegmentedButton<int>(
-          segments: const [
-            ButtonSegment(value: 1, label: Text('1')),
-            ButtonSegment(value: 3, label: Text('3')),
-            ButtonSegment(value: 5, label: Text('5')),
-            ButtonSegment(value: 10, label: Text('10')),
-          ],
-          selected: <int>{selected},
-          onSelectionChanged: (values) => setState(() {
-            _controllers['count']?.text = values.first.toString();
-          }),
-        ),
+        Text(_type == 'loop' ? 'Repeat' : 'Taps per target',
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 7),
+        Wrap(spacing: 7, children: options.map((value) => M3EChip(
+          label: value.toString(), type: M3EChipType.filter, selected: selected == value,
+          onPressed: () => setState(() => _controllers['count']?.text = value.toString()),
+        )).toList()),
       ],
     );
   }
+
 
   Widget _stepDestination(String key, String label) {
     final current = int.tryParse(_controllers[key]?.text ?? '');
@@ -4985,21 +4979,16 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Repeat steps', style: TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
-        SegmentedButton<int>(
-          segments: options.map((value) => ButtonSegment<int>(
-            value: value,
-            label: Text(value.toString()),
-          )).toList(),
-          selected: <int>{selected},
-          onSelectionChanged: (values) => setState(() {
-            _controllers['count']?.text = values.first.toString();
-          }),
-        ),
+        Text('Repeat steps', style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 7),
+        Wrap(spacing: 7, children: options.map((value) => M3EChip(
+          label: value.toString(), type: M3EChipType.filter, selected: selected == value,
+          onPressed: () => setState(() => _controllers['count']?.text = value.toString()),
+        )).toList()),
       ],
     );
   }
+
 
   Widget _stepOutcomeSettings() {
     const failureOptions = <String, String>{
@@ -5475,35 +5464,27 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 ],
               ],
               if (needsPicker) ...[
-                FilledButton.tonalIcon(
-                  onPressed: _pickVisibleTarget,
-                  icon: const Icon(Icons.center_focus_strong_rounded),
-                  label: const Text('Pick'),
-                ),
-                const SizedBox(height: 8),
-                Card(
-                  color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  child: ListTile(
-                    dense: true,
-                    leading: Icon(
-                      (_type.contains('image') || (_type == 'tap' && _tapMode == 'image'))
-                          ? Icons.image_outlined
-                          : (_type.contains('color') || (_type == 'tap' && _tapMode == 'color'))
-                              ? Icons.palette_outlined
-                              : _type.contains('text') || _type.contains('ocr')
-                                  ? Icons.text_fields_rounded
-                                  : Icons.touch_app_rounded,
-                    ),
-                    title: Text(
-                      selectedTargetLabel,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    trailing: hasSelectedTarget
-                        ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary)
-                        : null,
-                  ),
+                M3ECard(
+                  variant: hasSelectedTarget ? M3ECardVariant.filled : M3ECardVariant.outlined,
+                  expanded: true,
+                  padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
+                  child: Row(children: [
+                    Icon((_type.contains('image') || (_type == 'tap' && _tapMode == 'image'))
+                      ? Icons.image_outlined
+                      : (_type.contains('color') || (_type == 'tap' && _tapMode == 'color'))
+                        ? Icons.palette_outlined
+                        : _type.contains('text') || _type.contains('ocr') ? Icons.text_fields_rounded : Icons.touch_app_rounded,
+                      color: Theme.of(context).colorScheme.primary, size: 21),
+                    const SizedBox(width: 10),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(selectedTargetLabel, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                      Text(hasSelectedTarget ? 'Target selected' : 'Choose a live screen target',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    ])),
+                    M3EButton.filled(onPressed: _pickVisibleTarget, icon: const Icon(Icons.center_focus_strong_rounded),
+                      child: Text(hasSelectedTarget ? 'Change' : 'Pick')),
+                  ]),
                 ),
               ],
               if (friendlyTiming != null) ...[
@@ -5527,39 +5508,15 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
               ],
               if (isTextMatch) ...[
                 const SizedBox(height: 10),
-                TextField(
-                  controller: _controllers['target'],
-                  minLines: 1,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Text to find',
-                    prefixIcon: Icon(Icons.text_fields_rounded),
-                  ),
-                ),
+                M3ETextField(controller: _controllers['target'], label: 'Text to find', placeholder: 'Visible text to match', leading: const Icon(Icons.text_fields_rounded), minLines: 1, maxLines: 3),
               ],
               if (_type == 'paste_text') ...[
                 const SizedBox(height: 10),
-                TextField(
-                  controller: _controllers['target'],
-                  minLines: 2,
-                  maxLines: 5,
-                  decoration: const InputDecoration(
-                    labelText: 'Text to paste',
-                    prefixIcon: Icon(Icons.content_paste_rounded),
-                  ),
-                ),
+                M3ETextField(controller: _controllers['target'], label: 'Text to paste', placeholder: 'Text to insert', leading: const Icon(Icons.content_paste_rounded), minLines: 2, maxLines: 5),
               ],
               if (_type == 'set_text') ...[
                 const SizedBox(height: 10),
-                TextField(
-                  controller: _controllers['value'],
-                  minLines: 2,
-                  maxLines: 5,
-                  decoration: const InputDecoration(
-                    labelText: 'Text to enter',
-                    prefixIcon: Icon(Icons.text_fields_rounded),
-                  ),
-                ),
+                M3ETextField(controller: _controllers['value'], label: 'Text to enter', placeholder: 'Text to type into the selected field', leading: const Icon(Icons.text_fields_rounded), minLines: 2, maxLines: 5),
               ],
               if (_type == 'run_subtask') ...[
                 OutlinedButton.icon(
@@ -5638,18 +5595,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
               if (_type == 'paste_text_group' || _type == 'paste_text_group_all') ...[
                 Row(
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _chooseTextGroup,
-                        icon: const Icon(Icons.list_alt_rounded),
-                        label: const Text('Choose text list'),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Reset progress',
-                      onPressed: _resetTextGroupProgress,
-                      icon: const Icon(Icons.restart_alt_rounded),
-                    ),
+                    Expanded(child: M3EButton.outlined(onPressed: _chooseTextGroup, icon: const Icon(Icons.list_alt_rounded), child: const Text('Choose text list'))),
+                    M3EIconButton(tooltip: 'Reset progress', onPressed: _resetTextGroupProgress, icon: const Icon(Icons.restart_alt_rounded), variant: M3EIconButtonVariant.standard),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -5686,16 +5633,16 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 ..._switches(const <String>['variable_persistent', 'use_variable_options']),
               ],
               if (_type == 'request_get' || _type == 'online_recognition')
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Allow this action to connect'),
-                  value: _switchValues['allow_network'] ?? false,
-                  onChanged: (value) => setState(() => _switchValues['allow_network'] = value),
-                ),
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: const Text('On success / failure'),
-                children: [_stepOutcomeSettings()],
+                Row(children: [
+                  const Expanded(child: Text('Allow this action to connect')),
+                  M3ESwitch(value: _switchValues['allow_network'] ?? false, semanticLabel: 'Allow this action to connect',
+                    onChanged: (value) => setState(() => _switchValues['allow_network'] = value)),
+                ]),
+              M3ECard(
+                variant: M3ECardVariant.outlined,
+                expanded: true,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                child: ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('On success / failure'), children: [_stepOutcomeSettings()]),
               ),
               if (_error != null)
                 Padding(
@@ -5704,28 +5651,20 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 ),
             ],
     );
-    return Card(
-      margin: EdgeInsets.zero,
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              form,
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.icon(
-                  onPressed: _save,
-                  icon: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text('Done'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      expanded: true,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          form,
+          Align(alignment: Alignment.centerRight,
+            child: M3EButton.filled(onPressed: _save, icon: const Icon(Icons.check_rounded), child: const Text('Done'))),
+        ],
+      ),
+    );
   }
 }
 

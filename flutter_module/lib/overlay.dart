@@ -109,17 +109,21 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     final accent = Color(_color(_state['accent'], 0xFF6A5ACD));
     final panel = Color(_color(_state['panel'], 0xFF24243A));
     final ink = Color(_color(_state['panelInk'], 0xFFFFFFFF));
-    return MaterialApp(
+    final colorScheme = ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark,
+      dynamicSchemeVariant: DynamicSchemeVariant.expressive);
+    return M3EMaterialApp(
       debugShowCheckedModeBanner: false,
+      title: 'Mila floating controls',
+      data: M3EThemeData.dark(seedColor: accent),
+      autoTheming: false,
+      dynamicColoring: false,
+      drawUnderSystemBars: true,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-        ),
+        colorScheme: colorScheme,
+        scaffoldBackgroundColor: Colors.transparent,
+        filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(48, 48))),
+        outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48))),
       ),
       home: Scaffold(
         backgroundColor: Colors.transparent,
@@ -151,33 +155,31 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   Widget _bubble(Color accent) {
     final recording = _state['recording'] == true;
     final paused = _state['paused'] == true;
+    final scheme = Theme.of(context).colorScheme;
     return Align(
       alignment: Alignment.center,
       child: Semantics(
         container: true,
         button: true,
-        label: 'Expand floating controls',
+        label: 'Mila floating controller',
         onTap: () => _action('expand'),
         onLongPress: () => _action('stop'),
         child: ExcludeSemantics(
           child: GestureDetector(
-            onTap: () => _action('expand'),
             onLongPress: () => _action('stop'),
             onPanUpdate: _move,
             onPanEnd: _moveEnd,
-            child: Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: accent,
-                borderRadius: BorderRadius.circular(19),
-                boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 12, offset: Offset(0, 4))],
+            child: M3EFab(
+              size: M3EFabSize.small,
+              color: M3EFabColor.primaryFilled,
+              tooltip: 'Open Mila controls · long press to stop',
+              icon: Icon(
+                recording ? Icons.fiber_manual_record_rounded : (paused ? Icons.pause_rounded : Icons.ads_click_rounded),
+                size: 21,
+                color: scheme.onPrimary,
               ),
-              child: Icon(
-                recording ? Icons.fiber_manual_record_rounded : (paused ? Icons.pause_rounded : Icons.bolt_rounded),
-                color: Colors.white,
-                size: 28,
-              ),
+              appear: true,
+              onPressed: () => _action('expand'),
             ),
           ),
         ),
@@ -185,12 +187,11 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     );
   }
 
+
   Widget _panel(Color accent, Color panel, Color ink) {
     final vertical = _state['orientation'] == 'vertical';
     final controls = (_state['controls'] is List ? _state['controls'] as List : const [])
-        .whereType<Map>()
-        .map((item) => Map<String, dynamic>.from(item))
-        .toList();
+        .whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
     final status = (_state['status'] ?? 'READY').toString();
     final task = (_state['taskName'] ?? '').toString();
     final current = (_state['currentAction'] ?? '').toString();
@@ -198,97 +199,113 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     final count = (_state['count'] ?? '0').toString();
     final progress = (_state['progress'] ?? '').toString();
     final stopCountdown = (_state['stopCountdown'] ?? '').toString();
+    final scheme = Theme.of(context).colorScheme;
     return Align(
       alignment: Alignment.topRight,
       child: Padding(
         padding: const EdgeInsets.all(4),
-        child: Material(
+        child: M3ECard(
+          variant: M3ECardVariant.elevated,
           color: panel,
-          elevation: 10,
-          borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias,
-          child: SizedBox.expand(
-            child: Column(
-              children: [
-                GestureDetector(
-                  onTap: () => _action('tasks'),
-                  onLongPress: () => _action('more'),
-                  onPanUpdate: _move,
-                  onPanEnd: _moveEnd,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 9, 8, 6),
-                    child: Row(
-                      children: [
-                        Icon(Icons.circle, size: 10, color: accent),
-                        const SizedBox(width: 7),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 11)),
-                              if (task.isNotEmpty)
-                                Text(task, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: ink.withValues(alpha: .72), fontSize: 10)),
-                            ],
-                          ),
-                        ),
-                        if (_state['showPerformance'] == true) ...[
-                          Text(timer, style: TextStyle(color: ink, fontSize: 10,
-                            fontFeatures: const [FontFeature.tabularFigures()])),
-                          const SizedBox(width: 8),
-                          Text(count, style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w700)),
+          expanded: true,
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              GestureDetector(
+                onTap: () => _action('tasks'),
+                onLongPress: () => _action('more'),
+                onPanUpdate: _move,
+                onPanEnd: _moveEnd,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 7, 5),
+                  child: Row(
+                    children: [
+                      Container(width: 9, height: 9, decoration: BoxDecoration(color: accent, shape: BoxShape.circle)),
+                      const SizedBox(width: 8),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: ink, fontWeight: FontWeight.w800)),
+                          if (task.isNotEmpty) Text(task, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: ink.withValues(alpha: .72))),
                         ],
+                      )),
+                      if (_state['showPerformance'] == true) ...[
+                        Text(timer, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: ink, fontFeatures: const [FontFeature.tabularFigures()])),
+                        const SizedBox(width: 8),
+                        Text(count, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: ink, fontWeight: FontWeight.w800)),
                       ],
-                    ),
+                      M3EIconButton(tooltip: 'More controls', variant: M3EIconButtonVariant.standard,
+                        onPressed: () => _action('more'), icon: Icon(Icons.more_horiz_rounded, color: ink)),
+                      M3EIconButton(tooltip: 'Collapse floating controls', variant: M3EIconButtonVariant.standard,
+                        onPressed: () => _action('collapse'), icon: Icon(Icons.close_rounded, color: ink)),
+                    ],
                   ),
                 ),
-                if (current.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 3),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(current, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: ink.withValues(alpha: .78), fontSize: 10)),
-                    ),
-                  ),
-                if (progress.isNotEmpty || stopCountdown.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(progress, style: TextStyle(color: ink.withValues(alpha: .62), fontSize: 9))),
-                        Text(stopCountdown, style: TextStyle(color: accent, fontSize: 9, fontWeight: FontWeight.w800)),
-                      ],
-                    ),
-                  ),
-                Expanded(
-                  child: vertical
-                      ? ListView(
-                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-                          children: controls.map((item) => _control(item, accent, ink, dense: true)).toList(),
-                        )
-                      : Align(
-                          alignment: Alignment.center,
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: controls.map((item) => _control(item, accent, ink)).toList(),
-                            ),
-                          ),
-                        ),
-                ),
-              ],
-            ),
+              ),
+              if (current.isNotEmpty)
+                Padding(padding: const EdgeInsets.fromLTRB(13, 0, 13, 3),
+                  child: Align(alignment: Alignment.centerLeft,
+                    child: Text(current, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: ink.withValues(alpha: .78))))),
+              if (progress.isNotEmpty || stopCountdown.isNotEmpty)
+                Padding(padding: const EdgeInsets.fromLTRB(13, 0, 13, 5),
+                  child: Row(children: [
+                    Expanded(child: Text(progress, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: ink.withValues(alpha: .62)))),
+                    Text(stopCountdown, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: accent, fontWeight: FontWeight.w800)),
+                  ])),
+              Expanded(
+                child: vertical
+                    ? ListView(padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+                        children: controls.map((item) => _control(item, accent, ink, dense: true)).toList())
+                    : Align(alignment: Alignment.center,
+                        child: SingleChildScrollView(scrollDirection: Axis.horizontal,
+                          child: Row(mainAxisSize: MainAxisSize.min,
+                            children: controls.map((item) => _control(item, accent, ink)).toList())),
+                      ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
+
   Widget _control(Map<String, dynamic> item, Color accent, Color ink, {bool dense = false}) {
+    final action = (item['action'] ?? '').toString();
+    final label = (item['label'] ?? action).toString();
+    final primary = item['primary'] == true;
+    final scheme = Theme.of(context).colorScheme;
+    if (dense) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: M3EListItem(
+          headline: label,
+          leading: Icon(_icon(item['icon']), color: primary ? scheme.primary : ink, size: 20),
+          onTap: () => _action(action),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+      child: M3ECard(
+        variant: primary ? M3ECardVariant.filled : M3ECardVariant.outlined,
+        expanded: false,
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
+        onPressed: () => _action(action),
+        child: SizedBox(width: 54, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(_icon(item['icon']), color: primary ? scheme.onPrimaryContainer : ink, size: 21),
+          const SizedBox(height: 3),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: primary ? scheme.onPrimaryContainer : ink, fontWeight: FontWeight.w700)),
+        ])),
+      ),
+    );
+  }
+) {
     final action = (item['action'] ?? '').toString();
     final label = (item['label'] ?? action).toString();
     final primary = item['primary'] == true;
@@ -330,82 +347,87 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   Widget _menu(Color panel, Color ink) {
     const items = <(String, String, IconData)>[
-      ('home', 'Android Home', Icons.home_rounded),
-      ('back', 'Back', Icons.arrow_back_rounded),
-      ('recents', 'Recent apps', Icons.crop_square_rounded),
-      ('apps', 'Launch app', Icons.apps_rounded),
-      ('pointPicker', 'Pick click point', Icons.add_location_alt_rounded),
-      ('areaPicker', 'Pick click area', Icons.crop_free_rounded),
-      ('buttonPicker', 'Button recognition', Icons.touch_app_rounded),
-      ('imagePicker', 'Image recognition', Icons.image_search_rounded),
-      ('textPicker', 'Text recognition', Icons.text_fields_rounded),
-      ('colorPicker', 'Color recognition', Icons.color_lens_rounded),
-      ('clock', 'Clock', Icons.schedule_rounded),
-      ('toggleLock', 'Panel movement lock', Icons.lock_outline_rounded),
-      ('openMila', 'Open Mila', Icons.open_in_new_rounded),
-      ('closeMenu', 'Close', Icons.close_rounded),
+      ('home', 'Android Home', Icons.home_rounded), ('back', 'Back', Icons.arrow_back_rounded),
+      ('recents', 'Recent apps', Icons.crop_square_rounded), ('apps', 'Launch app', Icons.apps_rounded),
+      ('pointPicker', 'Pick click point', Icons.add_location_alt_rounded), ('areaPicker', 'Pick click area', Icons.crop_free_rounded),
+      ('buttonPicker', 'Button recognition', Icons.touch_app_rounded), ('imagePicker', 'Image recognition', Icons.image_search_rounded),
+      ('textPicker', 'Text recognition', Icons.text_fields_rounded), ('colorPicker', 'Colour recognition', Icons.color_lens_rounded),
+      ('clock', 'Clock', Icons.schedule_rounded), ('toggleLock', 'Panel movement lock', Icons.lock_outline_rounded),
+      ('openMila', 'Open Mila', Icons.open_in_new_rounded), ('closeMenu', 'Close', Icons.close_rounded),
     ];
     return _sheet(
-      title: 'More controls',
-      panel: panel,
-      ink: ink,
-      children: items.map((item) => ListTile(
-        dense: true,
-        visualDensity: VisualDensity.compact,
-        leading: Icon(item.$3, color: ink, size: 20),
-        title: Text(item.$2, style: TextStyle(color: ink, fontSize: 12)),
-        onTap: () => _action(item.$1),
-      )).toList(),
+      title: 'More controls', panel: panel, ink: ink,
+      children: items.map((item) => M3EListItem(headline: item.$2, leading: Icon(item.$3, color: ink, size: 20), onTap: () => _action(item.$1))).toList(),
     );
   }
 
+
   Widget _tasks(Color panel, Color ink) {
     final tasks = (_state['tasks'] is List ? _state['tasks'] as List : const [])
-        .whereType<Map>()
-        .map((item) => Map<String, dynamic>.from(item))
-        .toList();
+        .whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
     return _sheet(
       title: 'Choose automation',
       panel: panel,
       ink: ink,
       children: tasks.isEmpty
           ? [Padding(padding: const EdgeInsets.all(18), child: Text('No enabled automations', style: TextStyle(color: ink)))]
-          : tasks.map((task) => ListTile(
-              dense: true,
-              visualDensity: VisualDensity.compact,
+          : tasks.map((task) => M3EListItem(
+              headline: (task['name'] ?? 'Untitled automation').toString(),
+              supportingText: (task['actions'] ?? 0).toString() + ' actions',
               leading: Icon(Icons.play_circle_outline_rounded, color: ink, size: 20),
-              title: Text((task['name'] ?? 'Untitled automation').toString(),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 12)),
-              subtitle: Text("${task['actions'] ?? 0} actions",
-                  style: TextStyle(color: ink.withValues(alpha: .65), fontSize: 10)),
               onTap: () => _action('selectTask', <String, dynamic>{'id': task['id']}),
             )).toList(),
     );
   }
 
+
   Widget _apps(Color panel, Color ink) {
     final apps = (_state['apps'] is List ? _state['apps'] as List : const [])
-        .whereType<Map>()
-        .map((item) => Map<String, dynamic>.from(item))
-        .toList();
+        .whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
     return _sheet(
       title: 'Launch app',
       panel: panel,
       ink: ink,
       children: apps.isEmpty
           ? [Padding(padding: const EdgeInsets.all(18), child: Text('No launchable apps found', style: TextStyle(color: ink)))]
-          : apps.map((app) => ListTile(
-              dense: true,
-              visualDensity: VisualDensity.compact,
+          : apps.map((app) => M3EListItem(
+              headline: (app['label'] ?? app['package']).toString(),
               leading: Icon(Icons.apps_rounded, color: ink, size: 20),
-              title: Text((app['label'] ?? app['package']).toString(),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ink, fontSize: 12)),
               onTap: () => _action('launchApp', <String, dynamic>{'package': app['package']}),
             )).toList(),
     );
   }
 
+
   Widget _sheet({required String title, required Color panel, required Color ink, required List<Widget> children}) {
+    return Align(
+      alignment: Alignment.topRight,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: M3ECard(
+          variant: M3ECardVariant.elevated,
+          color: panel,
+          expanded: true,
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 7, 5),
+                child: Row(children: [
+                  Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: ink, fontWeight: FontWeight.w800))),
+                  M3EIconButton(tooltip: 'Close', variant: M3EIconButtonVariant.standard,
+                    onPressed: () => _action('closeMenu'), icon: Icon(Icons.close_rounded, color: ink, size: 19)),
+                ]),
+              ),
+              Divider(height: 1, color: ink.withValues(alpha: .14)),
+              Expanded(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4), children: children)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+) {
     return Align(
       alignment: Alignment.topRight,
       child: Padding(
@@ -446,100 +468,57 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     final second = _now.second.toString().padLeft(2, '0');
     return Align(
       alignment: Alignment.center,
-      child: GestureDetector(
-        onPanUpdate: _move,
-        onPanEnd: _moveEnd,
-        child: Material(
-          color: panel,
-          elevation: 10,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 7, 6, 7),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('$hour:$minute:$second',
-                    style: TextStyle(color: ink, fontSize: 18, fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()])),
-                const SizedBox(width: 7),
-                IconButton(
-                  tooltip: 'Hide clock',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => _action('clockClose'),
-                  icon: Icon(Icons.close_rounded, color: ink, size: 17),
-                ),
-              ],
-            ),
-          ),
+      child: GestureDetector(onPanUpdate: _move, onPanEnd: _moveEnd,
+        child: M3ECard(
+          variant: M3ECardVariant.elevated, color: panel,
+          padding: const EdgeInsets.fromLTRB(14, 7, 6, 7),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text('$hour:$minute:$second', style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: ink, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
+            const SizedBox(width: 7),
+            M3EIconButton(tooltip: 'Hide clock', variant: M3EIconButtonVariant.standard,
+              onPressed: () => _action('clockClose'), icon: Icon(Icons.close_rounded, color: ink, size: 17)),
+          ]),
         ),
       ),
     );
   }
+
 
   Widget _nodePicker(Color panel, Color ink) {
     final inputOnly = _state['inputOnly'] == true;
     final remaining = _nodePickDeadline == null
         ? ((_state['secondsRemaining'] as num?)?.toInt() ?? 60)
         : _nodePickDeadline!.difference(_now).inSeconds.clamp(0, 60);
+    final scheme = Theme.of(context).colorScheme;
     return Align(
       alignment: Alignment.topCenter,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 18, 8, 0),
-        child: Material(
+        child: M3ECard(
+          variant: M3ECardVariant.elevated,
           color: panel,
-          elevation: 14,
-          borderRadius: BorderRadius.circular(24),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(
-              children: [
-                Icon(inputOnly ? Icons.keyboard_alt_rounded : Icons.touch_app_rounded, color: ink, size: 22),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        inputOnly ? 'Pick input field' : 'Pick button or control',
-                        style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 14),
-                      ),
-                      Text(
-                        inputOnly ? 'Tap the field to select it' : 'Tap a button or control to select it',
-                        style: TextStyle(color: ink.withValues(alpha: .76), fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: ink.withValues(alpha: .10),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    remaining.toString() + 's',
-                    style: TextStyle(
-                      color: ink,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                IconButton(
-                  tooltip: 'Cancel',
-                  onPressed: () => _action('nodeCancel'),
-                  icon: Icon(Icons.close_rounded, color: ink),
-                ),
-              ],
-            ),
-          ),
+          expanded: true,
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+          child: Row(children: [
+            Icon(inputOnly ? Icons.keyboard_alt_rounded : Icons.touch_app_rounded, color: scheme.primary, size: 22),
+            const SizedBox(width: 10),
+            Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(inputOnly ? 'Pick input field' : 'Pick button or control',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(color: ink, fontWeight: FontWeight.w700)),
+              Text(inputOnly ? 'Tap the field to select it' : 'Tap a button or control to select it',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: ink.withValues(alpha: .76))),
+            ])),
+            M3EBadge(label: remaining.toString() + 's'),
+            const SizedBox(width: 4),
+            M3EIconButton(tooltip: 'Cancel', onPressed: () => _action('nodeCancel'),
+              icon: Icon(Icons.close_rounded, color: ink), variant: M3EIconButtonVariant.standard),
+          ]),
         ),
       ),
     );
   }
+
 
   Widget _nodeDetails(Color panel, Color ink) {
     final inputOnly = _state['inputOnly'] == true;
@@ -613,44 +592,20 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                         ),
                       ],
                     ),
-                    Card(
-                      color: ink.withValues(alpha: .08),
-                      child: ListTile(
+                    M3ECard(variant: M3ECardVariant.filled, color: ink.withValues(alpha: .08), expanded: true,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      child: M3EListItem(
+                        headline: label.isEmpty ? (inputOnly ? 'Input field' : 'Selected control') : label,
                         leading: Icon(inputOnly ? Icons.edit_rounded : Icons.touch_app_rounded, color: ink),
-                        title: Text(
-                          label.isEmpty ? (inputOnly ? 'Input field' : 'Selected control') : label,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: ink, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ),
+                      )),
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _action('nodeReselect'),
-                            icon: const Icon(Icons.adjust_rounded, size: 18),
-                            label: const Text('Adjust'),
-                          ),
-                        ),
+                        Expanded(child: M3EButton.outlined(onPressed: () => _action('nodeReselect'), icon: const Icon(Icons.adjust_rounded, size: 18), child: const Text('Adjust'))),
                         const SizedBox(width: 6),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _action('nodeClear'),
-                            icon: const Icon(Icons.clear_rounded, size: 18),
-                            label: const Text('Clear'),
-                          ),
-                        ),
+                        Expanded(child: M3EButton.outlined(onPressed: () => _action('nodeClear'), icon: const Icon(Icons.clear_rounded, size: 18), child: const Text('Clear'))),
                         const SizedBox(width: 6),
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () => _action('nodeUse'),
-                            icon: const Icon(Icons.check_rounded, size: 18),
-                            label: const Text('Done'),
-                          ),
-                        ),
+                        Expanded(child: M3EButton.filled(onPressed: () => _action('nodeUse'), icon: const Icon(Icons.check_rounded, size: 18), child: const Text('Done'))),
                       ],
                     ),
                   ],
@@ -700,24 +655,12 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                   child: Text(count, style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(width: 5),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Undo last gesture',
-                  onPressed: _intValue(count) > 0 ? () => _action('rawUndo') : null,
-                  icon: Icon(Icons.undo_rounded, color: ink, size: 19),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: paused ? 'Resume recording' : 'Pause recording',
-                  onPressed: () => _action('rawPause'),
-                  icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded, color: accent, size: 20),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Stop recording',
-                  onPressed: () => _action('rawStop'),
-                  icon: const Icon(Icons.stop_rounded, color: Colors.redAccent, size: 20),
-                ),
+                M3EIconButton(tooltip: 'Undo last gesture', onPressed: _intValue(count) > 0 ? () => _action('rawUndo') : null,
+                  icon: Icon(Icons.undo_rounded, color: ink, size: 19), variant: M3EIconButtonVariant.standard),
+                M3EIconButton(tooltip: paused ? 'Resume recording' : 'Pause recording', onPressed: () => _action('rawPause'),
+                  icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded, color: accent, size: 20), variant: M3EIconButtonVariant.standard),
+                M3EIconButton(tooltip: 'Stop recording', onPressed: () => _action('rawStop'),
+                  icon: const Icon(Icons.stop_rounded, color: Colors.redAccent, size: 20), variant: M3EIconButtonVariant.standard),
               ],
             ),
           ),
@@ -814,11 +757,8 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                         ],
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Cancel',
-                      onPressed: () => _action('pointCancel'),
-                      icon: Icon(Icons.close_rounded, color: ink),
-                    ),
+                    M3EIconButton(tooltip: 'Cancel', onPressed: () => _action('pointCancel'),
+                      icon: Icon(Icons.close_rounded, color: ink), variant: M3EIconButtonVariant.standard),
                   ],
                 ),
               ),
@@ -894,16 +834,10 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                         style: TextStyle(color: ink, fontWeight: FontWeight.w600, fontSize: 13),
                       ),
                     ),
-                    TextButton(onPressed: () => _action('pointCancel'),
-                      child: Text('Cancel', style: TextStyle(color: ink))),
+                    M3EButton.text(onPressed: () => _action('pointCancel'), child: const Text('Cancel')),
                     const SizedBox(width: 8),
-                    FilledButton.icon(
-                      onPressed: hasPoint ? () => _action('pointSelected', <String, dynamic>{
-                        'x': _pointPickerX, 'y': _pointPickerY,
-                      }) : null,
-                      icon: const Icon(Icons.check_rounded, size: 18),
-                      label: const Text('Done'),
-                    ),
+                    M3EButton.filled(onPressed: hasPoint ? () => _action('pointSelected', <String, dynamic>{'x': _pointPickerX, 'y': _pointPickerY}) : null,
+                      icon: const Icon(Icons.check_rounded, size: 18), child: const Text('Done')),
                   ],
                 ),
               ),
