@@ -510,7 +510,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
               Text(inputOnly ? 'Tap the field to select it' : 'Tap a button or control to select it',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: ink.withValues(alpha: .76))),
             ])),
-            M3EBadge(label: remaining.toString() + 's'),
+            M3EChip(label: remaining.toString() + 's', type: M3EChipType.filter, selected: true, onPressed: null),
             const SizedBox(width: 4),
             M3EIconButton(tooltip: 'Cancel', onPressed: () => _action('nodeCancel'),
               icon: Icon(Icons.close_rounded, color: ink), variant: M3EIconButtonVariant.standard),
