@@ -470,6 +470,7 @@ class MilaNative {
     <String, dynamic>{'type': 'if_button', 'label': 'If button appears', 'category': 'Screen'},
     <String, dynamic>{'type': 'if_app', 'label': 'If app is open', 'category': 'Screen'},
     <String, dynamic>{'type': 'if_page', 'label': 'If page appears', 'category': 'Screen'},
+    <String, dynamic>{'type': 'screen_find', 'label': 'Find on screen', 'category': 'Screen', 'description': 'Find text, image, colour, a button or use AI. Choose check, wait until visible/gone, tap or read.'},
     <String, dynamic>{'type': 'paste_text', 'label': 'Paste text', 'category': 'Text'},
     <String, dynamic>{'type': 'set_text', 'label': 'Type text', 'category': 'Text'},
     <String, dynamic>{'type': 'paste_text_group', 'label': 'Paste from TXT list', 'category': 'Text'},

@@ -1,6 +1,7 @@
 import 'action_history.dart';
 import 'text_list_codec.dart';
 import 'action_editor_model.dart';
+import 'screen_action_editor_model.dart';
 import 'overlay.dart' show milaOverlayMain;
 import 'dart:async';
 import 'dart:convert';
@@ -2895,6 +2896,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   }
 
   String _label(String type) {
+    if (type == 'screen_find' || MilaScreenActionEditorModel.isScreenAction(type)) return 'Find on screen';
     if (MilaActionEditorModel.isTapAction(type)) return 'Tap';
     for (final action in _catalog) {
       if (_text(action['type']) == type) return _text(action['label'], type);
@@ -2905,7 +2907,17 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   String _summary(Map<String, dynamic> step) {
     final type = _text(step['type']).toLowerCase();
     String value;
-    if (MilaActionEditorModel.isTapAction(type)) {
+    if (type == 'screen_find' || MilaScreenActionEditorModel.isScreenAction(type)) {
+      final kind = MilaScreenActionEditorModel.screenKind(type, _text(step['screen_kind']));
+      final mode = MilaScreenActionEditorModel.screenMode(type, _text(step['screen_mode']));
+      final target = switch (kind) {
+        'image' => _text(step['image_uri']).trim().isNotEmpty ? 'Image selected' : 'Choose image',
+        'color' => _text(step['color']).trim().isNotEmpty ? 'Colour selected' : 'Pick colour',
+        'ai' => _text(step['ai_prompt']).trim().isNotEmpty ? 'AI prompt set' : 'Describe target',
+        _ => _text(step['target']).trim().isNotEmpty ? 'Target selected' : 'Pick target',
+      };
+      value = MilaScreenActionEditorModel.kindLabel(kind) + ' · ' + MilaScreenActionEditorModel.modeLabel(mode) + ' · ' + target;
+    } else if (MilaActionEditorModel.isTapAction(type)) {
       final mode = MilaActionEditorModel.tapMode(type, _text(step['tap_mode']));
       final count = _int(step['count'], _int(step['repeat_count']));
       final target = _text(step['target']).trim();
@@ -3929,6 +3941,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   late Map<String, dynamic> _step;
   late String _type;
   late String _tapMode;
+  late String _screenKind;
+  late String _screenMode;
   final Map<String, dynamic> _extraFields = <String, dynamic>{};
   final Map<String, TextEditingController> _controllers = <String, TextEditingController>{};
   final Map<String, bool> _switchValues = <String, bool>{};
@@ -4068,8 +4082,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     _step.remove('jump_count');
     _step.remove('random_selection');
     _step.remove('cursor_variable');
-    _type = MilaActionEditorModel.editorType(widget.initialType);
+    _type = MilaActionEditorModel.editorType(MilaScreenActionEditorModel.editorType(widget.initialType));
     _tapMode = MilaActionEditorModel.tapMode(widget.initialType, _text(_step['tap_mode']));
+    _screenKind = MilaScreenActionEditorModel.screenKind(widget.initialType, _text(_step['screen_kind']));
+    _screenMode = MilaScreenActionEditorModel.screenMode(widget.initialType, _text(_step['screen_mode']));
     _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
     _recognitionGroups = List<String>.from(widget.recognitionGroups);
     _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
@@ -4160,12 +4176,14 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         if (event['screen_width_px'] != null) _step['screen_width_px'] = _int(event['screen_width_px']);
         if (event['screen_height_px'] != null) _step['screen_height_px'] = _int(event['screen_height_px']);
       } else {
-        _step['recognition_region'] = <String, dynamic>{
+        final region = <String, dynamic>{
           'left': left,
           'top': top,
           'right': right,
           'bottom': bottom,
         };
+        _step['recognition_region'] = region;
+        _controllers['recognition_region']?.text = jsonEncode(region);
       }
       if (mounted) setState(() => _error = null);
     }
@@ -4181,6 +4199,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   }
 
   String _label(String type) {
+    if (_type == 'screen_find' || MilaScreenActionEditorModel.isScreenAction(type)) return 'Find on screen';
     const labels = <String, String>{
       'tap': 'Tap',
       'double_tap': 'Double tap',
@@ -4437,11 +4456,12 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     if (!await _ensureAccessibilityAccess(context) || !mounted) return;
     try {
       Map<String, dynamic> request = <String, dynamic>{};
-      if (_type.contains('color') || (_type == 'tap' && _tapMode == 'color')) {
+      final screenKind = _type == 'screen_find' ? _screenKind : '';
+      if (screenKind == 'color' || _type.contains('color') || (_type == 'tap' && _tapMode == 'color')) {
         request = await MilaNative.pickScreenArea(purpose: 'color', title: 'Pick colour');
-      } else if (_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) {
+      } else if (screenKind == 'image' || _type.contains('image') || (_type == 'tap' && _tapMode == 'image')) {
         request = await MilaNative.pickScreenArea(purpose: 'image', title: 'Pick image');
-      } else if (_type.contains('ocr') || _type == 'find_text' || _type == 'text_recognition' ||
+      } else if (screenKind == 'text' || _type.contains('ocr') || _type == 'find_text' || _type == 'text_recognition' ||
           _type == 'wait_text' || _type == 'wait_text_gone' || _type == 'if_text' ||
           _type == 'scan_text' || _type == 'read_page_text' ||
           (_type == 'tap' && _tapMode == 'text')) {
@@ -4468,6 +4488,90 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       controller.text = mode;
       _error = null;
     });
+  }
+
+  Widget _screenKindSelector() {
+    const options = <(String, String)>[
+      ('text', 'Text'), ('image', 'Image'), ('color', 'Colour'),
+      ('button', 'Button'), ('ai', 'AI'),
+    ];
+    return DropdownButtonFormField<String>(
+      initialValue: options.any((item) => item.$1 == _screenKind) ? _screenKind : 'text',
+      decoration: const InputDecoration(labelText: 'Find'),
+      items: options.map((item) => DropdownMenuItem<String>(value: item.$1, child: Text(item.$2))).toList(),
+      onChanged: (value) => setState(() {
+        if (value == null) return;
+        _screenKind = value;
+        final available = MilaScreenActionEditorModel.modesFor(value);
+        if (!available.contains(_screenMode)) _screenMode = available.first;
+        _error = null;
+      }),
+    );
+  }
+
+  Widget _screenModeSelector() {
+    final modes = MilaScreenActionEditorModel.modesFor(_screenKind);
+    return DropdownButtonFormField<String>(
+      initialValue: modes.contains(_screenMode) ? _screenMode : modes.first,
+      decoration: const InputDecoration(labelText: 'When found'),
+      items: modes.map((mode) => DropdownMenuItem<String>(value: mode, child: Text(MilaScreenActionEditorModel.modeLabel(mode)))).toList(),
+      onChanged: (value) => setState(() {
+        if (value == null) return;
+        _screenMode = value;
+        _error = null;
+      }),
+    );
+  }
+
+  Widget _screenFindControls() {
+    final isWait = _screenMode == 'wait_visible' || _screenMode == 'wait_gone';
+    final isAi = _screenKind == 'ai';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          Expanded(child: _screenKindSelector()),
+          const SizedBox(width: 8),
+          Expanded(child: _screenModeSelector()),
+        ]),
+        const SizedBox(height: 10),
+        if (isAi) ...[
+          ..._fields(const <String>['ai_prompt']),
+          if (_screenMode == 'read') ..._fields(const <String>['var_name']),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Allow screen sharing'),
+            subtitle: const Text('This step sends one screenshot to your configured AI model when it runs.'),
+            value: _switchValues['allow_ai_screen_upload'] ?? false,
+            onChanged: (value) => setState(() => _switchValues['allow_ai_screen_upload'] = value),
+          ),
+        ] else if (_screenKind == 'image') ...[
+          OutlinedButton.icon(
+            onPressed: _pickImageTemplate,
+            icon: const Icon(Icons.image_outlined),
+            label: Text(_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Change image' : 'Choose image'),
+          ),
+          const SizedBox(height: 8),
+          ..._fields(const <String>['recognition_precision', 'match_index', 'recognition_repeat_mode', 'recognition_repeat_count']),
+        ] else if (_screenKind == 'color') ...[
+          ..._fields(const <String>['color', 'tolerance']),
+        ] else if (_screenKind == 'text') ...[
+          ..._fields(const <String>['target', 'match_mode', 'match_index']),
+        ] else ...[
+          ..._fields(const <String>['target', 'view_id', 'description']),
+        ],
+        if (isWait) ...[
+          const SizedBox(height: 4),
+          ..._fields(const <String>['timeout_ms', 'poll_ms']),
+        ] else if (_screenMode == 'check') ...[
+          ..._fields(const <String>['poll_ms']),
+        ],
+        if (_screenMode == 'tap') ...[
+          const SizedBox(height: 4),
+          ..._fields(const <String>['duration_ms']),
+        ],
+      ],
+    );
   }
 
   Widget _tapModeSelector() {
@@ -5187,19 +5291,39 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       changed.remove('jump_count');
       changed.remove('random_selection');
     }
-    if (const <String>{'ai_screen_check', 'ai_read_value', 'ai_find_tap'}.contains(_type)) {
-      if (_text(changed['ai_prompt']).trim().isEmpty) {
-        setState(() => _error = 'Describe what AI should look for');
+    if (_type == 'screen_find') {
+      changed['screen_kind'] = _screenKind;
+      changed['screen_mode'] = _screenMode;
+      final ready = switch (_screenKind) {
+        'image' => _text(changed['image_uri']).trim().isNotEmpty,
+        'color' => _text(changed['color']).trim().isNotEmpty,
+        'ai' => _text(changed['ai_prompt']).trim().isNotEmpty,
+        'button' => _text(changed['target']).trim().isNotEmpty || _text(changed['view_id']).trim().isNotEmpty,
+        _ => _text(changed['target']).trim().isNotEmpty,
+      };
+      if (!ready) {
+        setState(() => _error = _screenKind == 'image'
+            ? 'Choose an image to find'
+            : _screenKind == 'color'
+                ? 'Pick a colour to find'
+                : _screenKind == 'ai'
+                    ? 'Describe what AI should find'
+                    : _screenKind == 'button'
+                        ? 'Pick a button or control'
+                        : 'Enter the text to find');
         return;
       }
-      if (changed['allow_ai_screen_upload'] != true) {
-        setState(() => _error = 'Allow screen sharing for this AI step before saving');
-        return;
+      if (_screenKind == 'ai') {
+        if (changed['allow_ai_screen_upload'] != true) {
+          setState(() => _error = 'Allow screen sharing for this step before saving');
+          return;
+        }
+        if (_screenMode == 'read' && _text(changed['var_name']).trim().isEmpty) {
+          setState(() => _error = 'Choose a variable to store the value');
+          return;
+        }
       }
-      if (_type == 'ai_read_value' && _text(changed['var_name']).trim().isEmpty) {
-        setState(() => _error = 'Choose a variable to store the value');
-        return;
-      }
+      changed['type'] = MilaScreenActionEditorModel.executionType(_type, _screenKind, _screenMode);
     }
     if (_type == 'send_broadcast' && changed['allow_broadcast'] != true) {
       setState(() => _error = 'Enable broadcast consent before saving this action');
@@ -5303,6 +5427,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   }
 
   IconData _actionIconForEditor(String type) {
+    if (type == 'screen_find' || MilaScreenActionEditorModel.isScreenAction(type)) return Icons.center_focus_strong_rounded;
     if (type.contains('tap') || type.contains('click') || type.contains('press')) {
       return Icons.touch_app_rounded;
     }
@@ -5329,10 +5454,13 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       'random_number',
       'set_variables',
     }.contains(_type);
-    final needsPicker = _type.contains('tap') || _type.contains('click') ||
+    final needsPicker = (_type == 'screen_find' &&
+            (MilaScreenActionEditorModel.needsScreenPicker(_screenKind) || _screenKind == 'button')) ||
+        _type.contains('tap') || _type.contains('click') ||
         _type.contains('press') || _type.contains('swipe') ||
         _type.contains('drag') || _type.contains('scroll') ||
-        (_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) || (_type.contains('color') || (_type == 'tap' && _tapMode == 'color')) ||
+        (_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) ||
+        (_type.contains('color') || (_type == 'tap' && _tapMode == 'color')) ||
         _type.contains('ocr') || _type.contains('text') ||
         _type.contains('button') || _type.contains('node') ||
         _type == 'find_text' || _type == 'text_recognition';
@@ -5342,7 +5470,17 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         _controllers['x2']?.text.trim().isNotEmpty == true &&
         _controllers['y2']?.text.trim().isNotEmpty == true;
     final tapAreaMode = _type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area');
-    final selectedTargetLabel = _type == 'tap' && _tapMode == 'image'
+    final screenTargetLabel = _type == 'screen_find'
+        ? switch (_screenKind) {
+            'image' => _controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Image selected' : 'Choose image',
+            'color' => _controllers['color']?.text.trim().isNotEmpty == true ? 'Colour selected' : 'Pick colour',
+            'ai' => _controllers['ai_prompt']?.text.trim().isNotEmpty == true ? 'AI prompt set' : 'Describe target',
+            _ => _controllers['target']?.text.trim().isNotEmpty == true ? 'Target selected' : 'Pick target',
+          }
+        : '';
+    final selectedTargetLabel = _type == 'screen_find'
+        ? screenTargetLabel
+        : _type == 'tap' && _tapMode == 'image'
         ? (_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Image selected' : 'Pick an image')
         : _type == 'tap' && _tapMode == 'color'
             ? (_controllers['color']?.text.trim().isNotEmpty == true ? 'Colour selected' : 'Pick a colour')
@@ -5363,9 +5501,18 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                                         : (_type.contains('color') || (_type == 'tap' && _tapMode == 'color'))
                                             ? (_controllers['color']?.text.trim().isNotEmpty == true ? 'Colour selected' : 'No colour selected')
                                             : 'Pick a target';
-    final hasSelectedTarget = tapAreaMode || _type == 'area_click' || _type == 'random_tap'
-        ? hasSelectedArea
-        : hasSelectedPoint ||
+    final screenTargetReady = switch (_screenKind) {
+      'image' => _controllers['image_uri']?.text.trim().isNotEmpty == true,
+      'color' => _controllers['color']?.text.trim().isNotEmpty == true,
+      'ai' => _controllers['ai_prompt']?.text.trim().isNotEmpty == true,
+      'button' => _controllers['target']?.text.trim().isNotEmpty == true || _controllers['view_id']?.text.trim().isNotEmpty == true,
+      _ => _controllers['target']?.text.trim().isNotEmpty == true,
+    };
+    final hasSelectedTarget = _type == 'screen_find'
+        ? screenTargetReady
+        : tapAreaMode || _type == 'area_click' || _type == 'random_tap'
+            ? hasSelectedArea
+            : hasSelectedPoint ||
             _controllers['target']?.text.trim().isNotEmpty == true ||
             _controllers['image_uri']?.text.trim().isNotEmpty == true ||
             _controllers['color']?.text.trim().isNotEmpty == true;
@@ -5382,23 +5529,14 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     final isTextMatch = const <String>{
       'if_text', 'tap_text', 'wait_text', 'wait_text_gone', 'if_ocr_text',
       'tap_ocr_text', 'find_text', 'text_recognition',
-    }.contains(_type) || (_type == 'tap' && (_tapMode == 'text' || _tapMode == 'text_control'));
+    }.contains(_type) || (_type == 'screen_find' && _screenKind == 'text') ||
+        (_type == 'tap' && (_tapMode == 'text' || _tapMode == 'text_control'));
     final form = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-              if (_aiScreenTypes.contains(_type)) ...[
-                ..._fields(const <String>['ai_prompt']),
-                if (_type == 'ai_read_value') ...[
-                  ..._fields(const <String>['var_name']),
-                ],
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Allow screen sharing for this step'),
-                  subtitle: const Text('A screenshot is sent only when this AI step runs.'),
-                  value: _switchValues['allow_ai_screen_upload'] ?? false,
-                  onChanged: (value) => setState(() => _switchValues['allow_ai_screen_upload'] = value),
-                ),
+              if (_type == 'screen_find') ...[
+                _screenFindControls(),
               ],
               if (_type == 'tap') ...[
                 _tapModeSelector(),
@@ -5458,7 +5596,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                   _type == 'wait_text_gone') ...[
                 ..._fields(const <String>['timeout_ms', 'poll_ms']),
               ],
-              if (isTextMatch) ...[
+              if (isTextMatch && _type != 'screen_find') ...[
                 const SizedBox(height: 10),
                 TextField(
                   controller: _controllers['target'],
@@ -5521,7 +5659,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 _friendlyLoopCountPreset(),
                 ..._switches(const <String>['infinite']),
               ],
-              if ((_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) && imageUri.startsWith('file:')) ...[
+              if (((_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) ||
+                  (_type == 'screen_find' && _screenKind == 'image')) && imageUri.startsWith('file:')) ...[
                 const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14),
@@ -5537,7 +5676,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                   ),
                 ),
               ],
-              if ((_type.contains('color') || (_type == 'tap' && _tapMode == 'color')) && selectedColor != null) ...[
+              if (((_type.contains('color') || (_type == 'tap' && _tapMode == 'color')) ||
+                  (_type == 'screen_find' && _screenKind == 'color')) && selectedColor != null) ...[
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -5688,6 +5828,12 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
   late final TextEditingController _search;
   String _category = 'Quick';
 
+  static const Set<String> _screenVariants = <String>{
+    'tap_text', 'tap_button', 'if_text', 'if_button', 'if_ocr_text', 'tap_ocr_text',
+    'wait_text', 'wait_text_gone', 'if_image', 'wait_image', 'wait_image_gone', 'tap_image',
+    'if_color', 'wait_color', 'wait_color_gone', 'tap_color', 'wait_button',
+    'ai_screen_check', 'ai_read_value', 'ai_find_tap',
+  };
   static const Set<String> _tapVariants = <String>{
     'double_tap', 'long_press', 'repeat_click',
     'tap_button', 'tap_text', 'tap_ocr_text', 'tap_image', 'tap_color',
@@ -5695,7 +5841,7 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
   };
   static const Set<String> _quick = <String>{
     'tap', 'swipe', 'wait', 'paste_text_group', 'set_text',
-    'if_image', 'if_ocr_text', 'jump', 'loop', 'launch_app',
+    'screen_find', 'jump', 'loop', 'launch_app',
   };
   static const List<String> _categories = <String>[
     'Quick', 'Touch', 'Screen', 'Text', 'AI', 'Timing', 'Flow', 'Device', 'Apps', 'Values', 'All',
@@ -5718,7 +5864,7 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
     final query = _search.text.trim().toLowerCase();
     final filtered = widget.catalog.where((item) {
       final type = _text(item['type']);
-      if (_tapVariants.contains(type)) return false;
+      if (_tapVariants.contains(type) || _screenVariants.contains(type)) return false;
       final label = _text(item['label']).toLowerCase();
       final category = _text(item['category']);
       final matches = query.isEmpty || label.contains(query) || type.toLowerCase().contains(query);
