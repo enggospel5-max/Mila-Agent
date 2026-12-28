@@ -3798,8 +3798,9 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Switch.adaptive(
+            M3ESwitch(
               value: allEnabled,
+              semanticLabel: 'Enable all steps in ' + name,
               onChanged: (value) => _setGroupEnabled(name, value),
             ),
             PopupMenuButton<String>(
