@@ -2622,7 +2622,10 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Task settings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  Text(
+                    'Task settings',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                  ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _folder,
@@ -2631,19 +2634,25 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
                       prefixIcon: Icon(Icons.folder_outlined),
                     ),
                   ),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Enabled'),
-                    value: enabled,
-                    onChanged: (value) => setSheetState(() => enabled = value),
+                  M3EListItem(
+                    headline: 'Enabled',
+                    supportingText: 'Allow this automation to run.',
+                    trailing: M3ESwitch(
+                      value: enabled,
+                      semanticLabel: 'Enabled',
+                      onChanged: (value) => setSheetState(() => enabled = value),
+                    ),
                   ),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Favourite'),
-                    value: favorite,
-                    onChanged: (value) => setSheetState(() => favorite = value),
+                  M3EListItem(
+                    headline: 'Favourite',
+                    supportingText: 'Keep this automation easy to find.',
+                    trailing: M3ESwitch(
+                      value: favorite,
+                      semanticLabel: 'Favourite',
+                      onChanged: (value) => setSheetState(() => favorite = value),
+                    ),
                   ),
-                  const Divider(height: 8),
+                  const M3EDivider(),
                   DropdownButtonFormField<int>(
                     value: repeatCount,
                     decoration: const InputDecoration(labelText: 'Repeat'),
