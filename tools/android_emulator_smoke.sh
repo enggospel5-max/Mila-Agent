@@ -231,6 +231,25 @@ assert_text "My automation"
 assert_text "Add action"
 capture_screen 03-empty-task-editor
 
+# Screen recognition is one action with target kind and intent inside it.
+tap_text "Add action"
+sleep 1
+assert_text "Search actions"
+type_first_field "Find on screen"
+assert_text "Find on screen"
+tap_text "Find on screen"
+sleep 2
+assert_text "When found"
+assert_text "Check now"
+capture_screen 04-find-on-screen
+
+# Remove the targetless screen-finding test step before the Tap controls test.
+long_press_text "Select step 1"
+assert_text Delete
+tap_text Delete
+sleep 1
+assert_text "Add action"
+
 # Tap style stays inside the Tap action; it is not another action in the library.
 tap_text "Add action"
 sleep 1
@@ -242,7 +261,7 @@ tap_text "Tap style"
 assert_text "Long press"
 tap_text "Long press"
 assert_text "Press duration"
-capture_screen 04-tap-long-press
+capture_screen 05-tap-long-press
 
 # Remove the targetless UI-test Tap before creating the runnable Wait action.
 long_press_text "Select step 1"
@@ -259,13 +278,13 @@ assert_text Wait
 tap_text Wait
 sleep 2
 assert_text "On success / failure"
-capture_screen 05-wait-step
+capture_screen 06-wait-step
 tap_text Done
 sleep 1
 tap_text "Save automation"
 sleep 3
 assert_text "My automation"
-capture_screen 06-task-saved
+capture_screen 07-task-saved
 
 # Enable the plugin-provided AccessibilityService in this disposable emulator.
 # This only changes this GitHub-hosted test device, not the user's phone.
@@ -284,24 +303,24 @@ capture_interaction "accessibility-service-enabled"
 # Run the Wait action using the Dart task interpreter and check the run history.
 tap_text Run
 sleep 4
-capture_screen 07-task-run
+capture_screen 08-task-run
 tap_text "More"
 sleep 1
 tap_text "History"
 sleep 3
 assert_text "Execution history"
-capture_screen 08-run-history
+capture_screen 09-run-history
 
 # Verify all four tabs remain reachable after running.
 tap_text Home
 assert_text Home
-capture_screen 09-home-after-run
+capture_screen 10-home-after-run
 tap_text "AI Chat"
 assert_text "Describe an automation"
-capture_screen 10-ai-chat
+capture_screen 11-ai-chat
 tap_text Settings
 assert_text Settings
-capture_screen 11-settings
+capture_screen 12-settings
 
 # Confirm the process is alive and has not emitted a fatal exception or ANR.
 if ! adb shell pidof com.mila.agent >/dev/null; then

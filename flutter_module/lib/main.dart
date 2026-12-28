@@ -3945,8 +3945,6 @@ class _ActionStepEditor extends StatefulWidget {
 }
 
 class _ActionStepEditorState extends State<_ActionStepEditor> {
-  static const Set<String> _aiScreenTypes = <String>{'ai_screen_check', 'ai_read_value', 'ai_find_tap'};
-
   late Map<String, dynamic> _step;
   late String _type;
   late String _tapMode;
@@ -4601,8 +4599,6 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         if (isWait) ...[
           const SizedBox(height: 4),
           ..._fields(const <String>['timeout_ms', 'poll_ms']),
-        ] else if (_screenMode == 'check') ...[
-          ..._fields(const <String>['poll_ms']),
         ],
         if (_screenMode == 'tap') ...[
           const SizedBox(height: 4),
