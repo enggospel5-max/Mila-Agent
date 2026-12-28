@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' as flutter_widgets;
 import 'package:material_ui/material_ui.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -1384,7 +1385,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           Positioned(
             right: 18,
             bottom: 18,
-            child: Semantics(
+            child: flutter_widgets.Semantics(
               key: const ValueKey<String>('automation-add-task'),
               container: true,
               button: true,
@@ -1392,7 +1393,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
               child: Tooltip(
                 message: 'Add task',
                 excludeFromSemantics: true,
-                child: ExcludeSemantics(
+                child: flutter_widgets.ExcludeSemantics(
                   child: M3EFab(
                     icon: const Icon(Icons.add_rounded),
                     tooltip: '',
