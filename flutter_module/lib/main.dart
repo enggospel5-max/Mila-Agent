@@ -1384,7 +1384,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           Positioned(
             right: 18,
             bottom: 18,
-            M3EFab(
+            child: M3EFab(
               icon: const Icon(Icons.add_rounded),
               tooltip: 'Add task',
               size: M3EFabSize.regular,
