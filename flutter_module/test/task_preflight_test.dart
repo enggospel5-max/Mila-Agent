@@ -28,6 +28,28 @@ void main() {
       expect(report.blockers.any((issue) => issue.code == 'ai_screen_consent'), isTrue);
     });
 
+    test('AI decision requires a variable and at least two distinct options', () {
+      final missingOutput = TaskPreflight.inspect(
+        <String, dynamic>{'steps': <dynamic>[
+          <String, dynamic>{'type': 'ai_decide', 'ai_prompt': 'Which state is visible?', 'choices': 'Ready\nFailed', 'allow_ai_screen_upload': true, 'enabled': true},
+        ]},
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+      expect(missingOutput.canRun, isFalse);
+      expect(missingOutput.blockers.any((issue) => issue.code == 'required_field'), isTrue);
+
+      final onlyOneChoice = TaskPreflight.inspect(
+        <String, dynamic>{'steps': <dynamic>[
+          <String, dynamic>{'type': 'ai_decide', 'ai_prompt': 'Which state is visible?', 'var_name': 'screen_state', 'choices': 'Ready', 'allow_ai_screen_upload': true, 'enabled': true},
+        ]},
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+      expect(onlyOneChoice.canRun, isFalse);
+      expect(onlyOneChoice.blockers.any((issue) => issue.code == 'required_field'), isTrue);
+    });
+
     test('AI waits require explicit screenshot consent and screen access', () {
       final consentMissing = TaskPreflight.inspect(
         <String, dynamic>{

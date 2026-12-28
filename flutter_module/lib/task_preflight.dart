@@ -54,6 +54,7 @@ class TaskPreflight {
     'ai_read_value',
     'ai_find_tap',
     'ai_find_tap_all',
+    'ai_decide',
     'ai_wait_for',
     'ai_wait_until_gone',
   };
@@ -175,8 +176,17 @@ class TaskPreflight {
         return step['fingers'] is List && (step['fingers'] as List).isNotEmpty;
       }
       if (_aiScreenTypes.contains(type)) {
-        return value(step, 'ai_prompt').isNotEmpty &&
-            (type != 'ai_read_value' || value(step, 'var_name').isNotEmpty);
+        if (value(step, 'ai_prompt').isEmpty) return false;
+        if (type == 'ai_read_value' && value(step, 'var_name').isEmpty) return false;
+        if (type == 'ai_decide') {
+          final choices = value(step, 'choices').split(RegExp(r'\r?\n'))
+              .map((item) => item.trim())
+              .where((item) => item.isNotEmpty)
+              .map((item) => item.toLowerCase())
+              .toSet();
+          return value(step, 'var_name').isNotEmpty && choices.length >= 2 && choices.length <= 20;
+        }
+        return true;
       }
       if (_imageWaitTypes.contains(type) || type == 'if_image' || type == 'tap_image') {
         return value(step, 'image_uri').isNotEmpty || value(step, 'asset_id').isNotEmpty;

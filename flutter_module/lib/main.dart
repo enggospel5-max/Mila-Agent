@@ -1934,11 +1934,14 @@ class _AiChatPageState extends State<_AiChatPage> {
             throw FormatException('The AI returned an unsupported action type: ' + type);
           }
           step['id'] ??= 'ai-' + DateTime.now().microsecondsSinceEpoch.toString() + '-' + i.toString();
+          if (type == 'ai_decide' && step['choices'] is List) {
+            step['choices'] = (step['choices'] as List).map((item) => _text(item).trim()).where((item) => item.isNotEmpty).join('\\n');
+          }
           const targetTypes = <String>{
             'tap', 'tap_text', 'tap_button', 'repeat_click', 'random_tap',
             'area_click', 'if_image', 'tap_image', 'if_color', 'tap_color',
             'if_ocr_text', 'tap_ocr_text',
-            'ai_screen_check', 'ai_read_value', 'ai_find_tap', 'ai_find_tap_all',
+            'ai_screen_check', 'ai_read_value', 'ai_find_tap', 'ai_find_tap_all', 'ai_decide',
           };
           final needsTarget = type.startsWith('ai_')
               ? _text(step['ai_prompt']).trim().isEmpty
@@ -2064,11 +2067,14 @@ class _AiChatPageState extends State<_AiChatPage> {
                   onPressed: _chooseTaskContext,
                 ),
               const SizedBox(width: 4),
-              M3EIconButton(
-                tooltip: 'AI settings',
-                onPressed: _settingsLoading ? null : _configure,
-                icon: const Icon(Icons.tune_rounded),
-                variant: M3EIconButtonVariant.standard,
+              Tooltip(
+                message: 'AI settings',
+                child: M3EIconButton(
+                  tooltip: 'AI settings',
+                  onPressed: _settingsLoading ? null : _configure,
+                  icon: const Icon(Icons.tune_rounded),
+                  variant: M3EIconButtonVariant.standard,
+                ),
               ),
             ],
           ),
@@ -3884,6 +3890,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'ai_read_value',
     'ai_find_tap',
     'ai_find_tap_all',
+    'ai_decide',
     'ai_wait_for',
     'ai_wait_until_gone',
   };
@@ -3891,6 +3898,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   static const Map<String, String> _fieldLabels = <String, String>{
     'target': 'Target',
     'ai_prompt': 'What should AI look for?',
+    'choices': 'Allowed options (one per line)',
     'task_id': 'Saved automation',
     'task_name': 'Automation name',
     'x': 'Selected point',
@@ -3967,7 +3975,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   };
 
   static const List<String> _fieldKeys = <String>[
-    'target', 'ai_prompt', 'task_id', 'task_name', 'x', 'y', 'x2', 'y2', 'before_delay_ms', 'delay_ms',
+    'target', 'ai_prompt', 'choices', 'task_id', 'task_name', 'x', 'y', 'x2', 'y2', 'before_delay_ms', 'delay_ms',
     'duration_ms', 'repeat_count', 'prompt_timeout_seconds', 'min_ms',
     'max_ms', 'count', 'var_name', 'value', 'choice_source_variable',
     'builtin_name', 'counter_key', 'counter_operation', 'counter_scope',
@@ -4168,6 +4176,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       'ai_read_value': 'AI read value',
       'ai_find_tap': 'AI find and tap',
       'ai_find_tap_all': 'AI tap all matches',
+      'ai_decide': 'AI choose a value',
       'wait_button': 'Wait for button',
       'set_text': 'Type text',
       'paste_text': 'Paste text',
@@ -4260,7 +4269,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
   List<Widget> _fields(Iterable<String> keys) {
     return keys.where((key) => !_jsonKeys.contains(key)).map((key) {
-      final multiline = key == 'value' || key == 'target' || key == 'ai_prompt';
+      final multiline = key == 'value' || key == 'target' || key == 'ai_prompt' || key == 'choices';
       final label = _actionFieldLabel(key);
       return Padding(
         padding: const EdgeInsets.only(bottom: 9),
@@ -4997,6 +5006,25 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       }
       changed[entry.key] = entry.value;
     }
+    if (_type == 'ai_decide') {
+      final rawOptions = _text(changed['choices']).split(RegExp(r'\r?\n'));
+      final options = <String>[];
+      for (final raw in rawOptions) {
+        final option = raw.trim();
+        if (option.isNotEmpty &&
+            !options.any((existing) => existing.toLowerCase() == option.toLowerCase())) {
+          options.add(option);
+        }
+      }
+      if (_text(changed['ai_prompt']).trim().isEmpty ||
+          _text(changed['var_name']).trim().isEmpty ||
+          options.length < 2 ||
+          options.length > 20) {
+        setState(() => _error = 'Add a decision question, output variable and 2–20 distinct options (one per line)');
+        return;
+      }
+      changed['choices'] = options.join('\n');
+    }
     if (_type == 'repeat_click' || (_type == 'tap' && _tapMode == 'repeat')) {
       if (_text(changed['target']).trim().isEmpty &&
           !_hasCoordinates(changed, const <String>['x', 'y'])) {
@@ -5326,6 +5354,14 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 if (_type == 'ai_read_value') ...[
                   const SizedBox(height: 10),
                   ..._fields(const <String>['var_name']),
+                ],
+                if (_type == 'ai_decide') ...[
+                  const SizedBox(height: 10),
+                  ..._fields(const <String>['var_name', 'choices']),
+                  Text(
+                    'The AI must choose one exact option. Follow with an If value action to branch.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
                 ],
                 if (_type == 'ai_find_tap') ...[
                   const SizedBox(height: 10),

@@ -47,8 +47,8 @@ class MilaAiVisionResponse {
   static MilaAiVisionResponse parse(dynamic rawContent) {
     final text = _contentText(rawContent).trim();
     final cleaned = text
-        .replaceFirst(RegExp(r'^\\s*```(?:json)?\\s*'), '')
-        .replaceFirst(RegExp(r'\\s*```\\s*$'), '')
+        .replaceFirst(RegExp(r'^\s*\x60\x60\x60(?:json)?\s*'), '')
+        .replaceFirst(RegExp(r'\s*\x60\x60\x60\s*$'), '')
         .trim();
     final decoded = jsonDecode(cleaned);
     if (decoded is! Map) {
@@ -94,6 +94,16 @@ class MilaAiVisionResponse {
     );
   }
 
+  static String? matchAllowedChoice(String candidate, Iterable<String> choices) {
+    final normalized = candidate.trim().toLowerCase();
+    if (normalized.isEmpty) return null;
+    for (final choice in choices) {
+      final value = choice.trim();
+      if (value.isNotEmpty && value.toLowerCase() == normalized) return value;
+    }
+    return null;
+  }
+
   static MilaAiScreenBounds _parseBounds(dynamic rawBounds) {
     if (rawBounds is! Map) throw const FormatException('AI target bounds are invalid.');
     final left = _normalised(rawBounds['left']);
@@ -123,7 +133,7 @@ class MilaAiVisionResponse {
           .whereType<Map>()
           .map((part) => (part['text'] ?? '').toString())
           .where((part) => part.isNotEmpty)
-          .join('\\n');
+          .join('\n');
     }
     throw const FormatException('AI screen response has no readable text.');
   }

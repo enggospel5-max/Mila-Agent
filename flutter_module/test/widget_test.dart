@@ -233,6 +233,18 @@ void main() {
     expect(find.text('Search the full screen'), findsOneWidget);
   });
 
+  testWidgets('AI choose a value is available in the action library', (tester) async {
+    await tester.pumpWidget(const MilaApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Automation').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add task'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add action').last);
+    await tester.pumpAndSettle();
+    expect(find.text('AI choose a value'), findsOneWidget);
+  });
+
   testWidgets('AI Chat has an explicit unconfigured state rather than a fake response', (tester) async {
     await tester.pumpWidget(const MilaApp());
     await tester.pumpAndSettle();

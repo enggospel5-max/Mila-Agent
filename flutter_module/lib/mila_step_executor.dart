@@ -804,6 +804,20 @@ class MilaDartStepExecutor implements MilaStepExecutor {
             : 'Timed out waiting for the colour to disappear');
   }
 
+  List<String> _aiDecisionOptions(MilaStep step) {
+    final raw = _value(step.fields['choices']);
+    final options = raw.split(RegExp(r'\r?\n'))
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty)
+        .toList(growable: false);
+    final unique = <String>[];
+    for (final item in options) {
+      if (!unique.any((existing) => existing.toLowerCase() == item.toLowerCase())) unique.add(item);
+      if (unique.length == 20) break;
+    }
+    return unique;
+  }
+
   Future<_MilaAiScreenAnalysis> _requestAiScreen(
     MilaStep step, {
     required String mode,
@@ -811,8 +825,13 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     if (!_bool(step.fields['allow_ai_screen_upload'])) {
       throw StateError('Allow this action to share a screenshot with your configured AI service');
     }
-    final prompt = _value(step.fields['ai_prompt']).trim();
+    var prompt = _value(step.fields['ai_prompt']).trim();
     if (prompt.isEmpty) throw StateError('Describe what the AI should find');
+    if (mode == 'decide') {
+      final options = _aiDecisionOptions(step);
+      if (options.length < 2) throw StateError('Add at least two distinct decision options');
+      prompt += '\nAllowed decisions (choose exactly one): ' + jsonEncode(options);
+    }
     final capture = captureFrame;
     final analyze = analyzeScreenWithAi;
     if (capture == null || analyze == null) throw StateError('AI screen analysis is unavailable');
@@ -868,6 +887,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       'ai_read_value' => 'read',
       'ai_find_tap' => 'tap',
       'ai_find_tap_all' => 'tap_all',
+      'ai_decide' => 'decide',
       _ => '',
     };
     try {
@@ -882,6 +902,15 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         if (_variableName(task, step).isEmpty || writeVariable == null) return MilaStepResult.fail('Choose a variable to store the screen value');
         await _writeVariable(task, step, result.value);
         return MilaStepResult.ok('Screen value saved');
+      }
+      if (mode == 'decide') {
+        if (result.confidence < 0.75) return MilaStepResult.fail('AI decision was uncertain; no value was selected');
+        final options = _aiDecisionOptions(step);
+        final chosen = MilaAiVisionResponse.matchAllowedChoice(result.value, options);
+        if (chosen == null) return MilaStepResult.fail('AI returned a value outside the approved decision options');
+        if (_variableName(task, step).isEmpty || writeVariable == null) return MilaStepResult.fail('Choose a variable to store the AI decision');
+        await _writeVariable(task, step, chosen);
+        return MilaStepResult.ok('AI chose: ' + chosen);
       }
       final candidates = result.matches.isNotEmpty
           ? result.matches
@@ -1447,6 +1476,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       case 'ai_read_value':
       case 'ai_find_tap':
       case 'ai_find_tap_all':
+      case 'ai_decide':
         return _aiScreenAction(task, step);
       case 'ai_wait_for':
         return _waitForAiScreen(step, visible: true);

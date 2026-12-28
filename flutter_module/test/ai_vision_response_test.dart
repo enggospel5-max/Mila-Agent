@@ -47,6 +47,13 @@ void main() {
       );
     });
 
+    test('AI decisions accept only a value from the supplied options', () {
+      expect(MilaAiVisionResponse.matchAllowedChoice(' ready ', const ['Ready', 'Failed']), 'Ready');
+      expect(MilaAiVisionResponse.matchAllowedChoice('READY', const ['Ready', 'Failed']), 'Ready');
+      expect(MilaAiVisionResponse.matchAllowedChoice('Not sure', const ['Ready', 'Failed']), isNull);
+      expect(MilaAiVisionResponse.matchAllowedChoice('', const ['Ready', 'Failed']), isNull);
+    });
+
     test('accepts text-block content from multimodal chat APIs', () {
       final result = MilaAiVisionResponse.parse(
         <Map<String, String>>[
