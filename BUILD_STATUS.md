@@ -1,3 +1,17 @@
+## 2026-12-28 — Material 3 / advanced visual automation quality branch
+
+Work is being developed separately on rebuild/mila-material3-auto-quality; it has not replaced the existing rebuild branch or been merged.
+
+- Reworked the Flutter UI to apply Material 3 Expressive components consistently across the main screens, nested automation editor, settings and dialog rows. Dynamic wallpaper colour remains active; error and secondary text colours now derive from the active color scheme. The editor toolbar adapts to narrow widths.
+- Added region-limited multi-scale image-template matching with a low-cost coarse pass, full-resolution candidate refinement, confidence thresholds, repeated-match suppression and best/all-match tap modes. Recognition regions retain their original screen dimensions and scale to the current capture size.
+- Added local image scan-rate choices and a separate slower rate for network-backed AI screen waits to avoid rapid repeated uploads.
+- Added optional one-shot AI Builder screen context behind an explicit confirmation and Android screen-capture permission. It only drafts plans; the user still reviews them in Automation.
+- Fixed Long press mode switching to reset the default duration to 600 ms (minimum 350 ms) instead of retaining an earlier 65 ms tap duration.
+- Corrected image-disappearance wait matching, interruptible screen polling, AI target-picker duplication and screen-picker dimension key handling.
+- Flutter source analysis has passed on some preceding revisions, but the current branch is not release-verified. The full test suite has had failures in inline-editor test scroll behaviour and Material ink surfaces; the latest run must complete after those fixes. Android APK and API 30/32/35/37 emulator screenshots have not yet been verified for this branch.
+- The matcher is a Dart luminance-correlation implementation, not OpenCV feature matching. No physical-device speed or false-positive benchmark has been measured yet.
+- The typed Dart task interpreter and Drift/SQLite migration remain outstanding.
+
 # Mila Agent 2.10.23 build status — full Flutter product rebuild
 
 - Current source version: v2.10.23 (versionCode 66)
