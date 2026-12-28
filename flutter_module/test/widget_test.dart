@@ -78,15 +78,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('automation-search')), findsOneWidget);
     expect(find.byTooltip('Add task'), findsOneWidget);
-    final semantics = SemanticsTester(tester);
+    final semanticsHandle = tester.ensureSemantics();
+    final addTaskSemantics = find.bySemanticsLabel('Add task');
+    expect(addTaskSemantics, findsOneWidget);
     expect(
-      semantics,
-      includesNodeWith(
-        label: 'Add task',
-        flags: <SemanticsFlag>[SemanticsFlag.isButton],
-      ),
+      tester.getSemantics(addTaskSemantics).hasFlag(SemanticsFlag.isButton),
+      isTrue,
     );
-    semantics.dispose();
+    semanticsHandle.dispose();
     expect(find.text('All'), findsOneWidget);
     expect(find.text('Favourites'), findsOneWidget);
 
