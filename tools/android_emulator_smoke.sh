@@ -147,6 +147,46 @@ raise SystemExit(1)
   exit 1
 }
 
+long_press_text() {
+  local expected="$1" bounds
+  for attempt in $(seq 1 20); do
+    bounds="$(ui_xml | python3 -c '
+import re, sys, xml.etree.ElementTree as ET
+needle=sys.argv[1].strip().casefold()
+root=ET.fromstring(sys.stdin.read())
+for node in root.iter():
+    if node.attrib.get("enabled","true")!="true":
+        continue
+    values=(node.attrib.get("text",""),node.attrib.get("content-desc",""))
+    if not any(
+        value.strip().casefold()==needle
+        or value.strip().casefold().startswith(needle + "\\n")
+        or value.strip().casefold().startswith(needle + " ")
+        for value in values
+    ):
+        continue
+    match=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",node.attrib.get("bounds",""))
+    if match:
+        x1,y1,x2,y2=map(int,match.groups())
+        if x2>x1 and y2>y1:
+            print((x1+x2)//2,(y1+y2)//2)
+            raise SystemExit(0)
+raise SystemExit(1)
+' "$expected" 2>/dev/null || true)"
+    if [[ -n "$bounds" ]]; then
+      read -r x y <<<"$bounds"
+      adb shell input swipe "$x" "$y" "$x" "$y" 900
+      sleep 1
+      capture_interaction "long-press-$expected"
+      return 0
+    fi
+    sleep 0.5
+  done
+  echo "Could not long-press visible control: $expected" >&2
+  ui_xml >&2
+  exit 1
+}
+
 type_first_field() {
   local value="$1" bounds
   bounds="$(ui_xml | python3 -c '
@@ -184,12 +224,33 @@ tap_text Automation
 assert_text "Add task"
 capture_screen 02-automation
 
-# Create a simple ordered task with one real action, then save it.
+# Exercise the inline Tap controls and then build a runnable ordered task.
 tap_text "Add task"
 sleep 2
 assert_text "My automation"
 assert_text "Add action"
 capture_screen 03-empty-task-editor
+
+# Tap style stays inside the Tap action; it is not another action in the library.
+tap_text "Add action"
+sleep 1
+assert_text "Search actions"
+tap_text Tap
+sleep 2
+assert_text "Tap style"
+tap_text "Tap style"
+assert_text "Long press"
+tap_text "Long press"
+assert_text "Press duration"
+capture_screen 04-tap-long-press
+
+# Remove the targetless UI-test Tap before creating the runnable Wait action.
+long_press_text "Select step 1"
+assert_text Delete
+tap_text Delete
+sleep 1
+assert_text "Add action"
+
 tap_text "Add action"
 sleep 1
 assert_text "Search actions"
@@ -198,13 +259,13 @@ assert_text Wait
 tap_text Wait
 sleep 2
 assert_text "On success / failure"
-capture_screen 04-wait-step
+capture_screen 05-wait-step
 tap_text Done
 sleep 1
 tap_text "Save automation"
 sleep 3
 assert_text "My automation"
-capture_screen 05-task-saved
+capture_screen 06-task-saved
 
 # Enable the plugin-provided AccessibilityService in this disposable emulator.
 # This only changes this GitHub-hosted test device, not the user's phone.
@@ -223,24 +284,24 @@ capture_interaction "accessibility-service-enabled"
 # Run the Wait action using the Dart task interpreter and check the run history.
 tap_text Run
 sleep 4
-capture_screen 06-task-run
+capture_screen 07-task-run
 tap_text "More"
 sleep 1
 tap_text "History"
 sleep 3
 assert_text "Execution history"
-capture_screen 07-run-history
+capture_screen 08-run-history
 
 # Verify all four tabs remain reachable after running.
 tap_text Home
 assert_text Home
-capture_screen 08-home-after-run
+capture_screen 09-home-after-run
 tap_text "AI Chat"
 assert_text "Describe an automation"
-capture_screen 09-ai-chat
+capture_screen 10-ai-chat
 tap_text Settings
 assert_text Settings
-capture_screen 10-settings
+capture_screen 11-settings
 
 # Confirm the process is alive and has not emitted a fatal exception or ANR.
 if ! adb shell pidof com.mila.agent >/dev/null; then
@@ -253,4 +314,4 @@ if grep -Eq "FATAL EXCEPTION|ANR in com\.mila\.agent" <<<"$LOGS"; then
   exit 1
 fi
 
-echo "PASS: Android API $ACTUAL_API — Flutter launch, four tabs, task creation, inline Wait action, save, Dart-run execution, history and interaction screenshots."
+echo "PASS: Android API $ACTUAL_API — Flutter launch, four tabs, inline Tap mode selection, action deletion, Wait action, save, Dart-run execution, history and interaction screenshots."
