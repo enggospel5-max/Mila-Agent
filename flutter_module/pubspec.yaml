@@ -10,6 +10,7 @@ environment:
 dependencies:
   dynamic_color: ^2.1.0
   material_ui: ^1.14.0
+  material_3_expressive: ^1.2.5
   flutter:
     sdk: flutter
   path: ^1.9.1

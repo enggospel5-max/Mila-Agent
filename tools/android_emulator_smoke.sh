@@ -91,7 +91,7 @@ for node in root.iter():
     values=(node.attrib.get("text",""), node.attrib.get("content-desc",""))
     if any(
         value.strip().casefold()==needle
-        or value.strip().casefold().startswith(needle + "\\n")
+        or value.strip().casefold().startswith(needle + "\n")
         or value.strip().casefold().startswith(needle + " ")
         for value in values
     ):
@@ -120,7 +120,7 @@ for node in root.iter():
     values=(node.attrib.get("text",""),node.attrib.get("content-desc",""))
     if not any(
         value.strip().casefold()==needle
-        or value.strip().casefold().startswith(needle + "\\n")
+        or value.strip().casefold().startswith(needle + "\n")
         or value.strip().casefold().startswith(needle + " ")
         for value in values
     ):
@@ -160,12 +160,12 @@ for node in root.iter():
     values=(node.attrib.get("text",""),node.attrib.get("content-desc",""))
     if not any(
         value.strip().casefold()==needle
-        or value.strip().casefold().startswith(needle + "\\n")
+        or value.strip().casefold().startswith(needle + "\n")
         or value.strip().casefold().startswith(needle + " ")
         for value in values
     ):
         continue
-    match=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",node.attrib.get("bounds",""))
+    match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
     if match:
         x1,y1,x2,y2=map(int,match.groups())
         if x2>x1 and y2>y1:

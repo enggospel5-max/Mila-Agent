@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import 'task_preflight.dart';
 import 'mila_runtime.dart';
@@ -91,7 +92,7 @@ class MilaApp extends StatelessWidget {
   const MilaApp({super.key});
 
   ThemeData _theme(ColorScheme scheme) {
-    const radius = 20.0;
+    const radius = 24.0;
     return ThemeData(
       useMaterial3: true,
       brightness: scheme.brightness,
@@ -116,8 +117,8 @@ class MilaApp extends StatelessWidget {
       ),
       cardTheme: CardThemeData(
         color: scheme.surfaceContainerLow,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
+        surfaceTintColor: scheme.surfaceTint,
+        elevation: 1,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
@@ -144,21 +145,21 @@ class MilaApp extends StatelessWidget {
         style: FilledButton.styleFrom(
           minimumSize: const Size(48, 46),
           padding: const EdgeInsets.symmetric(horizontal: 18),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           visualDensity: VisualDensity.standard,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 44),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           minimumSize: const Size(40, 40),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           visualDensity: VisualDensity.compact,
         ),
       ),
@@ -174,12 +175,12 @@ class MilaApp extends StatelessWidget {
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: .55)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: .55)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
@@ -190,7 +191,7 @@ class MilaApp extends StatelessWidget {
         backgroundColor: scheme.surfaceContainerLow,
         selectedColor: scheme.secondaryContainer,
         side: BorderSide.none,
-        shape: const StadiumBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         labelStyle: TextStyle(color: scheme.onSurface, fontSize: 12),
         padding: const EdgeInsets.symmetric(horizontal: 5),
       ),
@@ -224,7 +225,7 @@ class MilaApp extends StatelessWidget {
         behavior: SnackBarBehavior.floating,
         backgroundColor: scheme.inverseSurface,
         contentTextStyle: TextStyle(color: scheme.onInverseSurface),
-        shape: const StadiumBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         linearTrackColor: scheme.surfaceContainerHighest,
@@ -250,12 +251,14 @@ class MilaApp extends StatelessWidget {
                 brightness: Brightness.dark,
                 dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
               );
-        return MaterialApp(
+        return M3EMaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'Mila Agent',
+          data: M3EThemeData.light(seedColor: light.primary),
+          autoTheming: true,
+          dynamicColoring: true,
           theme: _theme(light),
           darkTheme: _theme(dark),
-          themeMode: ThemeMode.system,
           home: const _FlutterLaunchEventHost(child: _MainWorkspace()),
         );
       },
@@ -1049,29 +1052,35 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
       body: _loading && _data.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: M3ENavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (index) {
           setState(() => _tab = index);
           if (index != 0) _refresh();
         },
+        size: M3ENavBarSize.small,
+        density: M3ENavBarDensity.compact,
+        shapeFamily: M3ENavBarShapeFamily.round,
+        labelBehavior: M3ENavBarLabelBehavior.alwaysShow,
+        backgroundColor: scheme.surfaceContainerLow,
+        indicatorColor: scheme.secondaryContainer,
         destinations: const [
-          NavigationDestination(
+          M3ENavigationBarDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home_rounded),
             label: 'Home',
           ),
-          NavigationDestination(
+          M3ENavigationBarDestination(
             icon: Icon(Icons.touch_app_outlined),
             selectedIcon: Icon(Icons.touch_app_rounded),
             label: 'Automation',
           ),
-          NavigationDestination(
+          M3ENavigationBarDestination(
             icon: Icon(Icons.auto_awesome_outlined),
             selectedIcon: Icon(Icons.auto_awesome_rounded),
             label: 'AI Chat',
           ),
-          NavigationDestination(
+          M3ENavigationBarDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings_rounded),
             label: 'Settings',
@@ -1089,29 +1098,24 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 22),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: enabled ? scheme.primaryContainer : scheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+          M3ECard(
+            variant: enabled ? M3ECardVariant.filled : M3ECardVariant.outlined,
+            expanded: true,
+            padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
             child: Row(
               children: [
                 Icon(
                   enabled ? Icons.check_circle_rounded : Icons.accessibility_new_rounded,
-                  color: enabled ? scheme.onPrimaryContainer : scheme.onSecondaryContainer,
-                  size: 21,
+                  color: enabled ? scheme.primary : scheme.error,
+                  size: 22,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    enabled ? 'Ready' : 'Accessibility off',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: enabled ? scheme.onPrimaryContainer : scheme.onSecondaryContainer,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    enabled ? 'Ready to automate' : 'Accessibility is off',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
                 if (!enabled)
@@ -1120,65 +1124,62 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                     child: const Text('Enable'),
                   )
                 else
-                  Icon(Icons.chevron_right_rounded, color: scheme.onPrimaryContainer),
+                  Icon(Icons.verified_rounded, color: scheme.primary),
               ],
             ),
           ),
-          const SizedBox(height: 14),
-          Container(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
+          const SizedBox(height: 10),
+          M3ECard(
+            variant: M3ECardVariant.elevated,
+            expanded: true,
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
             child: Row(
               children: [
-                _stat('Tasks', tasks.length.toString(), Icons.touch_app_rounded),
-                Container(width: 1, height: 38, color: scheme.outlineVariant.withValues(alpha: 0.55)),
+                _stat('Automations', tasks.length.toString(), Icons.touch_app_rounded),
+                Container(width: 1, height: 40, color: scheme.outlineVariant.withValues(alpha: .55)),
                 _stat('Runs', _text(_data['totalExecutions'], '0'), Icons.play_circle_outline_rounded),
-                Container(width: 1, height: 38, color: scheme.outlineVariant.withValues(alpha: 0.55)),
-                _stat('Time', _duration(_int(_data['totalRuntimeMs'])), Icons.timer_outlined),
+                Container(width: 1, height: 40, color: scheme.outlineVariant.withValues(alpha: .55)),
+                _stat('Time saved', _duration(_int(_data['totalRuntimeMs'])), Icons.timer_outlined),
               ],
             ),
           ),
-          const SizedBox(height: 24),
-          _sectionHeader('Recent', 'All', () => setState(() => _tab = 1)),
+          const SizedBox(height: 22),
+          _sectionHeader('Recent automations', 'All', () => setState(() => _tab = 1)),
           const SizedBox(height: 9),
           if (recent.isEmpty)
-            Container(
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              padding: const EdgeInsets.fromLTRB(18, 24, 18, 22),
-              child: Column(
+            M3ECard(
+              variant: M3ECardVariant.outlined,
+              expanded: true,
+              padding: const EdgeInsets.all(15),
+              child: Row(
                 children: [
                   Container(
-                    width: 58,
-                    height: 58,
+                    width: 48,
+                    height: 48,
                     decoration: BoxDecoration(
                       color: scheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    child: Icon(Icons.touch_app_rounded, size: 29, color: scheme.onSecondaryContainer),
+                    child: Icon(Icons.touch_app_rounded, color: scheme.onSecondaryContainer, size: 24),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'No automations yet',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Your automations appear here',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
-                  const SizedBox(height: 14),
-                  FilledButton.icon(
+                  IconButton.filledTonal(
+                    tooltip: 'Create automation',
                     onPressed: () => _openBuilder(),
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('Create task'),
                   ),
                 ],
               ),
             )
           else
             ...recent.map((task) => Padding(
-              padding: const EdgeInsets.only(bottom: 7),
+              padding: const EdgeInsets.only(bottom: 8),
               child: _TaskCard(
                 task: task,
                 onRun: () => _run(task),
@@ -1192,47 +1193,48 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
               ),
             )),
           const SizedBox(height: 20),
-          _sectionHeader('Activity', 'All', _openTaskHistory),
-          const SizedBox(height: 8),
-          if (_history.isEmpty)
-            Container(
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-              child: Row(
-                children: [
-                  Icon(Icons.history_rounded, color: scheme.onSurfaceVariant),
-                  const SizedBox(width: 12),
-                  Text('No recent activity', style: Theme.of(context).textTheme.bodyMedium),
-                ],
-              ),
-            )
-          else
-            ..._history.take(4).map((item) {
-              final success = _text(item['status']) == 'success';
-              return Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: ListTile(
-                  leading: Icon(
-                    success ? Icons.check_circle_rounded : Icons.history_rounded,
-                    color: success ? scheme.tertiary : scheme.onSurfaceVariant,
+          _sectionHeader('Recent activity', 'All', _openTaskHistory),
+          const SizedBox(height: 9),
+          M3ECard(
+            variant: M3ECardVariant.filled,
+            expanded: true,
+            padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
+            child: _history.isEmpty
+                ? ListTile(
+                    dense: true,
+                    leading: Icon(Icons.history_rounded, color: scheme.onSurfaceVariant),
+                    title: const Text('No recent activity'),
+                  )
+                : Column(
+                    children: [
+                      for (var index = 0; index < _history.take(4).length; index++) ...[
+                        if (index > 0) const Divider(height: 1),
+                        Builder(builder: (context) {
+                          final item = _history[index];
+                          final success = _text(item['status']) == 'success';
+                          return ListTile(
+                            dense: true,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                            leading: Icon(
+                              success ? Icons.check_circle_rounded : Icons.history_rounded,
+                              color: success ? scheme.tertiary : scheme.onSurfaceVariant,
+                            ),
+                            title: Text(
+                              _text(item['message'], 'Task run'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: Text(
+                              _text(item['status'], 'info'),
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                            onTap: _openTaskHistory,
+                          );
+                        }),
+                      ],
+                    ],
                   ),
-                  title: Text(
-                    _text(item['message'], 'Task run'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(_text(item['status'], 'info'), style: Theme.of(context).textTheme.labelSmall),
-                  onTap: _openTaskHistory,
-                ),
-              );
-            }),
+          ),
         ],
       ),
     );
@@ -5630,7 +5632,7 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
     'if_image', 'if_ocr_text', 'jump', 'loop', 'launch_app',
   };
   static const List<String> _categories = <String>[
-    'Quick', 'Touch', 'Screen', 'Text', 'Timing', 'Flow', 'Device', 'Apps', 'Values', 'All',
+    'Quick', 'Touch', 'Screen', 'Text', 'AI', 'Timing', 'Flow', 'Device', 'Apps', 'Values', 'All',
   ];
 
   @override
@@ -5720,31 +5722,32 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
                         itemBuilder: (context, index) {
                           final item = filtered[index];
                           final type = _text(item['type']);
-                          return Material(
-                            color: scheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(16),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(16),
-                              onTap: () => Navigator.of(context).pop(type),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 34,
-                                      height: 34,
-                                      decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(12)),
-                                      child: Icon(widget.iconFor(type), color: scheme.onSecondaryContainer, size: 19),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(widget.labelFor(type), maxLines: 2, overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
-                                    ),
-                                    Icon(Icons.add_rounded, size: 17, color: scheme.primary),
-                                  ],
+                          return M3ECard(
+                            variant: M3ECardVariant.filled,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            onPressed: () => Navigator.of(context).pop(type),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: scheme.secondaryContainer,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(widget.iconFor(type), color: scheme.onSecondaryContainer, size: 19),
                                 ),
-                              ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    widget.labelFor(type),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                                Icon(Icons.add_rounded, size: 17, color: scheme.primary),
+                              ],
                             ),
                           );
                         },
