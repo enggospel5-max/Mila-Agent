@@ -7143,91 +7143,141 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
   }
 
   Widget _variablesBody() {
+    final scheme = Theme.of(context).colorScheme;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
-          'Variables are stored locally and can be used by automation actions.',
-          style: TextStyle(color: Color(0xFF77738E)),
+        Text(
+          'Reusable values for your automation steps.',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
         ),
-        const SizedBox(height: 10),
-        FilledButton.icon(
+        const SizedBox(height: 12),
+        M3EButton.filled(
           onPressed: () => _editVariable(),
           icon: const Icon(Icons.add_rounded),
-          label: const Text('New variable'),
+          child: const Text('New variable'),
         ),
-        const SizedBox(height: 10),
-        if (_variables.isEmpty) const _EmptyCard(icon: Icons.tune_rounded, title: 'No variables', detail: 'Create a variable to reuse values between actions')
+        const SizedBox(height: 12),
+        if (_variables.isEmpty)
+          const _EmptyCard(
+            icon: Icons.tune_rounded,
+            title: 'No variables',
+            detail: 'Create a variable to reuse values between actions',
+          )
         else
-          ..._variables.map((item) => Card(
-            child: ListTile(
-              title: Text(_text(item['name'])),
-              subtitle: Text(_text(item['type'], 'string') + '  ·  ' + _text(item['value'])),
-              onTap: () => _editVariable(item),
-              trailing: PopupMenuButton<String>(
-                onSelected: (value) async {
-                  if (value == 'edit') await _editVariable(item);
-                  if (value == 'reset') {
-                    await MilaNative.resetVariable(_text(item['name']));
-                    await _load();
-                  }
-                  if (value == 'delete') {
-                    final ok = await _confirm(context, 'Delete variable?', _text(item['name']));
-                    if (ok) {
-                      await MilaNative.deleteVariable(_text(item['name']));
-                      await _load();
-                    }
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Edit')),
-                  PopupMenuItem(value: 'reset', child: Text('Reset to default')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete')),
+          M3ECard(
+            variant: M3ECardVariant.filled,
+            expanded: true,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Column(
+              children: [
+                for (var index = 0; index < _variables.length; index++) ...[
+                  if (index > 0) const M3EDivider(),
+                  Builder(builder: (context) {
+                    final item = _variables[index];
+                    return M3EListItem(
+                      headline: _text(item['name']),
+                      supportingText: _text(item['type'], 'string') + ' · ' + _text(item['value']),
+                      leading: Icon(Icons.data_object_rounded, color: scheme.primary),
+                      onTap: () => _editVariable(item),
+                      trailing: PopupMenuButton<String>(
+                        tooltip: 'Variable actions',
+                        onSelected: (value) async {
+                          if (value == 'edit') await _editVariable(item);
+                          if (value == 'reset') {
+                            await MilaNative.resetVariable(_text(item['name']));
+                            await _load();
+                          }
+                          if (value == 'delete') {
+                            final ok = await _confirm(context, 'Delete variable?', _text(item['name']));
+                            if (ok) {
+                              await MilaNative.deleteVariable(_text(item['name']));
+                              await _load();
+                            }
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: Text('Edit')),
+                          PopupMenuItem(value: 'reset', child: Text('Reset to default')),
+                          PopupMenuItem(value: 'delete', child: Text('Delete')),
+                        ],
+                      ),
+                    );
+                  }),
                 ],
-              ),
+              ],
             ),
-          )),
+          ),
       ],
     );
   }
 
   Widget _textGroupsBody() {
+    final scheme = Theme.of(context).colorScheme;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('Save reusable text lines for paste actions.'),
-        const SizedBox(height: 10),
-        FilledButton.icon(
+        Text(
+          'Store separate message lines and paste them sequentially, randomly or by jump pattern.',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 12),
+        M3EButton.filled(
           onPressed: () => _editTextGroup(),
           icon: const Icon(Icons.add_rounded),
-          label: const Text('Create text group'),
+          child: const Text('Create text group'),
         ),
-        const SizedBox(height: 10),
-        if (_textGroups.isEmpty) const _EmptyCard(icon: Icons.text_fields_rounded, title: 'No text groups', detail: 'Saved text groups will appear here')
+        const SizedBox(height: 12),
+        if (_textGroups.isEmpty)
+          const _EmptyCard(
+            icon: Icons.text_fields_rounded,
+            title: 'No text groups',
+            detail: 'Saved message groups will appear here',
+          )
         else
-          ..._textGroups.map((group) => Card(
-            child: ListTile(
-              title: Text(_text(group['name'])),
-              subtitle: Text(_mapList(group['items']).length.toString() + ' items'),
-              onTap: () => _editTextGroup(group),
-              trailing: PopupMenuButton<String>(
-                onSelected: (value) async {
-                  if (value == 'edit') await _editTextGroup(group);
-                  if (value == 'delete') {
-                    final ok = await _confirm(context, 'Delete text group?', _text(group['name']));
-                    if (ok) {
-                      await MilaNative.deleteTextGroup(_text(group['id']));
-                      await _load();
-                    }
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Edit')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete')),
+          M3ECard(
+            variant: M3ECardVariant.filled,
+            expanded: true,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Column(
+              children: [
+                for (var index = 0; index < _textGroups.length; index++) ...[
+                  if (index > 0) const M3EDivider(),
+                  Builder(builder: (context) {
+                    final group = _textGroups[index];
+                    final count = _mapList(group['items']).length;
+                    return M3EListItem(
+                      headline: _text(group['name']),
+                      supportingText: '$count separate messages',
+                      leading: Icon(Icons.library_books_outlined, color: scheme.primary),
+                      onTap: () => _editTextGroup(group),
+                      trailing: PopupMenuButton<String>(
+                        tooltip: 'Text group actions',
+                        onSelected: (value) async {
+                          if (value == 'edit') await _editTextGroup(group);
+                          if (value == 'delete') {
+                            final ok = await _confirm(context, 'Delete text group?', _text(group['name']));
+                            if (ok) {
+                              await MilaNative.deleteTextGroup(_text(group['id']));
+                              await _load();
+                            }
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: Text('Edit')),
+                          PopupMenuItem(value: 'delete', child: Text('Delete')),
+                        ],
+                      ),
+                    );
+                  }),
                 ],
-              ),
+              ],
             ),
-          )),
+          ),
       ],
     );
   }
@@ -7249,57 +7299,93 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
         const SizedBox(height: 12),
         ...groups.map((group) {
           final items = _assets.where((item) => _text(item['asset_group'], 'Default').toLowerCase() == group.toLowerCase()).toList();
-          return Card(
-            child: ExpansionTile(
-              title: Text(group),
-              subtitle: Text(items.length.toString() + ' resources'),
-              children: [
-                ...items.map((asset) => ListTile(
-                  title: Text(_text(asset['name'])),
-                  subtitle: Text(_text(asset['kind']) + ' · ' + _text(asset['value']), maxLines: 2, overflow: TextOverflow.ellipsis),
-                  onTap: () => _editAsset(asset),
-                  trailing: PopupMenuButton<String>(
-                    onSelected: (value) async {
-                      if (value == 'edit') await _editAsset(asset);
-                      if (value == 'delete') {
-                        await MilaNative.deleteRecognitionAsset(_text(asset['id']));
-                        await _load();
-                      }
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'edit', child: Text('Edit')),
-                      PopupMenuItem(value: 'delete', child: Text('Delete')),
-                    ],
-                  ),
-                )),
-                if (items.isEmpty) const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Text('No resources in this group'),
-                ),
-                if (group != 'Default')
-                  TextButton(
-                    onPressed: () async {
-                      final newName = TextEditingController(text: group);
-                      final changed = await showDialog<bool>(
-                        context: context,
-                        builder: (dialogContext) => AlertDialog(
-                          title: const Text('Rename recognition group'),
-                          content: TextField(controller: newName, decoration: const InputDecoration(labelText: 'New name')),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-                            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Rename')),
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: M3ECard(
+              variant: M3ECardVariant.filled,
+              expanded: true,
+              padding: EdgeInsets.zero,
+              child: ExpansionTile(
+                leading: Icon(Icons.folder_copy_outlined, color: Theme.of(context).colorScheme.primary),
+                title: Text(group, style: Theme.of(context).textTheme.titleMedium),
+                subtitle: Text(items.length.toString() + ' resources'),
+                children: [
+                  for (var index = 0; index < items.length; index++) ...[
+                    if (index > 0) const M3EDivider(),
+                    Builder(builder: (context) {
+                      final asset = items[index];
+                      return M3EListItem(
+                        headline: _text(asset['name']),
+                        supportingText: _text(asset['kind']) + ' · ' + _text(asset['value']),
+                        leading: Icon(
+                          _text(asset['kind']) == 'image'
+                              ? Icons.image_outlined
+                              : _text(asset['kind']) == 'color'
+                                  ? Icons.palette_outlined
+                                  : Icons.touch_app_outlined,
+                        ),
+                        onTap: () => _editAsset(asset),
+                        trailing: PopupMenuButton<String>(
+                          tooltip: 'Resource actions',
+                          onSelected: (value) async {
+                            if (value == 'edit') await _editAsset(asset);
+                            if (value == 'delete') {
+                              await MilaNative.deleteRecognitionAsset(_text(asset['id']));
+                              await _load();
+                            }
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'edit', child: Text('Edit')),
+                            PopupMenuItem(value: 'delete', child: Text('Delete')),
                           ],
                         ),
                       );
-                      if (changed == true && newName.text.trim().isNotEmpty) {
-                        await MilaNative.renameAssetGroup(group, newName.text.trim());
-                        await _load();
-                      }
-                      newName.dispose();
-                    },
-                    child: const Text('Rename group'),
-                  ),
-              ],
+                    }),
+                  ],
+                  if (items.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        'No resources in this group',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  if (group != 'Default')
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: M3EButton.text(
+                          onPressed: () async {
+                            final newName = TextEditingController(text: group);
+                            final changed = await showDialog<bool>(
+                              context: context,
+                              builder: (dialogContext) => AlertDialog(
+                                title: const Text('Rename recognition group'),
+                                content: TextField(
+                                  controller: newName,
+                                  decoration: const InputDecoration(labelText: 'New name'),
+                                ),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+                                  FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Rename')),
+                                ],
+                              ),
+                            );
+                            if (changed == true && newName.text.trim().isNotEmpty) {
+                              await MilaNative.renameAssetGroup(group, newName.text.trim());
+                              await _load();
+                            }
+                            newName.dispose();
+                          },
+                          child: const Text('Rename group'),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           );
         }),
@@ -7317,12 +7403,16 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
         FilledButton.icon(onPressed: _editFolder, icon: const Icon(Icons.create_new_folder_outlined), label: const Text('Create folder')),
         const SizedBox(height: 10),
         const Text('Folders'),
-        ..._folders.map((folder) => Card(
-          child: ListTile(
+        ..._folders.map((folder) => M3ECard(
+          variant: M3ECardVariant.filled,
+          expanded: true,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: M3EListItem(
             leading: const Icon(Icons.folder_outlined),
-            title: Text(folder),
-            subtitle: Text(tasks.where((task) => _text(task['folder']).toLowerCase() == folder.toLowerCase()).length.toString() + ' automations'),
+            headline: folder,
+            supportingText: tasks.where((task) => _text(task['folder']).toLowerCase() == folder.toLowerCase()).length.toString() + ' automations',
             trailing: PopupMenuButton<String>(
+              tooltip: 'Folder actions',
               onSelected: (value) async {
                 if (value == 'run') {
                   final result = await MilaNative.runFolder(folder);
@@ -7347,14 +7437,31 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
         const Text('Scheduled automations', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         if (scheduled.isEmpty) const _EmptyCard(icon: Icons.schedule_rounded, title: 'No schedules', detail: 'Add a trigger inside an automation to schedule it')
-        else ...scheduled.map((task) => Card(
-          child: ListTile(
-            title: Text(_text(task['name'])),
-            subtitle: Text(_mapList(task['triggers']).map((trigger) => _triggerLabel(trigger)).join('\n')),
-            isThreeLine: true,
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _AutomationEditorPage(task: _copyMap(task)))).then((_) => _load()),
+        else
+          M3ECard(
+            variant: M3ECardVariant.filled,
+            expanded: true,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Column(
+              children: [
+                for (var index = 0; index < scheduled.length; index++) ...[
+                  if (index > 0) const M3EDivider(),
+                  Builder(builder: (context) {
+                    final task = scheduled[index];
+                    return M3EListItem(
+                      headline: _text(task['name']),
+                      supportingText: _mapList(task['triggers']).map((trigger) => _triggerLabel(trigger)).join(' · '),
+                      leading: const Icon(Icons.schedule_rounded),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => _AutomationEditorPage(task: _copyMap(task))),
+                      ).then((_) => _load()),
+                    );
+                  }),
+                ],
+              ],
+            ),
           ),
-        )),
       ],
     );
   }
@@ -7377,20 +7484,38 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
         const SizedBox(height: 10),
         if (daily.isEmpty) const _EmptyCard(icon: Icons.checklist_rounded, title: 'Nothing on the checklist', detail: 'Edit an automation and enable its daily requirement')
         else
-          ...daily.map((task) => Card(
-            child: ListTile(
-              title: Text(_text(task['name'])),
-              subtitle: Text(_bool(task['enabled'], true) ? 'Enabled' : 'Disabled'),
-              trailing: FilledButton.tonal(
-                onPressed: _bool(task['enabled'], true) ? () async {
-                  final result = await MilaNative.run(_text(task['id']));
-                  _showMessage(context, _text(result['message'], 'Run requested'));
-                } : null,
-                child: const Text('Run'),
-              ),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _AutomationEditorPage(task: _copyMap(task)))).then((_) => _load()),
+          M3ECard(
+            variant: M3ECardVariant.filled,
+            expanded: true,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Column(
+              children: [
+                for (var index = 0; index < daily.length; index++) ...[
+                  if (index > 0) const M3EDivider(),
+                  Builder(builder: (context) {
+                    final task = daily[index];
+                    final enabled = _bool(task['enabled'], true);
+                    return M3EListItem(
+                      headline: _text(task['name']),
+                      supportingText: enabled ? 'Enabled' : 'Disabled',
+                      leading: const Icon(Icons.checklist_rounded),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => _AutomationEditorPage(task: _copyMap(task))),
+                      ).then((_) => _load()),
+                      trailing: M3EButton.tonal(
+                        onPressed: enabled ? () async {
+                          final result = await MilaNative.run(_text(task['id']));
+                          _showMessage(context, _text(result['message'], 'Run requested'));
+                        } : null,
+                        child: const Text('Run'),
+                      ),
+                    );
+                  }),
+                ],
+              ],
             ),
-          )),
+          ),
       ],
     );
   }
@@ -8015,26 +8140,34 @@ class _PermissionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: M3ECard(
+        variant: enabled ? M3ECardVariant.filled : M3ECardVariant.outlined,
+        expanded: true,
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800))),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
                 Icon(
                   enabled ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-                  color: enabled ? const Color(0xFF27856F) : const Color(0xFF9D8A51),
+                  color: enabled ? scheme.primary : scheme.onSurfaceVariant,
                 ),
               ],
             ),
             const SizedBox(height: 5),
-            Text(detail, style: const TextStyle(fontSize: 12, color: Color(0xFF77738E))),
-            const SizedBox(height: 10),
-            OutlinedButton(onPressed: onPressed, child: Text(button)),
+            Text(detail, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 12),
+            M3EButton.outlined(onPressed: onPressed, child: Text(button)),
           ],
         ),
       ),
@@ -8168,22 +8301,31 @@ class _EmptyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Icon(icon, size: 34, color: const Color(0xFF8279C8)),
-            const SizedBox(height: 10),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-            const SizedBox(height: 5),
-            Text(detail, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF7D7A91), fontSize: 12)),
-            if (buttonLabel != null && onPressed != null) ...[
-              const SizedBox(height: 14),
-              FilledButton(onPressed: onPressed, child: Text(buttonLabel!)),
-            ],
+    final scheme = Theme.of(context).colorScheme;
+    return M3ECard(
+      variant: M3ECardVariant.outlined,
+      expanded: true,
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        children: [
+          Icon(icon, size: 34, color: scheme.primary),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 5),
+          Text(
+            detail,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          if (buttonLabel != null && onPressed != null) ...[
+            const SizedBox(height: 14),
+            M3EButton.filled(onPressed: onPressed, child: Text(buttonLabel!)),
           ],
-        ),
+        ],
       ),
     );
   }
