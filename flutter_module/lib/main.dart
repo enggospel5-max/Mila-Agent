@@ -724,7 +724,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          appBar: M3EAppBar.top(titleText: 'Task history', leading: M3EIconButton(icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Back', variant: M3EIconButtonVariant.standard, onPressed: () => Navigator.of(context).maybePop())),
+          appBar: M3EAppBar.top(titleText: 'Task history', leading: Tooltip(message: 'Back', child: M3EIconButton(icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Back', variant: M3EIconButtonVariant.standard, onPressed: () => Navigator.of(context).maybePop()))),
           body: _historyPage(),
         ),
       ),
@@ -1023,8 +1023,8 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
         foregroundColor: scheme.onSurface,
         backgroundColor: scheme.surface,
         actions: [
-          M3EIconButton(icon: const Icon(Icons.help_outline_rounded), tooltip: 'Guide', variant: M3EIconButtonVariant.standard, onPressed: _showGuide),
-          M3EIconButton(icon: const Icon(Icons.refresh_rounded), tooltip: 'Refresh', variant: M3EIconButtonVariant.standard, onPressed: _refresh),
+          Tooltip(message: 'Guide', child: M3EIconButton(icon: const Icon(Icons.help_outline_rounded), tooltip: 'Guide', variant: M3EIconButtonVariant.standard, onPressed: _showGuide)),
+          Tooltip(message: 'Refresh', child: M3EIconButton(icon: const Icon(Icons.refresh_rounded), tooltip: 'Refresh', variant: M3EIconButtonVariant.standard, onPressed: _refresh)),
           const SizedBox(width: 6),
         ],
       ),
@@ -2029,7 +2029,7 @@ class _AiChatPageState extends State<_AiChatPage> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              M3EIconButton(tooltip: 'AI settings', onPressed: _settingsLoading ? null : _configure, icon: const Icon(Icons.tune_rounded), variant: M3EIconButtonVariant.standard),
+              Tooltip(message: 'AI settings', child: M3EIconButton(tooltip: 'AI settings', onPressed: _settingsLoading ? null : _configure, icon: const Icon(Icons.tune_rounded), variant: M3EIconButtonVariant.standard)),
             ],
           ),
         ),
@@ -2609,12 +2609,12 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: M3EAppBar.top(
-        leading: M3EIconButton(icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Back', variant: M3EIconButtonVariant.standard, onPressed: () => Navigator.of(context).maybePop()),
+        leading: Tooltip(message: 'Back', child: M3EIconButton(icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Back', variant: M3EIconButtonVariant.standard, onPressed: () => Navigator.of(context).maybePop())),
         title: SizedBox(width: 230, child: TextField(controller: _name, textInputAction: TextInputAction.done, maxLines: 1, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700), decoration: const InputDecoration(hintText: 'Automation name', border: InputBorder.none, isDense: true))),
         actions: [
           M3EIconButton(tooltip: 'Undo', variant: M3EIconButtonVariant.standard, onPressed: () => _stepListKey.currentState?._undo(), icon: const Icon(Icons.undo_rounded)),
           M3EIconButton(tooltip: 'Redo', variant: M3EIconButtonVariant.standard, onPressed: () => _stepListKey.currentState?._redo(), icon: const Icon(Icons.redo_rounded)),
-          M3EIconButton(tooltip: 'Task settings', variant: M3EIconButtonVariant.standard, onPressed: _showTaskSettings, icon: const Icon(Icons.tune_rounded)),
+          Tooltip(message: 'Task settings', child: M3EIconButton(tooltip: 'Task settings', variant: M3EIconButtonVariant.standard, onPressed: _showTaskSettings, icon: const Icon(Icons.tune_rounded))),
           M3EIconButton(tooltip: 'Save automation', variant: M3EIconButtonVariant.filled, onPressed: _saving ? null : _save, icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_rounded)),
           const SizedBox(width: 4),
         ],
@@ -7042,7 +7042,7 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: M3EAppBar.top(titleText: _title, leading: M3EIconButton(icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Back', variant: M3EIconButtonVariant.standard, onPressed: () => Navigator.of(context).maybePop())),
+      appBar: M3EAppBar.top(titleText: _title, leading: Tooltip(message: 'Back', child: M3EIconButton(icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Back', variant: M3EIconButtonVariant.standard, onPressed: () => Navigator.of(context).maybePop()))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(onRefresh: _load, child: _body()),
@@ -7991,7 +7991,7 @@ class _TaskCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final enabled = _bool(task['enabled'], true);
     final steps = _mapList(task['steps']);
-    return M3ECard(variant: M3ECardVariant.filled, expanded: true, padding: EdgeInsets.zero, child: ListTile(
+    return M3ECard(variant: M3ECardVariant.filled, expanded: true, padding: EdgeInsets.zero, child: Material(color: Colors.transparent, child: ListTile(
         onTap: onEdit,
         minVerticalPadding: 8,
         contentPadding: const EdgeInsetsDirectional.fromSTEB(12, 5, 6, 5),
@@ -8064,7 +8064,7 @@ class _TaskCard extends StatelessWidget {
               Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
           ],
         ),
-      ),
+      )),
     );
   }
 }
