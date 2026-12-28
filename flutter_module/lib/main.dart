@@ -4121,6 +4121,14 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       }
       _controllers[key] = TextEditingController(text: display);
     }
+    if (_type == 'screen_find' && (_screenMode == 'wait_visible' || _screenMode == 'wait_gone')) {
+      if (_controllers['timeout_ms']?.text.trim().isEmpty == true) {
+        _controllers['timeout_ms']?.text = '30000';
+      }
+      if (_controllers['poll_ms']?.text.trim().isEmpty == true) {
+        _controllers['poll_ms']?.text = '1000';
+      }
+    }
     for (final key in _boolKeys) {
       _switchValues[key] = _bool(
         _step[key],
@@ -4557,6 +4565,14 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
             selected: _screenMode == mode,
             onPressed: () => setState(() {
               _screenMode = mode;
+              if (mode == 'wait_visible' || mode == 'wait_gone') {
+                if (_controllers['timeout_ms']?.text.trim().isEmpty == true) {
+                  _controllers['timeout_ms']?.text = '30000';
+                }
+                if (_controllers['poll_ms']?.text.trim().isEmpty == true) {
+                  _controllers['poll_ms']?.text = '1000';
+                }
+              }
               _error = null;
             }),
           )).toList(),
