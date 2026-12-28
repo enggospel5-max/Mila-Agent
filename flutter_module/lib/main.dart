@@ -2657,31 +2657,29 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
                         ? null
                         : (value) => setSheetState(() => repeatCount = value ?? 1),
                   ),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Infinity'),
-                    value: repeatUntilStopped,
-                    onChanged: (value) => setSheetState(() => repeatUntilStopped = value),
+                  M3EListItem(
+                    headline: 'Infinity',
+                    supportingText: 'Keep running until you stop the automation.',
+                    trailing: M3ESwitch(value: repeatUntilStopped, semanticLabel: 'Infinity',
+                      onChanged: (value) => setSheetState(() => repeatUntilStopped = value)),
                   ),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Run once each day'),
-                    value: dailyRequired,
-                    onChanged: (value) => setSheetState(() => dailyRequired = value),
+                  M3EListItem(
+                    headline: 'Run once each day',
+                    trailing: M3ESwitch(value: dailyRequired, semanticLabel: 'Run once each day',
+                      onChanged: (value) => setSheetState(() => dailyRequired = value)),
                   ),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Notify when finished'),
-                    value: notifyResult,
-                    onChanged: (value) => setSheetState(() => notifyResult = value),
+                  M3EListItem(
+                    headline: 'Notify when finished',
+                    trailing: M3ESwitch(value: notifyResult, semanticLabel: 'Notify when finished',
+                      onChanged: (value) => setSheetState(() => notifyResult = value)),
                   ),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Save screenshot in History'),
-                    value: saveScreenshot,
-                    onChanged: (value) => setSheetState(() => saveScreenshot = value),
+                  M3EListItem(
+                    headline: 'Save screenshot in History',
+                    supportingText: 'Store a screenshot with the run result.',
+                    trailing: M3ESwitch(value: saveScreenshot, semanticLabel: 'Save screenshot in History',
+                      onChanged: (value) => setSheetState(() => saveScreenshot = value)),
                   ),
-                  ExpansionTile(
+                  flutter_material.Material(color: Colors.transparent, child: ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: const Text('After task succeeds'),
                     subtitle: Text(taskSuccessActions.length.toString() + ' actions'),
@@ -2700,8 +2698,8 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
                         onChanged: (items) => setSheetState(() => taskSuccessActions = items),
                       ),
                     ],
-                  ),
-                  ExpansionTile(
+                  )),
+                  flutter_material.Material(color: Colors.transparent, child: ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: const Text('After task fails'),
                     subtitle: Text(taskFailureActions.length.toString() + ' actions'),
@@ -2720,7 +2718,7 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
                         onChanged: (items) => setSheetState(() => taskFailureActions = items),
                       ),
                     ],
-                  ),
+                  )),
                   const SizedBox(height: 10),
                   FilledButton(
                     onPressed: () => Navigator.pop(sheetContext, true),
@@ -3798,7 +3796,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     final firstId = start >= 0 && start < _steps.length ? _text(_steps[start]['id']) : name;
     final allEnabled = count > 0 &&
         _steps.sublist(start, end).every((step) => _bool(step['enabled'], true));
-    return Padding(key: ValueKey<String>('group-' + name + '-' + firstId), padding: const EdgeInsets.only(bottom: 9), child: M3ECard(variant: M3ECardVariant.filled, expanded: true, padding: EdgeInsets.zero, child: ExpansionTile(
+    return Padding(key: ValueKey<String>('group-' + name + '-' + firstId), padding: const EdgeInsets.only(bottom: 9), child: M3ECard(variant: M3ECardVariant.filled, expanded: true, padding: EdgeInsets.zero, child: flutter_material.Material(color: Colors.transparent, child: ExpansionTile(
         leading: Icon(Icons.folder_copy_rounded, color: scheme.primary),
         title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(count.toString() + (count == 1 ? ' step' : ' steps')),
@@ -3837,7 +3835,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
           for (var i = start; i < end; i++) _buildStepCard(i, scheme, grouped: true),
           const SizedBox(height: 4),
         ],
-      ),
+      )),
       ),
     );
   }
@@ -5749,7 +5747,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 variant: M3ECardVariant.outlined,
                 expanded: true,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                child: ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('On success / failure'), children: [_stepOutcomeSettings()]),
+                child: flutter_material.Material(color: Colors.transparent, child: ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('On success / failure'), children: [_stepOutcomeSettings()])),
               ),
               if (_error != null)
                 Padding(
@@ -6070,7 +6068,7 @@ class _NestedActionSequenceEditorState
                     variant: M3ECardVariant.outlined,
                     expanded: true,
                     padding: EdgeInsets.zero,
-                    child: ExpansionTile(
+                    child: flutter_material.Material(color: Colors.transparent, child: ExpansionTile(
                       dense: true,
                       leading: CircleAvatar(
                         radius: 15,
@@ -6133,7 +6131,7 @@ class _NestedActionSequenceEditorState
                           },
                         ),
                       ],
-                    ),
+                    )),
                   );
                 },
               ),
@@ -6338,7 +6336,7 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
                 variant: M3ECardVariant.outlined,
                 expanded: true,
                 padding: EdgeInsets.zero,
-                child: ExpansionTile(
+                child: flutter_material.Material(color: Colors.transparent, child: ExpansionTile(
                   leading: CircleAvatar(
                     radius: 15,
                     backgroundColor: scheme.tertiaryContainer,
@@ -6480,7 +6478,7 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
                       ),
                     ),
                   ],
-                ),
+                )),
               ),
             OutlinedButton.icon(
               onPressed: _addBranch,
@@ -7372,7 +7370,7 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
               variant: M3ECardVariant.filled,
               expanded: true,
               padding: EdgeInsets.zero,
-              child: ExpansionTile(
+              child: flutter_material.Material(color: Colors.transparent, child: ExpansionTile(
                 leading: Icon(Icons.folder_copy_outlined, color: Theme.of(context).colorScheme.primary),
                 title: Text(group, style: Theme.of(context).textTheme.titleMedium),
                 subtitle: Text(items.length.toString() + ' resources'),
@@ -7452,7 +7450,7 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
                       ),
                     ),
                 ],
-              ),
+              )),
             ),
           );
         }),
