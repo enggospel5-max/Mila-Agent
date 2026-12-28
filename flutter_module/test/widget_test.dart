@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:material_3_expressive/material_3_expressive.dart' show M3EAppBar, M3EListItem, M3ENavigationBar;
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show EditableText, Scrollable, Semantics;
+import 'package:flutter/widgets.dart' show EditableText, Scrollable;
+import 'package:material_ui/material_ui.dart' show Semantics;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
 import 'package:mila_flutter_module/mila_database.dart';
