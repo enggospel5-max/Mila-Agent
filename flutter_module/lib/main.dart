@@ -4253,11 +4253,13 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
           'bottom': bottom,
         };
         _step['recognition_region'] = region;
-        if (event['screen_width_px'] != null) {
-          _step['screen_width_px'] = _int(event['screen_width_px']);
+        final sourceWidth = event['screenWidth'] ?? event['screen_width_px'];
+        final sourceHeight = event['screenHeight'] ?? event['screen_height_px'];
+        if (sourceWidth != null) {
+          _step['screen_width_px'] = _int(sourceWidth);
         }
-        if (event['screen_height_px'] != null) {
-          _step['screen_height_px'] = _int(event['screen_height_px']);
+        if (sourceHeight != null) {
+          _step['screen_height_px'] = _int(sourceHeight);
         }
         _controllers['recognition_region']?.text = _pretty(region);
       }
