@@ -33,8 +33,25 @@ class MilaImageTemplateMatcher {
   MilaImageTemplateMatcher._();
 
   static const int _sampleSide = 16;
-  static const int _coarseEvaluationBudget = 2400;
-  static const int _coarseKeepPerScale = 8;
+  static const int _coarseEvaluationBudget = 24000;
+  static const int _coarseKeepPerScale = 24;
+
+  /// Scores a template at one exact frame position; exposed for deterministic tests.
+  static double scoreAtPosition({
+    required img.Image frame,
+    required img.Image template,
+    required int left,
+    required int top,
+    double scale = 1,
+  }) {
+    final width = (template.width * scale).round();
+    final height = (template.height * scale).round();
+    if (left < 0 || top < 0 || width < 1 || height < 1 ||
+        left + width > frame.width || top + height > frame.height) {
+      return 0;
+    }
+    return _score(frame, left, top, width, height, _signature(template));
+  }
 
   static List<MilaImageTemplateMatch> findMatches({
     required img.Image frame,
@@ -68,15 +85,15 @@ class MilaImageTemplateMatcher {
         continue;
       }
 
-      var stepX = math.max(2, width ~/ 10);
-      var stepY = math.max(2, height ~/ 10);
+      var stepX = 1;
+      var stepY = 1;
       final columns = ((right - width - left) ~/ stepX) + 1;
       final rows = ((bottom - height - top) ~/ stepY) + 1;
       final evaluations = columns * rows;
       if (evaluations > _coarseEvaluationBudget) {
         final multiplier = math.sqrt(evaluations / _coarseEvaluationBudget);
-        stepX = math.max(stepX, (stepX * multiplier).ceil());
-        stepY = math.max(stepY, (stepY * multiplier).ceil());
+        stepX = math.max(1, (stepX * multiplier).ceil());
+        stepY = math.max(1, (stepY * multiplier).ceil());
       }
 
       final scaleCandidates = <_Candidate>[];
