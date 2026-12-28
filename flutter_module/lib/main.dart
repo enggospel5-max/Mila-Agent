@@ -5625,7 +5625,7 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
                 onChanged: (_) => setState(() {}),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Find an action',
+                  hintText: 'Search actions',
                   prefixIcon: const Icon(Icons.search_rounded),
                   isDense: true,
                   filled: true,

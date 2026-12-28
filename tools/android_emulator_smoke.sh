@@ -20,6 +20,16 @@ capture_screen() {
   adb shell uiautomator dump /sdcard/mila-ui.xml >/dev/null 2>&1 || true
   adb exec-out cat /sdcard/mila-ui.xml > "$SCREENSHOT_DIR/$name.xml" 2>/dev/null || true
 }
+
+INTERACTION_COUNTER=0
+capture_interaction() {
+  local label="$1" safe screenshot_name
+  safe="$(printf '%s' "$label" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]/-/g')"
+  INTERACTION_COUNTER=$((INTERACTION_COUNTER + 1))
+  printf -v screenshot_name 'interaction-%03d-%s' "$INTERACTION_COUNTER" "$safe"
+  capture_screen "$screenshot_name"
+}
+
 capture_diagnostics() {
   capture_screen 99-final-state >/dev/null 2>&1 || true
   adb logcat -d -v threadtime -s flutter:V SQLiteLog:V Sqflite:V AndroidRuntime:E \
@@ -117,6 +127,7 @@ raise SystemExit(1)
       read -r x y <<<"$bounds"
       adb shell input tap "$x" "$y"
       sleep 1
+      capture_interaction "tap-$expected"
       return 0
     fi
     sleep 0.5
@@ -148,8 +159,11 @@ raise SystemExit(1)
   fi
   read -r x y <<<"$bounds"
   adb shell input tap "$x" "$y"
+  sleep 1
+  capture_interaction "focus-$value"
   adb shell input text "$value"
   sleep 1
+  capture_interaction "type-$value"
 }
 
 # Home is a status/overview tab, then all work is done in Automation.
@@ -194,6 +208,7 @@ if [[ "$ENABLED" != *"flutter_accessibility_service.AccessibilityListener"* ]]; 
   adb shell dumpsys accessibility >&2
   exit 1
 fi
+capture_interaction "accessibility-service-enabled"
 
 # Run the Wait action using the Dart task interpreter and check the run history.
 tap_text Run
