@@ -2,12 +2,24 @@ import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:material_3_expressive/material_3_expressive.dart' show M3EAppBar, M3EListItem, M3ENavigationBar;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show EditableText;
-import 'package:material_ui/material_ui.dart' show Scrollable;
+import 'package:material_ui/material_ui.dart' show ListView, ReorderableListView;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
 import 'package:mila_flutter_module/mila_database.dart';
 import 'package:mila_flutter_module/mila_runtime.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+Future<void> _dragUntilVisible(
+  WidgetTester tester, {
+  required Finder viewport,
+  required Finder target,
+}) async {
+  for (var attempt = 0; attempt < 12 && target.evaluate().isEmpty; attempt++) {
+    await tester.drag(viewport, const Offset(0, -320));
+    await tester.pumpAndSettle();
+  }
+  expect(target, findsOneWidget);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -127,10 +139,10 @@ void main() {
     expect(find.text('More'), findsNothing);
     expect(find.text('On success / failure'), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.text('Done'),
-      180,
-      scrollable: find.byType(Scrollable).first,
+    await _dragUntilVisible(
+      tester,
+      viewport: find.byType(ReorderableListView).first,
+      target: find.text('Done'),
     );
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
@@ -178,10 +190,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Child automation'), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.text('Done'),
-      180,
-      scrollable: find.byType(Scrollable).first,
+    await _dragUntilVisible(
+      tester,
+      viewport: find.byType(ReorderableListView).first,
+      target: find.text('Done'),
     );
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
@@ -200,10 +212,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tap').last);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Pick'),
-      180,
-      scrollable: find.byType(Scrollable).first,
+    await _dragUntilVisible(
+      tester,
+      viewport: find.byType(ReorderableListView).first,
+      target: find.text('Pick'),
     );
     expect(find.text('Pick'), findsOneWidget);
     await tester.tap(find.text('Pick').last);
@@ -299,17 +311,17 @@ void main() {
     await tester.tap(find.text('Settings').last);
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.text('Permissions'),
-      220,
-      scrollable: find.byType(Scrollable).first,
+    await _dragUntilVisible(
+      tester,
+      viewport: find.byType(ListView).first,
+      target: find.text('Permissions'),
     );
     expect(find.text('Permissions'), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.text('About Mila'),
-      220,
-      scrollable: find.byType(Scrollable).first,
+    await _dragUntilVisible(
+      tester,
+      viewport: find.byType(ListView).first,
+      target: find.text('About Mila'),
     );
     await tester.tap(find.text('About Mila'));
     await tester.pumpAndSettle();
