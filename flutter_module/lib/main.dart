@@ -724,7 +724,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Task history')),
+          appBar: M3EAppBar.top(titleText: 'Task history', leading: M3EIconButton(icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Back', variant: M3EIconButtonVariant.standard, onPressed: () => Navigator.of(context).maybePop())),
           body: _historyPage(),
         ),
       ),
@@ -1017,36 +1017,15 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     ];
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 16,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Icon(Icons.ads_click_rounded, color: scheme.onPrimaryContainer, size: 21),
-            ),
-            const SizedBox(width: 10),
-            const Text('Mila'),
-          ],
-        ),
+      appBar: M3EAppBar.top(
+        leading: Padding(padding: const EdgeInsetsDirectional.only(start: 14), child: Icon(Icons.ads_click_rounded, color: scheme.primary, size: 25)),
+        titleText: 'Mila',
+        foregroundColor: scheme.onSurface,
+        backgroundColor: scheme.surface,
         actions: [
-          IconButton(
-            tooltip: 'Guide',
-            onPressed: _showGuide,
-            icon: const Icon(Icons.help_outline_rounded),
-          ),
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          const SizedBox(width: 4),
+          M3EIconButton(icon: const Icon(Icons.help_outline_rounded), tooltip: 'Guide', variant: M3EIconButtonVariant.standard, onPressed: _showGuide),
+          M3EIconButton(icon: const Icon(Icons.refresh_rounded), tooltip: 'Refresh', variant: M3EIconButtonVariant.standard, onPressed: _refresh),
+          const SizedBox(width: 6),
         ],
       ),
       body: _loading && _data.isEmpty
@@ -1612,14 +1591,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
               runSpacing: 10,
               children: items.map((item) => SizedBox(
                 width: width,
-                child: Material(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(18),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: item.onTap,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(13, 14, 10, 13),
+                child: M3ECard(variant: M3ECardVariant.filled, expanded: true, onPressed: item.onTap, padding: const EdgeInsets.fromLTRB(13, 14, 10, 13),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1633,8 +1605,6 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                           ),
                         ],
                       ),
-                    ),
-                  ),
                 ),
               )).toList(),
             );
@@ -2059,11 +2029,7 @@ class _AiChatPageState extends State<_AiChatPage> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              IconButton(
-                tooltip: 'AI settings',
-                onPressed: _settingsLoading ? null : _configure,
-                icon: const Icon(Icons.tune_rounded),
-              ),
+              M3EIconButton(tooltip: 'AI settings', onPressed: _settingsLoading ? null : _configure, icon: const Icon(Icons.tune_rounded), variant: M3EIconButtonVariant.standard),
             ],
           ),
         ),
@@ -2205,19 +2171,7 @@ class _AiChatPageState extends State<_AiChatPage> {
                     final isUser = message['role'] == 'user';
                     return Align(
                       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 340),
-                        margin: const EdgeInsets.only(bottom: 9),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: isUser ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Text(
-                          message['content'] ?? '',
-                          style: TextStyle(color: isUser ? scheme.onPrimaryContainer : scheme.onSurface),
-                        ),
-                      ),
+                      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 340), child: Padding(padding: const EdgeInsets.only(bottom: 9), child: M3ECard(variant: isUser ? M3ECardVariant.filled : M3ECardVariant.outlined, expanded: true, padding: const EdgeInsets.all(12), child: Text(message['content'] ?? '')))),
                     );
                   },
                 ),
@@ -2231,25 +2185,10 @@ class _AiChatPageState extends State<_AiChatPage> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
-                  child: TextField(
-                    controller: _composer,
-                    minLines: 1,
-                    maxLines: 4,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      hintText: 'Message Mila',
-                      prefixIcon: Icon(Icons.chat_bubble_outline_rounded),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
-                    onSubmitted: (_) => _send(),
-                  ),
+                  child: M3ETextField(controller: _composer, minLines: 1, maxLines: 4, textCapitalization: TextCapitalization.sentences, placeholder: 'Message Mila', leading: const Icon(Icons.chat_bubble_outline_rounded), textInputAction: TextInputAction.send, onSubmitted: (_) => _send()),
                 ),
                 const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: _loading ? null : _send,
-                  icon: const Icon(Icons.arrow_upward_rounded),
-                  tooltip: 'Send',
-                ),
+                M3EIconButton(onPressed: _loading ? null : _send, icon: const Icon(Icons.arrow_upward_rounded), tooltip: 'Send', variant: M3EIconButtonVariant.filled),
               ],
             ),
           ),
@@ -2669,42 +2608,14 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: TextField(
-          controller: _name,
-          textInputAction: TextInputAction.done,
-          maxLines: 1,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-          decoration: const InputDecoration(
-            hintText: 'Automation name',
-            border: InputBorder.none,
-            isDense: true,
-          ),
-        ),
+      appBar: M3EAppBar.top(
+        leading: M3EIconButton(icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Back', variant: M3EIconButtonVariant.standard, onPressed: () => Navigator.of(context).maybePop()),
+        title: SizedBox(width: 230, child: TextField(controller: _name, textInputAction: TextInputAction.done, maxLines: 1, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700), decoration: const InputDecoration(hintText: 'Automation name', border: InputBorder.none, isDense: true))),
         actions: [
-          IconButton(
-            tooltip: 'Undo',
-            onPressed: () => _stepListKey.currentState?._undo(),
-            icon: const Icon(Icons.undo_rounded),
-          ),
-          IconButton(
-            tooltip: 'Redo',
-            onPressed: () => _stepListKey.currentState?._redo(),
-            icon: const Icon(Icons.redo_rounded),
-          ),
-          IconButton(
-            tooltip: 'Task settings',
-            onPressed: _showTaskSettings,
-            icon: const Icon(Icons.tune_rounded),
-          ),
-          IconButton(
-            tooltip: 'Save automation',
-            onPressed: _saving ? null : _save,
-            icon: _saving
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.save_rounded),
-          ),
+          M3EIconButton(tooltip: 'Undo', variant: M3EIconButtonVariant.standard, onPressed: () => _stepListKey.currentState?._undo(), icon: const Icon(Icons.undo_rounded)),
+          M3EIconButton(tooltip: 'Redo', variant: M3EIconButtonVariant.standard, onPressed: () => _stepListKey.currentState?._redo(), icon: const Icon(Icons.redo_rounded)),
+          M3EIconButton(tooltip: 'Task settings', variant: M3EIconButtonVariant.standard, onPressed: _showTaskSettings, icon: const Icon(Icons.tune_rounded)),
+          M3EIconButton(tooltip: 'Save automation', variant: M3EIconButtonVariant.filled, onPressed: _saving ? null : _save, icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_rounded)),
           const SizedBox(width: 4),
         ],
       ),
@@ -3590,12 +3501,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
           ),
         ),
     ];
-    return Card(
-      key: ValueKey<String>('step-' + stepId),
-      color: scheme.surfaceContainerLow,
-      margin: EdgeInsets.only(bottom: grouped ? 6 : 8, left: grouped ? 8 : 0, right: grouped ? 8 : 0),
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
+    return Container(key: ValueKey<String>('step-' + stepId), margin: EdgeInsets.only(bottom: grouped ? 6 : 8, left: grouped ? 8 : 0, right: grouped ? 8 : 0), child: M3ECard(variant: selected ? M3ECardVariant.outlined : M3ECardVariant.filled, expanded: true, padding: EdgeInsets.zero, child: ExpansionTile(
         backgroundColor: scheme.surfaceContainerLow,
         collapsedBackgroundColor: scheme.surfaceContainerLow,
         controller: expansionController,
@@ -3685,6 +3591,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -3696,11 +3603,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     final firstId = start >= 0 && start < _steps.length ? _text(_steps[start]['id']) : name;
     final allEnabled = count > 0 &&
         _steps.sublist(start, end).every((step) => _bool(step['enabled'], true));
-    return Card(
-      key: ValueKey<String>('group-' + name + '-' + firstId),
-      margin: const EdgeInsets.only(bottom: 9),
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
+    return Padding(key: ValueKey<String>('group-' + name + '-' + firstId), padding: const EdgeInsets.only(bottom: 9), child: M3ECard(variant: M3ECardVariant.filled, expanded: true, padding: EdgeInsets.zero, child: ExpansionTile(
         leading: Icon(Icons.folder_copy_rounded, color: scheme.primary),
         title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(count.toString() + (count == 1 ? ' step' : ' steps')),
@@ -3738,6 +3641,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
           for (var i = start; i < end; i++) _buildStepCard(i, scheme, grouped: true),
           const SizedBox(height: 4),
         ],
+      ),
       ),
     );
   }
@@ -3932,6 +3836,14 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   late List<String> _recognitionGroups;
   String? _error;
   StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
+
+  static const Set<String> _aiScreenTypes = <String>{
+    'ai_screen_check',
+    'ai_read_value',
+    'ai_find_tap',
+    'ai_wait_for',
+    'ai_wait_until_gone',
+  };
 
   static const Map<String, String> _fieldLabels = <String, String>{
     'target': 'Target',
@@ -4156,12 +4068,14 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         if (event['screen_width_px'] != null) _step['screen_width_px'] = _int(event['screen_width_px']);
         if (event['screen_height_px'] != null) _step['screen_height_px'] = _int(event['screen_height_px']);
       } else {
-        _step['recognition_region'] = <String, dynamic>{
+        final region = <String, dynamic>{
           'left': left,
           'top': top,
           'right': right,
           'bottom': bottom,
         };
+        _step['recognition_region'] = region;
+        _controllers['recognition_region']?.text = _pretty(region);
       }
       if (mounted) setState(() => _error = null);
     }
@@ -4440,6 +4354,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       } else if (_type.contains('ocr') || _type == 'find_text' || _type == 'text_recognition' ||
           (_type == 'tap' && _tapMode == 'text')) {
         request = await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
+      } else if (_aiScreenTypes.contains(_type)) {
+        request = await MilaNative.pickScreenArea(purpose: 'area', title: 'Pick AI search area');
       } else if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' || _type == 'drag' ||
           (_type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area'))) {
         request = await MilaNative.pickScreenArea(purpose: 'area', title: 'Pick area');
@@ -5181,7 +5097,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       changed.remove('jump_count');
       changed.remove('random_selection');
     }
-    if (const <String>{'ai_screen_check', 'ai_read_value', 'ai_find_tap'}.contains(_type)) {
+    if (_aiScreenTypes.contains(_type)) {
       if (_text(changed['ai_prompt']).trim().isEmpty) {
         setState(() => _error = 'Describe what AI should look for');
         return;
@@ -5382,16 +5298,76 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
               if (_aiScreenTypes.contains(_type)) ...[
-                _fields(const <String>['ai_prompt']),
+                M3ETextField(
+                  key: const ValueKey<String>('ai-screen-prompt'),
+                  controller: _controllers['ai_prompt'],
+                  label: 'What should AI look for?',
+                  placeholder: 'Describe the visible item or screen state',
+                  leading: const Icon(Icons.auto_awesome_rounded),
+                  minLines: 2,
+                  maxLines: 4,
+                  textCapitalization: TextCapitalization.sentences,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _step['recognition_region'] is Map && (_step['recognition_region'] as Map).isNotEmpty
+                            ? 'Custom search area selected'
+                            : 'Search the full screen',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      ),
+                    ),
+                    M3EButton.outlined(
+                      onPressed: _pickVisibleTarget,
+                      icon: const Icon(Icons.center_focus_strong_rounded),
+                      label: Text(_step['recognition_region'] is Map && (_step['recognition_region'] as Map).isNotEmpty ? 'Change area' : 'Pick area'),
+                    ),
+                    if (_step['recognition_region'] is Map && (_step['recognition_region'] as Map).isNotEmpty)
+                      M3EIconButton(
+                        tooltip: 'Clear search area',
+                        icon: const Icon(Icons.close_rounded),
+                        variant: M3EIconButtonVariant.standard,
+                        onPressed: () => setState(() {
+                          _step.remove('recognition_region');
+                          _controllers['recognition_region']?.text = '{}';
+                        }),
+                      ),
+                  ],
+                ),
                 if (_type == 'ai_read_value') ...[
-                  _fields(const <String>['var_name']),
+                  const SizedBox(height: 10),
+                  ..._fields(const <String>['var_name']),
                 ],
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Allow screen sharing for this step'),
-                  subtitle: const Text('A screenshot is sent only when this AI step runs.'),
-                  value: _switchValues['allow_ai_screen_upload'] ?? false,
-                  onChanged: (value) => setState(() => _switchValues['allow_ai_screen_upload'] = value),
+                if (_type == 'ai_wait_for' || _type == 'ai_wait_until_gone') ...[
+                  const SizedBox(height: 10),
+                  ..._fields(const <String>['timeout_ms', 'poll_ms']),
+                ],
+                const SizedBox(height: 8),
+                M3ECard(
+                  variant: M3ECardVariant.filled,
+                  expanded: true,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Allow screen sharing', style: TextStyle(fontWeight: FontWeight.w700)),
+                            SizedBox(height: 3),
+                            Text('Only this step sends a screen image to your AI service.', style: TextStyle(fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                      M3ESwitch(
+                        value: _switchValues['allow_ai_screen_upload'] ?? false,
+                        semanticLabel: 'Allow screen sharing for this step',
+                        onChanged: (value) => setState(() => _switchValues['allow_ai_screen_upload'] = value),
+                      ),
+                    ],
+                  ),
                 ),
               ],
               if (_type == 'tap') ...[
@@ -5446,11 +5422,11 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 friendlyCount,
               ],
               if (_type == 'wait_image' || _type == 'wait_image_gone') ...[
-                _fields(const <String>['timeout_ms', 'poll_ms', 'recognition_precision']),
+                ..._fields(const <String>['timeout_ms', 'poll_ms', 'recognition_precision']),
               ],
               if (_type == 'wait_color' || _type == 'wait_color_gone' ||
                   _type == 'wait_text_gone') ...[
-                _fields(const <String>['timeout_ms', 'poll_ms']),
+                ..._fields(const <String>['timeout_ms', 'poll_ms']),
               ],
               if (isTextMatch) ...[
                 const SizedBox(height: 10),
@@ -5733,20 +5709,7 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
             children: [
               Text(widget.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
-              TextField(
-                key: widget.searchFieldKey,
-                controller: _search,
-                onChanged: (_) => setState(() {}),
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Search actions',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  isDense: true,
-                  filled: true,
-                  fillColor: scheme.surfaceContainerHighest.withValues(alpha: .45),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
-                ),
-              ),
+              M3ETextField(key: widget.searchFieldKey, controller: _search, onChanged: (_) => setState(() {}), textInputAction: TextInputAction.search, placeholder: 'Search actions', leading: const Icon(Icons.search_rounded), showClearButton: true),
               const SizedBox(height: 10),
               SizedBox(
                 height: 38,
@@ -5756,13 +5719,7 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
                   separatorBuilder: (_, __) => const SizedBox(width: 6),
                   itemBuilder: (context, index) {
                     final category = _categories[index];
-                    return ChoiceChip(
-                      label: Text(category),
-                      selected: _category == category,
-                      onSelected: (_) => setState(() => _category = category),
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                    );
+                    return M3EChip(label: category, type: M3EChipType.filter, selected: _category == category, onPressed: () => setState(() => _category = category));
                   },
                 ),
               ),
@@ -7085,7 +7042,7 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_title)),
+      appBar: M3EAppBar.top(titleText: _title, leading: M3EIconButton(icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Back', variant: M3EIconButtonVariant.standard, onPressed: () => Navigator.of(context).maybePop())),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(onRefresh: _load, child: _body()),
@@ -8034,10 +7991,7 @@ class _TaskCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final enabled = _bool(task['enabled'], true);
     final steps = _mapList(task['steps']);
-    return Card(
-      color: scheme.surfaceContainerLow,
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
+    return M3ECard(variant: M3ECardVariant.filled, expanded: true, padding: EdgeInsets.zero, child: ListTile(
         onTap: onEdit,
         minVerticalPadding: 8,
         contentPadding: const EdgeInsetsDirectional.fromSTEB(12, 5, 6, 5),
@@ -8086,11 +8040,7 @@ class _TaskCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (showControls)
-              IconButton.filledTonal(
-                tooltip: enabled ? 'Run' : 'Task disabled',
-                onPressed: enabled ? onRun : null,
-                icon: const Icon(Icons.play_arrow_rounded),
-              ),
+              M3EIconButton(tooltip: enabled ? 'Run' : 'Task disabled', onPressed: enabled ? onRun : null, icon: const Icon(Icons.play_arrow_rounded), variant: M3EIconButtonVariant.tonal),
             if (showMenu)
               PopupMenuButton<String>(
                 tooltip: 'Task options',

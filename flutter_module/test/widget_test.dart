@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:material_ui/material_ui.dart' show ListTile;
+import 'package:material_3_expressive/material_3_expressive.dart' show M3EAppBar, M3ENavigationBar;
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show Scrollable;
+import 'package:flutter/widgets.dart' show EditableText, Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
 import 'package:mila_flutter_module/mila_database.dart';
@@ -32,6 +33,8 @@ void main() {
     expect(find.text('Automation'), findsWidgets);
     expect(find.text('AI Chat'), findsWidgets);
     expect(find.text('Settings'), findsWidgets);
+    expect(find.byType(M3EAppBar), findsOneWidget);
+    expect(find.byType(M3ENavigationBar), findsOneWidget);
 
     expect(find.text('Start now'), findsNothing);
     expect(find.text('Record'), findsNothing);
@@ -112,7 +115,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Search actions'), findsOneWidget);
     await tester.enterText(
-      find.byKey(const ValueKey<String>('action-library-search')),
+      find.descendant(of: find.byKey(const ValueKey<String>('action-library-search')), matching: find.byType(EditableText)),
       'Wait',
     );
     await tester.pumpAndSettle();
@@ -198,6 +201,31 @@ void main() {
     await tester.tap(find.text('Cancel').last);
     await tester.pumpAndSettle();
     expect(find.text('Enable Accessibility'), findsNothing);
+  });
+
+  testWidgets('AI wait actions are available and require screen-sharing consent', (tester) async {
+    await tester.pumpWidget(const MilaApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Automation').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add task'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add action').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('action-library-search')),
+        matching: find.byType(EditableText),
+      ),
+      'AI wait until visible',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('AI wait until visible'), findsWidgets);
+    await tester.tap(find.text('AI wait until visible').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('ai-screen-prompt')), findsOneWidget);
+    expect(find.text('Allow screen sharing'), findsOneWidget);
+    expect(find.text('Search the full screen'), findsOneWidget);
   });
 
   testWidgets('AI Chat has an explicit unconfigured state rather than a fake response', (tester) async {

@@ -20,6 +20,22 @@ import 'task_interpreter.dart';
 import 'task_models.dart';
 import 'ai_vision_response.dart';
 
+class _MilaAiScreenAnalysis {
+  const _MilaAiScreenAnalysis({
+    required this.result,
+    required this.offsetX,
+    required this.offsetY,
+    required this.width,
+    required this.height,
+  });
+
+  final MilaAiVisionResponse result;
+  final int offsetX;
+  final int offsetY;
+  final int width;
+  final int height;
+}
+
 /// Executes one action at a time. Dart owns sequencing, retries, loops, jumps,
 /// branching, task repeat and list progress. The plugin supplies only Android
 /// accessibility node actions, global actions and touch gesture injection.
@@ -788,24 +804,65 @@ class MilaDartStepExecutor implements MilaStepExecutor {
             : 'Timed out waiting for the colour to disappear');
   }
 
-  Future<MilaStepResult> _aiScreenAction(
-    MilaTask task,
-    MilaStep step,
-  ) async {
+  Future<_MilaAiScreenAnalysis> _requestAiScreen(
+    MilaStep step, {
+    required String mode,
+  }) async {
     if (!_bool(step.fields['allow_ai_screen_upload'])) {
-      return MilaStepResult.fail('Allow this action to share a screenshot with your configured AI service');
+      throw StateError('Allow this action to share a screenshot with your configured AI service');
     }
     final prompt = _value(step.fields['ai_prompt']).trim();
-    if (prompt.isEmpty) return MilaStepResult.fail('Describe what the AI should find');
+    if (prompt.isEmpty) throw StateError('Describe what the AI should find');
     final capture = captureFrame;
     final analyze = analyzeScreenWithAi;
-    if (capture == null || analyze == null) {
-      return MilaStepResult.fail('AI screen analysis is unavailable');
-    }
+    if (capture == null || analyze == null) throw StateError('AI screen analysis is unavailable');
     final bytes = await capture();
-    if (bytes == null || bytes.isEmpty) {
-      return MilaStepResult.fail('Allow screen access before this AI action runs');
+    if (bytes == null || bytes.isEmpty) throw StateError('Allow screen access before this AI action runs');
+    final frame = img.decodeImage(bytes);
+    if (frame == null) throw StateError('The screen image could not be decoded');
+    final area = _visualRegion(step, frame);
+    final width = area.right - area.left;
+    final height = area.bottom - area.top;
+    final fullScreen = area.left == 0 && area.top == 0 && area.right == frame.width && area.bottom == frame.height;
+    final payload = fullScreen
+        ? bytes
+        : Uint8List.fromList(img.encodeJpg(
+            img.copyCrop(frame, x: area.left, y: area.top, width: width, height: height),
+            quality: 90,
+          ));
+    final result = await analyze(prompt, payload, mode);
+    return _MilaAiScreenAnalysis(result: result, offsetX: area.left, offsetY: area.top, width: width, height: height);
+  }
+
+  Future<MilaStepResult> _waitForAiScreen(
+    MilaStep step, {
+    required bool visible,
+  }) async {
+    final timeout = _bounded(step.fields['timeout_ms'], 30000, 250, 86400000);
+    final watch = Stopwatch()..start();
+    while (!_cancelled && watch.elapsedMilliseconds < timeout) {
+      try {
+        final remainingForAnalysis = timeout - watch.elapsedMilliseconds;
+        if (remainingForAnalysis <= 0) break;
+        final analysis = await _requestAiScreen(step, mode: 'check').timeout(Duration(milliseconds: remainingForAnalysis));
+        if (analysis.result.confidence >= 0.68 && analysis.result.found == visible) {
+          return MilaStepResult.ok(visible ? 'AI found the target' : 'AI target disappeared');
+        }
+      } catch (error) {
+        return MilaStepResult.fail('AI screen wait failed: ' + _friendlyError(error));
+      }
+      final remaining = timeout - watch.elapsedMilliseconds;
+      if (remaining <= 0) break;
+      final poll = _screenPollInterval(step);
+      final waitMs = remaining < poll.inMilliseconds ? remaining : poll.inMilliseconds;
+      if (!await _interruptibleDelay(Duration(milliseconds: waitMs))) return MilaStepResult.fail('Automation stopped');
     }
+    return _cancelled
+        ? MilaStepResult.fail('Automation stopped')
+        : MilaStepResult.fail(visible ? 'Timed out waiting for the AI target' : 'Timed out waiting for the AI target to disappear');
+  }
+
+  Future<MilaStepResult> _aiScreenAction(MilaTask task, MilaStep step) async {
     final mode = switch (step.type) {
       'ai_screen_check' => 'check',
       'ai_read_value' => 'read',
@@ -813,42 +870,30 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       _ => '',
     };
     try {
-      final result = await analyze(prompt, bytes, mode);
+      final analysis = await _requestAiScreen(step, mode: mode);
+      final result = analysis.result;
       if (!result.found) {
-        return MilaStepResult.fail(
-          result.explanation.isEmpty ? 'AI could not find a confident match' : result.explanation,
-        );
+        return MilaStepResult.fail(result.explanation.isEmpty ? 'AI could not find a confident match' : result.explanation);
       }
       if (mode == 'check') return MilaStepResult.ok('AI screen check matched');
       if (mode == 'read') {
         if (result.value.isEmpty) return MilaStepResult.fail('AI did not find a readable value');
-        if (_variableName(task, step).isEmpty || writeVariable == null) {
-          return MilaStepResult.fail('Choose a variable to store the screen value');
-        }
+        if (_variableName(task, step).isEmpty || writeVariable == null) return MilaStepResult.fail('Choose a variable to store the screen value');
         await _writeVariable(task, step, result.value);
         return MilaStepResult.ok('Screen value saved');
       }
-      if (result.confidence < 0.82 || result.bounds == null) {
-        return MilaStepResult.fail('AI target was uncertain; no tap was sent');
-      }
-      final frame = img.decodeImage(bytes);
-      if (frame == null) return MilaStepResult.fail('The screen image could not be decoded');
+      if (result.confidence < 0.82 || result.bounds == null) return MilaStepResult.fail('AI target was uncertain; no tap was sent');
       final bounds = result.bounds!;
-      final left = (bounds.left * frame.width).round();
-      final top = (bounds.top * frame.height).round();
-      final right = (bounds.right * frame.width).round();
-      final bottom = (bounds.bottom * frame.height).round();
-      final area = _visualRegion(step, frame);
-      if (left < area.left || top < area.top || right > area.right || bottom > area.bottom) {
+      final left = analysis.offsetX + (bounds.left * analysis.width).round();
+      final top = analysis.offsetY + (bounds.top * analysis.height).round();
+      final right = analysis.offsetX + (bounds.right * analysis.width).round();
+      final bottom = analysis.offsetY + (bounds.bottom * analysis.height).round();
+      final areaRight = analysis.offsetX + analysis.width;
+      final areaBottom = analysis.offsetY + analysis.height;
+      if (left < analysis.offsetX || top < analysis.offsetY || right > areaRight || bottom > areaBottom) {
         return MilaStepResult.fail('AI target is outside the selected screen area');
       }
-      return _tapPoint(
-        GesturePoint(
-          (left + right) / 2,
-          (top + bottom) / 2,
-        ),
-        durationMs: _bounded(step.fields['duration_ms'], 65, 1, 2000),
-      );
+      return _tapPoint(GesturePoint((left + right) / 2, (top + bottom) / 2), durationMs: _bounded(step.fields['duration_ms'], 65, 1, 2000));
     } catch (error) {
       return MilaStepResult.fail('AI screen action failed: ' + _friendlyError(error));
     }
@@ -1380,6 +1425,10 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       case 'ai_read_value':
       case 'ai_find_tap':
         return _aiScreenAction(task, step);
+      case 'ai_wait_for':
+        return _waitForAiScreen(step, visible: true);
+      case 'ai_wait_until_gone':
+        return _waitForAiScreen(step, visible: false);
       case 'scan_text':
       case 'read_page_text':
         return _screenText(task, step, anyText: true);

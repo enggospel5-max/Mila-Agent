@@ -15,6 +15,33 @@ void main() {
       expect(report.stepsChecked, 0);
     });
 
+    test('AI waits require explicit screenshot consent and screen access', () {
+      final consentMissing = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{'type': 'ai_wait_for', 'ai_prompt': 'the Continue button', 'allow_ai_screen_upload': false, 'enabled': true},
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+      expect(consentMissing.canRun, isFalse);
+      expect(consentMissing.blockers.any((issue) => issue.code == 'ai_screen_consent'), isTrue);
+      expect(consentMissing.requiresScreenCapture, isTrue);
+
+      final consentGiven = TaskPreflight.inspect(
+        <String, dynamic>{
+          'steps': <dynamic>[
+            <String, dynamic>{'type': 'ai_wait_until_gone', 'ai_prompt': 'the loading spinner', 'allow_ai_screen_upload': true, 'enabled': true},
+          ],
+        },
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+      expect(consentGiven.canRun, isTrue);
+      expect(consentGiven.requiresScreenCapture, isTrue);
+    });
+
     test('blocks a target action when no target was selected', () {
       final report = TaskPreflight.inspect(
         <String, dynamic>{

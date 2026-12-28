@@ -513,6 +513,8 @@ class MilaNative {
     <String, dynamic>{'type': 'ai_screen_check', 'label': 'AI screen check', 'category': 'AI'},
     <String, dynamic>{'type': 'ai_read_value', 'label': 'AI read value', 'category': 'AI'},
     <String, dynamic>{'type': 'ai_find_tap', 'label': 'AI find and tap', 'category': 'AI'},
+    <String, dynamic>{'type': 'ai_wait_for', 'label': 'AI wait until visible', 'category': 'AI'},
+    <String, dynamic>{'type': 'ai_wait_until_gone', 'label': 'AI wait until gone', 'category': 'AI'},
 
     <String, dynamic>{'type': 'copy_node_text', 'label': 'Copy control text', 'category': 'Text'},
     <String, dynamic>{'type': 'get_input_text', 'label': 'Read input text', 'category': 'Text'},
