@@ -7,7 +7,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:flutter/material.dart' as flutter_material;
 import 'package:material_ui/material_ui.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -1384,7 +1383,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           Positioned(
             right: 18,
             bottom: 18,
-            child: flutter_material.FloatingActionButton.small(
+            child: FloatingActionButton.small(
               heroTag: 'automation-add-task',
               tooltip: 'Add task',
               onPressed: _openBuilder,
