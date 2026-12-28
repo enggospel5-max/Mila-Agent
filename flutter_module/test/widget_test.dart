@@ -232,6 +232,8 @@ void main() {
     expect(find.byKey(const ValueKey<String>('ai-screen-prompt')), findsOneWidget);
     expect(find.text('Allow screen sharing'), findsOneWidget);
     expect(find.text('Search the full screen'), findsOneWidget);
+    expect(find.text('Pick area'), findsOneWidget);
+    expect(find.text('Pick'), findsNothing);
   });
 
   testWidgets('AI find and tap exposes one search-area picker', (tester) async {
