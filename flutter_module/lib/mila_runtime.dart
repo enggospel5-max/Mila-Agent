@@ -513,6 +513,7 @@ class MilaNative {
     <String, dynamic>{'type': 'ai_screen_check', 'label': 'AI screen check', 'category': 'AI'},
     <String, dynamic>{'type': 'ai_read_value', 'label': 'AI read value', 'category': 'AI'},
     <String, dynamic>{'type': 'ai_find_tap', 'label': 'AI find and tap', 'category': 'AI'},
+    <String, dynamic>{'type': 'ai_find_tap_all', 'label': 'AI tap all matches', 'category': 'AI'},
     <String, dynamic>{'type': 'ai_wait_for', 'label': 'AI wait until visible', 'category': 'AI'},
     <String, dynamic>{'type': 'ai_wait_until_gone', 'label': 'AI wait until gone', 'category': 'AI'},
 
@@ -1120,7 +1121,8 @@ class MilaNative {
     final instruction = switch (mode) {
       'check' => 'Decide whether the screenshot satisfies the user condition. Return JSON only: {"found":boolean,"confidence":number,"explanation":"short reason"}.',
       'read' => 'Extract the exact requested value from the screenshot. Do not infer missing characters. Return JSON only: {"found":boolean,"value":"exact value or empty","confidence":number,"explanation":"short reason"}.',
-      'tap' => 'Find the one UI target described by the user. Return JSON only: {"found":boolean,"confidence":number,"bounds":{"left":0.0,"top":0.0,"right":1.0,"bottom":1.0},"explanation":"short reason"}. Bounds must be normalized 0..1 relative to the full image. Return found=false when uncertain, ambiguous or obscured. Never choose destructive controls or anything unrelated to the requested target.',
+      'tap' => 'Find the single best UI target described by the user. Return JSON only: {"found":boolean,"confidence":number,"bounds":{"left":0.0,"top":0.0,"right":1.0,"bottom":1.0},"matches":[{"confidence":number,"bounds":{"left":0.0,"top":0.0,"right":1.0,"bottom":1.0}}],"explanation":"short reason"}. Include the best match in bounds and optional distinct candidates in matches. Bounds are normalized 0..1 relative to the supplied image. Return found=false when uncertain, ambiguous or obscured. Never choose destructive controls or unrelated targets.',
+      'tap_all' => 'Find every distinct visible occurrence of the target described by the user, up to 8. Return JSON only: {"found":boolean,"confidence":number,"matches":[{"confidence":number,"bounds":{"left":0.0,"top":0.0,"right":1.0,"bottom":1.0}}],"explanation":"short reason"}. Sort matches in natural reading order. Bounds are normalized 0..1 relative to the supplied image and should cover only the requested target. Return found=false with an empty matches list if none can be identified confidently. Never choose destructive or unrelated controls.',
       _ => throw ArgumentError.value(mode, 'mode', 'Unsupported screen analysis mode'),
     };
     final headers = <String, String>{'Content-Type': 'application/json'};

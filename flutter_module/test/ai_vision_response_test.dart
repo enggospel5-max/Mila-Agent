@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/ai_vision_response.dart';
@@ -21,6 +23,28 @@ void main() {
       expect(result.bounds, isNotNull);
       expect(result.bounds!.centerX, 0.4);
       expect(result.bounds!.centerY, 0.4);
+    });
+
+    test('parses multiple matches and caps the list at twelve', () {
+      final entries = List<Map<String, dynamic>>.generate(15, (index) => <String, dynamic>{
+        'confidence': 0.9 - index / 100,
+        'bounds': <String, double>{'left': 0.01 + index * 0.04, 'top': 0.2, 'right': 0.03 + index * 0.04, 'bottom': 0.25},
+      });
+      final result = MilaAiVisionResponse.parse(jsonEncode(<String, dynamic>{'found': true, 'confidence': 0.96, 'matches': entries}));
+      expect(result.matches, hasLength(12));
+      expect(result.bounds, result.matches.first.bounds);
+      expect(result.matches.first.confidence, 0.9);
+    });
+
+    test('rejects contradictory and invalid multi-match responses', () {
+      expect(
+        () => MilaAiVisionResponse.parse('{"found":false,"matches":[{"confidence":0.9,"bounds":{"left":0,"top":0,"right":0.2,"bottom":0.2}}]}'),
+        throwsFormatException,
+      );
+      expect(
+        () => MilaAiVisionResponse.parse('{"found":true,"matches":[{"confidence":1.4,"bounds":{"left":0,"top":0,"right":0.2,"bottom":0.2}}]}'),
+        throwsFormatException,
+      );
     });
 
     test('accepts text-block content from multimodal chat APIs', () {

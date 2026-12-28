@@ -867,6 +867,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       'ai_screen_check' => 'check',
       'ai_read_value' => 'read',
       'ai_find_tap' => 'tap',
+      'ai_find_tap_all' => 'tap_all',
       _ => '',
     };
     try {
@@ -882,18 +883,39 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         await _writeVariable(task, step, result.value);
         return MilaStepResult.ok('Screen value saved');
       }
-      if (result.confidence < 0.82 || result.bounds == null) return MilaStepResult.fail('AI target was uncertain; no tap was sent');
-      final bounds = result.bounds!;
-      final left = analysis.offsetX + (bounds.left * analysis.width).round();
-      final top = analysis.offsetY + (bounds.top * analysis.height).round();
-      final right = analysis.offsetX + (bounds.right * analysis.width).round();
-      final bottom = analysis.offsetY + (bounds.bottom * analysis.height).round();
+      final candidates = result.matches.isNotEmpty
+          ? result.matches
+          : (result.bounds == null
+              ? const <MilaAiScreenMatch>[]
+              : <MilaAiScreenMatch>[MilaAiScreenMatch(bounds: result.bounds!, confidence: result.confidence)]);
+      final ordered = step.type == 'ai_find_tap_all'
+          ? candidates
+          : (List<MilaAiScreenMatch>.of(candidates)..sort((a, b) => b.confidence.compareTo(a.confidence))).take(1);
+      final ready = ordered.where((match) => match.confidence >= 0.82).take(8).toList(growable: false);
+      if (ready.isEmpty) return MilaStepResult.fail('AI target was uncertain; no tap was sent');
       final areaRight = analysis.offsetX + analysis.width;
       final areaBottom = analysis.offsetY + analysis.height;
-      if (left < analysis.offsetX || top < analysis.offsetY || right > areaRight || bottom > areaBottom) {
-        return MilaStepResult.fail('AI target is outside the selected screen area');
+      var tapped = 0;
+      for (final match in ready) {
+        final bounds = match.bounds;
+        final left = analysis.offsetX + (bounds.left * analysis.width).round();
+        final top = analysis.offsetY + (bounds.top * analysis.height).round();
+        final right = analysis.offsetX + (bounds.right * analysis.width).round();
+        final bottom = analysis.offsetY + (bounds.bottom * analysis.height).round();
+        if (left < analysis.offsetX || top < analysis.offsetY || right > areaRight || bottom > areaBottom) continue;
+        final tap = await _tapPoint(
+          GesturePoint((left + right) / 2, (top + bottom) / 2),
+          durationMs: _bounded(step.fields['duration_ms'], 65, 1, 2000),
+        );
+        if (!tap.success) return tap;
+        tapped++;
+        if (tapped < ready.length) {
+          final delay = _bounded(step.fields['delay_ms'], 120, 0, 5000).toInt();
+          if (delay > 0 && !await _interruptibleDelay(Duration(milliseconds: delay))) return MilaStepResult.fail('Automation stopped');
+        }
       }
-      return _tapPoint(GesturePoint((left + right) / 2, (top + bottom) / 2), durationMs: _bounded(step.fields['duration_ms'], 65, 1, 2000));
+      if (tapped == 0) return MilaStepResult.fail('AI matches were outside the selected search area');
+      return MilaStepResult.ok(tapped == 1 ? 'AI tapped the best match' : 'AI tapped $tapped matches');
     } catch (error) {
       return MilaStepResult.fail('AI screen action failed: ' + _friendlyError(error));
     }
@@ -1424,6 +1446,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       case 'ai_screen_check':
       case 'ai_read_value':
       case 'ai_find_tap':
+      case 'ai_find_tap_all':
         return _aiScreenAction(task, step);
       case 'ai_wait_for':
         return _waitForAiScreen(step, visible: true);

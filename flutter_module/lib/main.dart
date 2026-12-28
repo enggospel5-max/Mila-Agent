@@ -1947,7 +1947,7 @@ class _AiChatPageState extends State<_AiChatPage> {
             'tap', 'tap_text', 'tap_button', 'repeat_click', 'random_tap',
             'area_click', 'if_image', 'tap_image', 'if_color', 'tap_color',
             'if_ocr_text', 'tap_ocr_text',
-            'ai_screen_check', 'ai_read_value', 'ai_find_tap',
+            'ai_screen_check', 'ai_read_value', 'ai_find_tap', 'ai_find_tap_all',
           };
           final needsTarget = type.startsWith('ai_')
               ? _text(step['ai_prompt']).trim().isEmpty
@@ -3847,6 +3847,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'ai_screen_check',
     'ai_read_value',
     'ai_find_tap',
+    'ai_find_tap_all',
     'ai_wait_for',
     'ai_wait_until_gone',
   };
@@ -4130,6 +4131,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       'ai_screen_check': 'AI screen check',
       'ai_read_value': 'AI read value',
       'ai_find_tap': 'AI find and tap',
+      'ai_find_tap_all': 'AI tap all matches',
       'wait_button': 'Wait for button',
       'set_text': 'Type text',
       'paste_text': 'Paste text',
@@ -4347,6 +4349,27 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     } catch (error) {
       if (mounted) _showMessage(context, 'Could not select an image: ' + error.toString());
     }
+  }
+
+  Widget _aiMatchChoice() {
+    final selected = _text(_step['match_mode'], 'best');
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Which match?', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(child: M3EChip(label: 'Best', type: M3EChipType.filter, selected: selected == 'best', onPressed: () => setState(() => _step['match_mode'] = 'best'))),
+            const SizedBox(width: 6),
+            Expanded(child: M3EChip(label: 'First', type: M3EChipType.filter, selected: selected == 'first', onPressed: () => setState(() => _step['match_mode'] = 'first'))),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text('The AI checks the selected region before tapping.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+      ],
+    );
   }
 
   Future<void> _pickVisibleTarget() async {
@@ -5345,6 +5368,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 if (_type == 'ai_read_value') ...[
                   const SizedBox(height: 10),
                   ..._fields(const <String>['var_name']),
+                ],
+                if (_type == 'ai_find_tap') ...[
+                  const SizedBox(height: 10),
+                  _aiMatchChoice(),
                 ],
                 if (_type == 'ai_wait_for' || _type == 'ai_wait_until_gone') ...[
                   const SizedBox(height: 10),

@@ -15,6 +15,19 @@ void main() {
       expect(report.stepsChecked, 0);
     });
 
+    test('AI tap-all is blocked without explicit screenshot consent', () {
+      final report = TaskPreflight.inspect(
+        <String, dynamic>{'steps': <dynamic>[
+          <String, dynamic>{'type': 'ai_find_tap_all', 'ai_prompt': 'the heart icons', 'allow_ai_screen_upload': false, 'enabled': true},
+        ]},
+        accessibilityEnabled: true,
+        notificationListenerEnabled: true,
+      );
+      expect(report.canRun, isFalse);
+      expect(report.requiresScreenCapture, isTrue);
+      expect(report.blockers.any((issue) => issue.code == 'ai_screen_consent'), isTrue);
+    });
+
     test('AI waits require explicit screenshot consent and screen access', () {
       final consentMissing = TaskPreflight.inspect(
         <String, dynamic>{
