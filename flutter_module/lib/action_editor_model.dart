@@ -66,6 +66,19 @@ class MilaActionEditorModel {
 
   static bool needsAreaSelection(String mode) => mode == 'area' || mode == 'random_area';
 
+  static int defaultDurationForMode(String mode) {
+    switch (mode) {
+      case 'hold':
+        return 600;
+      case 'double':
+      case 'repeat':
+      case 'area':
+        return 45;
+      default:
+        return 65;
+    }
+  }
+
   static bool needsDuration(String mode) =>
       const <String>{'single', 'double', 'hold', 'repeat', 'area'}.contains(mode);
 }
