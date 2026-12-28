@@ -1776,6 +1776,7 @@ class _AiChatPageState extends State<_AiChatPage> {
   String? _selectedTaskId;
   bool _loading = false;
   bool _settingsLoading = true;
+  bool _shareScreenNextMessage = false;
 
   @override
   void initState() {
@@ -1873,6 +1874,37 @@ class _AiChatPageState extends State<_AiChatPage> {
     token.dispose();
   }
 
+  Future<void> _toggleScreenContext() async {
+    if (_shareScreenNextMessage) {
+      setState(() => _shareScreenNextMessage = false);
+      return;
+    }
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Share one screen image?'),
+        content: const Text(
+          'The next AI request will include one screenshot of your current screen. '
+          'It is sent to the AI endpoint configured in Mila. Hide private information first. '
+          'Android will ask for screen-capture permission if it is not already active.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Allow once'),
+          ),
+        ],
+      ),
+    );
+    if (accepted == true && mounted) {
+      setState(() => _shareScreenNextMessage = true);
+    }
+  }
+
   Future<void> _send() async {
     final prompt = _composer.text.trim();
     if (prompt.isEmpty || _loading) return;
@@ -1904,6 +1936,16 @@ class _AiChatPageState extends State<_AiChatPage> {
     });
 
     try {
+      final includeScreen = _shareScreenNextMessage;
+      final screenshot = includeScreen
+          ? await MilaNative.pickScreenColorFrame()
+          : null;
+      if (includeScreen && mounted) {
+        setState(() => _shareScreenNextMessage = false);
+      }
+      if (includeScreen && screenshot == null) {
+        throw StateError('Screen capture was not granted. No screenshot was sent.');
+      }
       final history = _messages.length > 1
           ? _messages.take(_messages.length - 1).toList(growable: false)
           : const <Map<String, String>>[];
@@ -1912,6 +1954,7 @@ class _AiChatPageState extends State<_AiChatPage> {
         contextTask,
         widget.actionCatalog,
         history: history,
+        screenSnapshot: screenshot,
       );
       final reply = _text(response['reply'], 'The AI service returned no reply.');
       Map<String, dynamic>? candidate;
@@ -2061,6 +2104,22 @@ class _AiChatPageState extends State<_AiChatPage> {
                   onPressed: _chooseTaskContext,
                 ),
               const SizedBox(width: 4),
+              Tooltip(
+                message: _shareScreenNextMessage
+                    ? 'Remove screenshot from next prompt'
+                    : 'Include one screenshot in next prompt',
+                child: M3EIconButton(
+                  tooltip: '',
+                  onPressed: _loading ? null : _toggleScreenContext,
+                  icon: Icon(_shareScreenNextMessage
+                      ? Icons.screen_share_rounded
+                      : Icons.screenshot_monitor_outlined),
+                  variant: _shareScreenNextMessage
+                      ? M3EIconButtonVariant.filled
+                      : M3EIconButtonVariant.standard,
+                ),
+              ),
+              const SizedBox(width: 2),
               Tooltip(
                 message: 'AI settings',
                 child: M3EIconButton(
