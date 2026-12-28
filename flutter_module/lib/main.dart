@@ -1282,17 +1282,20 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant),
                     ),
                   ),
-                  M3EIconButton(
-                    tooltip: _automationSearchOpen ? 'Close search' : 'Search',
-                    icon: Icon(_automationSearchOpen ? Icons.close_rounded : Icons.search_rounded),
-                    variant: M3EIconButtonVariant.standard,
-                    onPressed: () => setState(() {
-                      _automationSearchOpen = !_automationSearchOpen;
-                      if (!_automationSearchOpen) {
-                        _search.clear();
-                        _query = '';
-                      }
-                    }),
+                  Tooltip(
+                    message: _automationSearchOpen ? 'Close search' : 'Search',
+                    child: M3EIconButton(
+                      tooltip: _automationSearchOpen ? 'Close search' : 'Search',
+                      icon: Icon(_automationSearchOpen ? Icons.close_rounded : Icons.search_rounded),
+                      variant: M3EIconButtonVariant.standard,
+                      onPressed: () => setState(() {
+                        _automationSearchOpen = !_automationSearchOpen;
+                        if (!_automationSearchOpen) {
+                          _search.clear();
+                          _query = '';
+                        }
+                      }),
+                    ),
                   ),
                   PopupMenuButton<String>(
                     tooltip: 'More',
@@ -1381,12 +1384,20 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           Positioned(
             right: 18,
             bottom: 18,
-            child: M3EFab(
-              icon: const Icon(Icons.add_rounded),
-              tooltip: 'Add task',
-              size: M3EFabSize.regular,
-              color: M3EFabColor.primary,
-              onPressed: () => _openBuilder(),
+            child: Semantics(
+              container: true,
+              button: true,
+              label: 'Add task',
+              child: Tooltip(
+                message: 'Add task',
+                child: M3EFab(
+                  icon: const Icon(Icons.add_rounded),
+                  tooltip: 'Add task',
+                  size: M3EFabSize.regular,
+                  color: M3EFabColor.primary,
+                  onPressed: () => _openBuilder(),
+                ),
+              ),
             ),
           ),
         ],

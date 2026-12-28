@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart' show ValueKey;
-import 'package:material_ui/material_ui.dart' show ListTile;
-import 'package:material_3_expressive/material_3_expressive.dart' show M3EAppBar, M3ENavigationBar;
+import 'package:material_3_expressive/material_3_expressive.dart' show M3EAppBar, M3EListItem, M3ENavigationBar;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show EditableText, Scrollable, Semantics;
 import 'package:flutter_test/flutter_test.dart';
@@ -174,7 +173,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Child automation'), findsOneWidget);
     await tester.tap(
-      find.widgetWithText(ListTile, 'Child automation'),
+      find.widgetWithText(M3EListItem, 'Child automation'),
     );
     await tester.pumpAndSettle();
     expect(find.text('Child automation'), findsOneWidget);
@@ -241,8 +240,8 @@ void main() {
     await tester.tap(find.text('AI Chat').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Describe an automation'), findsOneWidget);
-    expect(find.text('Connect AI'), findsOneWidget);
+    expect(find.text('Build with Mila'), findsOneWidget);
+    expect(find.text('Connect your AI model'), findsOneWidget);
     expect(find.byTooltip('AI settings'), findsOneWidget);
   });
 
