@@ -6458,7 +6458,7 @@ class _TriggerEditorDialogState extends State<_TriggerEditorDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        M3EButton.text(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(onPressed: _save, child: const Text('Save trigger')),
       ],
     );
@@ -7397,206 +7397,216 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
       'gesture_trail_opacity': 'Gesture trail opacity · percent',
       'point_size_dp': 'Gesture point size · dp',
     };
+    final paletteChoices = <String, String>{
+      for (final palette in _mapList(_data['paletteOptions']))
+        _text(palette['id']): _text(palette['label'], _text(palette['id'])),
+    };
+    final scheme = Theme.of(context).colorScheme;
+
+    Widget section(String title, IconData icon, List<Widget> children) => Padding(
+      padding: const EdgeInsets.only(bottom: 13),
+      child: M3ECard(
+        variant: M3ECardVariant.outlined,
+        expanded: true,
+        padding: const EdgeInsets.fromLTRB(12, 9, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            M3EListItem(
+              headline: title,
+              leading: Icon(icon, color: scheme.primary),
+            ),
+            const M3EDivider(inset: M3EDividerInset.middle),
+            const SizedBox(height: 7),
+            ...children,
+          ],
+        ),
+      ),
+    );
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
-        const Text('Automation defaults', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        ...numberSettings.entries.map((entry) => _SettingNumberTile(
-          label: entry.value,
-          value: _int(settings[entry.key], entry.key == 'default_action_delay_ms' ? 250 : 0),
-          onSave: (value) => _setAppSetting(entry.key, value),
-        )),
-        const SizedBox(height: 8),
-        ...boolSettings.entries.map((entry) => SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(entry.value, style: const TextStyle(fontSize: 13)),
-          value: _bool(settings[entry.key]),
-          onChanged: (value) => _setAppSetting(entry.key, value),
-        )),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Reset persistent variables before the first automation run each day'),
-          value: _bool(_data['dailyPersistentResetEnabled']),
-          onChanged: (value) => _setAppSetting('daily_persistent_reset_enabled', value),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Show gesture trails'),
-          value: _bool(_data['gestureTrailsEnabled']),
-          onChanged: (value) => _setAppSetting('gesture_trails_enabled', value),
-        ),
-        DropdownButtonFormField<String>(
-          value: _text(settings['recognition_precision'], _text(_data['recognitionPrecision'], 'balanced')),
-          items: const [
-            DropdownMenuItem(value: 'fast', child: Text('Fast recognition')),
-            DropdownMenuItem(value: 'balanced', child: Text('Balanced recognition')),
-            DropdownMenuItem(value: 'accurate', child: Text('Accurate recognition')),
-          ],
-          onChanged: (value) => _setAppSetting('recognition_precision', value ?? 'balanced'),
-          decoration: const InputDecoration(labelText: 'Visual recognition quality'),
-        ),
-        const SizedBox(height: 10),
-        DropdownButtonFormField<String>(
-          value: _text(settings['task_sort_mode'], _text(_data['taskSortMode'], 'order')),
-          items: const [
-            DropdownMenuItem(value: 'order', child: Text('Custom order')),
-            DropdownMenuItem(value: 'name', child: Text('Name A–Z')),
-            DropdownMenuItem(value: 'priority', child: Text('Priority')),
-            DropdownMenuItem(value: 'favorites', child: Text('Favorites first')),
-          ],
-          onChanged: (value) => _setAppSetting('task_sort_mode', value ?? 'order'),
-          decoration: const InputDecoration(labelText: 'Automation sorting'),
-        ),
-        const SizedBox(height: 24),
-        const Text('Appearance and floating panel', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          value: _text(appearance['panel_size'], 'medium'),
-          items: const [
-            DropdownMenuItem(value: 'small', child: Text('Small floating panel')),
-            DropdownMenuItem(value: 'medium', child: Text('Medium floating panel')),
-            DropdownMenuItem(value: 'large', child: Text('Large floating panel')),
-          ],
-          onChanged: (value) => _setAppearance('panel_size', value ?? 'medium'),
-          decoration: const InputDecoration(labelText: 'Floating panel size'),
-        ),
-        const SizedBox(height: 10),
-        DropdownButtonFormField<String>(
-          value: _text(appearance['panel_orientation'], 'horizontal'),
-          items: const [
-            DropdownMenuItem(value: 'horizontal', child: Text('Horizontal controls')),
-            DropdownMenuItem(value: 'vertical', child: Text('Vertical controls')),
-          ],
-          onChanged: (value) => _setAppearance('panel_orientation', value ?? 'horizontal'),
-          decoration: const InputDecoration(labelText: 'Floating panel orientation'),
-        ),
-        const SizedBox(height: 10),
-        DropdownButtonFormField<String>(
-          value: _text(appearance['palette'], 'mila_violet'),
-          items: _mapList(_data['paletteOptions']).map((palette) {
-            final id = _text(palette['id']);
-            return DropdownMenuItem(value: id, child: Text(_text(palette['label'], id)));
-          }).toList(),
-          onChanged: (value) => _setAppearance('palette', value ?? 'mila_violet'),
-          decoration: const InputDecoration(labelText: 'Color palette'),
-        ),
-        const SizedBox(height: 10),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Lock floating controls in place'),
-          value: _bool(appearance['panel_drag_locked']),
-          onChanged: (value) => _setAppearance('panel_drag_locked', value),
-        ),
-        _SettingNumberTile(
-          label: 'Floating panel horizontal offset · dp',
-          value: _int(appearance['panel_x_dp'], 14),
-          onSave: (value) => _setAppearance('panel_x_dp', value.clamp(0, 1200)),
-        ),
-        _SettingNumberTile(
-          label: 'Floating panel vertical offset · dp',
-          value: _int(appearance['panel_y_dp'], 180),
-          onSave: (value) => _setAppearance('panel_y_dp', value.clamp(0, 3000)),
-        ),
-        OutlinedButton(
-          onPressed: () async {
-            await _setAppearance('panel_x_dp', 14);
-            await _setAppearance('panel_y_dp', 180);
-            await MilaNative.refreshFloating();
-          },
-          child: const Text('Reset floating panel position'),
-        ),
-        _SettingTextTile(
-          label: 'Custom background color · hex',
-          value: _text(appearance['custom_background'], '#F7F7FC'),
-          onSave: (value) => _setAppearance('custom_background', value),
-        ),
-        _SettingTextTile(
-          label: 'Custom accent color · hex',
-          value: _text(appearance['custom_accent'], '#6860D2'),
-          onSave: (value) => _setAppearance('custom_accent', value),
-        ),
-        const SizedBox(height: 24),
-        const Text('Online recognition', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        const Text(
-          'Optional service you control or trust. Screen content is sent off-device only when an Online recognition action is run and its per-action consent is enabled. The bearer token is stored with Android Keystore-backed encryption and is not returned to Flutter.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF77738E)),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _remoteEndpoint,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            labelText: 'HTTPS recognition endpoint',
-            hintText: 'https://your-service.example/recognize',
-            border: OutlineInputBorder(),
+        section('Automation defaults', Icons.tune_rounded, [
+          ...numberSettings.entries.map((entry) => _SettingNumberTile(
+            label: entry.value,
+            value: _int(settings[entry.key], entry.key == 'default_action_delay_ms' ? 250 : 0),
+            onSave: (value) => _setAppSetting(entry.key, value),
+          )),
+          ...boolSettings.entries.map((entry) => _M3ESwitchRow(
+            title: entry.value,
+            value: _bool(settings[entry.key]),
+            onChanged: (value) => _setAppSetting(entry.key, value),
+          )),
+          _M3ESwitchRow(
+            title: 'Reset persistent variables each day',
+            detail: 'Reset them before the first automation run of the day.',
+            value: _bool(_data['dailyPersistentResetEnabled']),
+            onChanged: (value) => _setAppSetting('daily_persistent_reset_enabled', value),
           ),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _remoteToken,
-          obscureText: true,
-          decoration: InputDecoration(
-            labelText: _bool(_data['remoteRecognitionTokenConfigured'])
+          _M3ESwitchRow(
+            title: 'Show gesture trails',
+            value: _bool(_data['gestureTrailsEnabled']),
+            onChanged: (value) => _setAppSetting('gesture_trails_enabled', value),
+          ),
+          _M3ESelectField<String>(
+            label: 'Visual recognition quality',
+            icon: Icons.center_focus_strong_rounded,
+            value: _text(settings['recognition_precision'], _text(_data['recognitionPrecision'], 'balanced')),
+            options: const {
+              'fast': 'Fast recognition',
+              'balanced': 'Balanced recognition',
+              'accurate': 'Accurate recognition',
+            },
+            onChanged: (value) => _setAppSetting('recognition_precision', value),
+          ),
+          _M3ESelectField<String>(
+            label: 'Automation sorting',
+            icon: Icons.sort_rounded,
+            value: _text(settings['task_sort_mode'], _text(_data['taskSortMode'], 'order')),
+            options: const {
+              'order': 'Custom order',
+              'name': 'Name A–Z',
+              'priority': 'Priority',
+              'favorites': 'Favourites first',
+            },
+            onChanged: (value) => _setAppSetting('task_sort_mode', value),
+          ),
+        ]),
+        section('Appearance and floating panel', Icons.palette_outlined, [
+          _M3ESelectField<String>(
+            label: 'Floating panel size',
+            icon: Icons.aspect_ratio_rounded,
+            value: _text(appearance['panel_size'], 'medium'),
+            options: const {
+              'small': 'Small floating panel',
+              'medium': 'Medium floating panel',
+              'large': 'Large floating panel',
+            },
+            onChanged: (value) => _setAppearance('panel_size', value),
+          ),
+          _M3ESelectField<String>(
+            label: 'Floating panel orientation',
+            icon: Icons.view_week_outlined,
+            value: _text(appearance['panel_orientation'], 'horizontal'),
+            options: const {
+              'horizontal': 'Horizontal controls',
+              'vertical': 'Vertical controls',
+            },
+            onChanged: (value) => _setAppearance('panel_orientation', value),
+          ),
+          _M3ESelectField<String>(
+            label: 'Color palette',
+            icon: Icons.color_lens_outlined,
+            value: _text(appearance['palette'], 'mila_violet'),
+            options: paletteChoices.isEmpty ? const {'mila_violet': 'Mila Violet'} : paletteChoices,
+            onChanged: (value) => _setAppearance('palette', value),
+          ),
+          _M3ESwitchRow(
+            title: 'Lock floating controls in place',
+            value: _bool(appearance['panel_drag_locked']),
+            onChanged: (value) => _setAppearance('panel_drag_locked', value),
+          ),
+          _SettingNumberTile(
+            label: 'Floating panel horizontal offset · dp',
+            value: _int(appearance['panel_x_dp'], 14),
+            onSave: (value) => _setAppearance('panel_x_dp', value.clamp(0, 1200)),
+          ),
+          _SettingNumberTile(
+            label: 'Floating panel vertical offset · dp',
+            value: _int(appearance['panel_y_dp'], 180),
+            onSave: (value) => _setAppearance('panel_y_dp', value.clamp(0, 3000)),
+          ),
+          M3EButton.outlined(
+            onPressed: () async {
+              await _setAppearance('panel_x_dp', 14);
+              await _setAppearance('panel_y_dp', 180);
+              await MilaNative.refreshFloating();
+            },
+            icon: const Icon(Icons.restart_alt_rounded),
+            label: const Text('Reset floating panel position'),
+          ),
+          _SettingTextTile(
+            label: 'Custom background color · hex',
+            value: _text(appearance['custom_background'], '#F7F7FC'),
+            onSave: (value) => _setAppearance('custom_background', value),
+          ),
+          _SettingTextTile(
+            label: 'Custom accent color · hex',
+            value: _text(appearance['custom_accent'], '#6860D2'),
+            onSave: (value) => _setAppearance('custom_accent', value),
+          ),
+        ]),
+        section('Online recognition', Icons.cloud_outlined, [
+          Text(
+            'Optional service you control or trust. Screen content is sent off-device only when an Online recognition action is run and its per-action consent is enabled. The bearer token is stored with Android Keystore-backed encryption and is not returned to Flutter.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 10),
+          M3ETextField(
+            controller: _remoteEndpoint,
+            keyboardType: TextInputType.url,
+            label: 'HTTPS recognition endpoint',
+            placeholder: 'https://your-service.example/recognize',
+          ),
+          const SizedBox(height: 8),
+          M3ETextField(
+            controller: _remoteToken,
+            obscureText: true,
+            showPasswordToggle: true,
+            label: _bool(_data['remoteRecognitionTokenConfigured'])
                 ? 'Bearer token · saved · leave blank to keep'
                 : 'Bearer token · optional',
-            border: const OutlineInputBorder(),
           ),
-        ),
-        const SizedBox(height: 8),
-        FilledButton(
-          onPressed: _saveRemoteRecognitionSettings,
-          child: const Text('Save online recognition settings'),
-        ),
-        OutlinedButton(
-          onPressed: _clearRemoteRecognitionSettings,
-          child: const Text('Clear remote recognition settings'),
-        ),
-        const SizedBox(height: 24),
-        const Text('Automation keep-alive wallpaper', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        const Text(
-          'Choose an image to preview the optional Mila live wallpaper. Android asks you to confirm before changing your Home-screen wallpaper.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF77738E)),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () async {
-            try {
-              await MilaNative.pickKeepAliveWallpaper();
-              await _load();
-            } catch (error) {
-              _showMessage(context, 'Could not prepare wallpaper image: ' + error.toString());
-            }
-          },
-          icon: const Icon(Icons.wallpaper_rounded),
-          label: const Text('Choose image and preview wallpaper'),
-        ),
-        OutlinedButton(
-          onPressed: () => MilaNative.openSystemSettings('wallpaper'),
-          child: const Text('Open Android live wallpaper settings'),
-        ),
-        const SizedBox(height: 18),
-        const Text('Data and maintenance', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: () async {
-            final ok = await _confirm(context, 'Clear run history?', 'Lifetime totals remain available');
-            if (ok) {
-              await MilaNative.clearHistory();
-              await _load();
-            }
-          },
-          child: const Text('Clear run history'),
-        ),
-        OutlinedButton(
-          onPressed: () async {
-            final ok = await _confirm(context, 'Reset action counters?', 'Named counter values are reset');
-            if (ok) await MilaNative.resetCounters();
-          },
-          child: const Text('Reset action counters'),
-        ),
+          const SizedBox(height: 8),
+          M3EButton.filled(onPressed: _saveRemoteRecognitionSettings, icon: const Icon(Icons.save_rounded), label: const Text('Save online recognition settings')),
+          M3EButton.outlined(onPressed: _clearRemoteRecognitionSettings, icon: const Icon(Icons.clear_rounded), label: const Text('Clear remote recognition settings')),
+        ]),
+        section('Automation keep-alive wallpaper', Icons.wallpaper_rounded, [
+          Text(
+            'Choose an image to preview the optional Mila live wallpaper. Android asks you to confirm before changing your Home-screen wallpaper.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 8),
+          M3EButton.outlined(
+            onPressed: () async {
+              try {
+                await MilaNative.pickKeepAliveWallpaper();
+                await _load();
+              } catch (error) {
+                _showMessage(context, 'Could not prepare wallpaper image: ' + error.toString());
+              }
+            },
+            icon: const Icon(Icons.image_outlined),
+            label: const Text('Choose image and preview wallpaper'),
+          ),
+          M3EButton.outlined(
+            onPressed: () => MilaNative.openSystemSettings('wallpaper'),
+            icon: const Icon(Icons.open_in_new_rounded),
+            label: const Text('Open Android live wallpaper settings'),
+          ),
+        ]),
+        section('Data and maintenance', Icons.storage_rounded, [
+          M3EButton.outlined(
+            onPressed: () async {
+              final ok = await _confirm(context, 'Clear run history?', 'Lifetime totals remain available');
+              if (ok) {
+                await MilaNative.clearHistory();
+                await _load();
+              }
+            },
+            icon: const Icon(Icons.delete_outline_rounded),
+            label: const Text('Clear run history'),
+          ),
+          M3EButton.outlined(
+            onPressed: () async {
+              final ok = await _confirm(context, 'Reset action counters?', 'Named counter values are reset');
+              if (ok) await MilaNative.resetCounters();
+            },
+            icon: const Icon(Icons.restart_alt_rounded),
+            label: const Text('Reset action counters'),
+          ),
+        ]),
       ],
     );
   }
@@ -7606,8 +7616,22 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
     final notifications = _bool(_data['notificationListenerEnabled']);
     final capture = _bool(_data['screenCaptureRunning']);
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
+        M3ECard(
+          variant: M3ECardVariant.filled,
+          expanded: true,
+          padding: const EdgeInsets.all(15),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.security_rounded, size: 25, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(height: 8),
+            Text('Android permissions', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text('Grant only the access your automations need. Android keeps the final approval under your control.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ]),
+        ),
+        const SizedBox(height: 12),
         _PermissionTile(
           title: 'Accessibility service',
           detail: access ? 'Enabled' : 'Required to interact with apps and replay actions',
@@ -7624,7 +7648,7 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
         ),
         _PermissionTile(
           title: 'Screen recognition',
-          detail: capture ? 'Capture session active' : 'User approval is required for OCR, image and color actions',
+          detail: capture ? 'Capture session active' : 'User approval is required for OCR, image and colour actions',
           enabled: capture,
           button: capture ? 'Stop screen capture' : 'Request screen capture',
           onPressed: () async {
@@ -7658,11 +7682,110 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
           onPressed: () => MilaNative.openSystemSettings('autostart'),
         ),
         const SizedBox(height: 10),
-        const Text(
+        Text(
           'Android requires explicit user approval for accessibility and screen capture. Mila does not silently grant these permissions.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF77738E)),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ],
+    );
+  }
+}
+
+class _M3ESelectField<T> extends StatelessWidget {
+  const _M3ESelectField({
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.icon,
+  });
+
+  final String label;
+  final T value;
+  final Map<T, String> options;
+  final ValueChanged<T> onChanged;
+  final IconData? icon;
+
+  Future<void> _select(BuildContext context) async {
+    final selected = await showModalBottomSheet<T>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 12),
+              child: Text(label, style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            ),
+            ...options.entries.map((entry) => M3EListItem(
+              headline: entry.value,
+              selected: entry.key == value,
+              leading: entry.key == value ? const Icon(Icons.radio_button_checked_rounded) : const Icon(Icons.radio_button_unchecked_rounded),
+              trailing: entry.key == value ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.pop(sheetContext, entry.key),
+            )),
+          ],
+        ),
+      ),
+    );
+    if (selected != null) onChanged(selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: M3ECard(
+        variant: M3ECardVariant.outlined,
+        expanded: true,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        child: M3EListItem(
+          headline: label,
+          supportingText: options[value] ?? value.toString(),
+          leading: icon == null ? null : Icon(icon, color: scheme.primary),
+          trailing: const Icon(Icons.expand_more_rounded),
+          onTap: () => _select(context),
+        ),
+      ),
+    );
+  }
+}
+
+class _M3ESwitchRow extends StatelessWidget {
+  const _M3ESwitchRow({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.detail,
+    this.icon,
+  });
+
+  final String title;
+  final String? detail;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: M3ECard(
+        variant: M3ECardVariant.filled,
+        expanded: true,
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+        child: M3EListItem(
+          headline: title,
+          supportingText: detail,
+          leading: icon == null ? null : Icon(icon, color: scheme.primary),
+          trailing: M3ESwitch(value: value, semanticLabel: title, onChanged: onChanged),
+        ),
+      ),
     );
   }
 }
@@ -7717,41 +7840,22 @@ class _VariableDialogState extends State<_VariableDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: _name, decoration: const InputDecoration(labelText: 'Variable name')),
+              M3ETextField(controller: _name, label: 'Variable name'),
               const SizedBox(height: 8),
-              TextField(controller: _value, decoration: const InputDecoration(labelText: 'Current value')),
+              M3ETextField(controller: _value, label: 'Current value'),
               const SizedBox(height: 8),
-              TextField(controller: _default, decoration: const InputDecoration(labelText: 'Default value')),
+              M3ETextField(controller: _default, label: 'Default value'),
               const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
+              _M3ESelectField<String>(
+                label: 'Value type',
                 value: _type,
-                items: const [
-                  DropdownMenuItem(value: 'string', child: Text('String')),
-                  DropdownMenuItem(value: 'number', child: Text('Number')),
-                  DropdownMenuItem(value: 'boolean', child: Text('Boolean')),
-                  DropdownMenuItem(value: 'json', child: Text('JSON')),
-                ],
-                onChanged: (value) => setState(() => _type = value ?? _type),
-                decoration: const InputDecoration(labelText: 'Value type'),
+                icon: Icons.data_object_rounded,
+                options: const {'string': 'String', 'number': 'Number', 'boolean': 'Boolean', 'json': 'JSON'},
+                onChanged: (value) => setState(() => _type = value),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Persistent variable'),
-                value: _persistent,
-                onChanged: (value) => setState(() => _persistent = value),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Reset to default each day'),
-                value: _dailyReset,
-                onChanged: (value) => setState(() => _dailyReset = value),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Reset before every automation run'),
-                value: _resetOnRun,
-                onChanged: (value) => setState(() => _resetOnRun = value),
-              ),
+              _M3ESwitchRow(title: 'Persistent variable', value: _persistent, onChanged: (value) => setState(() => _persistent = value)),
+              _M3ESwitchRow(title: 'Reset to default each day', value: _dailyReset, onChanged: (value) => setState(() => _dailyReset = value)),
+              _M3ESwitchRow(title: 'Reset before every automation run', value: _resetOnRun, onChanged: (value) => setState(() => _resetOnRun = value)),
               if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
             ],
           ),
@@ -7759,7 +7863,7 @@ class _VariableDialogState extends State<_VariableDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
+        M3EButton.filled(
           onPressed: () {
             if (_name.text.trim().isEmpty) {
               setState(() => _error = 'Enter a variable name');
@@ -7776,7 +7880,7 @@ class _VariableDialogState extends State<_VariableDialog> {
               'updated_at': DateTime.now().millisecondsSinceEpoch,
             });
           },
-          child: const Text('Save variable'),
+          label: const Text('Save variable'),
         ),
       ],
     );
@@ -7785,103 +7889,85 @@ class _VariableDialogState extends State<_VariableDialog> {
 
 class _SettingNumberTile extends StatefulWidget {
   const _SettingNumberTile({required this.label, required this.value, required this.onSave});
-
   final String label;
   final int value;
   final ValueChanged<int> onSave;
-
   @override
   State<_SettingNumberTile> createState() => _SettingNumberTileState();
 }
 
 class _SettingNumberTileState extends State<_SettingNumberTile> {
   late final TextEditingController _controller = TextEditingController(text: widget.value.toString());
-
   @override
   void didUpdateWidget(covariant _SettingNumberTile oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.value != widget.value) _controller.text = widget.value.toString();
   }
-
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
-
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Expanded(child: Text(widget.label, style: const TextStyle(fontSize: 12))),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 94,
-            child: TextField(
-              controller: _controller,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(isDense: true, border: OutlineInputBorder()),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Save',
-            onPressed: () {
-              final value = int.tryParse(_controller.text);
-              if (value == null) {
-                _showMessage(context, 'Enter a valid number');
-              } else {
-                widget.onSave(value);
-              }
-            },
-            icon: const Icon(Icons.check_rounded),
-          ),
-        ],
-      ),
+      child: Row(children: [
+        Expanded(child: M3ETextField(controller: _controller, label: widget.label, keyboardType: TextInputType.number)),
+        const SizedBox(width: 6),
+        M3EIconButton(
+          tooltip: 'Save ' + widget.label,
+          variant: M3EIconButtonVariant.filled,
+          onPressed: () {
+            final value = int.tryParse(_controller.text);
+            if (value == null) {
+              _showMessage(context, 'Enter a valid number');
+            } else {
+              widget.onSave(value);
+            }
+          },
+          icon: const Icon(Icons.check_rounded),
+        ),
+      ]),
     );
   }
 }
 
 class _SettingTextTile extends StatefulWidget {
   const _SettingTextTile({required this.label, required this.value, required this.onSave});
-
   final String label;
   final String value;
   final ValueChanged<String> onSave;
-
   @override
   State<_SettingTextTile> createState() => _SettingTextTileState();
 }
 
 class _SettingTextTileState extends State<_SettingTextTile> {
   late final TextEditingController _controller = TextEditingController(text: widget.value);
-
   @override
   void didUpdateWidget(covariant _SettingTextTile oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.value != widget.value) _controller.text = widget.value;
   }
-
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
-
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Expanded(child: TextField(controller: _controller, decoration: InputDecoration(labelText: widget.label))),
-          IconButton(
-            onPressed: () => widget.onSave(_controller.text.trim()),
-            icon: const Icon(Icons.check_rounded),
-          ),
-        ],
-      ),
+      child: Row(children: [
+        Expanded(child: M3ETextField(controller: _controller, label: widget.label)),
+        const SizedBox(width: 6),
+        M3EIconButton(
+          tooltip: 'Save ' + widget.label,
+          variant: M3EIconButtonVariant.standard,
+          onPressed: () => widget.onSave(_controller.text.trim()),
+          icon: const Icon(Icons.check_rounded),
+        ),
+      ]),
     );
   }
 }
@@ -7894,37 +7980,32 @@ class _PermissionTile extends StatelessWidget {
     required this.button,
     required this.onPressed,
   });
-
   final String title;
   final String detail;
   final bool enabled;
   final String button;
   final VoidCallback onPressed;
-
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800))),
-                Icon(
-                  enabled ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-                  color: enabled ? const Color(0xFF27856F) : const Color(0xFF9D8A51),
-                ),
-              ],
-            ),
-            const SizedBox(height: 5),
-            Text(detail, style: const TextStyle(fontSize: 12, color: Color(0xFF77738E))),
-            const SizedBox(height: 10),
-            OutlinedButton(onPressed: onPressed, child: Text(button)),
-          ],
-        ),
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: M3ECard(
+        variant: enabled ? M3ECardVariant.filled : M3ECardVariant.outlined,
+        expanded: true,
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 11),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          M3EListItem(
+            headline: title,
+            supportingText: detail,
+            leading: Icon(enabled ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+              color: enabled ? scheme.tertiary : scheme.secondary),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: M3EButton.outlined(onPressed: onPressed, label: Text(button)),
+          ),
+        ]),
       ),
     );
   }
@@ -8047,32 +8128,34 @@ class _EmptyCard extends StatelessWidget {
     this.buttonLabel,
     this.onPressed,
   });
-
   final IconData icon;
   final String title;
   final String detail;
   final String? buttonLabel;
   final VoidCallback? onPressed;
-
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Icon(icon, size: 34, color: const Color(0xFF8279C8)),
-            const SizedBox(height: 10),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-            const SizedBox(height: 5),
-            Text(detail, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF7D7A91), fontSize: 12)),
-            if (buttonLabel != null && onPressed != null) ...[
-              const SizedBox(height: 14),
-              FilledButton(onPressed: onPressed, child: Text(buttonLabel!)),
-            ],
-          ],
+    final scheme = Theme.of(context).colorScheme;
+    return M3ECard(
+      variant: M3ECardVariant.outlined,
+      expanded: true,
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+      child: Column(children: [
+        Container(
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: const BorderRadius.all(Radius.circular(21))),
+          child: Icon(icon, size: 29, color: scheme.onPrimaryContainer),
         ),
-      ),
+        const SizedBox(height: 11),
+        Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 5),
+        Text(detail, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+        if (buttonLabel != null && onPressed != null) ...[
+          const SizedBox(height: 14),
+          M3EButton.filled(onPressed: onPressed, label: Text(buttonLabel!)),
+        ],
+      ]),
     );
   }
 }
