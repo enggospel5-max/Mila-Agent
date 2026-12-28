@@ -38,6 +38,16 @@ void main() {
     }
     _place(frame, template, 53, 37);
 
+    expect(
+      MilaImageTemplateMatcher.scoreAtPosition(
+        frame: frame,
+        template: template,
+        left: 53,
+        top: 37,
+      ),
+      greaterThan(0.999),
+    );
+
     final matches = MilaImageTemplateMatcher.findMatches(
       frame: frame,
       template: template,
