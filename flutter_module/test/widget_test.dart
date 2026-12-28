@@ -116,15 +116,13 @@ void main() {
       'Wait',
     );
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ListTile, 'Wait'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ListTile, 'Wait'));
+    expect(find.text('Wait'), findsOneWidget);
+    await tester.tap(find.text('Wait'));
     await tester.pumpAndSettle();
 
     expect(find.text('Pick'), findsNothing);
-    expect(find.text('More'), findsOneWidget);
-    await tester.tap(find.text('More'));
-    await tester.pumpAndSettle();
-    expect(find.text('If success / If failed'), findsOneWidget);
+    expect(find.text('More'), findsNothing);
+    expect(find.text('On success / failure'), findsOneWidget);
 
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
@@ -156,12 +154,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.widgetWithText(ListTile, 'Run another automation'),
+      find.text('Run another automation'),
       findsOneWidget,
     );
-    await tester.tap(
-      find.widgetWithText(ListTile, 'Run another automation'),
-    );
+    await tester.tap(find.text('Run another automation'));
     await tester.pumpAndSettle();
 
     expect(find.text('Choose automation'), findsOneWidget);

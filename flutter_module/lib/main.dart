@@ -2884,7 +2884,24 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   String _summary(Map<String, dynamic> step) {
     final type = _text(step['type']).toLowerCase();
     String value;
-    if (type == 'paste_text_group' || type == 'paste_text_group_all') {
+    if (MilaActionEditorModel.isTapAction(type)) {
+      final mode = MilaActionEditorModel.tapMode(type, _text(step['tap_mode']));
+      final count = _int(step['count'], _int(step['repeat_count']));
+      final target = _text(step['target']).trim();
+      if (mode == 'repeat') {
+        value = 'Repeat ' + count.toString() + ' taps';
+      } else if (mode == 'image') {
+        value = _text(step['image_uri']).trim().isNotEmpty ? 'Image selected' : 'Pick an image';
+      } else if (mode == 'color') {
+        value = _text(step['color']).trim().isNotEmpty ? 'Colour selected' : 'Pick a colour';
+      } else if (mode == 'area' || mode == 'random_area') {
+        value = step['x2'] is num && step['y2'] is num ? 'Area selected' : 'Pick an area';
+      } else {
+        value = target.isNotEmpty || (step['x'] is num && step['y'] is num)
+            ? MilaActionEditorModel.modeLabel(mode)
+            : 'Pick a target';
+      }
+    } else if (type == 'paste_text_group' || type == 'paste_text_group_all') {
       value = _text(step['target']).trim().isNotEmpty ? 'Text list selected' : 'Choose a saved list';
     } else {
       final target = _text(step['target']).trim();
@@ -4387,13 +4404,15 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     if (!await _ensureAccessibilityAccess(context) || !mounted) return;
     try {
       Map<String, dynamic> request = <String, dynamic>{};
-      if (_type.contains('color')) {
+      if (_type.contains('color') || (_type == 'tap' && _tapMode == 'color')) {
         request = await MilaNative.pickScreenArea(purpose: 'color', title: 'Pick colour');
-      } else if (_type.contains('image')) {
+      } else if (_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) {
         request = await MilaNative.pickScreenArea(purpose: 'image', title: 'Pick image');
-      } else if (_type.contains('ocr') || _type == 'find_text' || _type == 'text_recognition') {
+      } else if (_type.contains('ocr') || _type == 'find_text' || _type == 'text_recognition' ||
+          (_type == 'tap' && _tapMode == 'text')) {
         request = await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
-      } else if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' || _type == 'drag') {
+      } else if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' || _type == 'drag' ||
+          (_type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area'))) {
         request = await MilaNative.pickScreenArea(purpose: 'area', title: 'Pick area');
       } else {
         await MilaNative.pickAccessibilityNode();
@@ -4418,10 +4437,17 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
   Widget _tapModeSelector() {
     const modes = <(String, String)>[
-      ('single', 'Single'),
-      ('double', 'Double'),
+      ('single', 'Tap'),
+      ('double', 'Double tap'),
       ('hold', 'Long press'),
-      ('repeat', 'Repeat'),
+      ('repeat', 'Repeat taps'),
+      ('button', 'Button'),
+      ('text_control', 'Text control'),
+      ('text', 'Text on screen'),
+      ('image', 'Image'),
+      ('color', 'Colour'),
+      ('area', 'Area'),
+      ('random_area', 'Random area'),
     ];
     return DropdownButtonFormField<String>(
       initialValue: modes.any((mode) => mode.$1 == _tapMode) ? _tapMode : 'single',
@@ -4709,7 +4735,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     final isClick = _type.contains('tap') || _type.contains('click') ||
         _type.contains('press') || _type == 'swipe' || _type == 'drag';
     if (!isClick) return null;
-    final intervalKey = _type == 'repeat_click' || _type == 'area_click' || (_type == 'tap' && _tapMode == 'repeat')
+    final intervalKey = _type == 'repeat_click' || _type == 'area_click' ||
+            (_type == 'tap' && (_tapMode == 'repeat' || _tapMode == 'area' || _tapMode == 'random_area'))
         ? 'interval_ms'
         : 'delay_ms';
     final current = _int(_controllers[intervalKey]?.text, 90);
@@ -4741,7 +4768,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   }
 
   Widget? _friendlyMatchPreset() {
-    if (_type.contains('image')) {
+    if (_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) {
       final raw = num.tryParse(_controllers['threshold']?.text ?? '') ?? 0.82;
       final selected = raw < 0.75 ? 'Flexible' : raw < 0.9 ? 'Balanced' : 'Exact';
       return Column(
@@ -4769,7 +4796,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         ],
       );
     }
-    if (_type.contains('color')) {
+    if (_type.contains('color') || (_type == 'tap' && _tapMode == 'color')) {
       final raw = _int(_controllers['tolerance']?.text, 20);
       final selected = raw >= 35 ? 'Similar' : raw >= 12 ? 'Balanced' : 'Exact';
       return Column(
@@ -4797,7 +4824,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         ],
       );
     }
-    if (_type.contains('text') || _type.contains('ocr')) {
+    if (_type.contains('text') || _type.contains('ocr') || (_type == 'tap' && (_tapMode == 'text' || _tapMode == 'text_control'))) {
       final raw = (_controllers['match_mode']?.text ?? 'contains').toLowerCase();
       final selected = raw == 'exact' ? 'Exact' : raw == 'any' ? 'Any text' : 'Contains';
       return Column(
@@ -4830,7 +4857,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
   Widget? _friendlyTapCountPreset() {
     final repeatTap = _type == 'repeat_click' || (_type == 'tap' && _tapMode == 'repeat');
-    if (!repeatTap && _type != 'area_click' && _type != 'loop') return null;
+    final areaTap = _type == 'area_click' || (_type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area'));
+    if (!repeatTap && !areaTap && _type != 'loop') return null;
     final raw = int.tryParse(_controllers['count']?.text ?? '') ?? 1;
     final options = const <int>[1, 3, 5, 10];
     final selected = options.contains(raw) ? raw : 1;
@@ -5054,14 +5082,14 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         return;
       }
     }
-    if (_type == 'area_click' || _type == 'random_tap') {
+    if (_type == 'area_click' || _type == 'random_tap' || (_type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area'))) {
       if (!_hasCoordinates(changed, const <String>['x', 'y', 'x2', 'y2']) ||
           (changed['x2'] as num) <= (changed['x'] as num) ||
           (changed['y2'] as num) <= (changed['y'] as num)) {
         setState(() => _error = 'Select a valid rectangle with right > left and bottom > top');
         return;
       }
-      if (_type == 'area_click') {
+      if (_type == 'area_click' || (_type == 'tap' && _tapMode == 'area')) {
         final count = changed['count'];
         final duration = changed['duration_ms'];
         final interval = changed['interval_ms'];
@@ -5075,11 +5103,24 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         }
       }
     }
-    if (_type == 'tap' || _type == 'double_tap' || _type == 'long_press') {
-      final hasPickedTarget = _text(changed['target']).trim().isNotEmpty ||
-          _hasCoordinates(changed, const <String>['x', 'y']);
+    if (_type == 'tap') {
+      final hasPickedTarget = switch (_tapMode) {
+        'image' => _text(changed['image_uri']).trim().isNotEmpty,
+        'color' => _text(changed['color']).trim().isNotEmpty,
+        'area' || 'random_area' => _hasCoordinates(changed, const <String>['x', 'y', 'x2', 'y2']),
+        _ => _text(changed['target']).trim().isNotEmpty ||
+            _hasCoordinates(changed, const <String>['x', 'y']),
+      };
       if (!hasPickedTarget) {
-        setState(() => _error = 'Pick a button or screen target');
+        setState(() => _error = _tapMode == 'image'
+            ? 'Pick an image first'
+            : _tapMode == 'color'
+                ? 'Pick a colour first'
+                : _tapMode == 'text'
+                    ? 'Choose the screen text to tap'
+                    : _tapMode == 'area' || _tapMode == 'random_area'
+                        ? 'Pick an area first'
+                        : 'Pick a target first');
         return;
       }
     }
@@ -5241,7 +5282,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     final needsPicker = _type.contains('tap') || _type.contains('click') ||
         _type.contains('press') || _type.contains('swipe') ||
         _type.contains('drag') || _type.contains('scroll') ||
-        _type.contains('image') || _type.contains('color') ||
+        (_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) || (_type.contains('color') || (_type == 'tap' && _tapMode == 'color')) ||
         _type.contains('ocr') || _type.contains('text') ||
         _type.contains('button') || _type.contains('node') ||
         _type == 'find_text' || _type == 'text_recognition';
@@ -5250,23 +5291,34 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     final hasSelectedArea = hasSelectedPoint &&
         _controllers['x2']?.text.trim().isNotEmpty == true &&
         _controllers['y2']?.text.trim().isNotEmpty == true;
-    final selectedTargetLabel = _controllers['target']?.text.trim().isNotEmpty == true
-        ? _controllers['target']!.text
-        : _type == 'area_click' || _type == 'random_tap'
-            ? (hasSelectedArea ? 'Screen area selected' : 'No area selected')
-            : _type == 'swipe' || _type == 'drag'
-                ? (hasSelectedArea ? 'Path selected' : 'No path selected')
-                : hasSelectedPoint
-                    ? 'Screen target selected'
-                    : _type.contains('image')
-                        ? (_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Image selected' : 'No image selected')
-                        : _type.contains('color')
-                            ? (_controllers['color']?.text.trim().isNotEmpty == true ? 'Colour selected' : 'No colour selected')
-                            : 'No target selected';
-    final hasSelectedTarget = hasSelectedPoint ||
-        _controllers['target']?.text.trim().isNotEmpty == true ||
-        _controllers['image_uri']?.text.trim().isNotEmpty == true ||
-        _controllers['color']?.text.trim().isNotEmpty == true;
+    final tapAreaMode = _type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area');
+    final selectedTargetLabel = _type == 'tap' && _tapMode == 'image'
+        ? (_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Image selected' : 'Pick an image')
+        : _type == 'tap' && _tapMode == 'color'
+            ? (_controllers['color']?.text.trim().isNotEmpty == true ? 'Colour selected' : 'Pick a colour')
+            : _type == 'tap' && _tapMode == 'text'
+                ? (_controllers['target']?.text.trim().isNotEmpty == true ? _controllers['target']!.text : 'Pick text')
+                : tapAreaMode
+                    ? (hasSelectedArea ? 'Area selected' : 'Pick an area')
+                    : _controllers['target']?.text.trim().isNotEmpty == true
+                        ? _controllers['target']!.text
+                        : _type == 'area_click' || _type == 'random_tap'
+                            ? (hasSelectedArea ? 'Area selected' : 'Pick an area')
+                            : _type == 'swipe' || _type == 'drag'
+                                ? (hasSelectedArea ? 'Path selected' : 'Pick a path')
+                                : hasSelectedPoint
+                                    ? 'Screen target selected'
+                                    : (_type.contains('image') || (_type == 'tap' && _tapMode == 'image'))
+                                        ? (_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Image selected' : 'No image selected')
+                                        : (_type.contains('color') || (_type == 'tap' && _tapMode == 'color'))
+                                            ? (_controllers['color']?.text.trim().isNotEmpty == true ? 'Colour selected' : 'No colour selected')
+                                            : 'Pick a target';
+    final hasSelectedTarget = tapAreaMode || _type == 'area_click' || _type == 'random_tap'
+        ? hasSelectedArea
+        : hasSelectedPoint ||
+            _controllers['target']?.text.trim().isNotEmpty == true ||
+            _controllers['image_uri']?.text.trim().isNotEmpty == true ||
+            _controllers['color']?.text.trim().isNotEmpty == true;
 
     final friendlyTiming = _friendlyTimingPreset();
     final friendlyMatch = _friendlyMatchPreset();
@@ -5280,15 +5332,17 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     final isTextMatch = const <String>{
       'if_text', 'tap_text', 'wait_text', 'if_ocr_text',
       'tap_ocr_text', 'find_text', 'text_recognition',
-    }.contains(_type);
+    }.contains(_type) || (_type == 'tap' && (_tapMode == 'text' || _tapMode == 'text_control'));
     final form = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
               if (_type == 'tap') ...[
                 _tapModeSelector(),
-                const SizedBox(height: 8),
-                _tapDurationControl(),
+                if (MilaActionEditorModel.needsDuration(_tapMode)) ...[
+                  const SizedBox(height: 8),
+                  _tapDurationControl(),
+                ],
               ],
               if (needsPicker) ...[
                 FilledButton.tonalIcon(
@@ -5302,9 +5356,9 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                   child: ListTile(
                     dense: true,
                     leading: Icon(
-                      _type.contains('image')
+                      (_type.contains('image') || (_type == 'tap' && _tapMode == 'image'))
                           ? Icons.image_outlined
-                          : _type.contains('color')
+                          : (_type.contains('color') || (_type == 'tap' && _tapMode == 'color'))
                               ? Icons.palette_outlined
                               : _type.contains('text') || _type.contains('ocr')
                                   ? Icons.text_fields_rounded
@@ -5397,7 +5451,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 _friendlyLoopCountPreset(),
                 ..._switches(const <String>['infinite']),
               ],
-              if (_type.contains('image') && imageUri.startsWith('file:')) ...[
+              if ((_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) && imageUri.startsWith('file:')) ...[
                 const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14),
@@ -5413,7 +5467,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                   ),
                 ),
               ],
-              if (_type.contains('color') && selectedColor != null) ...[
+              if ((_type.contains('color') || (_type == 'tap' && _tapMode == 'color')) && selectedColor != null) ...[
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -5465,54 +5519,46 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 _pasteModeSelector(),
                 ..._switches(const <String>['skip_on_failure']),
               ],
-              ExpansionTile(
-                title: const Text('More'),
-                initiallyExpanded: false,
-                children: [
-                  if (_type.contains('image') || _type.contains('color'))
-                    ExpansionTile(title: const Text('Recognition'), children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        if (_type.contains('image'))
-                          OutlinedButton.icon(
-                            onPressed: _pickImageTemplate,
-                            icon: const Icon(Icons.image_outlined),
-                            label: const Text('From device'),
-                          ),
-                        OutlinedButton.icon(
-                          onPressed: _chooseRecognitionResource,
-                          icon: const Icon(Icons.bookmark_outline_rounded),
-                          label: const Text('Saved target'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: _saveRecognitionResource,
-                          icon: const Icon(Icons.save_outlined),
-                          label: const Text('Save target'),
-                        ),
-                      ],
-                    ),
-                  ]),
-                  if (variableActions)
-                    ExpansionTile(title: const Text('Values'), children: [
-                      ..._fields(const <String>['var_name', 'value']),
-                      ..._switches(['variable_persistent', 'use_variable_options']),
-                    ]),
-                  ExpansionTile(
-                    title: const Text('On success / failure'),
-                    children: [_stepOutcomeSettings()],
-                  ),
-                  if (_type == 'request_get' || _type == 'online_recognition')
-                    ExpansionTile(title: const Text('Internet access'), children: [
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Allow this action to connect'),
-                        value: _switchValues['allow_network'] ?? false,
-                        onChanged: (value) => setState(() => _switchValues['allow_network'] = value),
+              if (_type.contains('image') || _type.contains('color') ||
+                  (_type == 'tap' && (_tapMode == 'image' || _tapMode == 'color'))) ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (_type.contains('image') || (_type == 'tap' && _tapMode == 'image'))
+                      OutlinedButton.icon(
+                        onPressed: _pickImageTemplate,
+                        icon: const Icon(Icons.image_outlined),
+                        label: const Text('From device'),
                       ),
-                    ]),
-                ],
+                    OutlinedButton.icon(
+                      onPressed: _chooseRecognitionResource,
+                      icon: const Icon(Icons.bookmark_outline_rounded),
+                      label: const Text('Saved target'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _saveRecognitionResource,
+                      icon: const Icon(Icons.save_outlined),
+                      label: const Text('Save target'),
+                    ),
+                  ],
+                ),
+              ],
+              if (variableActions) ...[
+                ..._fields(const <String>['var_name', 'value']),
+                ..._switches(const <String>['variable_persistent', 'use_variable_options']),
+              ],
+              if (_type == 'request_get' || _type == 'online_recognition')
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Allow this action to connect'),
+                  value: _switchValues['allow_network'] ?? false,
+                  onChanged: (value) => setState(() => _switchValues['allow_network'] = value),
+                ),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: const Text('On success / failure'),
+                children: [_stepOutcomeSettings()],
               ),
               if (_error != null)
                 Padding(
@@ -5572,7 +5618,11 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
   late final TextEditingController _search;
   String _category = 'Quick';
 
-  static const Set<String> _tapVariants = <String>{'double_tap', 'long_press', 'repeat_click'};
+  static const Set<String> _tapVariants = <String>{
+    'double_tap', 'long_press', 'repeat_click',
+    'tap_button', 'tap_text', 'tap_ocr_text', 'tap_image', 'tap_color',
+    'area_click', 'random_tap',
+  };
   static const Set<String> _quick = <String>{
     'tap', 'swipe', 'wait', 'paste_text_group', 'set_text',
     'if_image', 'if_ocr_text', 'jump', 'loop', 'launch_app',

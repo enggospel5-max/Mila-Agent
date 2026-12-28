@@ -4,25 +4,49 @@ import '../lib/action_editor_model.dart';
 
 void main() {
   group('MilaActionEditorModel', () {
-    test('combines saved tap variants into one editor action', () {
-      for (final type in <String>['tap', 'double_tap', 'long_press', 'repeat_click']) {
+    test('edits every Tap executor variant in one action', () {
+      const types = <String>[
+        'tap', 'double_tap', 'long_press', 'repeat_click',
+        'tap_button', 'tap_text', 'tap_ocr_text', 'tap_image', 'tap_color',
+        'area_click', 'random_tap',
+      ];
+      for (final type in types) {
         expect(MilaActionEditorModel.isTapAction(type), isTrue);
         expect(MilaActionEditorModel.editorType(type), 'tap');
       }
     });
 
-    test('restores a saved tap style', () {
-      expect(MilaActionEditorModel.tapMode('tap'), 'single');
-      expect(MilaActionEditorModel.tapMode('double_tap'), 'double');
-      expect(MilaActionEditorModel.tapMode('long_press'), 'hold');
-      expect(MilaActionEditorModel.tapMode('repeat_click'), 'repeat');
+    test('restores styles from saved automation actions', () {
+      const expected = <String, String>{
+        'tap': 'single', 'double_tap': 'double', 'long_press': 'hold',
+        'repeat_click': 'repeat', 'tap_button': 'button',
+        'tap_text': 'text_control', 'tap_ocr_text': 'text',
+        'tap_image': 'image', 'tap_color': 'color',
+        'area_click': 'area', 'random_tap': 'random_area',
+      };
+      for (final entry in expected.entries) {
+        expect(MilaActionEditorModel.tapMode(entry.key), entry.value);
+      }
     });
 
-    test('maps tap styles to the existing Dart executor action types', () {
-      expect(MilaActionEditorModel.executionType('tap', 'single'), 'tap');
-      expect(MilaActionEditorModel.executionType('tap', 'double'), 'double_tap');
-      expect(MilaActionEditorModel.executionType('tap', 'hold'), 'long_press');
-      expect(MilaActionEditorModel.executionType('tap', 'repeat'), 'repeat_click');
+    test('maps Tap styles to existing Dart execution variants', () {
+      const expected = <String, String>{
+        'single': 'tap', 'double': 'double_tap', 'hold': 'long_press',
+        'repeat': 'repeat_click', 'button': 'tap_button',
+        'text_control': 'tap_text', 'text': 'tap_ocr_text',
+        'image': 'tap_image', 'color': 'tap_color',
+        'area': 'area_click', 'random_area': 'random_tap',
+      };
+      for (final entry in expected.entries) {
+        expect(MilaActionEditorModel.executionType('tap', entry.key), entry.value);
+      }
+    });
+
+    test('gesture modes show duration controls but image/color modes do not', () {
+      expect(MilaActionEditorModel.needsDuration('single'), isTrue);
+      expect(MilaActionEditorModel.needsDuration('hold'), isTrue);
+      expect(MilaActionEditorModel.needsDuration('image'), isFalse);
+      expect(MilaActionEditorModel.needsDuration('color'), isFalse);
     });
   });
 }
