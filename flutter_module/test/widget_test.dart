@@ -243,6 +243,15 @@ void main() {
     expect(find.text('Build with Mila'), findsOneWidget);
     expect(find.text('Connect your AI model'), findsOneWidget);
     expect(find.byTooltip('AI settings'), findsOneWidget);
+    expect(find.byTooltip('Include one screenshot in next prompt'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Include one screenshot in next prompt'));
+    await tester.pumpAndSettle();
+    expect(find.text('Share one screen image?'), findsOneWidget);
+    expect(find.text('Android will ask for screen-capture permission if it is not already active.'), findsNothing);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Share one screen image?'), findsNothing);
   });
 
   testWidgets('Settings keeps Android permissions and About information', (tester) async {
