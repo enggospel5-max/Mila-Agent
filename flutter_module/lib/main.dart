@@ -2679,7 +2679,7 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
                     trailing: M3ESwitch(value: saveScreenshot, semanticLabel: 'Save screenshot in History',
                       onChanged: (value) => setSheetState(() => saveScreenshot = value)),
                   ),
-                  flutter_material.Material(color: Colors.transparent, child: ExpansionTile(
+                  Material(color: Colors.transparent, child: ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: const Text('After task succeeds'),
                     subtitle: Text(taskSuccessActions.length.toString() + ' actions'),
@@ -2699,7 +2699,7 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
                       ),
                     ],
                   )),
-                  flutter_material.Material(color: Colors.transparent, child: ExpansionTile(
+                  Material(color: Colors.transparent, child: ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: const Text('After task fails'),
                     subtitle: Text(taskFailureActions.length.toString() + ' actions'),
@@ -3796,7 +3796,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
     final firstId = start >= 0 && start < _steps.length ? _text(_steps[start]['id']) : name;
     final allEnabled = count > 0 &&
         _steps.sublist(start, end).every((step) => _bool(step['enabled'], true));
-    return Padding(key: ValueKey<String>('group-' + name + '-' + firstId), padding: const EdgeInsets.only(bottom: 9), child: M3ECard(variant: M3ECardVariant.filled, expanded: true, padding: EdgeInsets.zero, child: flutter_material.Material(color: Colors.transparent, child: ExpansionTile(
+    return Padding(key: ValueKey<String>('group-' + name + '-' + firstId), padding: const EdgeInsets.only(bottom: 9), child: M3ECard(variant: M3ECardVariant.filled, expanded: true, padding: EdgeInsets.zero, child: Material(color: Colors.transparent, child: ExpansionTile(
         leading: Icon(Icons.folder_copy_rounded, color: scheme.primary),
         title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(count.toString() + (count == 1 ? ' step' : ' steps')),
@@ -5747,7 +5747,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 variant: M3ECardVariant.outlined,
                 expanded: true,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                child: flutter_material.Material(color: Colors.transparent, child: ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('On success / failure'), children: [_stepOutcomeSettings()])),
+                child: Material(color: Colors.transparent, child: ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('On success / failure'), children: [_stepOutcomeSettings()])),
               ),
               if (_error != null)
                 Padding(
@@ -6068,7 +6068,7 @@ class _NestedActionSequenceEditorState
                     variant: M3ECardVariant.outlined,
                     expanded: true,
                     padding: EdgeInsets.zero,
-                    child: flutter_material.Material(color: Colors.transparent, child: ExpansionTile(
+                    child: Material(color: Colors.transparent, child: ExpansionTile(
                       dense: true,
                       leading: CircleAvatar(
                         radius: 15,
@@ -6336,7 +6336,7 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
                 variant: M3ECardVariant.outlined,
                 expanded: true,
                 padding: EdgeInsets.zero,
-                child: flutter_material.Material(color: Colors.transparent, child: ExpansionTile(
+                child: Material(color: Colors.transparent, child: ExpansionTile(
                   leading: CircleAvatar(
                     radius: 15,
                     backgroundColor: scheme.tertiaryContainer,
@@ -7370,7 +7370,7 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
               variant: M3ECardVariant.filled,
               expanded: true,
               padding: EdgeInsets.zero,
-              child: flutter_material.Material(color: Colors.transparent, child: ExpansionTile(
+              child: Material(color: Colors.transparent, child: ExpansionTile(
                 leading: Icon(Icons.folder_copy_outlined, color: Theme.of(context).colorScheme.primary),
                 title: Text(group, style: Theme.of(context).textTheme.titleMedium),
                 subtitle: Text(items.length.toString() + ' resources'),
