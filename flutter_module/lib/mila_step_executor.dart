@@ -698,8 +698,13 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     }
   }
 
-  Duration _screenPollInterval(MilaStep step) =>
-      Duration(milliseconds: _bounded(step.fields['poll_ms'], 250, 100, 5000));
+  Duration _screenPollInterval(MilaStep step) {
+    final imageWait = step.type == 'wait_image' || step.type == 'wait_image_gone';
+    final defaultMs = imageWait ? 333 : 250;
+    return Duration(
+      milliseconds: _bounded(step.fields['poll_ms'], defaultMs, 100, 5000),
+    );
+  }
 
   Future<MilaStepResult> _waitScreenText(
     MilaTask task,
@@ -714,7 +719,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       final remaining = timeout - watch.elapsed;
       if (remaining <= Duration.zero) break;
       final poll = _screenPollInterval(step);
-      await Future<void>.delayed(remaining < poll ? remaining : poll);
+      if (!await _interruptibleDelay(remaining < poll ? remaining : poll)) {
+        break;
+      }
     }
     return _cancelled
         ? MilaStepResult.fail('Automation stopped')
@@ -742,7 +749,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       final remaining = timeout - watch.elapsed;
       if (remaining <= Duration.zero) break;
       final poll = _screenPollInterval(step);
-      await Future<void>.delayed(remaining < poll ? remaining : poll);
+      if (!await _interruptibleDelay(remaining < poll ? remaining : poll)) {
+        break;
+      }
     }
     return _cancelled
         ? MilaStepResult.fail('Automation stopped')
@@ -759,16 +768,19 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       final result = await _screenImage(step);
       if (result.success && visible) return MilaStepResult.ok('Image appeared');
       if (!result.success && !visible &&
-          result.message == 'The selected image is not visible') {
+          result.message == 'The selected image was not found in the search area') {
         return MilaStepResult.ok('Image disappeared');
       }
-      if (!result.success && result.message != 'The selected image is not visible') {
+      if (!result.success &&
+          result.message != 'The selected image was not found in the search area') {
         return result;
       }
       final remaining = timeout - watch.elapsed;
       if (remaining <= Duration.zero) break;
       final poll = _screenPollInterval(step);
-      await Future<void>.delayed(remaining < poll ? remaining : poll);
+      if (!await _interruptibleDelay(remaining < poll ? remaining : poll)) {
+        break;
+      }
     }
     return _cancelled
         ? MilaStepResult.fail('Automation stopped')
@@ -796,7 +808,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       final remaining = timeout - watch.elapsed;
       if (remaining <= Duration.zero) break;
       final poll = _screenPollInterval(step);
-      await Future<void>.delayed(remaining < poll ? remaining : poll);
+      if (!await _interruptibleDelay(remaining < poll ? remaining : poll)) {
+        break;
+      }
     }
     return _cancelled
         ? MilaStepResult.fail('Automation stopped')
@@ -1099,7 +1113,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     final precision = _value(step.fields['recognition_precision'], 'balanced').toLowerCase();
     final configuredThreshold = num.tryParse(_value(step.fields['threshold']));
     final minScore = (configuredThreshold ??
-            (precision == 'exact' ? 0.92 : precision == 'flexible' ? 0.62 : 0.78))
+            (precision == 'exact' ? 0.94 : precision == 'flexible' ? 0.68 : 0.82))
         .clamp(0.1, 1.0)
         .toDouble();
     final tapAll = tap && _value(step.fields['match_mode'], 'best') == 'all';
