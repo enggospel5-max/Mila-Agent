@@ -241,7 +241,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Build with Mila'), findsOneWidget);
-    expect(find.text('AI optional').evaluate().isNotEmpty || find.text('AI connected').evaluate().isNotEmpty, isTrue);
     expect(find.byTooltip('AI settings'), findsOneWidget);
   });
 

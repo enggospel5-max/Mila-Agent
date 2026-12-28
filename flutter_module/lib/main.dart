@@ -249,7 +249,7 @@ class MilaApp extends StatelessWidget {
             : ColorScheme.fromSeed(
                 seedColor: const Color(0xFF496F91),
                 brightness: Brightness.dark,
-                dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+                dynamicSchemeVariant: DynamicSchemeVariant.expressive,
               );
         return M3EMaterialApp(
           debugShowCheckedModeBanner: false,
@@ -1119,7 +1119,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                   M3EButton.filled(
                     onPressed: () => MilaNative.openSystemSettings('accessibility'),
                     icon: const Icon(Icons.accessibility_new_rounded),
-                    child: const Text('Enable access'),
+                    label: const Text('Enable access'),
                   ),
                 ],
               ],
@@ -2210,7 +2210,7 @@ class _AiChatPageState extends State<_AiChatPage> {
                               M3EButton.filled(
                                 onPressed: _applyDraft,
                                 icon: const Icon(Icons.edit_note_rounded),
-                                child: const Text('Review automation'),
+                                label: const Text('Review automation'),
                               ),
                             ],
                           ),
@@ -4583,21 +4583,31 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         return;
       }
 
-      final selected = await showDialog<Map<String, dynamic>>(
+      final selected = await showModalBottomSheet<Map<String, dynamic>>(
         context: context,
-        builder: (dialogContext) => SimpleDialog(
-          title: const Text('Choose automation'),
-          children: tasks.map((task) => SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext, task),
-            child: ListTile(
-              dense: true,
-              leading: const Icon(Icons.playlist_play_rounded),
-              title: Text(_text(task['name'], 'Automation')),
-              subtitle: Text(
-                _mapList(task['steps']).length.toString() + ' steps',
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 12),
+                child: Text(
+                  'Choose automation',
+                  style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
               ),
-            ),
-          )).toList(growable: false),
+              for (final task in tasks)
+                M3EListItem(
+                  headline: _text(task['name'], 'Automation'),
+                  supportingText: _mapList(task['steps']).length.toString() + ' actions',
+                  leading: const Icon(Icons.playlist_play_rounded),
+                  onTap: () => Navigator.pop(sheetContext, task),
+                ),
+            ],
+          ),
         ),
       );
       if (selected == null || !mounted) return;
@@ -4618,29 +4628,53 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       _showMessage(context, 'Save a recognition resource first');
       return;
     }
-    final asset = await showDialog<Map<String, dynamic>>(
+    final asset = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Choose recognition resource'),
-        children: _recognitionAssets.map((item) => SimpleDialogOption(
-          onPressed: () => Navigator.pop(dialogContext, item),
-          child: ListTile(
-            title: Text(_text(item['name'], 'Recognition resource')),
-            subtitle: Text(_text(item['kind']) + ' · ' + _text(item['asset_group'], 'Default')),
-          ),
-        )).toList(),
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 12),
+              child: Text(
+                'Choose recognition resource',
+                style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+            for (final item in _recognitionAssets)
+              M3EListItem(
+                headline: _text(item['name'], 'Recognition resource'),
+                supportingText: _text(item['kind']) + ' · ' + _text(item['asset_group'], 'Default'),
+                leading: Icon(
+                  _text(item['kind']) == 'image'
+                      ? Icons.image_outlined
+                      : _text(item['kind']) == 'color'
+                          ? Icons.palette_outlined
+                          : Icons.text_fields_rounded,
+                ),
+                onTap: () => Navigator.pop(sheetContext, item),
+              ),
+          ],
+        ),
       ),
     );
-    if (asset == null) return;
+    if (asset == null || !mounted) return;
     final kind = _text(asset['kind']);
     final value = _text(asset['value']);
-    if (kind == 'image') _controllers['image_uri']?.text = value;
-    else if (kind == 'color') _controllers['color']?.text = value;
-    else {
-      _controllers['target']?.text = value;
-      _controllers['view_id']?.text = _text(asset['view_id']);
-      _controllers['description']?.text = _text(asset['description']);
-    }
+    setState(() {
+      if (kind == 'image') {
+        _controllers['image_uri']?.text = value;
+      } else if (kind == 'color') {
+        _controllers['color']?.text = value;
+      } else {
+        _controllers['target']?.text = value;
+        _controllers['view_id']?.text = _text(asset['view_id']);
+        _controllers['description']?.text = _text(asset['description']);
+      }
+    });
   }
 
   Future<void> _saveRecognitionResource() async {
@@ -5353,8 +5387,11 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                       Text(hasSelectedTarget ? 'Target selected' : 'Choose a live screen target',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ])),
-                    M3EButton.filled(onPressed: _pickVisibleTarget, icon: const Icon(Icons.center_focus_strong_rounded),
-                      child: Text(hasSelectedTarget ? 'Change' : 'Pick')),
+                    M3EButton.filled(
+                      onPressed: _pickVisibleTarget,
+                      icon: const Icon(Icons.center_focus_strong_rounded),
+                      label: Text(hasSelectedTarget ? 'Change' : 'Pick'),
+                    ),
                   ]),
                 ),
               ],
@@ -5466,7 +5503,11 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
               if (_type == 'paste_text_group' || _type == 'paste_text_group_all') ...[
                 Row(
                   children: [
-                    Expanded(child: M3EButton.outlined(onPressed: _chooseTextGroup, icon: const Icon(Icons.list_alt_rounded), child: const Text('Choose text list'))),
+                    Expanded(child: M3EButton.outlined(
+                      onPressed: _chooseTextGroup,
+                      icon: const Icon(Icons.list_alt_rounded),
+                      label: const Text('Choose text list'),
+                    )),
                     M3EIconButton(tooltip: 'Reset progress', onPressed: _resetTextGroupProgress, icon: const Icon(Icons.restart_alt_rounded), variant: M3EIconButtonVariant.standard),
                   ],
                 ),
@@ -5547,7 +5588,11 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         children: [
           form,
           Align(alignment: Alignment.centerRight,
-            child: M3EButton.filled(onPressed: _save, icon: const Icon(Icons.check_rounded), child: const Text('Done'))),
+            child: M3EButton.filled(
+              onPressed: _save,
+              icon: const Icon(Icons.check_rounded),
+              label: const Text('Done'),
+            )),
         ],
       ),
     );
