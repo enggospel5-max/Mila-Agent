@@ -1613,28 +1613,22 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
               runSpacing: 10,
               children: items.map((item) => SizedBox(
                 width: width,
-                child: Material(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(18),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: item.onTap,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(13, 14, 10, 13),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(item.icon, size: 22, color: scheme.primary),
-                          const SizedBox(height: 11),
-                          Text(
-                            item.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                        ],
+                child: M3ECard(
+                  variant: M3ECardVariant.filled,
+                  onPressed: item.onTap,
+                  padding: const EdgeInsets.fromLTRB(13, 14, 10, 13),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(item.icon, size: 22, color: scheme.primary),
+                      const SizedBox(height: 11),
+                      Text(
+                        item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               )).toList(),
@@ -2184,12 +2178,10 @@ class _AiChatPageState extends State<_AiChatPage> {
                             : targetTypes.contains(type) &&
                                 step['target'] == null && step['target_text'] == null && step['x'] == null;
                       }).length;
-                      return Card(
-                        margin: const EdgeInsets.only(top: 8),
-                        color: scheme.surfaceContainerLow,
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
+                      return M3ECard(
+                        variant: M3ECardVariant.outlined,
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(children: [
@@ -2218,24 +2210,24 @@ class _AiChatPageState extends State<_AiChatPage> {
                               ),
                             ],
                           ),
-                        ),
                       );
                     }
                     final message = _messages[index];
                     final isUser = message['role'] == 'user';
                     return Align(
                       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
+                      child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 340),
-                        margin: const EdgeInsets.only(bottom: 9),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: isUser ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Text(
-                          message['content'] ?? '',
-                          style: TextStyle(color: isUser ? scheme.onPrimaryContainer : scheme.onSurface),
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 9),
+                          child: M3ECard(
+                            variant: isUser ? M3ECardVariant.filled : M3ECardVariant.elevated,
+                            padding: const EdgeInsets.all(13),
+                            child: Text(
+                              message['content'] ?? '',
+                              style: TextStyle(color: isUser ? scheme.onPrimaryContainer : scheme.onSurface),
+                            ),
+                          ),
                         ),
                       ),
                     );
@@ -5861,7 +5853,7 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
     'screen_find', 'jump', 'loop', 'launch_app',
   };
   static const List<String> _categories = <String>[
-    'Quick', 'Touch', 'Screen', 'Text', 'AI', 'Timing', 'Flow', 'Device', 'Apps', 'Values', 'All',
+    'Quick', 'Touch', 'Screen', 'Text', 'Timing', 'Flow', 'Device', 'Apps', 'Values', 'All',
   ];
 
   @override
@@ -8203,86 +8195,85 @@ class _TaskCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final enabled = _bool(task['enabled'], true);
     final steps = _mapList(task['steps']);
-    return Card(
-      color: scheme.surfaceContainerLow,
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        onTap: onEdit,
-        minVerticalPadding: 8,
-        contentPadding: const EdgeInsetsDirectional.fromSTEB(12, 5, 6, 5),
-        leading: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: enabled ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(15),
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 8, 10),
+      onPressed: onEdit,
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: enabled ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(
+              Icons.ads_click_rounded,
+              color: enabled ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+              size: 22,
+            ),
           ),
-          child: Icon(
-            Icons.ads_click_rounded,
-            color: enabled ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
-            size: 22,
-          ),
-        ),
-        title: Text(
-          _text(task['name'], 'Untitled automation'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 3),
-          child: Row(
-            children: [
-              Text(
-                steps.length.toString() + (steps.length == 1 ? ' step' : ' steps'),
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-              if (_bool(task['favorite'])) ...[
-                const SizedBox(width: 7),
-                Icon(Icons.favorite_rounded, size: 12, color: scheme.tertiary),
-              ],
-              if (!enabled) ...[
-                const SizedBox(width: 7),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Text(
-                  'Off',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.error),
+                  _text(task['name'], 'Untitled automation'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Text(
+                      steps.length.toString() + (steps.length == 1 ? ' step' : ' steps'),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                    if (_bool(task['favorite'])) ...[
+                      const SizedBox(width: 7),
+                      Icon(Icons.favorite_rounded, size: 13, color: scheme.tertiary),
+                    ],
+                    if (!enabled) ...[
+                      const SizedBox(width: 7),
+                      Text('Off', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.error)),
+                    ],
+                  ],
                 ),
               ],
-            ],
+            ),
           ),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (showControls)
-              IconButton.filledTonal(
-                tooltip: enabled ? 'Run' : 'Task disabled',
-                onPressed: enabled ? onRun : null,
-                icon: const Icon(Icons.play_arrow_rounded),
-              ),
-            if (showMenu)
-              PopupMenuButton<String>(
-                tooltip: 'Task options',
-                onSelected: (value) {
-                  if (value == 'edit') onEdit();
-                  if (value == 'toggle') onToggle(!enabled);
-                  if (value == 'duplicate') onDuplicate();
-                  if (value == 'share') onShare();
-                  if (value == 'delete') onDelete();
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                  PopupMenuItem(value: 'toggle', child: Text(enabled ? 'Turn off' : 'Turn on')),
-                  const PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
-                  const PopupMenuItem(value: 'share', child: Text('Share')),
-                  const PopupMenuItem(value: 'delete', child: Text('Delete')),
-                ],
-                icon: const Icon(Icons.more_vert_rounded),
-              )
-            else if (!showControls)
-              Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
-          ],
-        ),
+          if (showControls)
+            IconButton.filledTonal(
+              tooltip: enabled ? 'Run' : 'Task disabled',
+              onPressed: enabled ? onRun : null,
+              icon: const Icon(Icons.play_arrow_rounded),
+            ),
+          if (showMenu)
+            PopupMenuButton<String>(
+              tooltip: 'Task options',
+              onSelected: (value) {
+                if (value == 'edit') onEdit();
+                if (value == 'toggle') onToggle(!enabled);
+                if (value == 'duplicate') onDuplicate();
+                if (value == 'share') onShare();
+                if (value == 'delete') onDelete();
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                PopupMenuItem(value: 'toggle', child: Text(enabled ? 'Turn off' : 'Turn on')),
+                const PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
+                const PopupMenuItem(value: 'share', child: Text('Share')),
+                const PopupMenuItem(value: 'delete', child: Text('Delete')),
+              ],
+              icon: const Icon(Icons.more_vert_rounded),
+            )
+          else if (!showControls)
+            Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+        ],
       ),
     );
   }
