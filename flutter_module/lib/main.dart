@@ -1384,19 +1384,14 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           Positioned(
             right: 18,
             bottom: 18,
-            child: Semantics(
-              container: true,
-              button: true,
-              label: 'Add task',
-              child: Tooltip(
-                message: 'Add task',
-                child: M3EFab(
-                  icon: const Icon(Icons.add_rounded),
-                  tooltip: 'Add task',
-                  size: M3EFabSize.regular,
-                  color: M3EFabColor.primary,
-                  onPressed: () => _openBuilder(),
-                ),
+            child: Tooltip(
+              message: 'Add task',
+              child: M3EFab(
+                icon: const Icon(Icons.add_rounded),
+                tooltip: 'Add task',
+                size: M3EFabSize.regular,
+                color: M3EFabColor.primary,
+                onPressed: () => _openBuilder(),
               ),
             ),
           ),
@@ -3878,6 +3873,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   final Map<String, dynamic> _extraFields = <String, dynamic>{};
   final Map<String, TextEditingController> _controllers = <String, TextEditingController>{};
   final Map<String, bool> _switchValues = <String, bool>{};
+  bool _showOutcomeOptions = false;
   late List<Map<String, dynamic>> _recognitionAssets;
   late List<String> _recognitionGroups;
   String? _error;
@@ -5516,8 +5512,23 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
               M3ECard(
                 variant: M3ECardVariant.outlined,
                 expanded: true,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                child: ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('On success / failure'), children: [_stepOutcomeSettings()]),
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+                child: Column(
+                  children: [
+                    M3EListItem(
+                      headline: 'On success / failure',
+                      supportingText: 'Choose what happens after this action',
+                      leading: const Icon(Icons.alt_route_rounded),
+                      trailing: Icon(_showOutcomeOptions ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+                      onTap: () => setState(() => _showOutcomeOptions = !_showOutcomeOptions),
+                    ),
+                    if (_showOutcomeOptions)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+                        child: _stepOutcomeSettings(),
+                      ),
+                  ],
+                ),
               ),
               if (_error != null)
                 Padding(

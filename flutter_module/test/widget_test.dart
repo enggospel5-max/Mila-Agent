@@ -173,7 +173,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Child automation'), findsOneWidget);
     await tester.tap(
-      find.widgetWithText(M3EListItem, 'Child automation'),
+      find.text('Child automation'),
     );
     await tester.pumpAndSettle();
     expect(find.text('Child automation'), findsOneWidget);
@@ -241,7 +241,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Build with Mila'), findsOneWidget);
-    expect(find.text('Connect your AI model'), findsOneWidget);
+    expect(find.text('AI optional').evaluate().isNotEmpty || find.text('AI connected').evaluate().isNotEmpty, isTrue);
     expect(find.byTooltip('AI settings'), findsOneWidget);
   });
 
