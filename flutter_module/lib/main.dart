@@ -1973,17 +1973,25 @@ class _AiChatPageState extends State<_AiChatPage> {
           const targetTypes = <String>{
             'tap', 'tap_text', 'tap_button', 'repeat_click', 'random_tap',
             'area_click', 'if_image', 'tap_image', 'if_color', 'tap_color',
-            'if_ocr_text', 'tap_ocr_text',
+            'if_ocr_text', 'tap_ocr_text', 'screen_find',
             'ai_screen_check', 'ai_read_value', 'ai_find_tap',
           };
-          final needsTarget = type.startsWith('ai_')
-              ? _text(step['ai_prompt']).trim().isEmpty
-              : targetTypes.contains(type) &&
-                  step['target'] == null && step['target_text'] == null &&
-                  step['x'] == null && step['ai_prompt'] == null;
-          if (type.startsWith('ai_')) {
-            // Model-proposed AI screen steps stay disabled until the user opens
-            // the editor and explicitly approves sending screenshots.
+          final screenKind = _text(step['screen_kind'], 'text');
+          final needsScreenTarget = type == 'screen_find' && switch (screenKind) {
+            'image' => _text(step['image_uri']).trim().isEmpty,
+            'color' => _text(step['color']).trim().isEmpty,
+            'ai' => _text(step['ai_prompt']).trim().isEmpty,
+            'button' => _text(step['target']).trim().isEmpty && _text(step['view_id']).trim().isEmpty,
+            _ => _text(step['target']).trim().isEmpty,
+          };
+          final needsTarget = type == 'screen_find'
+              ? needsScreenTarget
+              : type.startsWith('ai_')
+                  ? _text(step['ai_prompt']).trim().isEmpty
+                  : targetTypes.contains(type) &&
+                      step['target'] == null && step['target_text'] == null &&
+                      step['x'] == null && step['ai_prompt'] == null;
+          if ((type == 'screen_find' && screenKind == 'ai') || type.startsWith('ai_')) {
             step['allow_ai_screen_upload'] = false;
             step['enabled'] = false;
             step['needs_target'] = needsTarget;
@@ -2159,9 +2167,18 @@ class _AiChatPageState extends State<_AiChatPage> {
                         const targetTypes = <String>{
                           'tap', 'tap_text', 'tap_button', 'repeat_click', 'random_tap',
                           'area_click', 'if_image', 'tap_image', 'if_color', 'tap_color',
-                          'if_ocr_text', 'tap_ocr_text',
+                          'if_ocr_text', 'tap_ocr_text', 'screen_find',
                           'ai_screen_check', 'ai_read_value', 'ai_find_tap',
                         };
+                        if (type == 'screen_find') {
+                          final kind = _text(step['screen_kind'], 'text');
+                          if (kind == 'ai') {
+                            return step['allow_ai_screen_upload'] != true || _text(step['ai_prompt']).isEmpty;
+                          }
+                          if (kind == 'image') return _text(step['image_uri']).isEmpty;
+                          if (kind == 'color') return _text(step['color']).isEmpty;
+                          return _text(step['target']).isEmpty;
+                        }
                         return type.startsWith('ai_')
                             ? step['allow_ai_screen_upload'] != true || step['ai_prompt'] == null
                             : targetTypes.contains(type) &&
