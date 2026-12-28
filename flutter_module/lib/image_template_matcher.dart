@@ -149,11 +149,13 @@ class MilaImageTemplateMatcher {
     for (var y = 0; y < _sampleSide; y++) {
       final sourceY = (((y + 0.5) * image.height) / _sampleSide)
           .floor()
-          .clamp(0, image.height - 1);
+          .clamp(0, image.height - 1)
+          .toInt();
       for (var x = 0; x < _sampleSide; x++) {
         final sourceX = (((x + 0.5) * image.width) / _sampleSide)
             .floor()
-            .clamp(0, image.width - 1);
+            .clamp(0, image.width - 1)
+            .toInt();
         values[index++] = _luminance(image.getPixel(sourceX, sourceY));
       }
     }
@@ -179,10 +181,10 @@ class MilaImageTemplateMatcher {
     var index = 0;
     for (var y = 0; y < _sampleSide; y++) {
       final sourceY = top +
-          (((y + 0.5) * height) / _sampleSide).floor().clamp(0, height - 1);
+          (((y + 0.5) * height) / _sampleSide).floor().clamp(0, height - 1).toInt();
       for (var x = 0; x < _sampleSide; x++) {
         final sourceX = left +
-            (((x + 0.5) * width) / _sampleSide).floor().clamp(0, width - 1);
+            (((x + 0.5) * width) / _sampleSide).floor().clamp(0, width - 1).toInt();
         final value = _luminance(frame.getPixel(sourceX, sourceY));
         sample[index] = value;
         sampleMean += value;
