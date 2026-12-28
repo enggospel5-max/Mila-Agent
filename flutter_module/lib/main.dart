@@ -1989,180 +1989,244 @@ class _AiChatPageState extends State<_AiChatPage> {
     if (mounted) setState(() => _draft = null);
   }
 
+  Future<void> _chooseTaskContext() async {
+    final selected = await showModalBottomSheet<String?>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 14),
+              child: Text('AI task context', style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            ),
+            M3EListItem(
+              headline: 'New automation',
+              supportingText: 'Start a fresh task draft',
+              leading: const Icon(Icons.add_circle_outline_rounded),
+              onTap: () => Navigator.pop(sheetContext, ''),
+            ),
+            for (final task in widget.tasks)
+              M3EListItem(
+                headline: _text(task['name'], 'Automation'),
+                supportingText: _mapList(task['steps']).length.toString() + ' steps',
+                leading: const Icon(Icons.account_tree_rounded),
+                trailing: _text(task['id']) == _selectedTaskId ? const Icon(Icons.check_circle_rounded) : null,
+                onTap: () => Navigator.pop(sheetContext, _text(task['id'])),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (selected != null && mounted) setState(() => _selectedTaskId = selected.isEmpty ? null : selected);
+  }
+
+  void _useSuggestion(String prompt) {
+    setState(() {
+      _composer.text = prompt;
+      _composer.selection = TextSelection.collapsed(offset: prompt.length);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final configured = _bool(_settings['configured']);
+    final selectedTask = widget.tasks.where((task) => _text(task['id']) == _selectedTaskId).firstOrNull;
     final scheme = Theme.of(context).colorScheme;
+    final messages = _messages;
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 12, 5),
+          padding: const EdgeInsets.fromLTRB(14, 5, 12, 7),
           child: Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: configured ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 19,
-                  color: configured ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
-                ),
+              M3EChip(
+                label: configured ? 'AI connected' : 'AI optional',
+                type: M3EChipType.filter,
+                selected: configured,
+                onPressed: _settingsLoading ? null : _configure,
               ),
               const Spacer(),
-              Text(
-                configured ? 'Connected' : 'Optional',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
+              if (widget.tasks.isNotEmpty)
+                M3EChip(
+                  label: selectedTask == null ? 'New task' : _text(selectedTask['name'], 'Task'),
+                  type: M3EChipType.filter,
+                  selected: selectedTask != null,
+                  onPressed: _chooseTaskContext,
                 ),
+              const SizedBox(width: 4),
+              M3EIconButton(
+                tooltip: 'AI settings',
+                onPressed: _settingsLoading ? null : _configure,
+                icon: const Icon(Icons.tune_rounded),
+                variant: M3EIconButtonVariant.standard,
               ),
-              Tooltip(message: 'AI settings', child: M3EIconButton(tooltip: 'AI settings', onPressed: _settingsLoading ? null : _configure, icon: const Icon(Icons.tune_rounded), variant: M3EIconButtonVariant.standard)),
             ],
           ),
         ),
         if (!configured)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Material(
-              color: scheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(18),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: _settingsLoading ? null : _configure,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
-                  child: Row(
-                    children: [
-                      Icon(Icons.cloud_off_rounded, color: scheme.onSecondaryContainer),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Connect AI',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: scheme.onSecondaryContainer,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      Icon(Icons.chevron_right_rounded, color: scheme.onSecondaryContainer),
-                    ],
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: M3ECard(
+              variant: M3ECardVariant.filled,
+              expanded: true,
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              onPressed: _settingsLoading ? null : _configure,
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(color: scheme.tertiaryContainer, borderRadius: const BorderRadius.all(Radius.circular(15))),
+                    child: Icon(Icons.auto_awesome_rounded, color: scheme.onTertiaryContainer),
                   ),
-                ),
-              ),
-            ),
-          ),
-        if (widget.tasks.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: DropdownButtonFormField<String?>(
-              value: _selectedTaskId,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                hintText: 'Choose task to edit',
-                prefixIcon: Icon(Icons.list_alt_rounded),
-                isDense: true,
-              ),
-              items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('New task')),
-                ...widget.tasks.map((task) => DropdownMenuItem<String?>(
-                  value: _text(task['id']),
-                  child: Text(_text(task['name'], 'Task'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                )),
-              ],
-              onChanged: (value) => setState(() => _selectedTaskId = value),
-            ),
-          ),
-        Expanded(
-          child: _messages.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(28),
+                  const SizedBox(width: 11),
+                  Expanded(
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 60,
-                          height: 60,
-                          decoration: BoxDecoration(
-                            color: scheme.tertiaryContainer,
-                            borderRadius: BorderRadius.circular(21),
-                          ),
-                          child: Icon(Icons.auto_awesome_rounded, size: 30, color: scheme.onTertiaryContainer),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          'Describe an automation',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                        ),
+                        Text('Connect your AI model', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                        Text('Use AI to build and refine task drafts.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                       ],
                     ),
                   ),
+                  const Icon(Icons.chevron_right_rounded),
+                ],
+              ),
+            ),
+          ),
+        Expanded(
+          child: messages.isEmpty
+              ? ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 20),
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: const BorderRadius.all(Radius.circular(28))),
+                        child: Icon(Icons.auto_awesome_rounded, size: 38, color: scheme.onPrimaryContainer),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text('Build with Mila', textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Describe the job. Mila prepares an editable automation draft.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 22),
+                    Text('TRY A TASK', style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant, fontWeight: FontWeight.w800, letterSpacing: 1.0,
+                    )),
+                    const SizedBox(height: 9),
+                    M3ECard(
+                      variant: M3ECardVariant.outlined,
+                      expanded: true,
+                      padding: const EdgeInsets.all(6),
+                      child: Column(
+                        children: [
+                          M3EListItem(
+                            headline: 'Tap a button when it appears',
+                            supportingText: 'Screen recognition · wait condition · tap',
+                            leading: const Icon(Icons.ads_click_rounded),
+                            onTap: () => _useSuggestion('Wait until the Continue button is visible, then tap it once.'),
+                          ),
+                          const M3EDivider(inset: 12),
+                          M3EListItem(
+                            headline: 'Repeat a screen workflow',
+                            supportingText: 'Find target · repeat · stop condition',
+                            leading: const Icon(Icons.repeat_rounded),
+                            onTap: () => _useSuggestion('Find the Submit button and tap it repeatedly, stopping when the Success message appears.'),
+                          ),
+                          const M3EDivider(inset: 12),
+                          M3EListItem(
+                            headline: 'Paste from a saved text list',
+                            supportingText: 'Sequential paste · shared cursor',
+                            leading: const Icon(Icons.playlist_add_rounded),
+                            onTap: () => _useSuggestion('Choose my saved text list and paste one next message into the selected field each time.'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-                  itemCount: _messages.length + (_draft == null ? 0 : 1),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
+                  itemCount: messages.length + (_draft == null ? 0 : 1),
                   itemBuilder: (context, index) {
-                    if (_draft != null && index == _messages.length) {
+                    if (_draft != null && index == messages.length) {
                       final steps = _mapList(_draft!['steps']);
-                      final needsPick = steps.where((step) {
-                        final type = _text(step['type']);
-                        const targetTypes = <String>{
-                          'tap', 'tap_text', 'tap_button', 'repeat_click', 'random_tap',
-                          'area_click', 'if_image', 'tap_image', 'if_color', 'tap_color',
-                          'if_ocr_text', 'tap_ocr_text',
-                          'ai_screen_check', 'ai_read_value', 'ai_find_tap',
-                        };
-                        return type.startsWith('ai_')
-                            ? step['allow_ai_screen_upload'] != true || step['ai_prompt'] == null
-                            : targetTypes.contains(type) &&
-                                step['target'] == null && step['target_text'] == null && step['x'] == null;
-                      }).length;
-                      return Card(
-                        margin: const EdgeInsets.only(top: 8),
-                        color: scheme.surfaceContainerLow,
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
+                      final needsReview = steps.where((step) =>
+                          step['needs_target'] == true ||
+                          (step['type'].toString().startsWith('ai_') && step['allow_ai_screen_upload'] != true)).length;
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: M3ECard(
+                          variant: M3ECardVariant.elevated,
+                          expanded: true,
+                          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(children: [
-                                Icon(Icons.fact_check_outlined, color: scheme.primary),
-                                const SizedBox(width: 8),
-                                Expanded(child: Text(_text(_draft!['name']), style: const TextStyle(fontWeight: FontWeight.w800))),
-                              ]),
-                              const SizedBox(height: 8),
-                              Text(steps.length.toString() + ' actions · ' +
-                                  (needsPick == 0 ? 'ready to review' : needsPick.toString() + ' targets to pick')),
+                              Row(
+                                children: [
+                                  Icon(Icons.fact_check_rounded, color: scheme.primary, size: 22),
+                                  const SizedBox(width: 9),
+                                  Expanded(child: Text(_text(_draft!['name'], 'Automation draft'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+                                  Text(needsReview == 0 ? 'READY' : 'REVIEW', style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: needsReview == 0 ? scheme.tertiary : scheme.error, fontWeight: FontWeight.w800)),
+                                ],
+                              ),
+                              const SizedBox(height: 7),
+                              Text(steps.length.toString() + ' actions · ' + (needsReview == 0 ? 'ready to review' : needsReview.toString() + ' need review'),
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                               const SizedBox(height: 10),
-                              ...steps.take(8).map((step) => ListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                leading: Icon(Icons.drag_indicator_rounded, size: 18, color: scheme.onSurfaceVariant),
-                                title: Text(_text(step['type']).replaceAll('_', ' ')),
-                                subtitle: Text(_text(step['target_text'], 'Review in editor')),
-                              )),
-                              SizedBox(
-                                width: double.infinity,
-                                child: FilledButton.icon(
-                                  onPressed: _applyDraft,
-                                  icon: const Icon(Icons.edit_note_rounded),
-                                  label: const Text('Review task'),
+                              for (var i = 0; i < steps.take(6).length; i++) ...[
+                                if (i > 0) const M3EDivider(inset: 4),
+                                M3EListItem(
+                                  headline: _text(steps[i]['type']).replaceAll('_', ' '),
+                                  supportingText: _text(steps[i]['ai_prompt'], _text(steps[i]['target_text'], _text(steps[i]['target'], 'Target review in editor'))),
+                                  leading: Icon(Icons.bolt_rounded, color: scheme.primary),
                                 ),
+                              ],
+                              if (steps.length > 6)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Text('+ ' + (steps.length - 6).toString() + ' more actions', style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                                ),
+                              const SizedBox(height: 12),
+                              M3EButton.filled(
+                                onPressed: _applyDraft,
+                                icon: const Icon(Icons.edit_note_rounded),
+                                child: const Text('Review automation'),
                               ),
                             ],
                           ),
                         ),
                       );
                     }
-                    final message = _messages[index];
+                    final message = messages[index];
                     final isUser = message['role'] == 'user';
                     return Align(
                       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-                      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 340), child: Padding(padding: const EdgeInsets.only(bottom: 9), child: M3ECard(variant: isUser ? M3ECardVariant.filled : M3ECardVariant.outlined, expanded: true, padding: const EdgeInsets.all(12), child: Text(message['content'] ?? '')))),
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 9),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 360),
+                          child: M3ECard(
+                            variant: isUser ? M3ECardVariant.filled : M3ECardVariant.outlined,
+                            expanded: true,
+                            padding: const EdgeInsets.all(13),
+                            child: Text(message['content'] ?? ''),
+                          ),
+                        ),
+                      ),
                     );
                   },
                 ),
@@ -2176,10 +2240,24 @@ class _AiChatPageState extends State<_AiChatPage> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
-                  child: M3ETextField(controller: _composer, minLines: 1, maxLines: 4, textCapitalization: TextCapitalization.sentences, placeholder: 'Message Mila', leading: const Icon(Icons.chat_bubble_outline_rounded), textInputAction: TextInputAction.send, onSubmitted: (_) => _send()),
+                  child: M3ETextField(
+                    controller: _composer,
+                    minLines: 1,
+                    maxLines: 4,
+                    textCapitalization: TextCapitalization.sentences,
+                    placeholder: 'Ask Mila to build an automation',
+                    leading: const Icon(Icons.chat_bubble_outline_rounded),
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _send(),
+                  ),
                 ),
                 const SizedBox(width: 8),
-                M3EIconButton(onPressed: _loading ? null : _send, icon: const Icon(Icons.arrow_upward_rounded), tooltip: 'Send', variant: M3EIconButtonVariant.filled),
+                M3EIconButton(
+                  onPressed: _loading ? null : _send,
+                  icon: const Icon(Icons.arrow_upward_rounded),
+                  tooltip: 'Send',
+                  variant: M3EIconButtonVariant.filled,
+                ),
               ],
             ),
           ),
@@ -2187,6 +2265,7 @@ class _AiChatPageState extends State<_AiChatPage> {
       ],
     );
   }
+
 }
 
 class _AutomationEditorPage extends StatefulWidget {
