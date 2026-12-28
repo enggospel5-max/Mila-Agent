@@ -33,6 +33,7 @@ class MilaImageTemplateMatcher {
   MilaImageTemplateMatcher._();
 
   static const int _sampleSide = 24;
+  static const int _coarseSampleSide = 8;
   static const int _coarseEvaluationBudget = 24000;
   static const int _coarseKeepPerScale = 24;
 
@@ -74,6 +75,7 @@ class MilaImageTemplateMatcher {
     final bottom = (regionBottom ?? frame.height).clamp(top, frame.height).toInt();
     if (right <= left || bottom <= top) return const <MilaImageTemplateMatch>[];
 
+    final coarseTemplateSignature = _signature(template, size: _coarseSampleSide);
     final templateSignature = _signature(template);
     final candidates = <_Candidate>[];
     final safeScales = scales.where((scale) => scale > 0.1 && scale <= 4).toSet().toList();
@@ -105,7 +107,7 @@ class MilaImageTemplateMatcher {
             y,
             width,
             height,
-            templateSignature,
+            coarseTemplateSignature,
           );
           _insertTop(
             scaleCandidates,
@@ -160,16 +162,16 @@ class MilaImageTemplateMatcher {
     return matches;
   }
 
-  static List<double> _signature(img.Image image) {
-    final values = List<double>.filled(_sampleSide * _sampleSide, 0);
+  static List<double> _signature(img.Image image, {int size = _sampleSide}) {
+    final values = List<double>.filled(size * size, 0);
     var index = 0;
-    for (var y = 0; y < _sampleSide; y++) {
-      final sourceY = (((y + 0.5) * image.height) / _sampleSide)
+    for (var y = 0; y < size; y++) {
+      final sourceY = (((y + 0.5) * image.height) / size)
           .floor()
           .clamp(0, image.height - 1)
           .toInt();
-      for (var x = 0; x < _sampleSide; x++) {
-        final sourceX = (((x + 0.5) * image.width) / _sampleSide)
+      for (var x = 0; x < size; x++) {
+        final sourceX = (((x + 0.5) * image.width) / size)
             .floor()
             .clamp(0, image.width - 1)
             .toInt();
@@ -195,13 +197,14 @@ class MilaImageTemplateMatcher {
     var sampleMean = 0.0;
     var templateMean = 0.0;
     final sample = List<double>.filled(template.length, 0);
+    final sampleSide = math.sqrt(template.length).round();
     var index = 0;
-    for (var y = 0; y < _sampleSide; y++) {
+    for (var y = 0; y < sampleSide; y++) {
       final sourceY = top +
-          (((y + 0.5) * height) / _sampleSide).floor().clamp(0, height - 1).toInt();
-      for (var x = 0; x < _sampleSide; x++) {
+          (((y + 0.5) * height) / sampleSide).floor().clamp(0, height - 1).toInt();
+      for (var x = 0; x < sampleSide; x++) {
         final sourceX = left +
-            (((x + 0.5) * width) / _sampleSide).floor().clamp(0, width - 1).toInt();
+            (((x + 0.5) * width) / sampleSide).floor().clamp(0, width - 1).toInt();
         final value = _luminance(frame.getPixel(sourceX, sourceY));
         sample[index] = value;
         sampleMean += value;
