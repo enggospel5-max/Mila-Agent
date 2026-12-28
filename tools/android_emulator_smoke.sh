@@ -91,7 +91,7 @@ for node in root.iter():
     values=(node.attrib.get("text",""), node.attrib.get("content-desc",""))
     if any(
         value.strip().casefold()==needle
-        or value.strip().casefold().startswith(needle + "\n")
+        or needle in [part.strip().casefold() for part in value.splitlines()]
         or value.strip().casefold().startswith(needle + " ")
         for value in values
     ):
@@ -120,7 +120,7 @@ for node in root.iter():
     values=(node.attrib.get("text",""),node.attrib.get("content-desc",""))
     if not any(
         value.strip().casefold()==needle
-        or value.strip().casefold().startswith(needle + "\n")
+        or needle in [part.strip().casefold() for part in value.splitlines()]
         or value.strip().casefold().startswith(needle + " ")
         for value in values
     ):
@@ -160,7 +160,7 @@ for node in root.iter():
     values=(node.attrib.get("text",""),node.attrib.get("content-desc",""))
     if not any(
         value.strip().casefold()==needle
-        or value.strip().casefold().startswith(needle + "\n")
+        or needle in [part.strip().casefold() for part in value.splitlines()]
         or value.strip().casefold().startswith(needle + " ")
         for value in values
     ):
