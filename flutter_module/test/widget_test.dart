@@ -236,6 +236,31 @@ void main() {
     expect(find.text('Search the full screen'), findsOneWidget);
   });
 
+  testWidgets('AI find and tap exposes one search-area picker', (tester) async {
+    await tester.pumpWidget(const MilaApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Automation').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add task'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add action').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('action-library-search')),
+        matching: find.byType(EditableText),
+      ),
+      'AI find and tap',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AI find and tap').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('What should AI look for?'), findsOneWidget);
+    expect(find.text('Pick area'), findsOneWidget);
+    expect(find.text('Pick'), findsNothing);
+  });
+
   testWidgets('AI Chat has an explicit unconfigured state rather than a fake response', (tester) async {
     await tester.pumpWidget(const MilaApp());
     await tester.pumpAndSettle();
