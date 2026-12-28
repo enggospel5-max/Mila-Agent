@@ -197,7 +197,7 @@ type_first_field wait
 assert_text Wait
 tap_text Wait
 sleep 2
-assert_text More
+assert_text "On success / failure"
 capture_screen 04-wait-step
 tap_text Done
 sleep 1
@@ -253,4 +253,4 @@ if grep -Eq "FATAL EXCEPTION|ANR in com\.mila\.agent" <<<"$LOGS"; then
   exit 1
 fi
 
-echo "PASS: Android API $ACTUAL_API — Flutter launch, four tabs, task creation, Wait action, save, Dart-run execution, history and screenshots."
+echo "PASS: Android API $ACTUAL_API — Flutter launch, four tabs, task creation, inline Wait action, save, Dart-run execution, history and interaction screenshots."
