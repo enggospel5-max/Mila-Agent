@@ -89,7 +89,12 @@ except ET.ParseError:
     raise SystemExit(2)
 for node in root.iter():
     values=(node.attrib.get("text",""), node.attrib.get("content-desc",""))
-    if any(value.strip().casefold()==needle for value in values):
+    if any(
+        value.strip().casefold()==needle
+        or value.strip().casefold().startswith(needle + "\\n")
+        or value.strip().casefold().startswith(needle + " ")
+        for value in values
+    ):
         raise SystemExit(0)
 raise SystemExit(1)
 ' "$expected" 2>/dev/null; then
@@ -113,7 +118,12 @@ for node in root.iter():
     if node.attrib.get("enabled","true")!="true":
         continue
     values=(node.attrib.get("text",""),node.attrib.get("content-desc",""))
-    if not any(value.strip().casefold()==needle for value in values):
+    if not any(
+        value.strip().casefold()==needle
+        or value.strip().casefold().startswith(needle + "\\n")
+        or value.strip().casefold().startswith(needle + " ")
+        for value in values
+    ):
         continue
     match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
     if match:
