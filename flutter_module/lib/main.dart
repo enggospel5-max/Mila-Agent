@@ -4642,12 +4642,13 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
   Future<void> _saveRecognitionResource() async {
     final type = _type;
+    final mode = type == 'tap' ? _tapMode : type;
     String kind = 'button';
     String value = _controllers['target']?.text.trim() ?? '';
-    if (type.contains('image')) {
+    if (type.contains('image') || mode == 'image') {
       kind = 'image';
       value = _controllers['image_uri']?.text.trim() ?? '';
-    } else if (type.contains('color')) {
+    } else if (type.contains('color') || mode == 'color') {
       kind = 'color';
       value = _controllers['color']?.text.trim() ?? '';
     } else if (value.isEmpty) {

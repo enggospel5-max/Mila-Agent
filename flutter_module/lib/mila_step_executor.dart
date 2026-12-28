@@ -968,11 +968,15 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     }
     final count = randomPoint ? 1 : _bounded(step.fields['count'] ?? step.fields['repeat_count'], 1, 1, 10000);
     final interval = _bounded(step.fields['interval_ms'], 120, 0, 60000);
+    final duration = _bounded(step.fields['duration_ms'], 65, 1, 2000);
     for (var i = 0; i < count; i++) {
       if (_cancelled) return MilaStepResult.fail('Automation stopped');
       final x = left + math.Random.secure().nextInt(math.max(1, right - left));
       final y = top + math.Random.secure().nextInt(math.max(1, bottom - top));
-      final result = await _tapPoint(GesturePoint(x.toDouble(), y.toDouble()));
+      final result = await _tapPoint(
+        GesturePoint(x.toDouble(), y.toDouble()),
+        durationMs: duration,
+      );
       if (!result.success) return result;
       if (i + 1 < count && interval > 0 &&
           !await _interruptibleDelay(Duration(milliseconds: interval))) {

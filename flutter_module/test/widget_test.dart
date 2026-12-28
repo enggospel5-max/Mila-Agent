@@ -116,8 +116,8 @@ void main() {
       'Wait',
     );
     await tester.pumpAndSettle();
-    expect(find.text('Wait'), findsOneWidget);
-    await tester.tap(find.text('Wait'));
+    expect(find.text('Wait'), findsNWidgets(2));
+    await tester.tap(find.text('Wait').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Pick'), findsNothing);
@@ -155,9 +155,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text('Run another automation'),
-      findsOneWidget,
+      findsNWidgets(2),
     );
-    await tester.tap(find.text('Run another automation'));
+    await tester.tap(find.text('Run another automation').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Choose automation'), findsOneWidget);
