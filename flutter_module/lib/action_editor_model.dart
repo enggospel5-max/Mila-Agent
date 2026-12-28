@@ -65,5 +65,5 @@ class MilaActionEditorModel {
   }
 
   static bool needsDuration(String mode) =>
-      const <String>{'single', 'double', 'hold', 'repeat', 'area', 'random_area'}.contains(mode);
+      const <String>{'single', 'double', 'hold', 'repeat', 'area'}.contains(mode);
 }

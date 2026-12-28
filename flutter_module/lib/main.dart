@@ -4736,7 +4736,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         _type.contains('press') || _type == 'swipe' || _type == 'drag';
     if (!isClick) return null;
     final intervalKey = _type == 'repeat_click' || _type == 'area_click' ||
-            (_type == 'tap' && (_tapMode == 'repeat' || _tapMode == 'area' || _tapMode == 'random_area'))
+            (_type == 'tap' && (_tapMode == 'repeat' || _tapMode == 'area'))
         ? 'interval_ms'
         : 'delay_ms';
     final current = _int(_controllers[intervalKey]?.text, 90);
@@ -4857,7 +4857,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
   Widget? _friendlyTapCountPreset() {
     final repeatTap = _type == 'repeat_click' || (_type == 'tap' && _tapMode == 'repeat');
-    final areaTap = _type == 'area_click' || (_type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area'));
+    final areaTap = _type == 'area_click' || (_type == 'tap' && _tapMode == 'area');
     if (!repeatTap && !areaTap && _type != 'loop') return null;
     final raw = int.tryParse(_controllers['count']?.text ?? '') ?? 1;
     final options = const <int>[1, 3, 5, 10];
