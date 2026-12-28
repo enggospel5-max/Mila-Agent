@@ -1310,11 +1310,15 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                 icon: const Icon(Icons.more_vert_rounded),
               ),
               const SizedBox(width: 2),
-              Tooltip(
-                message: 'Add task',
-                child: FilledButton(
-                  onPressed: () => _openBuilder(),
-                  child: const Icon(Icons.add_rounded),
+              Semantics(
+                button: true,
+                label: 'Add task',
+                child: Tooltip(
+                  message: 'Add task',
+                  child: FilledButton(
+                    onPressed: () => _openBuilder(),
+                    child: const Icon(Icons.add_rounded),
+                  ),
                 ),
               ),
             ],

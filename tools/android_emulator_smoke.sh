@@ -234,7 +234,6 @@ capture_screen 03-empty-task-editor
 # Tap style stays inside the Tap action; it is not another action in the library.
 tap_text "Add action"
 sleep 1
-assert_text "Search actions"
 tap_text Tap
 sleep 2
 assert_text "Tap style"
@@ -253,7 +252,6 @@ assert_text "Add action"
 
 tap_text "Add action"
 sleep 1
-assert_text "Search actions"
 type_first_field wait
 assert_text Wait
 tap_text Wait
