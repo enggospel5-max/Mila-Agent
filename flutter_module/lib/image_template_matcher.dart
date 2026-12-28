@@ -32,7 +32,7 @@ class MilaImageTemplateMatch {
 class MilaImageTemplateMatcher {
   MilaImageTemplateMatcher._();
 
-  static const int _sampleSide = 16;
+  static const int _sampleSide = 24;
   static const int _coarseEvaluationBudget = 24000;
   static const int _coarseKeepPerScale = 24;
 
@@ -254,6 +254,17 @@ class MilaImageTemplateMatcher {
     _Candidate candidate,
     int limit,
   ) {
+    // Suppress nearby windows before the bounded candidate pool is filled.
+    // Without this, a single large match can occupy every slot and hide a
+    // second identical target elsewhere in the selected region.
+    final overlappingIndex = candidates.indexWhere(
+      (existing) => _candidateIntersectionOverUnion(existing, candidate) > 0.35,
+    );
+    if (overlappingIndex >= 0) {
+      if (candidates[overlappingIndex].score >= candidate.score) return;
+      candidates.removeAt(overlappingIndex);
+    }
+
     final index = candidates.indexWhere((item) => item.score < candidate.score);
     if (index == -1) {
       if (candidates.length < limit) candidates.add(candidate);
@@ -261,6 +272,17 @@ class MilaImageTemplateMatcher {
       candidates.insert(index, candidate);
       if (candidates.length > limit) candidates.removeLast();
     }
+  }
+
+  static double _candidateIntersectionOverUnion(_Candidate a, _Candidate b) {
+    final left = math.max(a.x, b.x);
+    final top = math.max(a.y, b.y);
+    final right = math.min(a.x + a.width, b.x + b.width);
+    final bottom = math.min(a.y + a.height, b.y + b.height);
+    if (right <= left || bottom <= top) return 0;
+    final intersection = (right - left) * (bottom - top);
+    final union = a.width * a.height + b.width * b.height - intersection;
+    return union <= 0 ? 0 : intersection / union;
   }
 }
 
