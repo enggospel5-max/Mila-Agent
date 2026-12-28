@@ -4561,7 +4561,34 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
             label: Text(_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Change image' : 'Choose image'),
           ),
           const SizedBox(height: 8),
-          ..._fields(const <String>['recognition_precision', 'match_index', 'recognition_repeat_mode', 'recognition_repeat_count']),
+          ..._fields(const <String>['recognition_precision']),
+          if (_screenMode == 'tap') ...[
+            DropdownButtonFormField<String>(
+              key: ValueKey<String>('image-match-mode-' +
+                  (_controllers['recognition_repeat_mode']?.text.trim().isNotEmpty == true
+                      ? _controllers['recognition_repeat_mode']!.text.trim()
+                      : 'best')),
+              initialValue: _controllers['recognition_repeat_mode']?.text.trim().isNotEmpty == true
+                  ? _controllers['recognition_repeat_mode']!.text.trim()
+                  : 'best',
+              decoration: const InputDecoration(labelText: 'Tap matches'),
+              items: const <DropdownMenuItem<String>>[
+                DropdownMenuItem(value: 'best', child: Text('Best match')),
+                DropdownMenuItem(value: 'multiple', child: Text('Tap multiple matches')),
+              ],
+              onChanged: (value) => setState(() {
+                _controllers['recognition_repeat_mode']?.text = value ?? 'best';
+                _error = null;
+              }),
+            ),
+            if (_controllers['recognition_repeat_mode']?.text.trim() == 'multiple') ...[
+              const SizedBox(height: 8),
+              ..._fields(const <String>['recognition_repeat_count', 'interval_ms']),
+            ] else ...[
+              const SizedBox(height: 8),
+              ..._fields(const <String>['match_index']),
+            ],
+          ],
         ] else if (_screenKind == 'color') ...[
           ..._fields(const <String>['color', 'tolerance']),
         ] else if (_screenKind == 'text') ...[

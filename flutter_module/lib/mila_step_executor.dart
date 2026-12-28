@@ -19,6 +19,7 @@ import 'mila_database.dart';
 import 'task_interpreter.dart';
 import 'task_models.dart';
 import 'ai_vision_response.dart';
+import 'image_match_selector.dart';
 
 /// Executes one action at a time. Dart owns sequencing, retries, loops, jumps,
 /// branching, task repeat and list progress. The plugin supplies only Android
@@ -1036,11 +1037,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     final area = _visualRegion(step, frame);
     final reference = _imageSignature(template);
     const scales = <double>[0.7, 0.85, 1.0, 1.15, 1.3];
-    var best = 0.0;
-    var bestX = -1;
-    var bestY = -1;
-    var bestWidth = 0;
-    var bestHeight = 0;
+    final precision = _value(step.fields['recognition_precision']).toLowerCase();
+    final threshold = precision == 'exact' ? 0.92 : precision == 'flexible' ? 0.62 : 0.78;
+    final candidates = <MilaImageMatch>[];
     for (final scale in scales) {
       final width = (template.width * scale).round();
       final height = (template.height * scale).round();
@@ -1053,25 +1052,49 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         for (var x = area.left; x + width <= area.right; x += stepX) {
           final sample = img.copyCrop(frame, x: x, y: y, width: width, height: height);
           final score = _imageSimilarity(reference, _imageSignature(sample));
-          if (score > best) {
-            best = score;
-            bestX = x;
-            bestY = y;
-            bestWidth = width;
-            bestHeight = height;
+          if (score >= threshold) {
+            candidates.add(MilaImageMatch(x: x, y: y, width: width, height: height, score: score));
           }
         }
       }
     }
-    final precision = _value(step.fields['recognition_precision']).toLowerCase();
-    final threshold = precision == 'exact' ? 0.92 : precision == 'flexible' ? 0.62 : 0.78;
-    if (bestX < 0 || best < threshold) return MilaStepResult.fail('The selected image is not visible');
-    if (!tap) return MilaStepResult.ok('Image found');
+
+    final matches = MilaImageMatchSelector.select(candidates, maximum: 20);
+    if (matches.isEmpty) return MilaStepResult.fail('The selected image is not visible');
+    if (!tap) {
+      return MilaStepResult.ok(matches.length == 1
+          ? 'Image found'
+          : 'Image found · ${matches.length} matches');
+    }
+
+    final repeatMode = _value(step.fields['recognition_repeat_mode'], 'best').toLowerCase();
+    if (repeatMode == 'multiple') {
+      final maximum = _bounded(step.fields['recognition_repeat_count'], 3, 1, 20);
+      final chosen = matches.take(maximum).toList(growable: false);
+      final interval = _bounded(step.fields['interval_ms'], 100, 0, 60000);
+      final duration = _bounded(step.fields['duration_ms'], 65, 1, 2000);
+      var tapped = 0;
+      for (final match in chosen) {
+        if (_cancelled) return MilaStepResult.fail('Automation stopped');
+        final result = await _tapPoint(
+          GesturePoint(match.centerX, match.centerY),
+          durationMs: duration,
+        );
+        if (!result.success) return result;
+        tapped++;
+        if (tapped < chosen.length && interval > 0 &&
+            !await _interruptibleDelay(Duration(milliseconds: interval))) {
+          return MilaStepResult.fail('Automation stopped');
+        }
+      }
+      return MilaStepResult.ok('Tapped ${tapped} image matches');
+    }
+
+    final index = (_bounded(step.fields['match_index'], 1, 1, matches.length) - 1).toInt();
+    final match = matches[index];
     return _tapPoint(
-      GesturePoint(
-        (bestX + bestWidth / 2).toDouble(),
-        (bestY + bestHeight / 2).toDouble(),
-      ),
+      GesturePoint(match.centerX, match.centerY),
+      durationMs: _bounded(step.fields['duration_ms'], 65, 1, 2000),
     );
   }
 
