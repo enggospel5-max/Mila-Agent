@@ -13,6 +13,12 @@ This document maps the product requirements in `mila_agent_updated_spec.md` to t
 | One shared task editor | Single task-name/app-bar, task settings sheet and inline ordered action list; numbered expandable rows, reorder, per-step enable switch, Pick and More; one searchable Add library | Implemented in source; new widget and emulator checks pending |
 | Contextual `?` guide | Step-by-step, tab-specific guide for Home, Automation, AI Chat and Settings | Implemented in source; widget test added |
 
+## Material 3 Expressive UI quality pass — 2026-12-28
+
+The quality branch applies the existing Flutter Material 3 Expressive theme across the product instead of treating the useMaterial3 flag as sufficient. The main workspace retains wallpaper-derived dynamic light/dark colour schemes and now uses expressive card, list, switch, button, divider and icon-button components across Automation, Variables, Text Groups, Recognition Library, Folders, Schedules, History, About, nested action/condition editors and settings dialogs. History/empty/error colours use the active scheme. The action editor title is responsive instead of fixed-width; Undo/Redo/Task settings are grouped into a compact overflow menu. The floating add action uses the native Material 3 small FAB. The separate floating overlay already uses its own dark M3 Expressive theme.
+
+This is source implementation only until the latest CI and Android screenshot matrix pass. The custom component library still needs visual review on narrow phones, large font settings and light/dark wallpaper palettes.
+
 ## Automation runtime
 
 | Requirement | Implementation | Status |
@@ -33,7 +39,7 @@ This document maps the product requirements in `mila_agent_updated_spec.md` to t
 | Accessibility-first target selection | AccessibilityService node picker captures the next selected/clicked accessible target; stores supported label, package/class, ID and bounds | Implemented in source; Android interaction test pending |
 | One shared picker surface for screen areas and click points | Flutter overlay picker hosted in a separate Android accessibility overlay window | Implemented in source |
 | Draw, move, resize and clear an area | Flutter area selector with drag-to-draw, move and eight resize handles; selection result returns to the editor | Implemented in source; emulator smoke now checks overlay lifecycle and confirmation |
-| Image and colour selection | User-approved local screen capture, local template and colour matching, recognition region | Implemented in source; precision/device verification pending |
+| Image and colour selection | User-approved local screen capture; region-constrained multi-scale image template matching, configurable confidence, best/all-match tapping, saved screen-size-aware regions and local colour matching | Implemented in source; performance/accuracy device benchmarks pending |
 | OCR text recognition | On-device ML Kit OCR with five bundled script packages; local processing | Implemented in source; physical-device language/IME tests pending |
 | Recognition repeat, precision and selected regions | Shared recognition settings and saved region support for OCR, image and colour actions | Implemented in source; recognition accuracy requires device testing |
 | Object, QR/barcode, page and screen-state recognition | Action catalogue includes supported local recognizers and accessibility/page checks | Device/runtime verification needed for each recognizer and source app |
@@ -55,7 +61,9 @@ This document maps the product requirements in `mila_agent_updated_spec.md` to t
 | Optional AI integration | User-configured HTTPS chat-completions endpoint, model and optional bearer token | Implemented in source; requires user-supplied endpoint/model |
 | Protect provider credentials | Token stored in Android Keystore-backed encrypted preferences; not returned to Flutter UI | Implemented in source |
 | AI edits the same tasks | Prompt includes current task and actual action catalogue; proposed plan is returned to the standard Automation editor | Implemented in source; remote provider behavior requires integration test |
-| Do not invent targets or silently run AI plans | Step type validation; target-dependent steps with no target are flagged and disabled; user reviews before save/run | Implemented in source |
+| Optional visual AI planning context | User may explicitly attach one current screen image to the next AI Builder request; Android MediaProjection consent is checked; the image is not retained in chat history | Implemented in source; needs Android permission-flow/emulator verification |
+| AI screen action privacy and rate limits | Screen uploads remain per-step opt-in; remote AI waits default to one request/second, configurable from 0.2–2 requests/second; local image waits use separate local scan rates | Implemented in source; remote provider latency/cost needs integration testing |
+| Do not invent targets or silently run AI plans | Step type validation; target-dependent steps with no target are flagged and disabled; AI plans remain drafts for review before save/run | Implemented in source |
 
 ## Pre-run validation
 
