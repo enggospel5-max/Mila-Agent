@@ -188,7 +188,7 @@ raise SystemExit(1)
 }
 
 tap_semantic_card_offset() {
-  local expected="$1" fraction="\${2:-0.083}" bounds
+  local expected="$1" fraction="${2:-0.083}" bounds
   bounds="$(ui_xml | python3 -c '
 import re, sys, xml.etree.ElementTree as ET
 needle=sys.argv[1].strip().casefold()
