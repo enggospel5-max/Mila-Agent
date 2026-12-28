@@ -1417,6 +1417,24 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
       final matchesText = _query.trim().isEmpty || message.contains(_query.trim().toLowerCase());
       return matchesStatus && matchesText;
     }).toList();
+    final scheme = Theme.of(context).colorScheme;
+    Color statusColor(String status) {
+      switch (status.toLowerCase()) {
+        case 'success':
+        case 'completed':
+          return scheme.primary;
+        case 'failed':
+        case 'error':
+        case 'stopped':
+          return scheme.error;
+        case 'queued':
+        case 'running':
+          return scheme.tertiary;
+        default:
+          return scheme.onSurfaceVariant;
+      }
+    }
+
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
@@ -1424,8 +1442,11 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
         children: [
           Row(
             children: [
-              const Expanded(child: Text('Execution history', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
-              IconButton(
+              Expanded(
+                child: Text('Execution history',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+              ),
+              M3EIconButton(
                 tooltip: 'Clear history',
                 onPressed: _history.isEmpty ? null : () async {
                   final ok = await _confirm(context, 'Clear execution history?', 'Lifetime totals are kept separately');
@@ -1435,28 +1456,25 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
                   }
                 },
                 icon: const Icon(Icons.delete_sweep_outlined),
+                variant: M3EIconButtonVariant.standard,
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          TextField(
+          const SizedBox(height: 12),
+          M3ETextField(
+            placeholder: 'Search run history',
+            leading: const Icon(Icons.search_rounded),
+            showClearButton: true,
             onChanged: (value) => setState(() => _query = value),
-            decoration: InputDecoration(
-              hintText: 'Search run history',
-              prefixIcon: const Icon(Icons.search_rounded),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-            ),
           ),
-          const SizedBox(height: 9),
+          const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             value: _historyStatus,
             items: const ['All', 'success', 'failed', 'stopped', 'queued', 'info']
                 .map((value) => DropdownMenuItem(value: value, child: Text(value)))
                 .toList(),
             onChanged: (value) => setState(() => _historyStatus = value ?? 'All'),
-            decoration: const InputDecoration(labelText: 'Outcome', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Outcome'),
           ),
           const SizedBox(height: 12),
           if (filtered.isEmpty)
@@ -1466,24 +1484,35 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
               detail: 'Automation results appear here after you run a task',
             )
           else
-            ...filtered.take(250).map((item) {
-              final status = _text(item['status'], 'info');
-              final color = _statusColor(status);
-              final time = item['time'] is num
-                  ? DateTime.fromMillisecondsSinceEpoch((item['time'] as num).toInt())
-                  : null;
-              return Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: color.withValues(alpha: 0.12),
-                    child: Icon(_statusIcon(status), color: color),
-                  ),
-                  title: Text(_text(item['message'], 'Automation event'), maxLines: 2, overflow: TextOverflow.ellipsis),
-                  subtitle: Text((time == null ? '' : _dateLabel(time) + '  ·  ') + status),
-                  onTap: () => _showJsonDetail(context, 'Run details', item),
-                ),
-              );
-            }),
+            M3ECard(
+              variant: M3ECardVariant.filled,
+              expanded: true,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Column(
+                children: [
+                  for (var index = 0; index < filtered.take(250).length; index++) ...[
+                    if (index > 0) const M3EDivider(),
+                    Builder(builder: (context) {
+                      final item = filtered[index];
+                      final status = _text(item['status'], 'info');
+                      final time = item['time'] is num
+                          ? DateTime.fromMillisecondsSinceEpoch((item['time'] as num).toInt())
+                          : null;
+                      final color = statusColor(status);
+                      return M3EListItem(
+                        headline: _text(item['message'], 'Automation event'),
+                        supportingText: (time == null ? '' : _dateLabel(time) + ' · ') + status,
+                        leading: CircleAvatar(
+                          backgroundColor: color.withValues(alpha: 0.12),
+                          child: Icon(_statusIcon(status), color: color),
+                        ),
+                        onTap: () => _showJsonDetail(context, 'Run details', item),
+                      );
+                    }),
+                  ],
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -1533,43 +1562,43 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
   }
 
   Widget _aboutPage() {
+    final scheme = Theme.of(context).colorScheme;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              children: [
-                Container(
-                  width: 66,
-                  height: 66,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEAE7FF),
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: const Icon(Icons.ads_click_rounded, size: 34, color: Color(0xFF6558CC)),
+        M3ECard(
+          variant: M3ECardVariant.filled,
+          expanded: true,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              Container(
+                width: 66,
+                height: 66,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(22),
                 ),
-                const SizedBox(height: 14),
-                const Text('Mila Agent', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                const Text('Screen automation and task runner', style: TextStyle(color: Color(0xFF77738E))),
-                const SizedBox(height: 16),
-                const Divider(),
-                const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.touch_app_outlined),
-                  title: Text('User-controlled automation'),
-                  subtitle: Text('Clicks, gestures, task sequences and screen recognition run locally after Android permissions are granted'),
-                ),
-                const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.privacy_tip_outlined),
-                  title: Text('Privacy'),
-                  subtitle: Text('Android permission prompts remain under your control. Mila does not silently grant permissions or bypass the lock screen'),
-                ),
-              ],
-            ),
+                child: Icon(Icons.ads_click_rounded, size: 34, color: scheme.onPrimaryContainer),
+              ),
+              const SizedBox(height: 14),
+              Text('Mila Agent', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text('Screen automation and task runner', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 16),
+              const M3EDivider(),
+              M3EListItem(
+                leading: const Icon(Icons.touch_app_outlined),
+                headline: 'User-controlled automation',
+                supportingText: 'Clicks, gestures, task sequences and screen recognition run locally after Android permissions are granted.',
+              ),
+              const M3EDivider(),
+              M3EListItem(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                headline: 'Privacy',
+                supportingText: 'Android permission prompts remain under your control. Mila does not silently grant permissions or bypass the lock screen.',
+              ),
+            ],
           ),
         ),
       ],
@@ -2816,14 +2845,16 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
   }
 
   Widget _sectionCard(String title, List<Widget> children) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(15),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: M3ECard(
+        variant: M3ECardVariant.filled,
+        expanded: true,
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             ...children,
           ],
@@ -5958,10 +5989,11 @@ class _NestedActionSequenceEditorState
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      margin: const EdgeInsets.only(top: 8),
-      color: scheme.surfaceContainerLow,
-      child: Padding(
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: M3ECard(
+        variant: M3ECardVariant.filled,
+        expanded: true,
         padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -6000,9 +6032,11 @@ class _NestedActionSequenceEditorState
                   final step = _steps[index];
                   final id = _text(step['id'], 'nested-$index');
                   final type = _text(step['type'], 'tap');
-                  return Card(
+                  return M3ECard(
                     key: ValueKey<String>('nested-' + id),
-                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    variant: M3ECardVariant.outlined,
+                    expanded: true,
+                    padding: EdgeInsets.zero,
                     child: ExpansionTile(
                       dense: true,
                       leading: CircleAvatar(
@@ -6236,10 +6270,11 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      margin: const EdgeInsets.only(top: 8),
-      color: scheme.surfaceContainerLow,
-      child: Padding(
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: M3ECard(
+        variant: M3ECardVariant.filled,
+        expanded: true,
         padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -6265,9 +6300,11 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
                 ),
               ),
             for (var index = 0; index < _branches.length; index++)
-              Card(
+              M3ECard(
                 key: ValueKey<String>(_text(_branches[index]['id'], 'condition-$index')),
-                margin: const EdgeInsets.symmetric(vertical: 4),
+                variant: M3ECardVariant.outlined,
+                expanded: true,
+                padding: EdgeInsets.zero,
                 child: ExpansionTile(
                   leading: CircleAvatar(
                     radius: 15,
