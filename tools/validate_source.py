@@ -102,8 +102,10 @@ for token in (
     if token not in main:
         fail("Missing Flutter product UI: " + token)
 
+# Accept the stock Material navigation destination or the Material 3
+# Expressive equivalent, while enforcing the same four product destinations.
 destinations = re.findall(
-    r"NavigationDestination\([\s\S]*?label:\s*'([^']+)'",
+    r"(?:M3E)?NavigationBarDestination\([\s\S]*?label:\s*'([^']+)'",
     main,
 )
 if destinations != ["Home", "Automation", "AI Chat", "Settings"]:
