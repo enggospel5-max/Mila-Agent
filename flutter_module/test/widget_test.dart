@@ -77,9 +77,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('automation-search')), findsOneWidget);
     expect(find.byTooltip('Add task'), findsOneWidget);
-    // The native Material 3 FAB owns its platform accessibility semantics.
-    // Verify the same stable, user-facing label used by TalkBack and the tooltip.
-    expect(find.byTooltip('Add task'), findsOneWidget);
     expect(find.text('All'), findsOneWidget);
     expect(find.text('Favourites'), findsOneWidget);
 
@@ -131,6 +128,13 @@ void main() {
 
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Done'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Done').last);
+    await tester.pumpAndSettle();
     expect(find.text('1 step'), findsOneWidget);
   });
 
@@ -175,6 +179,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Child automation'), findsOneWidget);
 
+    await tester.scrollUntilVisible(
+      find.text('Done'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
     expect(find.text('1 step'), findsOneWidget);
@@ -192,11 +201,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tap').last);
     await tester.pumpAndSettle();
-    final pickTarget = find.text('Pick');
-    final changeTarget = find.text('Change');
-    final targetButton = pickTarget.evaluate().isNotEmpty ? pickTarget : changeTarget;
-    expect(targetButton, findsOneWidget);
-    await tester.tap(targetButton);
+    await tester.scrollUntilVisible(
+      find.text('Pick'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Pick'), findsOneWidget);
+    await tester.tap(find.text('Pick').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Enable Accessibility'), findsOneWidget);
