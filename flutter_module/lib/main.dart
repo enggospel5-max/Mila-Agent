@@ -587,9 +587,8 @@ class _MilaTimedPromptDialogState extends State<_MilaTimedPromptDialog> {
                   child: ListView.builder(
                     shrinkWrap: true,
                     itemCount: widget.choices.length,
-                    itemBuilder: (context, index) => ListTile(
-                      dense: true,
-                      title: Text(widget.choices[index]),
+                    itemBuilder: (context, index) => M3EListItem(
+                      headline: widget.choices[index],
                       onTap: () => Navigator.of(context).pop(widget.choices[index]),
                     ),
                   ),
@@ -2750,11 +2749,13 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
   }
 
   Widget _taskSwitch(String label, bool value, ValueChanged<bool> change) {
-    return SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(label, style: const TextStyle(fontSize: 13)),
-      value: value,
-      onChanged: change,
+    return M3EListItem(
+      headline: label,
+      trailing: M3ESwitch(
+        value: value,
+        semanticLabel: label,
+        onChanged: change,
+      ),
     );
   }
 
@@ -3403,11 +3404,14 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
           children: [
-            const ListTile(title: Text('Import actions from task')),
-            ...candidates.map((task) => ListTile(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              child: Text('Import actions from task', style: Theme.of(sheetContext).textTheme.titleLarge),
+            ),
+            ...candidates.map((task) => M3EListItem(
               leading: const Icon(Icons.playlist_add_rounded),
-              title: Text(_text(task['name'], 'Untitled task')),
-              subtitle: Text(_mapList(task['steps']).length.toString() + ' actions'),
+              headline: _text(task['name'], 'Untitled task'),
+              supportingText: _mapList(task['steps']).length.toString() + ' actions',
               onTap: () => Navigator.of(sheetContext).pop(task),
             )),
           ],
@@ -3442,11 +3446,14 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
           children: [
-            const ListTile(title: Text('Import action group')),
-            ..._templates.map((item) => ListTile(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              child: Text('Import action group', style: Theme.of(sheetContext).textTheme.titleLarge),
+            ),
+            ..._templates.map((item) => M3EListItem(
               leading: const Icon(Icons.library_add_rounded),
-              title: Text(_text(item['name'], 'Action group')),
-              subtitle: Text(_mapList(item['steps']).length.toString() + ' actions'),
+              headline: _text(item['name'], 'Action group'),
+              supportingText: _mapList(item['steps']).length.toString() + ' actions',
               onTap: () => Navigator.of(sheetContext).pop(item),
             )),
           ],
@@ -4737,9 +4744,9 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
           title: const Text('Choose text group'),
           children: groups.map((group) => SimpleDialogOption(
             onPressed: () => Navigator.pop(dialogContext, group),
-            child: ListTile(
-              title: Text(_text(group['name'], 'Text group')),
-              subtitle: Text(_mapList(group['items']).length.toString() + ' items'),
+            child: M3EListItem(
+              headline: _text(group['name'], 'Text group'),
+              supportingText: _mapList(group['items']).length.toString() + ' items',
             ),
           )).toList(),
         ),
@@ -4809,9 +4816,9 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         title: const Text('Choose recognition resource'),
         children: _recognitionAssets.map((item) => SimpleDialogOption(
           onPressed: () => Navigator.pop(dialogContext, item),
-          child: ListTile(
-            title: Text(_text(item['name'], 'Recognition resource')),
-            subtitle: Text(_text(item['kind']) + ' · ' + _text(item['asset_group'], 'Default')),
+          child: M3EListItem(
+            headline: _text(item['name'], 'Recognition resource'),
+            supportingText: _text(item['kind']) + ' · ' + _text(item['asset_group'], 'Default'),
           ),
         )).toList(),
       ),
