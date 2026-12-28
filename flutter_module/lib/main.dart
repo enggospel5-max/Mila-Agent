@@ -4965,18 +4965,28 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
 
 
   Widget? _friendlyScanRatePreset() {
-    if (_type != 'wait_image' && _type != 'wait_image_gone') return null;
-    final pollMs = _int(_controllers['poll_ms']?.text, 333);
-    const rates = <String, int>{
-      '0.5/sec': 2000,
-      '1/sec': 1000,
-      '2/sec': 500,
-      '3/sec': 333,
-      '5/sec': 200,
-    };
+    final imageWait = _type == 'wait_image' || _type == 'wait_image_gone';
+    final aiWait = _type == 'ai_wait_for' || _type == 'ai_wait_until_gone';
+    if (!imageWait && !aiWait) return null;
+
+    final rates = aiWait
+        ? const <String, int>{
+            '0.2/sec': 5000,
+            '0.5/sec': 2000,
+            '1/sec': 1000,
+            '2/sec': 500,
+          }
+        : const <String, int>{
+            '0.5/sec': 2000,
+            '1/sec': 1000,
+            '2/sec': 500,
+            '3/sec': 333,
+            '5/sec': 200,
+          };
+    final pollMs = _int(_controllers['poll_ms']?.text, aiWait ? 1000 : 333);
     final selected = rates.entries.reduce((a, b) =>
       (a.value - pollMs).abs() <= (b.value - pollMs).abs() ? a : b).key;
-    return _choiceRow('Scan rate', rates.keys.toList(growable: false), selected, (value) {
+    return _choiceRow(aiWait ? 'AI check rate' : 'Scan rate', rates.keys.toList(growable: false), selected, (value) {
       _controllers['poll_ms']?.text = rates[value]!.toString();
       setState(() {});
     });
@@ -5514,7 +5524,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 ],
                 if (_type == 'ai_wait_for' || _type == 'ai_wait_until_gone') ...[
                   const SizedBox(height: 10),
-                  ..._fields(const <String>['timeout_ms', 'poll_ms']),
+                  ..._fields(const <String>['timeout_ms']),
                 ],
                 const SizedBox(height: 8),
                 M3ECard(
