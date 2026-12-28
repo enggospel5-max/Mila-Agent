@@ -5417,13 +5417,15 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       'random_number',
       'set_variables',
     }.contains(_type);
-    final needsPicker = _type.contains('tap') || _type.contains('click') ||
-        _type.contains('press') || _type.contains('swipe') ||
-        _type.contains('drag') || _type.contains('scroll') ||
-        (_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) || (_type.contains('color') || (_type == 'tap' && _tapMode == 'color')) ||
-        _type.contains('ocr') || _type.contains('text') ||
-        _type.contains('button') || _type.contains('node') ||
-        _type == 'find_text' || _type == 'text_recognition';
+    final needsPicker = !_aiScreenTypes.contains(_type) &&
+        (_type.contains('tap') || _type.contains('click') ||
+            _type.contains('press') || _type.contains('swipe') ||
+            _type.contains('drag') || _type.contains('scroll') ||
+            _type.contains('image') || (_type == 'tap' && _tapMode == 'image') ||
+            _type.contains('color') || (_type == 'tap' && _tapMode == 'color') ||
+            _type.contains('ocr') || _type.contains('text') ||
+            _type.contains('button') || _type.contains('node') ||
+            _type == 'find_text' || _type == 'text_recognition');
     final hasSelectedPoint = _controllers['x']?.text.trim().isNotEmpty == true &&
         _controllers['y']?.text.trim().isNotEmpty == true;
     final hasSelectedArea = hasSelectedPoint &&
