@@ -1384,14 +1384,23 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           Positioned(
             right: 18,
             bottom: 18,
-            child: Tooltip(
-              message: 'Add task',
-              child: M3EFab(
-                icon: const Icon(Icons.add_rounded),
-                tooltip: '',
-                size: M3EFabSize.regular,
-                color: M3EFabColor.primary,
-                onPressed: () => _openBuilder(),
+            child: Semantics(
+              key: const ValueKey<String>('automation-add-task'),
+              container: true,
+              button: true,
+              label: 'Add task',
+              child: Tooltip(
+                message: 'Add task',
+                excludeFromSemantics: true,
+                child: ExcludeSemantics(
+                  child: M3EFab(
+                    icon: const Icon(Icons.add_rounded),
+                    tooltip: '',
+                    size: M3EFabSize.regular,
+                    color: M3EFabColor.primary,
+                    onPressed: () => _openBuilder(),
+                  ),
+                ),
               ),
             ),
           ),
