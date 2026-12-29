@@ -1327,11 +1327,39 @@ class MilaNative {
     if (cleanPassword.length < 8) {
       throw ArgumentError('Use a password with at least 8 characters.');
     }
-    final tasks = await _database.tasks();
-    final task = tasks
-        .where((item) => _text(item['id']) == taskId)
-        .firstOrNull;
+    final task = await _database.task(taskId);
     if (task == null) throw StateError('The automation no longer exists.');
+
+    final referencedTextLists = <String>{};
+    var referencesVariables = false;
+    void inspectReferences(dynamic value) {
+      if (value is Map) {
+        final type = _text(value['type']);
+        if (type == 'paste_text_group' || type == 'paste_text_group_all') {
+          final target = _text(value['target']).trim();
+          if (target.isNotEmpty) referencedTextLists.add(target);
+        }
+        if (value['var_name'] != null ||
+            value['counter_key'] != null ||
+            value['builtin_name'] != null) {
+          referencesVariables = true;
+        }
+        for (final child in value.values) {
+          inspectReferences(child);
+        }
+      } else if (value is List) {
+        for (final child in value) {
+          inspectReferences(child);
+        }
+      }
+    }
+    inspectReferences(task['steps']);
+    final allTextGroups = await _database.textGroups();
+    final textGroups = allTextGroups
+        .where((group) =>
+            referencedTextLists.contains(_text(group['id'])) ||
+            referencedTextLists.contains(_text(group['name'])))
+        .toList(growable: false);
 
     final payload = <String, dynamic>{
       'task': task,
@@ -1339,6 +1367,8 @@ class MilaNative {
       'assetGroups': (await _database.snapshot('assetGroups', <dynamic>[]))
           .map((value) => value.toString())
           .toList(growable: false),
+      'textGroups': textGroups,
+      'variables': referencesVariables ? await _snapshotList('variables') : <Map<String, dynamic>>[],
     };
     final random = math.Random.secure();
     final salt = List<int>.generate(
@@ -1462,6 +1492,8 @@ class MilaNative {
     final groups = body['assetGroups'] is List
         ? (body['assetGroups'] as List).map((value) => value.toString()).toList()
         : <String>[];
+    final textGroups = _maps(body['textGroups']);
+    final variables = _maps(body['variables']);
     final disabledExternalActions = _maps(task['steps'])
         .where((step) => const <String>{
               'request_get',
@@ -1469,11 +1501,14 @@ class MilaNative {
               'online_recognition',
             }.contains(_text(step['type'])))
         .length;
+    task['enabled'] = false;
 
     return <String, dynamic>{
       'task': task,
       'recognitionAssets': assets,
       'assetGroups': groups,
+      'textGroups': textGroups,
+      'variables': variables,
       'disabledExternalActions': disabledExternalActions,
     };
   }
@@ -1481,13 +1516,106 @@ class MilaNative {
   static Future<void> importSharedTask(
     Map<String, dynamic> task,
     List<Map<String, dynamic>> assets,
-    List<String> groups,
-  ) async {
+    List<String> groups, {
+    List<Map<String, dynamic>> textGroups = const <Map<String, dynamic>>[],
+    List<Map<String, dynamic>> variables = const <Map<String, dynamic>>[],
+  }) async {
     final safeTask = _copy(task);
+    safeTask['id'] = _newId('task-shared-');
+    safeTask['name'] = _text(safeTask['name'], 'Shared automation') + ' (shared)';
     safeTask['enabled'] = false;
+    safeTask['order'] = DateTime.now().millisecondsSinceEpoch;
+
+    final existingGroups = await _database.textGroups();
+    final groupIdMap = <String, String>{};
+    for (final incoming in textGroups) {
+      final incomingId = _text(incoming['id']);
+      final name = _text(incoming['name']).trim();
+      final items = incoming['items'] is List
+          ? (incoming['items'] as List).map((value) => value.toString()).toList()
+          : <String>[];
+      if (name.isEmpty) continue;
+      final current = existingGroups.where((group) => _text(group['name']) == name).firstOrNull;
+      late final Map<String, dynamic> saved;
+      if (current != null) {
+        final currentItems = current['items'] is List
+            ? (current['items'] as List).map((value) => value.toString()).toList()
+            : <String>[];
+        if (jsonEncode(currentItems) == jsonEncode(items)) {
+          saved = current;
+        } else {
+          var uniqueName = '$name (shared)';
+          var suffix = 2;
+          while (existingGroups.any((group) => _text(group['name']) == uniqueName)) {
+            uniqueName = '$name (shared $suffix)';
+            suffix++;
+          }
+          saved = await _database.saveTextGroup(uniqueName, items);
+          existingGroups.add(saved);
+        }
+      } else {
+        saved = await _database.saveTextGroup(name, items);
+        existingGroups.add(saved);
+      }
+      if (incomingId.isNotEmpty) groupIdMap[incomingId] = _text(saved['id']);
+    }
+
+    void rebindLists(dynamic value) {
+      if (value is Map) {
+        final type = _text(value['type']);
+        if ((type == 'paste_text_group' || type == 'paste_text_group_all') &&
+            value['target'] != null) {
+          final replacement = groupIdMap[_text(value['target'])];
+          if (replacement != null) value['target'] = replacement;
+        }
+        for (final child in value.values) {
+          rebindLists(child);
+        }
+      } else if (value is List) {
+        for (final child in value) {
+          rebindLists(child);
+        }
+      }
+    }
+    rebindLists(safeTask['steps']);
+
     await saveTask(safeTask);
-    await _saveSnapshotList('recognitionAssets', assets);
-    await _database.saveSnapshot('assetGroups', groups);
+
+    final existingAssets = await _snapshotList('recognitionAssets');
+    final mergedAssets = <Map<String, dynamic>>[
+      ...existingAssets,
+    ];
+    final knownAssetIds = existingAssets.map((asset) => _text(asset['id'])).toSet();
+    for (final asset in assets) {
+      final id = _text(asset['id']);
+      if (id.isEmpty || !knownAssetIds.contains(id)) {
+        mergedAssets.add(_copy(asset));
+        if (id.isNotEmpty) knownAssetIds.add(id);
+      }
+    }
+    await _saveSnapshotList('recognitionAssets', mergedAssets);
+
+    final existingAssetGroups = (await _database.snapshot('assetGroups', <dynamic>[]))
+        .map((value) => value.toString())
+        .toSet();
+    existingAssetGroups.addAll(groups);
+    await _database.saveSnapshot('assetGroups', existingAssetGroups.toList());
+
+    await _database.mergeImportedTextGroups(const <Map<String, dynamic>>[]);
+    final existingVariables = await _snapshotList('variables');
+    final knownVariableNames = existingVariables
+        .map((item) => _text(item['name'] ?? item['key']))
+        .toSet();
+    for (final variable in variables) {
+      final name = _text(variable['name'] ?? variable['key']);
+      if (name.isNotEmpty && !knownVariableNames.contains(name)) {
+        existingVariables.add(_copy(variable));
+        knownVariableNames.add(name);
+      }
+    }
+    if (variables.isNotEmpty) {
+      await _saveSnapshotList('variables', existingVariables);
+    }
   }
 
   static Future<Map<String, dynamic>?> pickTextListFile() async {
