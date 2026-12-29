@@ -55,6 +55,8 @@ class TaskPreflight {
     'ai_find_tap',
     'ai_find_double_tap',
     'ai_find_long_press',
+    'ai_find_scroll_down',
+    'ai_find_scroll_up',
     'ai_find_tap_all',
     'ai_wait_for',
     'ai_wait_until_gone',
