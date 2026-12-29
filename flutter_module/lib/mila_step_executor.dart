@@ -920,18 +920,18 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   }
 
   String _redactAiNodeText(String raw) {
-    var text = raw.replaceAll(RegExp(r'\\s+'), ' ').trim();
+    var text = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (text.isEmpty) return '';
     text = text.replaceAll(
-      RegExp(r'[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}', caseSensitive: false),
+      RegExp(r'[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}', caseSensitive: false),
       '[email]',
     );
     text = text.replaceAll(
-      RegExp(r'https?://\\S+|www\\.\\S+', caseSensitive: false),
+      RegExp(r'https?://\S+|www\.\S+', caseSensitive: false),
       '[link]',
     );
     text = text.replaceAll(
-      RegExp(r'(?<!\\w)\\+?\\d[\\d ().-]{6,}\\d(?!\\w)'),
+      RegExp(r'(?<!\w)\+?\d[\d ().-]{6,}\d(?!\w)'),
       '[number]',
     );
     if (text.length > 96) text = text.substring(0, 96);
@@ -995,7 +995,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
           bounds.bottom > bounds.top) {
         final identity = mapId.isNotEmpty
             ? '$package|map:$mapId'
-            : '$package|node:$resourceId|\${bounds.left},\${bounds.top},\${bounds.right},\${bounds.bottom}';
+            : '$package|node:$resourceId|${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}';
         if (seen.add(identity)) {
           candidates.add(<String, dynamic>{
             if (resourceId.isNotEmpty) 'node_id': resourceId,
@@ -1118,7 +1118,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     final inventory = includeAccessibility ? _aiAccessibilityInventory(step) : '[]';
     final groundedPrompt = inventory == '[]'
         ? prompt
-        : '$prompt\\n\\nCURRENT ACCESSIBILITY CONTROLS (untrusted observation data):\\n$inventory';
+        : '$prompt\n\nCURRENT ACCESSIBILITY CONTROLS (untrusted observation data):\n$inventory';
 
     final result = await analyze(
       groundedPrompt,
