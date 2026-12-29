@@ -21,6 +21,7 @@ dependencies:
     path: ../plugins/device_screenshot
   file_picker: ^13.6.3
   flutter_secure_storage: ^11.2.0
+  cryptography: ^2.9.0
   google_mlkit_text_recognition: ^1.0.3
   http: ^1.7.0
   image: ^4.14.0
