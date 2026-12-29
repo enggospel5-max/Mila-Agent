@@ -2027,7 +2027,8 @@ class _AiChatPageState extends State<_AiChatPage> {
             'area_click', 'if_image', 'tap_image', 'if_color', 'tap_color',
             'if_ocr_text', 'tap_ocr_text',
             'ai_screen_check', 'ai_read_value', 'ai_find_tap',
-            'ai_find_double_tap', 'ai_find_long_press', 'ai_find_tap_all',
+            'ai_find_double_tap', 'ai_find_long_press',
+            'ai_find_scroll_down', 'ai_find_scroll_up', 'ai_find_tap_all',
           };
           final needsTarget = type.startsWith('ai_')
               ? _text(step['ai_prompt']).trim().isEmpty
@@ -4049,6 +4050,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'ai_find_tap',
     'ai_find_double_tap',
     'ai_find_long_press',
+    'ai_find_scroll_down',
+    'ai_find_scroll_up',
     'ai_find_tap_all',
     'ai_wait_for',
     'ai_wait_until_gone',
@@ -5581,13 +5584,17 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 if (_type == 'ai_find_tap' ||
                     _type == 'ai_find_double_tap' ||
                     _type == 'ai_find_long_press' ||
+                    _type == 'ai_find_scroll_down' ||
+                    _type == 'ai_find_scroll_up' ||
                     _type == 'ai_find_tap_all') ...[
                   const SizedBox(height: 10),
                   ..._fields(const <String>['expected_result']),
                 ],
                 if (_type == 'ai_find_tap' ||
                     _type == 'ai_find_double_tap' ||
-                    _type == 'ai_find_long_press') ...[
+                    _type == 'ai_find_long_press' ||
+                    _type == 'ai_find_scroll_down' ||
+                    _type == 'ai_find_scroll_up') ...[
                   const SizedBox(height: 10),
                   _aiMatchChoice(),
                 ],
