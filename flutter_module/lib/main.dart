@@ -91,9 +91,26 @@ Future<bool> _ensureAccessibilityAccess(BuildContext context) async {
 class MilaApp extends StatelessWidget {
   const MilaApp({super.key});
 
-  ThemeData _theme(ColorScheme scheme) {
+  M3EThemeData _expressiveTheme(ColorScheme scheme) {
+    final base = scheme.brightness == Brightness.dark
+        ? M3EThemeData.dark(seedColor: scheme.primary)
+        : M3EThemeData.light(seedColor: scheme.primary);
+    return base.copyWith(
+      colorScheme: M3EColorScheme.fromColorScheme(scheme),
+      keyboardFocusIndicators: true,
+      focusRingTheme: M3EFocusRingTheme(
+        color: scheme.primary,
+        width: 2,
+        gap: 2,
+      ),
+    );
+  }
+
+  ThemeData _theme(ColorScheme scheme, M3EThemeData expressive) {
     const radius = 24.0;
-    return ThemeData(
+    // Start from M3E's own Material projection so both M3E components and
+    // host Material widgets use the same dynamic colour and typography tokens.
+    return expressive.toThemeData.copyWith(
       useMaterial3: true,
       brightness: scheme.brightness,
       colorScheme: scheme,
@@ -101,23 +118,20 @@ class MilaApp extends StatelessWidget {
       visualDensity: VisualDensity.standard,
       splashFactory: InkSparkle.splashFactory,
       appBarTheme: AppBarTheme(
-        toolbarHeight: 62,
+        toolbarHeight: 64,
         backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
+        titleTextStyle: expressive.typography.emphasized.titleLarge.copyWith(
           color: scheme.onSurface,
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.35,
         ),
       ),
       cardTheme: CardThemeData(
         color: scheme.surfaceContainerLow,
-        surfaceTintColor: scheme.surfaceTint,
+        surfaceTintColor: Colors.transparent,
         elevation: 1,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
@@ -125,7 +139,7 @@ class MilaApp extends StatelessWidget {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 72,
+        height: 80,
         elevation: 0,
         backgroundColor: scheme.surfaceContainer,
         surfaceTintColor: Colors.transparent,
@@ -133,72 +147,70 @@ class MilaApp extends StatelessWidget {
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 11,
-            height: 1.0,
-            letterSpacing: 0,
+          return expressive.typography.baseline.labelMedium.copyWith(
+            color: scheme.onSurface,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           );
         }),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 46),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           visualDensity: VisualDensity.standard,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 44),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          minimumSize: const Size(40, 40),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          visualDensity: VisualDensity.compact,
+          minimumSize: const Size(40, 44),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          visualDensity: VisualDensity.standard,
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
-          minimumSize: const Size(42, 42),
+          minimumSize: const Size(48, 48),
           visualDensity: VisualDensity.standard,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: scheme.surfaceContainerHigh,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        isDense: false,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: .55)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: .6)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: .55)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: .6)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: scheme.primary, width: 1.8),
+          borderSide: BorderSide(color: scheme.primary, width: 2),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: scheme.surfaceContainerLow,
         selectedColor: scheme.secondaryContainer,
         side: BorderSide.none,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        labelStyle: TextStyle(color: scheme.onSurface, fontSize: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        labelStyle: TextStyle(color: scheme.onSurface, fontSize: 13),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
       ),
       listTileTheme: ListTileThemeData(
-        dense: true,
-        minVerticalPadding: 7,
-        horizontalTitleGap: 12,
+        dense: false,
+        minVerticalPadding: 10,
+        horizontalTitleGap: 14,
         iconColor: scheme.onSurfaceVariant,
       ),
       dividerTheme: DividerThemeData(
@@ -225,7 +237,7 @@ class MilaApp extends StatelessWidget {
         behavior: SnackBarBehavior.floating,
         backgroundColor: scheme.inverseSurface,
         contentTextStyle: TextStyle(color: scheme.onInverseSurface),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         linearTrackColor: scheme.surfaceContainerHighest,
@@ -251,15 +263,17 @@ class MilaApp extends StatelessWidget {
                 brightness: Brightness.dark,
                 dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
               );
+        final expressiveLight = _expressiveTheme(light);
+        final expressiveDark = _expressiveTheme(dark);
         return M3EMaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'Mila Agent',
-          data: M3EThemeData.light(seedColor: light.primary),
+          data: expressiveLight,
           autoTheming: true,
           dynamicColoring: true,
           drawUnderSystemBars: true,
-          theme: _theme(light),
-          darkTheme: _theme(dark),
+          theme: _theme(light, expressiveLight),
+          darkTheme: _theme(dark, expressiveDark),
           home: const _FlutterLaunchEventHost(child: _MainWorkspace()),
         );
       },
