@@ -94,7 +94,7 @@ void main() {
 
     test('ignores events without a supported accessibility event type', () {
       expect(
-        milaUiChangeEventMatches(const AccessibilityEvent()),
+        milaUiChangeEventMatches(AccessibilityEvent()),
         isFalse,
       );
     });
