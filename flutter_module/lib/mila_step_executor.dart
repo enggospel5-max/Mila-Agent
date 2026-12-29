@@ -969,7 +969,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
 
       if (_cancelled) return MilaStepResult.fail('Automation stopped');
       final verificationPrompt = MilaAiActionVerification.buildPrompt(
-        target: prompt,
+        target: _value(step.fields['ai_prompt']),
         expectedResult: _value(step.fields['expected_result']),
         tappedCount: tapped,
       );
