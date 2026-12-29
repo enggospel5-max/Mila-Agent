@@ -110,7 +110,7 @@ class MilaApp extends StatelessWidget {
     const radius = 24.0;
     // Start from M3E's own Material projection so both M3E components and
     // host Material widgets use the same dynamic colour and typography tokens.
-    return expressive.toThemeData.copyWith(
+    return expressive.toThemeData().copyWith(
       useMaterial3: true,
       brightness: scheme.brightness,
       colorScheme: scheme,
