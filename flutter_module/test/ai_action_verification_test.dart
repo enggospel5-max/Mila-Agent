@@ -40,6 +40,24 @@ void main() {
       );
     });
 
+    test('describes double tap and long press correctly in verification prompts', () {
+      final doubleTap = MilaAiActionVerification.buildPrompt(
+        target: 'the profile icon',
+        expectedResult: 'The profile menu opens',
+        tappedCount: 1,
+        action: 'double_tap',
+      );
+      final longPress = MilaAiActionVerification.buildPrompt(
+        target: 'the message row',
+        expectedResult: 'The selection toolbar appears',
+        tappedCount: 1,
+        action: 'long_press',
+      );
+
+      expect(doubleTap, contains('after double-tapping one target'));
+      expect(longPress, contains('after long-pressing one target'));
+    });
+
     test('does not accept missing, false, or low-confidence results', () {
       expect(
         MilaAiActionVerification.isConfirmed(
