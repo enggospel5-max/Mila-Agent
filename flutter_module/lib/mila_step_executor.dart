@@ -39,6 +39,41 @@ int milaScreenPollIntervalMs(MilaStep step) {
   return parsed.clamp(minimumMs, 5000).toInt();
 }
 
+/// Matches native accessibility events to an event-driven screen-change wait.
+bool milaUiChangeEventMatches(
+  AccessibilityEvent event, {
+  String packageName = '',
+  String scope = 'any',
+}) {
+  final packageFilter = packageName.trim().toLowerCase();
+  if (packageFilter.isNotEmpty &&
+      (event.packageName ?? '').trim().toLowerCase() != packageFilter) {
+    return false;
+  }
+
+  final type = event.eventType;
+  if (type == null) return false;
+  switch (scope.trim().toLowerCase()) {
+    case 'content':
+      return type == EventType.typeWindowContentChanged ||
+          type == EventType.typeViewTextChanged;
+    case 'window':
+      return type == EventType.typeWindowStateChanged ||
+          type == EventType.typeWindowsChanged;
+    case 'interaction':
+      return type == EventType.typeViewClicked ||
+          type == EventType.typeViewScrolled ||
+          type == EventType.typeViewTextChanged;
+    default:
+      return type == EventType.typeWindowContentChanged ||
+          type == EventType.typeWindowStateChanged ||
+          type == EventType.typeWindowsChanged ||
+          type == EventType.typeViewClicked ||
+          type == EventType.typeViewScrolled ||
+          type == EventType.typeViewTextChanged;
+  }
+}
+
 typedef MilaAiScreenAnalyzer = Future<MilaAiVisionResponse> Function(
   String prompt,
   Uint8List screenshot,
@@ -168,6 +203,49 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       return node;
     }
     return null;
+  }
+
+  Future<MilaStepResult> _waitForUiChange(MilaStep step) async {
+    if (_cancelled) return MilaStepResult.fail('Automation stopped');
+    final packageName = _value(step.fields['target_package']);
+    final scope = _value(step.fields['ui_change_scope'], 'any');
+    final completer = Completer<bool>();
+    AccessibilityEvent? matchedEvent;
+    late final StreamSubscription<AccessibilityEvent> subscription;
+
+    subscription = FlutterAccessibilityService.accessStream.listen((event) {
+      if (completer.isCompleted || _cancelled) return;
+      if (!milaUiChangeEventMatches(
+        event,
+        packageName: packageName,
+        scope: scope,
+      )) {
+        return;
+      }
+      matchedEvent = event;
+      _rememberAccessibilityEvent(event);
+      completer.complete(true);
+    });
+
+    try {
+      final signal = _cancelSignal;
+      final completed = await Future.any<bool>(<Future<bool>>[
+        completer.future.timeout(
+          _stepTimeout(step),
+          onTimeout: () => false,
+        ),
+        if (signal != null) signal.future.then<bool>((_) => false),
+      ]);
+      if (_cancelled) return MilaStepResult.fail('Automation stopped');
+      if (!completed || matchedEvent == null) {
+        return MilaStepResult.fail('Timed out waiting for a screen change');
+      }
+      return MilaStepResult.ok(
+        'Screen changed: ' + (matchedEvent!.eventType?.name ?? 'UI event'),
+      );
+    } finally {
+      await subscription.cancel();
+    }
   }
 
   Future<AccessibilityEvent?> _waitForNode({
@@ -1527,6 +1605,8 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         return _screenText(task, step, anyText: true);
       case 'if_text':
       case 'if_button':
+      case 'wait_ui_change':
+        return _waitForUiChange(step);
       case 'wait_button':
       case 'if_node_enabled':
       case 'if_node_selected':
