@@ -105,7 +105,7 @@ for token in (
 # Accept the stock Material navigation destination or the Material 3
 # Expressive equivalent, while enforcing the same four product destinations.
 destinations = re.findall(
-    r"(?:M3E)?NavigationBarDestination\([\s\S]*?label:\s*'([^']+)'",
+    r"(?:M3E)?(?:NavigationBar|Navigation)Destination\([\s\S]*?label:\s*'([^']+)'",
     main,
 )
 if destinations != ["Home", "Automation", "AI Chat", "Settings"]:
