@@ -509,6 +509,7 @@ class MilaNative {
     <String, dynamic>{'type': 'if_node_enabled', 'label': 'If control is enabled', 'category': 'Screen'},
     <String, dynamic>{'type': 'if_node_selected', 'label': 'If control is selected', 'category': 'Screen'},
     <String, dynamic>{'type': 'wait_button', 'label': 'Wait for button', 'category': 'Screen'},
+    <String, dynamic>{'type': 'wait_ui_change', 'label': 'Wait for screen change', 'category': 'Screen'},
 
     <String, dynamic>{'type': 'ai_screen_check', 'label': 'AI screen check', 'category': 'AI'},
     <String, dynamic>{'type': 'ai_read_value', 'label': 'AI read value', 'category': 'AI'},
