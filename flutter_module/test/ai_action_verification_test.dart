@@ -1,0 +1,64 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mila_flutter_module/ai_action_verification.dart';
+import 'package:mila_flutter_module/ai_vision_response.dart';
+
+void main() {
+  group('MilaAiActionVerification', () {
+    test('builds a verification prompt from the requested outcome', () {
+      final prompt = MilaAiActionVerification.buildPrompt(
+        target: 'Continue button',
+        expectedResult: 'The account summary screen appears',
+        tappedCount: 1,
+      );
+
+      expect(prompt, contains('BEFORE and AFTER screenshots'));
+      expect(prompt, contains('Continue button'));
+      expect(prompt, contains('The account summary screen appears'));
+      expect(prompt, contains('was not already true'));
+    });
+
+    test('requires a visible state change when no explicit outcome is supplied', () {
+      final prompt = MilaAiActionVerification.buildPrompt(
+        target: 'Continue button',
+        expectedResult: '',
+        tappedCount: 1,
+      );
+
+      expect(prompt, contains('interface changed'));
+      expect(prompt, contains('transient animation'));
+      expect(prompt, contains('return found=false'));
+    });
+
+    test('uses the right singular or plural target count', () {
+      expect(
+        MilaAiActionVerification.buildPrompt(
+          target: 'Like',
+          expectedResult: '',
+          tappedCount: 3,
+        ),
+        contains('tapping 3 targets'),
+      );
+    });
+
+    test('does not accept missing, false, or low-confidence results', () {
+      expect(
+        MilaAiActionVerification.isConfirmed(
+          MilaAiVisionResponse(found: false, confidence: 0.99),
+        ),
+        isFalse,
+      );
+      expect(
+        MilaAiActionVerification.isConfirmed(
+          MilaAiVisionResponse(found: true, confidence: 0.71),
+        ),
+        isFalse,
+      );
+      expect(
+        MilaAiActionVerification.isConfirmed(
+          MilaAiVisionResponse(found: true, confidence: 0.72),
+        ),
+        isTrue,
+      );
+    });
+  });
+}
