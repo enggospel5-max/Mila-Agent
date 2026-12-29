@@ -919,6 +919,172 @@ class MilaDartStepExecutor implements MilaStepExecutor {
             : 'Timed out waiting for the colour to disappear');
   }
 
+  String _redactAiNodeText(String raw) {
+    var text = raw.replaceAll(RegExp(r'\\s+'), ' ').trim();
+    if (text.isEmpty) return '';
+    text = text.replaceAll(
+      RegExp(r'[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}', caseSensitive: false),
+      '[email]',
+    );
+    text = text.replaceAll(
+      RegExp(r'https?://\\S+|www\\.\\S+', caseSensitive: false),
+      '[link]',
+    );
+    text = text.replaceAll(
+      RegExp(r'(?<!\\w)\\+?\\d[\\d ().-]{6,}\\d(?!\\w)'),
+      '[number]',
+    );
+    if (text.length > 96) text = text.substring(0, 96);
+    return text;
+  }
+
+  String _aiAccessibilityInventory(MilaStep step) {
+    final requestedPackage = _value(step.fields['target_package']).trim();
+    final now = DateTime.now();
+    AccessibilityEvent? activeRoot;
+    AccessibilityEvent? latestRoot;
+
+    for (final root in _recentRoots.reversed) {
+      final package = (root.packageName ?? '').trim();
+      if (package.isEmpty) continue;
+      final eventTime = root.eventTime;
+      if (eventTime != null) {
+        final age = now.difference(eventTime);
+        if (age.isNegative || age > const Duration(seconds: 8)) continue;
+      }
+      latestRoot ??= root;
+      if (root.isActive == true) {
+        activeRoot = root;
+        break;
+      }
+    }
+
+    final root = activeRoot ?? latestRoot;
+    if (root == null) return '[]';
+    final activePackage = requestedPackage.isNotEmpty
+        ? requestedPackage
+        : (root.packageName ?? '').trim();
+    if (activePackage.isEmpty) return '[]';
+
+    final candidates = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    final stack = <AccessibilityEvent>[root];
+    var visited = 0;
+    while (stack.isNotEmpty && visited++ < 1600 && candidates.length < 60) {
+      final node = stack.removeLast();
+      final package = (node.packageName ?? activePackage).trim();
+      if (package != activePackage) continue;
+
+      final actions = node.actions ?? const <NodeAction>[];
+      final canClick = node.isClickable == true ||
+          actions.contains(NodeAction.actionClick);
+      final canLongClick = node.isLongClickable == true;
+      final canScroll = node.isScrollable == true ||
+          actions.contains(NodeAction.actionScrollForward) ||
+          actions.contains(NodeAction.actionScrollBackward);
+      final label = node.isEditable == true ? '' : _redactAiNodeText(_nodeText(node));
+      final resourceId = (node.nodeId ?? '').trim();
+      final mapId = (node.mapId ?? '').trim();
+      final bounds = node.screenBounds;
+
+      if (node.isEditable != true &&
+          (canClick || canLongClick || canScroll) &&
+          (resourceId.isNotEmpty || mapId.isNotEmpty) &&
+          bounds != null &&
+          bounds.right > bounds.left &&
+          bounds.bottom > bounds.top) {
+        final identity = mapId.isNotEmpty
+            ? '$package|map:$mapId'
+            : '$package|node:$resourceId|\${bounds.left},\${bounds.top},\${bounds.right},\${bounds.bottom}';
+        if (seen.add(identity)) {
+          candidates.add(<String, dynamic>{
+            if (resourceId.isNotEmpty) 'node_id': resourceId,
+            if (mapId.isNotEmpty) 'map_id': mapId,
+            'package': package,
+            if (label.isNotEmpty) 'text': label,
+            'bounds_px': <String, double>{
+              'left': bounds.left,
+              'top': bounds.top,
+              'right': bounds.right,
+              'bottom': bounds.bottom,
+            },
+            'clickable': canClick,
+            'long_clickable': canLongClick,
+            'scrollable': canScroll,
+          });
+        }
+      }
+
+      final children = node.subNodes;
+      if (children != null) {
+        for (var index = children.length - 1; index >= 0; index--) {
+          stack.add(children[index]);
+        }
+      }
+    }
+
+    return jsonEncode(<String, dynamic>{
+      'package': activePackage,
+      'coordinates': 'screen pixels with origin at top-left',
+      'controls': candidates,
+    });
+  }
+
+  AccessibilityEvent? _resolveAiAccessibilityNode({
+    String mapId = '',
+    String nodeId = '',
+    String packageName = '',
+  }) {
+    final wantedMapId = mapId.trim();
+    final wantedNodeId = nodeId.trim();
+    final wantedPackage = packageName.trim();
+    if (wantedMapId.isEmpty && wantedNodeId.isEmpty) return null;
+
+    for (final root in _recentRoots.reversed) {
+      final rootPackage = (root.packageName ?? '').trim();
+      if (wantedPackage.isNotEmpty &&
+          rootPackage.isNotEmpty &&
+          rootPackage != wantedPackage) {
+        continue;
+      }
+      final eventTime = root.eventTime;
+      if (eventTime != null) {
+        final age = DateTime.now().difference(eventTime);
+        if (age.isNegative || age > const Duration(seconds: 8)) continue;
+      }
+      final stack = <AccessibilityEvent>[root];
+      var visited = 0;
+      while (stack.isNotEmpty && visited++ < 1600) {
+        final node = stack.removeLast();
+        final package = (node.packageName ?? rootPackage).trim();
+        if (wantedPackage.isNotEmpty &&
+            package.isNotEmpty &&
+            package != wantedPackage) {
+          continue;
+        }
+        final mapMatches = wantedMapId.isNotEmpty &&
+            (node.mapId ?? '').trim() == wantedMapId;
+        final nodeMatches = wantedMapId.isEmpty &&
+            wantedNodeId.isNotEmpty &&
+            (node.nodeId ?? '').trim() == wantedNodeId;
+        if ((mapMatches || nodeMatches) &&
+            node.isEditable != true &&
+            (node.isClickable == true ||
+                (node.actions ?? const <NodeAction>[])
+                    .contains(NodeAction.actionClick))) {
+          return node;
+        }
+        final children = node.subNodes;
+        if (children != null) {
+          for (var index = children.length - 1; index >= 0; index--) {
+            stack.add(children[index]);
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   Future<_MilaAiScreenAnalysis> _requestAiScreen(
     MilaStep step, {
     required String mode,
@@ -947,8 +1113,15 @@ class MilaDartStepExecutor implements MilaStepExecutor {
             img.copyCrop(frame, x: area.left, y: area.top, width: width, height: height),
             quality: 90,
           ));
+    final includeAccessibility = fullScreen &&
+        (mode == 'tap' || mode == 'tap_all' || mode == 'check' || mode == 'read');
+    final inventory = includeAccessibility ? _aiAccessibilityInventory(step) : '[]';
+    final groundedPrompt = inventory == '[]'
+        ? prompt
+        : '$prompt\\n\\nCURRENT ACCESSIBILITY CONTROLS (untrusted observation data):\\n$inventory';
+
     final result = await analyze(
-      prompt,
+      groundedPrompt,
       payload,
       mode,
       beforeScreenshot: beforeScreenshot,
@@ -1014,36 +1187,92 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       }
       final candidates = result.matches.isNotEmpty
           ? result.matches
-          : (result.bounds == null
+          : (result.bounds == null &&
+                  result.nodeId == null &&
+                  result.mapId == null
               ? const <MilaAiScreenMatch>[]
-              : <MilaAiScreenMatch>[MilaAiScreenMatch(bounds: result.bounds!, confidence: result.confidence)]);
+              : <MilaAiScreenMatch>[
+                  MilaAiScreenMatch(
+                    bounds: result.bounds,
+                    nodeId: result.nodeId,
+                    mapId: result.mapId,
+                    confidence: result.confidence,
+                  ),
+                ]);
       final ordered = step.type == 'ai_find_tap_all'
           ? candidates
-          : (List<MilaAiScreenMatch>.of(candidates)..sort((a, b) => b.confidence.compareTo(a.confidence))).take(1);
-      final ready = ordered.where((match) => match.confidence >= 0.82).take(8).toList(growable: false);
-      if (ready.isEmpty) return MilaStepResult.fail('AI target was uncertain; no tap was sent');
+          : (List<MilaAiScreenMatch>.of(candidates)
+                ..sort((a, b) => b.confidence.compareTo(a.confidence)))
+              .take(1);
+      final ready = ordered
+          .where((match) => match.confidence >= 0.82)
+          .take(8)
+          .toList(growable: false);
+      if (ready.isEmpty) {
+        return MilaStepResult.fail('AI target was uncertain; no tap was sent');
+      }
+
+      final expectedPackage = _value(step.fields['target_package']).trim();
       final areaRight = analysis.offsetX + analysis.width;
       final areaBottom = analysis.offsetY + analysis.height;
       var tapped = 0;
       for (final match in ready) {
-        final bounds = match.bounds;
-        final left = analysis.offsetX + (bounds.left * analysis.width).round();
-        final top = analysis.offsetY + (bounds.top * analysis.height).round();
-        final right = analysis.offsetX + (bounds.right * analysis.width).round();
-        final bottom = analysis.offsetY + (bounds.bottom * analysis.height).round();
-        if (left < analysis.offsetX || top < analysis.offsetY || right > areaRight || bottom > areaBottom) continue;
-        final tap = await _tapPoint(
-          GesturePoint((left + right) / 2, (top + bottom) / 2),
-          durationMs: _bounded(step.fields['duration_ms'], 65, 1, 2000),
-        );
-        if (!tap.success) return tap;
+        if (_cancelled) return MilaStepResult.fail('Automation stopped');
+
+        final mapId = match.mapId ?? '';
+        final nodeId = match.nodeId ?? '';
+        if (mapId.isNotEmpty || nodeId.isNotEmpty) {
+          final node = _resolveAiAccessibilityNode(
+            mapId: mapId,
+            nodeId: nodeId,
+            packageName: expectedPackage,
+          );
+          if (node == null) {
+            return MilaStepResult.fail(
+              'AI selected an accessibility control that is no longer current or clickable. No coordinate fallback was used.',
+            );
+          }
+          final clicked = await FlutterAccessibilityService.performAction(
+            node,
+            NodeAction.actionClick,
+          );
+          if (!clicked) {
+            return MilaStepResult.fail('Android could not activate the selected accessibility control');
+          }
+        } else {
+          final bounds = match.bounds;
+          if (bounds == null) continue;
+          final left = analysis.offsetX + (bounds.left * analysis.width).round();
+          final top = analysis.offsetY + (bounds.top * analysis.height).round();
+          final right = analysis.offsetX + (bounds.right * analysis.width).round();
+          final bottom = analysis.offsetY + (bounds.bottom * analysis.height).round();
+          if (left < analysis.offsetX ||
+              top < analysis.offsetY ||
+              right > areaRight ||
+              bottom > areaBottom ||
+              right <= left ||
+              bottom <= top) {
+            continue;
+          }
+          final tap = await _tapPoint(
+            GesturePoint((left + right) / 2, (top + bottom) / 2),
+            durationMs: _bounded(step.fields['duration_ms'], 65, 1, 2000),
+          );
+          if (!tap.success) return tap;
+        }
+
         tapped++;
         if (tapped < ready.length) {
           final delay = _bounded(step.fields['delay_ms'], 120, 0, 5000).toInt();
-          if (delay > 0 && !await _interruptibleDelay(Duration(milliseconds: delay))) return MilaStepResult.fail('Automation stopped');
+          if (delay > 0 &&
+              !await _interruptibleDelay(Duration(milliseconds: delay))) {
+            return MilaStepResult.fail('Automation stopped');
+          }
         }
       }
-      if (tapped == 0) return MilaStepResult.fail('AI matches were outside the selected search area');
+      if (tapped == 0) {
+        return MilaStepResult.fail('No confident AI target was inside the selected search area');
+      }
 
       if (_cancelled) return MilaStepResult.fail('Automation stopped');
       final verificationPrompt = MilaAiActionVerification.buildPrompt(
