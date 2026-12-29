@@ -1041,6 +1041,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     String mapId = '',
     String nodeId = '',
     String packageName = '',
+    String interactionMode = 'tap',
   }) {
     final wantedMapId = mapId.trim();
     final wantedNodeId = nodeId.trim();
@@ -1074,11 +1075,17 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         final nodeMatches = wantedMapId.isEmpty &&
             wantedNodeId.isNotEmpty &&
             (node.nodeId ?? '').trim() == wantedNodeId;
+        final nodeActions = node.actions ?? const <NodeAction>[];
+        final supportsLongPress = node.isLongClickable == true ||
+            nodeActions.contains(NodeAction.actionLongClick);
+        final supportsClick = node.isClickable == true ||
+            nodeActions.contains(NodeAction.actionClick);
+        final supportsRequestedAction = interactionMode == 'long_press'
+            ? supportsLongPress
+            : supportsClick;
         if ((mapMatches || nodeMatches) &&
             node.isEditable != true &&
-            (node.isClickable == true ||
-                (node.actions ?? const <NodeAction>[])
-                    .contains(NodeAction.actionClick))) {
+            supportsRequestedAction) {
           return node;
         }
         final children = node.subNodes;
@@ -1121,7 +1128,12 @@ class MilaDartStepExecutor implements MilaStepExecutor {
             quality: 90,
           ));
     final includeAccessibility = fullScreen &&
-        (mode == 'tap' || mode == 'tap_all' || mode == 'check' || mode == 'read');
+        (mode == 'tap' ||
+            mode == 'tap_all' ||
+            mode == 'double_tap' ||
+            mode == 'long_press' ||
+            mode == 'check' ||
+            mode == 'read');
     final inventory = includeAccessibility ? _aiAccessibilityInventory(step) : '[]';
     final groundedPrompt = inventory == '[]'
         ? prompt
@@ -1176,6 +1188,8 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       'ai_screen_check' => 'check',
       'ai_read_value' => 'read',
       'ai_find_tap' => 'tap',
+      'ai_find_double_tap' => 'double_tap',
+      'ai_find_long_press' => 'long_press',
       'ai_find_tap_all' => 'tap_all',
       _ => '',
     };
@@ -1229,18 +1243,43 @@ class MilaDartStepExecutor implements MilaStepExecutor {
             mapId: mapId,
             nodeId: nodeId,
             packageName: expectedPackage,
+            interactionMode: mode,
           );
           if (node == null) {
             return MilaStepResult.fail(
-              'AI selected an accessibility control that is no longer current or clickable. No coordinate fallback was used.',
+              mode == 'long_press'
+                  ? 'AI selected a long-press target that is no longer current. No coordinate fallback was used.'
+                  : 'AI selected an accessibility control that is no longer current or clickable. No coordinate fallback was used.',
             );
           }
-          final clicked = await FlutterAccessibilityService.performAction(
-            node,
-            NodeAction.actionClick,
-          );
-          if (!clicked) {
-            return MilaStepResult.fail('Android could not activate the selected accessibility control');
+          if (mode == 'long_press') {
+            final performed = await FlutterAccessibilityService.performAction(
+              node,
+              NodeAction.actionLongClick,
+            );
+            if (!performed) {
+              return MilaStepResult.fail('Android could not long-press the selected accessibility control');
+            }
+          } else {
+            final firstClick = await FlutterAccessibilityService.performAction(
+              node,
+              NodeAction.actionClick,
+            );
+            if (!firstClick) {
+              return MilaStepResult.fail('Android could not activate the selected accessibility control');
+            }
+            if (mode == 'double_tap') {
+              if (!await _interruptibleDelay(const Duration(milliseconds: 120))) {
+                return MilaStepResult.fail('Automation stopped');
+              }
+              final secondClick = await FlutterAccessibilityService.performAction(
+                node,
+                NodeAction.actionClick,
+              );
+              if (!secondClick) {
+                return MilaStepResult.fail('Android could not complete the second tap');
+              }
+            }
           }
         } else {
           final bounds = match.bounds;
@@ -1257,11 +1296,33 @@ class MilaDartStepExecutor implements MilaStepExecutor {
               bottom <= top) {
             continue;
           }
-          final tap = await _tapPoint(
-            GesturePoint((left + right) / 2, (top + bottom) / 2),
-            durationMs: _bounded(step.fields['duration_ms'], 65, 1, 2000),
-          );
-          if (!tap.success) return tap;
+          final targetPoint = GesturePoint((left + right) / 2, (top + bottom) / 2);
+          final gestureResult = mode == 'long_press'
+              ? await _gesture(<GestureStroke>[
+                  GestureStroke(
+                    path: <GesturePoint>[targetPoint],
+                    startTime: 0,
+                    duration: _bounded(step.fields['duration_ms'], 650, 350, 5000),
+                  ),
+                ])
+              : mode == 'double_tap'
+                  ? await _gesture(<GestureStroke>[
+                      GestureStroke(
+                        path: <GesturePoint>[targetPoint],
+                        startTime: 0,
+                        duration: _bounded(step.fields['duration_ms'], 65, 1, 1000),
+                      ),
+                      GestureStroke(
+                        path: <GesturePoint>[targetPoint],
+                        startTime: 140,
+                        duration: _bounded(step.fields['duration_ms'], 65, 1, 1000),
+                      ),
+                    ])
+                  : await _tapPoint(
+                      targetPoint,
+                      durationMs: _bounded(step.fields['duration_ms'], 65, 1, 2000),
+                    );
+          if (!gestureResult.success) return gestureResult;
         }
 
         tapped++;
@@ -1282,6 +1343,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         target: _value(step.fields['ai_prompt']),
         expectedResult: _value(step.fields['expected_result']),
         tappedCount: tapped,
+        action: mode,
       );
       final verification = await _requestAiScreen(
         step,
@@ -1826,6 +1888,8 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       case 'ai_screen_check':
       case 'ai_read_value':
       case 'ai_find_tap':
+      case 'ai_find_double_tap':
+      case 'ai_find_long_press':
       case 'ai_find_tap_all':
         return _aiScreenAction(task, step);
       case 'ai_wait_for':
