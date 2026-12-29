@@ -3,7 +3,7 @@ import 'package:material_3_expressive/material_3_expressive.dart' show M3EAppBar
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show EditableText;
 import 'package:flutter/widgets.dart' as flutter_widgets;
-import 'package:material_ui/material_ui.dart' show ListView, ReorderableListView;
+import 'package:material_ui/material_ui.dart' show ListView, SingleChildScrollView;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
 import 'package:mila_flutter_module/mila_database.dart';
@@ -16,15 +16,9 @@ Future<void> _scrollControllerToEnd(
   Finder? target,
 }) async {
   expect(controller.hasClients, isTrue);
-  final before = controller.position;
-  print('[MilaTestScroll] before min=${before.minScrollExtent} max=${before.maxScrollExtent} pixels=${before.pixels} viewport=${before.viewportDimension}');
-  controller.jumpTo(before.maxScrollExtent);
+  controller.jumpTo(controller.position.maxScrollExtent);
   await tester.pumpAndSettle();
-  if (target != null) {
-    final after = controller.position;
-    print('[MilaTestScroll] after min=${after.minScrollExtent} max=${after.maxScrollExtent} pixels=${after.pixels} viewport=${after.viewportDimension} target=${target.evaluate().length} hit=${target.hitTestable().evaluate().length}');
-    expect(target.hitTestable(), findsOneWidget);
-  }
+  if (target != null) expect(target.hitTestable(), findsOneWidget);
 }
 
 void main() {
@@ -145,14 +139,7 @@ void main() {
     expect(find.text('More'), findsNothing);
     expect(find.text('On success / failure'), findsOneWidget);
 
-    final actionList = tester.widget<ReorderableListView>(
-      find.byKey(const ValueKey<String>('automation-action-list')),
-    );
-    await _scrollControllerToEnd(
-      tester,
-      actionList.scrollController!,
-      target: find.text('Done'),
-    );
+    expect(find.text('Done').hitTestable(), findsOneWidget);
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
     expect(find.text('1 step'), findsOneWidget);
@@ -199,14 +186,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Child automation'), findsOneWidget);
 
-    final actionList = tester.widget<ReorderableListView>(
-      find.byKey(const ValueKey<String>('automation-action-list')),
-    );
-    await _scrollControllerToEnd(
-      tester,
-      actionList.scrollController!,
-      target: find.text('Done'),
-    );
+    expect(find.text('Done').hitTestable(), findsOneWidget);
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
     expect(find.text('1 step'), findsOneWidget);
@@ -224,12 +204,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tap').last);
     await tester.pumpAndSettle();
-    final actionList = tester.widget<ReorderableListView>(
-      find.byKey(const ValueKey<String>('automation-action-list')),
+    final actionForm = tester.widget<SingleChildScrollView>(
+      find.byKey(const ValueKey<String>('action-editor-form-scroll')),
     );
     await _scrollControllerToEnd(
       tester,
-      actionList.scrollController!,
+      actionForm.controller!,
       target: find.text('Pick'),
     );
     expect(find.text('Pick'), findsOneWidget);
