@@ -20,6 +20,8 @@ class MilaAiActionVerification {
     final verb = switch (action) {
       'double_tap' => 'double-tapping',
       'long_press' => 'long-pressing',
+      'scroll_down' => 'scrolling down in',
+      'scroll_up' => 'scrolling up in',
       _ => 'tapping',
     };
     final postcondition = expected.isEmpty
