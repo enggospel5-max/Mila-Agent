@@ -986,16 +986,23 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       final resourceId = (node.nodeId ?? '').trim();
       final mapId = (node.mapId ?? '').trim();
       final bounds = node.screenBounds;
+      final left = bounds?.left?.toDouble();
+      final top = bounds?.top?.toDouble();
+      final right = bounds?.right?.toDouble();
+      final bottom = bounds?.bottom?.toDouble();
 
       if (node.isEditable != true &&
           (canClick || canLongClick || canScroll) &&
           (resourceId.isNotEmpty || mapId.isNotEmpty) &&
-          bounds != null &&
-          bounds.right > bounds.left &&
-          bounds.bottom > bounds.top) {
+          left != null &&
+          top != null &&
+          right != null &&
+          bottom != null &&
+          right > left &&
+          bottom > top) {
         final identity = mapId.isNotEmpty
             ? '$package|map:$mapId'
-            : '$package|node:$resourceId|${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}';
+            : '$package|node:$resourceId|$left,$top,$right,$bottom';
         if (seen.add(identity)) {
           candidates.add(<String, dynamic>{
             if (resourceId.isNotEmpty) 'node_id': resourceId,
@@ -1003,10 +1010,10 @@ class MilaDartStepExecutor implements MilaStepExecutor {
             'package': package,
             if (label.isNotEmpty) 'text': label,
             'bounds_px': <String, double>{
-              'left': bounds.left,
-              'top': bounds.top,
-              'right': bounds.right,
-              'bottom': bounds.bottom,
+              'left': left,
+              'top': top,
+              'right': right,
+              'bottom': bottom,
             },
             'clickable': canClick,
             'long_clickable': canLongClick,
@@ -1187,18 +1194,14 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       }
       final candidates = result.matches.isNotEmpty
           ? result.matches
-          : (result.bounds == null &&
-                  result.nodeId == null &&
-                  result.mapId == null
+          : result.bounds == null
               ? const <MilaAiScreenMatch>[]
               : <MilaAiScreenMatch>[
                   MilaAiScreenMatch(
                     bounds: result.bounds,
-                    nodeId: result.nodeId,
-                    mapId: result.mapId,
                     confidence: result.confidence,
                   ),
-                ]);
+                ];
       final ordered = step.type == 'ai_find_tap_all'
           ? candidates
           : (List<MilaAiScreenMatch>.of(candidates)
