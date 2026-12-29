@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart' show ValueKey;
-import 'package:material_3_expressive/material_3_expressive.dart' show M3EAppBar, M3EListItem, M3ENavigationBar;
+import 'package:material_3_expressive/material_3_expressive.dart' show M3EListItem;
 import 'package:flutter/widgets.dart' show EditableText;
 import 'package:flutter/widgets.dart' as flutter_widgets;
-import 'package:material_ui/material_ui.dart' show ListView, ReorderableListView, SingleChildScrollView;
+import 'package:material_ui/material_ui.dart' show AppBar, ListView, NavigationBar, ReorderableListView, SingleChildScrollView;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
 import 'package:mila_flutter_module/mila_database.dart';
@@ -51,8 +51,8 @@ void main() {
     expect(find.text('Automation'), findsWidgets);
     expect(find.text('AI Chat'), findsWidgets);
     expect(find.text('Settings'), findsWidgets);
-    expect(find.byType(M3EAppBar), findsOneWidget);
-    expect(find.byType(M3ENavigationBar), findsOneWidget);
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
 
     expect(find.text('Start now'), findsNothing);
     expect(find.text('Record'), findsNothing);
