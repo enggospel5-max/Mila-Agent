@@ -17,7 +17,14 @@ Future<void> _scrollControllerToEnd(
   expect(controller.hasClients, isTrue);
   controller.jumpTo(controller.position.maxScrollExtent);
   await tester.pumpAndSettle();
-  if (target != null) expect(target.hitTestable(), findsOneWidget);
+  if (target != null) {
+    // The target may live in a nested scroll view inside a reorderable row.
+    // Reveal it through its actual ancestor scrollables after positioning the
+    // list, then assert the control is genuinely hit-testable before tapping.
+    await tester.ensureVisible(target.last);
+    await tester.pumpAndSettle();
+    expect(target.hitTestable(), findsOneWidget);
+  }
 }
 
 void main() {
