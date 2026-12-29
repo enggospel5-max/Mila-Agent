@@ -69,6 +69,9 @@ class TaskPreflight {
   static const Set<String> _buttonTargetTypes = <String>{
     'tap_button', 'if_button', 'wait_button',
   };
+  static const Set<String> _eventWaitTypes = <String>{
+    'wait_ui_change',
+  };
 
   static const Set<String> _nodeTargetTypes = <String>{
     'focus_node', 'clear_focus_node', 'select_node', 'copy_node_text',
@@ -375,6 +378,16 @@ class TaskPreflight {
             _colorWaitTypes.contains(type) ||
             type == 'wait_text_gone') {
           capture = true;
+        }
+        if (_eventWaitTypes.contains(type) &&
+            !accessibilityEnabled) {
+          addIssue(
+            code: 'accessibility_event_wait',
+            message: 'Enable Accessibility to wait for screen changes.',
+            name: label,
+            index: index,
+            blocking: true,
+          );
         }
         if (_aiScreenTypes.contains(type) && step['allow_ai_screen_upload'] != true) {
           addIssue(
