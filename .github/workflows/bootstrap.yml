@@ -3,6 +3,7 @@ name: Mila Agent Flutter Android
 on:
   push:
     branches:
+      - main
       - "rebuild/**"
   pull_request:
     branches: [main]
