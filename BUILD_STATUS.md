@@ -1,16 +1,15 @@
-## 2026-12-28 — Material 3 / advanced visual automation quality branch
+## 2026-12-29 — Canonical main branch status
 
-Work is being developed separately on rebuild/mila-material3-auto-quality; it has not replaced the existing rebuild branch or been merged.
-
-- Reworked the Flutter UI to apply Material 3 Expressive components consistently across the main screens, nested automation editor, settings and dialog rows. Dynamic wallpaper colour remains active; error and secondary text colours now derive from the active color scheme. The editor toolbar adapts to narrow widths.
-- Added region-limited multi-scale image-template matching with a low-cost coarse pass, full-resolution candidate refinement, confidence thresholds, repeated-match suppression and best/all-match tap modes. Recognition regions retain their original screen dimensions and scale to the current capture size.
-- Added local image scan-rate choices and a separate slower rate for network-backed AI screen waits to avoid rapid repeated uploads.
-- Added optional one-shot AI Builder screen context behind an explicit confirmation and Android screen-capture permission. It only drafts plans; the user still reviews them in Automation.
-- Fixed Long press mode switching to reset the default duration to 600 ms (minimum 350 ms) instead of retaining an earlier 65 ms tap duration.
-- Corrected image-disappearance wait matching, interruptible screen polling, AI target-picker duplication and screen-picker dimension key handling.
-- Flutter source analysis has passed on some preceding revisions, but the current branch is not release-verified. The full test suite has had failures in inline-editor test scroll behaviour and Material ink surfaces; the latest run must complete after those fixes. Android APK and API 30/32/35/37 emulator screenshots have not yet been verified for this branch.
-- The matcher is a Dart luminance-correlation implementation, not OpenCV feature matching. No physical-device speed or false-positive benchmark has been measured yet.
-- The typed Dart task interpreter and Drift/SQLite migration remain outstanding.
+- Repository branch policy: `main` is the only branch. All former branch tips were incorporated into the consolidation history, all 17 other refs were deleted, and the temporary cleanup workflow was removed.
+- Current source version: v2.11.0 (versionCode 67); Android package `com.mila.agent`; minSdk 24; targetSdk 35; compileSdk 36; Java 17; ABI outputs configured for armeabi-v7a, arm64-v8a and x86_64.
+- Flutter/Dart owns the product UI, typed task graph, ordered interpreter, step executor and app workflow. The Android integration is used for platform capabilities such as accessibility, screen capture, overlay and secure storage.
+- The production run path constructs `MilaTask` from stored JSON, validates it with `TaskPreflight`, then runs `MilaTaskInterpreter` with `MilaDartStepExecutor`. It no longer delegates ordered task sequencing to the old Java service.
+- `MilaDatabase` uses `sqflite` with schema version 3 for task/text-group/history storage and shared task/list paste cursors. It is SQLite-backed, not Drift.
+- The Material 3 source includes wallpaper-derived light/dark colour schemes, `M3EMaterialApp` / expressive components and a separate themed floating overlay. This is not proof of a polished Material 3 design: component hierarchy, spacing, typography, colour, responsive screens and real-device screenshots still require a proper visual redesign/review.
+- Visual recognition includes region-aware multi-scale image-template matching, confidence thresholds, best/multiple matches and local scan intervals. The matcher is custom Dart luminance correlation, not OpenCV/SIFT/feature matching; physical-device accuracy and latency have not been benchmarked.
+- AI screen actions support check/read/tap/multi-tap and visible/gone waits using a user-configured HTTPS model endpoint. AI match confidence is gated before taps; one-shot AI Builder screenshots require explicit consent and Android screen-capture permission. Provider compatibility, prompt injection resistance, per-action verification and real model integration still need testing.
+- The full Flutter/Android workflow has now been enabled for pushes to `main`. The current main CI run is pending/in progress; no APK, test suite or API 30/32/35/37 screenshot matrix is claimed as passed yet.
+- Remaining acceptance gaps include a complete central state layer, full 500-message paste progress and resume UX verification, richer accessibility-node inspection/recording, and a measured UI/recognition screenshot review. No release signing key is committed, and this source is not release-ready until CI and emulator checks pass.
 
 # Mila Agent 2.10.23 build status — full Flutter product rebuild
 
@@ -25,13 +24,13 @@ Work is being developed separately on rebuild/mila-material3-auto-quality; it ha
 - R8 and resource shrinking remain enabled; the project emits ABI-specific APKs and no universal APK.
 - Flutter owns the main app screens, action editor, AI Chat, app navigation and floating overlay UI. Android services are the platform boundary for AccessibilityService, MediaProjection, scheduling, notifications, overlays and native gestures.
 - Product navigation is Home, Automation, AI Chat and Settings. Home is overview-only and contains no run/record/pause/stop controls.
-- The user-facing Flutter shell is implemented, but the task store/interpreter have not yet been migrated: `TaskStore.java` persists JSON in Android `SharedPreferences`, and `AutomationAccessibilityService.java` still runs the ordered action interpreter. The full Dart-owned interpreter, typed task models and Drift/SQLite storage in the MD remain unfinished.
+- The active task path is Dart-owned: `MilaTask`/`MilaStep` models feed `MilaTaskInterpreter` and `MilaDartStepExecutor`; `MilaDatabase` persists the task graph, text groups, run history and shared cursors in SQLite via `sqflite`. Drift is not used.
 - Paste actions now insert exactly one saved message per execution. Normal mode uses a task-and-list shared persistent cursor; Random chooses one item; Jump N skips N items: Jump 1 selects 2, 4, 6, 8 …; if message 1 was already consumed by a normal Paste, Jump resumes at message 2; blank lines are removed and legacy paste-all records follow the one-message contract.
 - The cursor advances only after paste succeeds, or after an explicitly enabled skip-on-failure. Intervening click, image, swipe, jump and other action steps do not reset it.
 - The optional AI Chat uses an HTTPS endpoint selected by the user. Tokens are stored using Android Keystore-backed encryption. AI plans are checked against the action catalogue and reviewed in the shared Automation editor before use.
 - The latest prior GitHub Actions build produced ABI APKs, but the emulator matrix failed while waiting for the AccessibilityService connection marker. The smoke script captures a PNG after every adb input command and uploads one screenshot artifact per API; the newest commit must still pass API 30/32/35/37 before release. Do not publish this revision until those checks pass and the picker/floating-controller runtime tests have been inspected.
 - A Dart preflight now checks enabled actions and nested follow-ups for missing target data, Accessibility/notification access and screen-capture needs before run. Native MediaProjection gating also walks nested action sequences.
-- The product-spec audit explicitly records remaining gaps: typed Dart task model/interpreter and Drift/SQLite migration, full 500-item progress summary UI and end-to-end resume verification, complete first-run onboarding, global undo/redo, sound/speech family and full picker unification.
+- Remaining product-spec gaps are central state ownership, complete 500-message progress/resume UX and end-to-end interruption tests, first-run onboarding, global undo/redo and complete picker unification. The SQLite database and Dart interpreter are present; don't list them as unimplemented.
 - No private signing key is committed to this branch. Release signing and final release publication remain separate from this draft PR.
 
 ## Size and parity policy
