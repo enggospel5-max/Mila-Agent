@@ -38,6 +38,13 @@ int milaScreenPollIntervalMs(MilaStep step) {
   return parsed.clamp(minimumMs, 5000).toInt();
 }
 
+typedef MilaAiScreenAnalyzer = Future<MilaAiVisionResponse> Function(
+  String prompt,
+  Uint8List screenshot,
+  String mode, {
+  Uint8List? beforeScreenshot,
+});
+
 class _MilaAiScreenAnalysis {
   const _MilaAiScreenAnalysis({
     required this.result,
@@ -45,6 +52,7 @@ class _MilaAiScreenAnalysis {
     required this.offsetY,
     required this.width,
     required this.height,
+    required this.screenshot,
   });
 
   final MilaAiVisionResponse result;
@@ -52,6 +60,7 @@ class _MilaAiScreenAnalysis {
   final int offsetY;
   final int width;
   final int height;
+  final Uint8List screenshot;
 }
 
 /// Executes one action at a time. Dart owns sequencing, retries, loops, jumps,
@@ -77,7 +86,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   final MilaDatabase database;
   final Duration defaultWaitTimeout;
   final Future<Uint8List?> Function()? captureFrame;
-  final Future<MilaAiVisionResponse> Function(String prompt, Uint8List screenshot, String mode)? analyzeScreenWithAi;
+  final MilaAiScreenAnalyzer? analyzeScreenWithAi;
   final Future<dynamic> Function(String name)? readVariable;
   final Future<void> Function(String name, dynamic value, bool persistent)? writeVariable;
   final List<AccessibilityEvent> _recentRoots = <AccessibilityEvent>[];
@@ -834,11 +843,13 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   Future<_MilaAiScreenAnalysis> _requestAiScreen(
     MilaStep step, {
     required String mode,
+    String? promptOverride,
+    Uint8List? beforeScreenshot,
   }) async {
     if (!_bool(step.fields['allow_ai_screen_upload'])) {
       throw StateError('Allow this action to share a screenshot with your configured AI service');
     }
-    final prompt = _value(step.fields['ai_prompt']).trim();
+    final prompt = (promptOverride ?? _value(step.fields['ai_prompt'])).trim();
     if (prompt.isEmpty) throw StateError('Describe what the AI should find');
     final capture = captureFrame;
     final analyze = analyzeScreenWithAi;
@@ -857,8 +868,20 @@ class MilaDartStepExecutor implements MilaStepExecutor {
             img.copyCrop(frame, x: area.left, y: area.top, width: width, height: height),
             quality: 90,
           ));
-    final result = await analyze(prompt, payload, mode);
-    return _MilaAiScreenAnalysis(result: result, offsetX: area.left, offsetY: area.top, width: width, height: height);
+    final result = await analyze(
+      prompt,
+      payload,
+      mode,
+      beforeScreenshot: beforeScreenshot,
+    );
+    return _MilaAiScreenAnalysis(
+      result: result,
+      offsetX: area.left,
+      offsetY: area.top,
+      width: width,
+      height: height,
+      screenshot: payload,
+    );
   }
 
   Future<MilaStepResult> _waitForAiScreen(
@@ -942,7 +965,30 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         }
       }
       if (tapped == 0) return MilaStepResult.fail('AI matches were outside the selected search area');
-      return MilaStepResult.ok(tapped == 1 ? 'AI tapped the best match' : 'AI tapped $tapped matches');
+
+      final expectedResult = _value(step.fields['expected_result']).trim();
+      final verificationPrompt = expectedResult.isEmpty
+          ? 'Compare the BEFORE and AFTER screenshots after the requested tap. Confirm only if the screen visibly changed in a way consistent with activating the chosen target. Do not treat the tap itself, cursor movement, animation alone, or unrelated changes as success. If there is no clear resulting state, return found=false.'
+          : 'Compare the BEFORE and AFTER screenshots after the requested tap. Expected result: ' +
+              expectedResult +
+              '. Return found=true only when this postcondition is visibly present in the AFTER screenshot and was not already present in the BEFORE screenshot. If uncertain, return found=false.';
+      final verification = await _requestAiScreen(
+        step,
+        mode: 'verify',
+        promptOverride: verificationPrompt,
+        beforeScreenshot: analysis.screenshot,
+      );
+      if (!verification.result.found || verification.result.confidence < 0.72) {
+        final reason = verification.result.explanation.isEmpty
+            ? 'The screen result could not be confirmed'
+            : verification.result.explanation;
+        return MilaStepResult.fail('AI tap was sent, but verification failed: ' + reason);
+      }
+      return MilaStepResult.ok(
+        tapped == 1
+            ? 'AI tapped and verified the result'
+            : 'AI tapped and verified ' + tapped.toString() + ' matches',
+      );
     } catch (error) {
       return MilaStepResult.fail('AI screen action failed: ' + _friendlyError(error));
     }
