@@ -404,7 +404,7 @@ class MilaNative {
       throw StateError('Overlay permission is required for Pick.');
     }
     if (_floatingControllerEnabled && await FlutterScreenOverlay.isActive()) {
-      await FlutterScreenOverlay.resizeOverlay(WindowSize.matchParent, 96, enableDrag: false);
+      await FlutterScreenOverlay.resizeOverlay(WindowSize.matchParent, 96, false);
     } else {
       await FlutterScreenOverlay.showOverlay(
         height: 96,
@@ -460,7 +460,7 @@ class MilaNative {
       throw StateError('Overlay permission is required for Pick.');
     }
     if (_floatingControllerEnabled && await FlutterScreenOverlay.isActive()) {
-      await FlutterScreenOverlay.resizeOverlay(WindowSize.matchParent, WindowSize.matchParent, enableDrag: false);
+      await FlutterScreenOverlay.resizeOverlay(WindowSize.matchParent, WindowSize.matchParent, false);
     } else {
       await FlutterScreenOverlay.showOverlay(
         height: WindowSize.matchParent,
@@ -1813,11 +1813,11 @@ class MilaNative {
     if (!await FlutterScreenOverlay.isActive()) return;
     final data = await _floatingOverlayData();
     if (_floatingMode == 'bubble') {
-      await FlutterScreenOverlay.resizeOverlay(58, 58, enableDrag: true);
+      await FlutterScreenOverlay.resizeOverlay(58, 58, true);
       await _saveOverlayState(<String, dynamic>{...data, 'mode': 'bubble'});
       return;
     }
-    await FlutterScreenOverlay.resizeOverlay(WindowSize.matchParent, _floatingHeight(_floatingMode), enableDrag: false);
+    await FlutterScreenOverlay.resizeOverlay(WindowSize.matchParent, _floatingHeight(_floatingMode), false);
     if (_floatingMode != 'panel') {
       await _saveOverlayState(<String, dynamic>{...data, 'mode': _floatingMode});
       return;
@@ -1854,7 +1854,7 @@ class MilaNative {
   static Future<void> collapseFloating() async {
     if (!await FlutterScreenOverlay.isActive()) return;
     _floatingMode = 'bubble';
-    await FlutterScreenOverlay.resizeOverlay(58, 58, enableDrag: true);
+    await FlutterScreenOverlay.resizeOverlay(58, 58, true);
     final data = await _floatingOverlayData();
     await _saveOverlayState(<String, dynamic>{...data, 'mode': 'bubble'});
   }
