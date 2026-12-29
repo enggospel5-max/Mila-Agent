@@ -435,7 +435,7 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
         case 'expand':
         case 'panel':
         case 'closeMenu':
-          await MilaNative.refreshFloating();
+          await MilaNative.showFloatingMode('panel');
           break;
         case 'collapse':
           await MilaNative.collapseFloating();
@@ -458,22 +458,22 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
           break;
         case 'nodePicker':
         case 'buttonPicker':
-          await MilaNative.pickAccessibilityNode();
+          await _addFloatingAction('tap_button');
           break;
         case 'areaPicker':
-          await MilaNative.pickScreenArea();
+          await _addFloatingAction('area_click');
           break;
         case 'pointPicker':
-          await MilaNative.pickScreenPoint();
+          await _addFloatingAction('tap');
           break;
         case 'imagePicker':
-          await MilaNative.pickScreenArea(purpose: 'image', title: 'Pick image');
+          await _addFloatingAction('if_image');
           break;
         case 'textPicker':
-          await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
+          await _addFloatingAction('if_ocr_text');
           break;
         case 'colorPicker':
-          await MilaNative.pickScreenArea(purpose: 'color', title: 'Pick colour');
+          await _addFloatingAction('if_color');
           break;
       }
     } catch (error) {

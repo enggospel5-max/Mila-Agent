@@ -315,7 +315,9 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
         variant: primary ? M3ECardVariant.filled : M3ECardVariant.outlined,
         expanded: true,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
-        onPressed: () => _action(action),
+        onPressed: () => _action(action, action == 'runLast'
+            ? <String, dynamic>{'taskId': _state['taskId']}
+            : const <String, dynamic>{}),
         child: SizedBox(
           width: 54,
           child: Column(
@@ -1122,9 +1124,11 @@ class _GestureSelectionPainter extends CustomPainter {
     canvas.drawCircle(points.first, 5, Paint()..color = accent);
     canvas.drawCircle(points.last, 9, Paint()..color = accent);
     canvas.drawCircle(points.last, 4, Paint()..color = Colors.white);
-    for (final point in points.skip(1).take(points.length - 2)) {
-      canvas.drawCircle(point, 5, Paint()..color = Colors.white);
-      canvas.drawCircle(point, 3, Paint()..color = accent);
+    if (points.length > 2) {
+      for (final point in points.skip(1).take(points.length - 2)) {
+        canvas.drawCircle(point, 5, Paint()..color = Colors.white);
+        canvas.drawCircle(point, 3, Paint()..color = accent);
+      }
     }
   }
   @override
