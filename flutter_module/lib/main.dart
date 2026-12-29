@@ -4089,6 +4089,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'description': 'Control label',
     'target_package': 'App',
     'target_class': 'Control type',
+    'ui_change_scope': 'Change type',
     'match_index': 'Which match',
     'match_mode': 'Match',
     'operator': 'Compare',
@@ -4135,7 +4136,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     'counter_unit', 'counter_amount_expression', 'color', 'tolerance',
     'width', 'height', 'image_uri', 'threshold', 'recognition_precision',
     'recognition_script', 'recognition_repeat_mode', 'recognition_repeat_count',
-    'view_id', 'description', 'target_package', 'target_class', 'match_index',
+    'view_id', 'description', 'target_package', 'target_class', 'ui_change_scope', 'match_index',
     'match_mode', 'operator', 'value_type', 'on_fail', 'success_skip',
     'fail_skip', 'to_step', 'success_to_step', 'fail_to_step', 'retry_count',
     'retry_delay_ms', 'random_offset', 'interval_ms', 'notification_title',
@@ -4339,6 +4340,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       'ai_find_tap': 'AI find and tap',
       'ai_find_tap_all': 'AI tap all matches',
       'wait_button': 'Wait for button',
+      'wait_ui_change': 'Wait for screen change',
       'set_text': 'Type text',
       'paste_text': 'Paste text',
       'set_clipboard': 'Copy text',
@@ -4991,6 +4993,28 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   }
 
 
+  Widget? _friendlyUiChangeScope() {
+    if (_type != 'wait_ui_change') return null;
+    final scope = _controllers['ui_change_scope']?.text.trim().toLowerCase() ?? 'any';
+    const labels = <String, String>{
+      'any': 'Any change',
+      'content': 'Content',
+      'window': 'Window',
+      'interaction': 'Interaction',
+    };
+    final selected = labels[scope] == null ? 'Any change' : labels[scope]!;
+    return _choiceRow(
+      'Wait for',
+      labels.values.toList(growable: false),
+      selected,
+      (value) {
+        final entry = labels.entries.firstWhere((item) => item.value == value);
+        _controllers['ui_change_scope']?.text = entry.key;
+        setState(() {});
+      },
+    );
+  }
+
   Widget? _friendlyScanRatePreset() {
     final imageWait = _type == 'wait_image' || _type == 'wait_image_gone';
     final aiWait = _type == 'ai_wait_for' || _type == 'ai_wait_until_gone';
@@ -5490,6 +5514,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     final friendlyMatch = _friendlyMatchPreset();
     final friendlyCount = _friendlyTapCountPreset();
     final friendlyScanRate = _friendlyScanRatePreset();
+    final friendlyUiChangeScope = _friendlyUiChangeScope();
     final imageUri = _controllers['image_uri']?.text.trim() ?? '';
     final colorValue = _controllers['color']?.text.trim() ?? '';
     final hasColorSample = RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(colorValue);
@@ -5632,9 +5657,16 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 const SizedBox(height: 12),
                 friendlyScanRate,
               ],
+              if (friendlyUiChangeScope != null) ...[
+                const SizedBox(height: 12),
+                friendlyUiChangeScope,
+              ],
               if (friendlyCount != null) ...[
                 const SizedBox(height: 12),
                 friendlyCount,
+              ],
+              if (_type == 'wait_ui_change') ...[
+                ..._fields(const <String>['target_package', 'timeout_ms']),
               ],
               if (_type == 'wait_image' || _type == 'wait_image_gone') ...[
                 ..._fields(const <String>['timeout_ms', 'recognition_precision']),
