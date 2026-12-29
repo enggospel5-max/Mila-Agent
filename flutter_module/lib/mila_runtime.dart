@@ -12,6 +12,7 @@ import 'package:flutter_accessibility_service/accessibility_event.dart';
 import 'package:flutter_accessibility_service/config/overlay_config.dart';
 import 'package:flutter_accessibility_service/flutter_accessibility_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:cryptography/cryptography.dart';
 import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 import 'package:http/http.dart' as http;
 import 'package:mila_platform/mila_platform.dart';
@@ -1317,8 +1318,58 @@ class MilaNative {
     }
   }
 
+  static const int _taskShareKdfIterations = 600000;
+  static const String _taskShareFormat = 'mila-task-share';
+  static const String _taskShareAad = 'mila-agent-task-share:v1';
+
   static Future<String> createTaskShare(String taskId, String password) async {
-    throw UnsupportedError('Encrypted task sharing is not available in this build yet.');
+    final cleanPassword = password;
+    if (cleanPassword.length < 8) {
+      throw ArgumentError('Use a password with at least 8 characters.');
+    }
+    final tasks = await _database.tasks();
+    final task = tasks
+        .where((item) => _text(item['id']) == taskId)
+        .firstOrNull;
+    if (task == null) throw StateError('The automation no longer exists.');
+
+    final payload = <String, dynamic>{
+      'task': task,
+      'recognitionAssets': await _snapshotList('recognitionAssets'),
+      'assetGroups': (await _database.snapshot('assetGroups', <dynamic>[]))
+          .map((value) => value.toString())
+          .toList(growable: false),
+    };
+    final random = math.Random.secure();
+    final salt = List<int>.generate(
+      16,
+      (_) => random.nextInt(256),
+      growable: false,
+    );
+    final key = await Pbkdf2(
+      macAlgorithm: Hmac.sha256(),
+      iterations: _taskShareKdfIterations,
+      bits: 256,
+    ).deriveKeyFromPassword(
+      password: cleanPassword,
+      nonce: salt,
+    );
+    final secretBox = await AesGcm.with256bits().encrypt(
+      utf8.encode(jsonEncode(payload)),
+      secretKey: key,
+      aad: utf8.encode(_taskShareAad),
+    );
+    return jsonEncode(<String, dynamic>{
+      'format': _taskShareFormat,
+      'version': 1,
+      'kdf': 'pbkdf2-sha256',
+      'iterations': _taskShareKdfIterations,
+      'salt': base64Encode(salt),
+      'cipher': 'aes-256-gcm',
+      'nonce': base64Encode(secretBox.nonce),
+      'ciphertext': base64Encode(secretBox.cipherText),
+      'mac': base64Encode(secretBox.mac.bytes),
+    });
   }
 
   static Future<void> shareText(String text) async {
@@ -1329,11 +1380,102 @@ class MilaNative {
     String content,
     String password,
   ) async {
+    if (content.length > 10 * 1024 * 1024) {
+      throw const FormatException('This shared automation is too large to open.');
+    }
+    if (password.length < 8) {
+      throw const FormatException('Enter the password used to protect this automation.');
+    }
+
+    final decoded = jsonDecode(content);
+    if (decoded is! Map) {
+      throw const FormatException('This is not a protected Mila automation.');
+    }
+    final envelope = Map<String, dynamic>.from(decoded);
+    if (envelope['format'] != _taskShareFormat ||
+        envelope['version'] != 1 ||
+        envelope['kdf'] != 'pbkdf2-sha256' ||
+        envelope['cipher'] != 'aes-256-gcm' ||
+        envelope['iterations'] != _taskShareKdfIterations) {
+      throw const FormatException('This protected automation format is not supported.');
+    }
+
+    List<int> bytes(String key, {required int expectedLength}) {
+      final value = envelope[key];
+      if (value is! String || value.isEmpty) {
+        throw FormatException('The protected automation is missing $key.');
+      }
+      final result = base64Decode(value);
+      if (result.length != expectedLength) {
+        throw FormatException('The protected automation has an invalid $key.');
+      }
+      return result;
+    }
+
+    final salt = bytes('salt', expectedLength: 16);
+    final nonce = bytes('nonce', expectedLength: 12);
+    final mac = bytes('mac', expectedLength: 16);
+    final ciphertextValue = envelope['ciphertext'];
+    if (ciphertextValue is! String || ciphertextValue.isEmpty) {
+      throw const FormatException('The protected automation has no encrypted content.');
+    }
+    final ciphertext = base64Decode(ciphertextValue);
+    if (ciphertext.length > 8 * 1024 * 1024) {
+      throw const FormatException('The protected automation exceeds the size limit.');
+    }
+
+    final key = await Pbkdf2(
+      macAlgorithm: Hmac.sha256(),
+      iterations: _taskShareKdfIterations,
+      bits: 256,
+    ).deriveKeyFromPassword(
+      password: password,
+      nonce: salt,
+    );
+    late final List<int> clearBytes;
     try {
-      final decoded = jsonDecode(content);
-      if (decoded is Map) return Map<String, dynamic>.from(decoded);
-    } catch (_) {}
-    throw const FormatException('This task file is not a supported Mila task backup.');
+      clearBytes = await AesGcm.with256bits().decrypt(
+        SecretBox(ciphertext, nonce: nonce, mac: Mac(mac)),
+        secretKey: key,
+        aad: utf8.encode(_taskShareAad),
+      );
+    } catch (_) {
+      throw const FormatException(
+        'The password is incorrect or the shared automation was changed.',
+      );
+    }
+
+    final payload = jsonDecode(utf8.decode(clearBytes));
+    if (payload is! Map) {
+      throw const FormatException('The shared automation payload is invalid.');
+    }
+    final body = Map<String, dynamic>.from(payload);
+    final taskValue = body['task'];
+    if (taskValue is! Map) {
+      throw const FormatException('The shared automation has no task.');
+    }
+    final task = Map<String, dynamic>.from(taskValue);
+    if (_text(task['id']).isEmpty || task['steps'] is! List) {
+      throw const FormatException('The shared automation is incomplete.');
+    }
+    final assets = _maps(body['recognitionAssets']);
+    final groups = body['assetGroups'] is List
+        ? (body['assetGroups'] as List).map((value) => value.toString()).toList()
+        : <String>[];
+    final disabledExternalActions = _maps(task['steps'])
+        .where((step) => const <String>{
+              'request_get',
+              'request_post',
+              'online_recognition',
+            }.contains(_text(step['type'])))
+        .length;
+
+    return <String, dynamic>{
+      'task': task,
+      'recognitionAssets': assets,
+      'assetGroups': groups,
+      'disabledExternalActions': disabledExternalActions,
+    };
   }
 
   static Future<void> importSharedTask(
@@ -1341,7 +1483,9 @@ class MilaNative {
     List<Map<String, dynamic>> assets,
     List<String> groups,
   ) async {
-    await saveTask(task);
+    final safeTask = _copy(task);
+    safeTask['enabled'] = false;
+    await saveTask(safeTask);
     await _saveSnapshotList('recognitionAssets', assets);
     await _database.saveSnapshot('assetGroups', groups);
   }
