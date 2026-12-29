@@ -67,9 +67,6 @@ class MilaNative {
   static final List<Map<String, dynamic>> _recordedSteps = <Map<String, dynamic>>[];
   static Map<String, dynamic> _lastRun = <String, dynamic>{};
   static bool _overlayOpen = false;
-  static bool _floatingControllerEnabled = false;
-  static String _floatingMode = 'bubble';
-  static String? _floatingTaskId;
   static int _idSequence = 0;
   static String? _temporaryCapturePath;
 
@@ -161,26 +158,6 @@ class MilaNative {
         ? null
         : ui.PlatformDispatcher.instance.views.first;
     final dpr = view?.devicePixelRatio ?? 1.0;
-    if (purpose == 'gesture') {
-      final rawPoints = event['points'];
-      final points = rawPoints is List
-          ? rawPoints.whereType<Map>().map((point) => <String, int>{
-              'x': (((point['x'] as num?)?.toDouble() ?? 0) * dpr).round(),
-              'y': (((point['y'] as num?)?.toDouble() ?? 0) * dpr).round(),
-            }).toList()
-          : <Map<String, int>>[];
-      if (points.length < 2) return;
-      final selection = <String, dynamic>{
-        'event': 'com.mila.agent.SCREEN_GESTURE_PICKED',
-        'purpose': purpose,
-        'points': points,
-        'screen_width_px': view?.physicalSize.width.round() ?? 0,
-        'screen_height_px': view?.physicalSize.height.round() ?? 0,
-      };
-      _selections.add(selection);
-      _finishPicker(selection);
-      return;
-    }
     if (purpose == 'area' || purpose == 'image' || purpose == 'text' || purpose == 'color') {
       final left = (_int(event['left']) * dpr).round();
       final top = (_int(event['top']) * dpr).round();
@@ -208,8 +185,8 @@ class MilaNative {
         return;
       }
       try {
-        final visualSelection = await _emitVisualSelection(purpose, selection, capturePath);
-        _finishPicker(<String, dynamic>{...selection, ...visualSelection});
+        await _emitVisualSelection(purpose, selection, capturePath);
+        _finishPicker(selection);
       } catch (error) {
         _finishPicker(<String, dynamic>{'cancelled': true});
         _selections.add(<String, dynamic>{
@@ -220,19 +197,13 @@ class MilaNative {
       return;
     }
     if (purpose == 'point') {
-      final x = (_int(event['x']) * dpr).round();
-      final y = (_int(event['y']) * dpr).round();
-      final width = view?.physicalSize.width.round() ?? 0;
-      final height = view?.physicalSize.height.round() ?? 0;
-      final selection = <String, dynamic>{
-        'event': 'com.mila.agent.SCREEN_POINT_PICKED',
+      _finishPicker(<String, dynamic>{
         'purpose': purpose,
-        'x': x, 'y': y, 'screen_x': x, 'screen_y': y,
-        'screenWidth': width, 'screenHeight': height,
-        'screen_width_px': width, 'screen_height_px': height,
-      };
-      _selections.add(selection);
-      _finishPicker(selection);
+        'x': (_int(event['x']) * dpr).round(),
+        'y': (_int(event['y']) * dpr).round(),
+        'screenWidth': view?.physicalSize.width.round() ?? 0,
+        'screenHeight': view?.physicalSize.height.round() ?? 0,
+      });
     }
   }
 
@@ -248,12 +219,7 @@ class MilaNative {
     if (path != null) {
       unawaited(File(path).delete().catchError((Object _) => File(path)));
     }
-    if (_floatingControllerEnabled) {
-      _floatingMode = 'panel';
-      unawaited(refreshFloating().catchError((Object _) {}));
-    } else {
-      unawaited(FlutterScreenOverlay.closeOverlay().catchError((Object _) {}));
-    }
+    unawaited(FlutterScreenOverlay.closeOverlay().catchError((Object _) {}));
   }
 
   static Future<String?> _captureFrameForPicker() async {
@@ -268,7 +234,7 @@ class MilaNative {
     return path;
   }
 
-  static Future<Map<String, dynamic>> _emitVisualSelection(
+  static Future<void> _emitVisualSelection(
     String purpose,
     Map<String, dynamic> result,
     String capturePath,
@@ -353,7 +319,6 @@ class MilaNative {
       };
     }
     _selections.add(selection);
-    return selection;
   }
 
   static Map<String, dynamic> _nodeSelection(AccessibilityEvent node) {
@@ -375,7 +340,7 @@ class MilaNative {
     };
   }
 
-  static Future<Map<String, dynamic>> _beginNodePick({bool inputOnly = false}) async {
+  static Future<void> _beginNodePick({bool inputOnly = false}) async {
     if (!await FlutterAccessibilityService.isAccessibilityPermissionEnabled()) {
       await FlutterAccessibilityService.requestAccessibilityPermission();
       if (!await FlutterAccessibilityService.isAccessibilityPermissionEnabled()) {
@@ -403,26 +368,22 @@ class MilaNative {
       _finishPicker(<String, dynamic>{'cancelled': true});
       throw StateError('Overlay permission is required for Pick.');
     }
-    if (_floatingControllerEnabled && await FlutterScreenOverlay.isActive()) {
-      await FlutterScreenOverlay.resizeOverlay(WindowSize.matchParent, 96, false);
-    } else {
-      await FlutterScreenOverlay.showOverlay(
-        height: 96,
-        width: WindowSize.matchParent,
-        alignment: OverlayAlignment.topCenter,
-        flag: OverlayFlag.defaultFlag,
-        enableDrag: false,
-        overlayTitle: 'Mila Agent',
-        overlayContent: 'Pick a control',
-      );
-    }
+    await FlutterScreenOverlay.showOverlay(
+      height: 96,
+      width: WindowSize.matchParent,
+      alignment: OverlayAlignment.topCenter,
+      flag: OverlayFlag.defaultFlag,
+      enableDrag: false,
+      overlayTitle: 'Mila Agent',
+      overlayContent: 'Pick a control',
+    );
     _overlayOpen = true;
     await _saveOverlayState(<String, dynamic>{
       'mode': 'nodePicker',
       'inputOnly': inputOnly,
       'title': inputOnly ? 'Pick input field' : 'Pick button or control',
     });
-    return await completer.future.timeout(
+    await completer.future.timeout(
       const Duration(minutes: 2),
       onTimeout: () {
         _finishPicker(<String, dynamic>{'cancelled': true});
@@ -459,22 +420,18 @@ class MilaNative {
       _finishPicker(<String, dynamic>{'cancelled': true});
       throw StateError('Overlay permission is required for Pick.');
     }
-    if (_floatingControllerEnabled && await FlutterScreenOverlay.isActive()) {
-      await FlutterScreenOverlay.resizeOverlay(WindowSize.matchParent, WindowSize.matchParent, false);
-    } else {
-      await FlutterScreenOverlay.showOverlay(
-        height: WindowSize.matchParent,
-        width: WindowSize.matchParent,
-        alignment: OverlayAlignment.center,
-        flag: OverlayFlag.defaultFlag,
-        enableDrag: false,
-        overlayTitle: 'Mila Agent',
-        overlayContent: 'Select a target',
-      );
-    }
+    await FlutterScreenOverlay.showOverlay(
+      height: WindowSize.matchParent,
+      width: WindowSize.matchParent,
+      alignment: OverlayAlignment.center,
+      flag: OverlayFlag.defaultFlag,
+      enableDrag: false,
+      overlayTitle: 'Mila Agent',
+      overlayContent: 'Select a target',
+    );
     _overlayOpen = true;
     await _saveOverlayState(<String, dynamic>{
-      'mode': point ? 'pointPicker' : (purpose == 'gesture' ? 'gesturePicker' : 'areaPicker'),
+      'mode': point ? 'pointPicker' : 'areaPicker',
       'title': title,
       'purpose': purpose,
       if (capturePath != null) 'framePath': capturePath,
@@ -1762,206 +1719,68 @@ class MilaNative {
     }
   }
 
-  static Future<Map<String, dynamic>> pickAccessibilityNode() async {
-    return _beginNodePick();
+  static Future<void> pickAccessibilityNode() async {
+    await _beginNodePick();
   }
 
   static Future<Map<String, dynamic>> pickScreenArea({
     String purpose = 'area',
     String title = 'Select screen area',
-  }) async => _beginVisualPick(purpose, title: title);
-
-  static Future<Map<String, dynamic>> pickScreenPoint({String purpose = 'point'}) async =>
-      _beginVisualPick(purpose, title: 'Pick point', point: true);
-
-  static Future<Map<String, dynamic>> pickScreenGesture({String title = 'Draw a swipe path'}) async =>
-      _beginVisualPick('gesture', title: title);
-
-  static Future<Map<String, dynamic>> _floatingOverlayData() async {
-    final tasks = await _database.tasks();
-    final rows = tasks.map((task) {
-      final row = Map<String, dynamic>.from(task);
-      row['actions'] = _maps(row['steps']).length;
-      row['selected'] = _text(row['id']) == _floatingTaskId;
-      return row;
-    }).toList();
-    if (_floatingTaskId == null || !rows.any((row) => _text(row['id']) == _floatingTaskId)) {
-      _floatingTaskId = rows.isEmpty ? null : _text(rows.first['id']);
-    }
-    final selectedRows = rows.where((row) => _text(row['id']) == _floatingTaskId).toList();
-    final selected = selectedRows.isEmpty ? null : selectedRows.first;
-    return <String, dynamic>{
-      'taskId': _floatingTaskId ?? '',
-      'taskName': _text(selected?['name'], _text(_lastRun['taskName'])),
-      'tasks': rows, 'actionCatalog': actionCatalog, 'orientation': 'vertical',
-    };
+  }) async {
+    return _beginVisualPick(purpose, title: title);
   }
 
-  static int _floatingHeight(String mode) {
-    switch (mode) {
-      case 'panel': return 360;
-      case 'library': return 600;
-      case 'tasks':
-      case 'apps': return 500;
-      case 'more': return 430;
-      case 'clock': return 120;
-      default: return 360;
-    }
+  static Future<Map<String, dynamic>> pickScreenPoint({
+    String purpose = 'point',
+  }) async {
+    return _beginVisualPick(purpose, title: 'Pick point', point: true);
   }
 
   static Future<void> refreshFloating() async {
     if (!await FlutterScreenOverlay.isActive()) return;
-    final data = await _floatingOverlayData();
-    if (_floatingMode == 'bubble') {
-      await FlutterScreenOverlay.resizeOverlay(58, 58, true);
-      await _saveOverlayState(<String, dynamic>{...data, 'mode': 'bubble'});
-      return;
-    }
-    await FlutterScreenOverlay.resizeOverlay(WindowSize.matchParent, _floatingHeight(_floatingMode), false);
-    if (_floatingMode != 'panel') {
-      await _saveOverlayState(<String, dynamic>{...data, 'mode': _floatingMode});
-      return;
-    }
-    final isRunning = _interpreter?.isRunning == true;
     await _saveOverlayState(<String, dynamic>{
-      ...data, 'mode': 'panel',
-      'status': isRunning ? 'RUNNING' : _text(_lastRun['status'], 'READY').toUpperCase(),
+      'mode': 'panel',
+      'taskId': _text(_lastRun['taskId']),
+      'taskName': _text(_lastRun['taskName']),
+      'status': _text(_lastRun['status'], 'ready'),
       'currentAction': _text(_lastRun['currentStep']),
       'completed': _int(_lastRun['completed']),
       'failed': _int(_lastRun['failed']),
       'retryCount': _int(_lastRun['retryCount']),
       'elapsedMs': _int(_lastRun['elapsedMs']),
-      'running': isRunning,
-      'controls': <Map<String, dynamic>>[
-        <String, dynamic>{'action': 'library', 'label': 'Add action', 'icon': 'add', 'primary': true},
-        <String, dynamic>{'action': 'runLast', 'label': 'Start', 'icon': 'play', 'primary': true},
-        <String, dynamic>{'action': 'pause', 'label': 'Pause', 'icon': 'pause'},
-        <String, dynamic>{'action': 'resume', 'label': 'Resume', 'icon': 'play'},
-        <String, dynamic>{'action': 'stop', 'label': 'Stop', 'icon': 'stop'},
-        <String, dynamic>{'action': 'record', 'label': 'Record', 'icon': 'record'},
-        <String, dynamic>{'action': 'tasks', 'label': 'Tasks', 'icon': 'tasks'},
-        <String, dynamic>{'action': 'more', 'label': 'Pickers', 'icon': 'picker'},
-      ],
+      'running': _interpreter?.isRunning == true,
     });
-  }
-
-  static Future<void> showFloatingMode(String mode) async {
-    if (!await FlutterScreenOverlay.isActive()) return;
-    _floatingMode = mode;
-    await refreshFloating();
-  }
-
-  static Future<void> collapseFloating() async {
-    if (!await FlutterScreenOverlay.isActive()) return;
-    _floatingMode = 'bubble';
-    await FlutterScreenOverlay.resizeOverlay(58, 58, true);
-    final data = await _floatingOverlayData();
-    await _saveOverlayState(<String, dynamic>{...data, 'mode': 'bubble'});
-  }
-
-  static Future<void> selectFloatingTask(String taskId) async {
-    final tasks = await _database.tasks();
-    if (!tasks.any((task) => _text(task['id']) == taskId)) return;
-    _floatingTaskId = taskId;
-    await refreshFloating();
-  }
-
-  static Future<Map<String, dynamic>> createFloatingTask() async {
-    final id = _newId('task-');
-    final task = <String, dynamic>{
-      'id': id, 'name': 'New automation', 'enabled': true, 'repeat': 1,
-      'priority': 0, 'max_runtime_seconds': 0, 'max_action_executions': 0,
-      'steps': <Map<String, dynamic>>[], 'triggers': <Map<String, dynamic>>[],
-    };
-    await _database.saveTask(task);
-    _floatingTaskId = id;
-    await refreshFloating();
-    return task;
-  }
-
-  static Future<Map<String, dynamic>> addFloatingAction(String type) async {
-    if (type.trim().isEmpty) throw ArgumentError('Choose an action first.');
-    final tasks = await _database.tasks();
-    Map<String, dynamic>? task;
-    for (final candidate in tasks) {
-      if (_text(candidate['id']) == _floatingTaskId) { task = Map<String, dynamic>.from(candidate); break; }
-    }
-    if (task == null) task = await createFloatingTask();
-    final steps = _maps(task['steps']);
-    if (steps.length >= 2000) throw StateError('This automation has reached its step limit.');
-    final defaults = <String, dynamic>{};
-    switch (type) {
-      case 'tap': defaults.addAll(<String, dynamic>{'tap_mode': 'single', 'duration_ms': 65}); break;
-      case 'double_tap': defaults['duration_ms'] = 45; break;
-      case 'long_press': defaults['duration_ms'] = 600; break;
-      case 'swipe':
-      case 'drag': defaults.addAll(<String, dynamic>{'duration_ms': 400, 'points': <dynamic>[]}); break;
-      case 'repeat_click': defaults.addAll(<String, dynamic>{'count': 3, 'duration_ms': 45, 'interval_ms': 90}); break;
-      case 'wait': defaults['duration_ms'] = 500; break;
-      case 'random_wait': defaults.addAll(<String, dynamic>{'min_ms': 250, 'max_ms': 1000}); break;
-      case 'conditional_branch_group': defaults.addAll(<String, dynamic>{'branches': <dynamic>[], 'else_actions': <dynamic>[]}); break;
-      case 'loop': defaults.addAll(<String, dynamic>{'repeat_count': 3, 'infinite': false}); break;
-      case 'ai_screen_check': defaults['ai_prompt'] = 'Describe the current screen state'; break;
-      case 'ai_find_tap': defaults.addAll(<String, dynamic>{'ai_prompt': 'Find the target on screen', 'expected_result': 'Target selected'}); break;
-    }
-    final step = <String, dynamic>{'id': _newId('step-'), 'type': type, 'enabled': true, 'repeat_count': 1, 'delay_ms': 250, 'on_fail': 'continue', ...defaults};
-    steps.add(step);
-    task['steps'] = steps;
-    await _database.saveTask(task);
-    _floatingTaskId = _text(task['id']);
-    await refreshFloating();
-    return <String, dynamic>{'taskId': _floatingTaskId, 'step': step};
-  }
-
-  static Future<void> updateFloatingStep(String taskId, String stepId, Map<String, dynamic> fields) async {
-    final tasks = await _database.tasks();
-    final index = tasks.indexWhere((task) => _text(task['id']) == taskId);
-    if (index < 0) return;
-    final task = Map<String, dynamic>.from(tasks[index]);
-    final steps = _maps(task['steps']);
-    final stepIndex = steps.indexWhere((step) => _text(step['id']) == stepId);
-    if (stepIndex < 0) return;
-    steps[stepIndex].addAll(_copy(fields));
-    task['steps'] = steps;
-    await _database.saveTask(task);
-    _floatingTaskId = taskId;
-    await refreshFloating();
-  }
-
-  static Future<void> removeFloatingStep(String taskId, String stepId) async {
-    final tasks = await _database.tasks();
-    final index = tasks.indexWhere((task) => _text(task['id']) == taskId);
-    if (index < 0) return;
-    final task = Map<String, dynamic>.from(tasks[index]);
-    final steps = _maps(task['steps'])..removeWhere((step) => _text(step['id']) == stepId);
-    task['steps'] = steps;
-    await _database.saveTask(task);
-    await refreshFloating();
   }
 
   static Future<Map<String, dynamic>> floating() async {
     _ensureOverlaySubscription();
-    if (!await FlutterScreenOverlay.isPermissionGranted()) await FlutterScreenOverlay.requestPermission();
     if (!await FlutterScreenOverlay.isPermissionGranted()) {
-      return <String, dynamic>{'started': false, 'message': 'Overlay permission was not granted'};
+      await FlutterScreenOverlay.requestPermission();
+    }
+    if (!await FlutterScreenOverlay.isPermissionGranted()) {
+      return <String, dynamic>{
+        'started': false,
+        'message': 'Overlay permission was not granted',
+      };
     }
     await FlutterScreenOverlay.showOverlay(
-      height: 58, width: 58, alignment: OverlayAlignment.centerRight,
-      flag: OverlayFlag.defaultFlag, enableDrag: true,
-      overlayTitle: 'Mila Agent', overlayContent: 'Automation controls',
+      height: 58,
+      width: 58,
+      alignment: OverlayAlignment.centerRight,
+      flag: OverlayFlag.defaultFlag,
+      enableDrag: true,
+      overlayTitle: 'Mila Agent',
+      overlayContent: 'Automation controls',
       positionGravity: PositionGravity.auto,
     );
     _overlayOpen = true;
-    _floatingControllerEnabled = true;
-    _floatingMode = 'bubble';
-    final data = await _floatingOverlayData();
-    await _saveOverlayState(<String, dynamic>{...data, 'mode': 'bubble'});
+    await _saveOverlayState(<String, dynamic>{'mode': 'bubble'});
+    await refreshFloating();
     return <String, dynamic>{'started': true};
   }
+
   static Future<void> closeFloating() async {
     _overlayOpen = false;
-    _floatingControllerEnabled = false;
-    _floatingMode = 'bubble';
     await FlutterScreenOverlay.closeOverlay();
   }
 

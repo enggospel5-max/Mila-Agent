@@ -34,8 +34,6 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   Offset? _pointPickerLocal;
   int? _pointPickerX;
   int? _pointPickerY;
-  String _libraryQuery = '';
-  String _libraryCategory = 'All';
 
   @override
   void initState() {
@@ -77,9 +75,9 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   Future<void> _action(String action, [Map<String, dynamic> values = const {}]) async {
     try {
-      final isPick = action == 'areaSelected' || action == 'pointSelected' || action == 'gestureSelected';
-      final isCancelPick = action == 'areaCancel' || action == 'pointCancel' ||
-          action == 'gestureCancel' || action == 'nodeCancel';
+      final isPick = action == 'areaSelected' || action == 'pointSelected';
+      final isCancelPick = action == 'areaCancel' ||
+          action == 'pointCancel' || action == 'nodeCancel';
       final kind = isPick ? 'pick' : (isCancelPick ? 'cancelPick' : 'action');
       await FlutterScreenOverlay.shareData(
         <String, dynamic>{'kind': kind, 'action': action, ...values},
@@ -130,22 +128,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       ),
       home: Scaffold(
         backgroundColor: Colors.transparent,
-        body: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 230),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: .985, end: 1).animate(animation),
-              child: child,
-            ),
-          ),
-          child: SizedBox.expand(
-            key: ValueKey<String>(mode),
-            child: _buildMode(mode, accent, panel, ink),
-          ),
-        ),
+        body: SizedBox.expand(child: _buildMode(mode, accent, panel, ink)),
       ),
     );
   }
@@ -157,13 +140,11 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       case 'more': return _menu(panel, ink);
       case 'tasks': return _tasks(panel, ink);
       case 'apps': return _apps(panel, ink);
-      case 'library': return _actionLibrary(panel, ink);
       case 'clock': return _clock(panel, ink);
       case 'nodePicker': return _nodePicker(panel, ink);
       case 'nodeDetails': return _nodeDetails(panel, ink);
       case 'recording': return _recordingToolbar(accent, panel, ink);
       case 'areaPicker': return _areaPicker(accent);
-      case 'gesturePicker': return _gesturePicker(accent, panel, ink);
       case 'pointPicker': return _pointPicker(accent, panel, ink);
       case 'gestureTrail': return _gestureTrail();
       case 'notice': return _notice(accent, panel, ink);
@@ -315,9 +296,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
         variant: primary ? M3ECardVariant.filled : M3ECardVariant.outlined,
         expanded: true,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
-        onPressed: () => _action(action, action == 'runLast'
-            ? <String, dynamic>{'taskId': _state['taskId']}
-            : const <String, dynamic>{}),
+        onPressed: () => _action(action),
         child: SizedBox(
           width: 54,
           child: Column(
@@ -339,16 +318,13 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   Widget _menu(Color panel, Color ink) {
     const items = <(String, String, IconData)>[
-      ('library', 'Add action', Icons.add_circle_outline_rounded),
-      ('tasks', 'Choose automation', Icons.folder_open_rounded),
-      ('record', 'Record', Icons.fiber_manual_record_rounded),
-      ('pointPicker', 'Pick point', Icons.add_location_alt_rounded),
-      ('areaPicker', 'Pick area', Icons.crop_free_rounded),
-      ('buttonPicker', 'Pick button', Icons.touch_app_rounded),
-      ('imagePicker', 'Pick image', Icons.image_search_rounded),
-      ('textPicker', 'Pick text', Icons.text_fields_rounded),
-      ('colorPicker', 'Pick colour', Icons.color_lens_rounded),
-      ('closeMenu', 'Back to controls', Icons.arrow_back_rounded),
+      ('home', 'Android Home', Icons.home_rounded), ('back', 'Back', Icons.arrow_back_rounded),
+      ('recents', 'Recent apps', Icons.crop_square_rounded), ('apps', 'Launch app', Icons.apps_rounded),
+      ('pointPicker', 'Pick click point', Icons.add_location_alt_rounded), ('areaPicker', 'Pick click area', Icons.crop_free_rounded),
+      ('buttonPicker', 'Button recognition', Icons.touch_app_rounded), ('imagePicker', 'Image recognition', Icons.image_search_rounded),
+      ('textPicker', 'Text recognition', Icons.text_fields_rounded), ('colorPicker', 'Colour recognition', Icons.color_lens_rounded),
+      ('clock', 'Clock', Icons.schedule_rounded), ('toggleLock', 'Panel movement lock', Icons.lock_outline_rounded),
+      ('openMila', 'Open Mila', Icons.open_in_new_rounded), ('closeMenu', 'Close', Icons.close_rounded),
     ];
     return _sheet(
       title: 'More controls', panel: panel, ink: ink,
@@ -364,126 +340,18 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       title: 'Choose automation',
       panel: panel,
       ink: ink,
-      children: [
-        M3EListItem(
-          headline: 'New automation',
-          leading: Icon(Icons.add_circle_outline_rounded, color: ink, size: 20),
-          onTap: () => _action('newAutomation'),
-        ),
-        const Divider(height: 1),
-        ...tasks.map((task) => M3EListItem(
-          headline: (task['name'] ?? 'Untitled automation').toString(),
-          supportingText: (task['actions'] ?? 0).toString() + ' actions',
-          leading: Icon(
-            task['selected'] == true ? Icons.check_circle_rounded : Icons.play_circle_outline_rounded,
-            color: task['selected'] == true ? Theme.of(context).colorScheme.primary : ink,
-            size: 20,
-          ),
-          onTap: () => _action('selectTask', <String, dynamic>{'id': task['id']}),
-        )),
-      ],
+      children: tasks.isEmpty
+          ? [Padding(padding: const EdgeInsets.all(18), child: Text('No enabled automations', style: TextStyle(color: ink)))]
+          : tasks.map((task) => M3EListItem(
+              headline: (task['name'] ?? 'Untitled automation').toString(),
+              supportingText: (task['actions'] ?? 0).toString() + ' actions',
+              leading: Icon(Icons.play_circle_outline_rounded, color: ink, size: 20),
+              onTap: () => _action('selectTask', <String, dynamic>{'id': task['id']}),
+            )).toList(),
     );
   }
 
 
-  Widget _actionLibrary(Color panel, Color ink) {
-    final catalog = (_state['actionCatalog'] is List ? _state['actionCatalog'] as List : const [])
-        .whereType<Map>()
-        .map((item) => Map<String, dynamic>.from(item))
-        .toList();
-    final categories = <String>['All', ...catalog
-        .map((item) => (item['category'] ?? 'Other').toString())
-        .where((value) => value.isNotEmpty)
-        .toSet()];
-    final query = _libraryQuery.trim().toLowerCase();
-    final visible = catalog.where((item) {
-      final category = (item['category'] ?? 'Other').toString();
-      final label = (item['label'] ?? item['type'] ?? '').toString();
-      final type = (item['type'] ?? '').toString();
-      final categoryMatch = _libraryCategory == 'All' || category == _libraryCategory;
-      final queryMatch = query.isEmpty || label.toLowerCase().contains(query) || type.toLowerCase().contains(query);
-      return categoryMatch && queryMatch;
-    }).toList();
-    return _sheet(
-      title: 'Add an action',
-      panel: panel,
-      ink: ink,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 5),
-          child: Focus(
-            onFocusChange: (focused) {
-              unawaited(FlutterScreenOverlay.updateFlag(
-                focused ? OverlayFlag.focusPointer : OverlayFlag.defaultFlag,
-              ));
-            },
-            child: TextField(
-              onChanged: (value) => setState(() => _libraryQuery = value),
-              style: TextStyle(color: ink),
-              decoration: InputDecoration(
-                hintText: 'Search actions',
-                hintStyle: TextStyle(color: ink.withValues(alpha: .58)),
-                prefixIcon: Icon(Icons.search_rounded, color: ink.withValues(alpha: .7)),
-                filled: true,
-                fillColor: ink.withValues(alpha: .08),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: categories.map((category) => Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
-                  label: Text(category),
-                  selected: _libraryCategory == category,
-                  onSelected: (_) => setState(() => _libraryCategory = category),
-                ),
-              )).toList(),
-            ),
-          ),
-        ),
-        if (visible.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Center(child: Text('No actions found', style: TextStyle(color: ink))),
-          )
-        else
-          ...visible.map((item) {
-            final type = (item['type'] ?? '').toString();
-            final label = (item['label'] ?? type).toString();
-            final category = (item['category'] ?? 'Other').toString();
-            return M3EListItem(
-              headline: label,
-              supportingText: category,
-              leading: Icon(_actionCatalogIcon(category, type), color: Theme.of(context).colorScheme.primary, size: 21),
-              onTap: () => _action('addAction', <String, dynamic>{'type': type, 'label': label}),
-            );
-          }),
-      ],
-    );
-  }
-
-  IconData _actionCatalogIcon(String category, String type) {
-    final value = type.toLowerCase();
-    if (value.contains('swipe') || value.contains('drag') || value.contains('scroll')) return Icons.gesture_rounded;
-    if (value.contains('image')) return Icons.image_search_rounded;
-    if (value.contains('color')) return Icons.palette_outlined;
-    if (value.contains('text') || value.contains('paste') || value.contains('input')) return Icons.text_fields_rounded;
-    if (category == 'AI') return Icons.auto_awesome_rounded;
-    if (category == 'Flow') return Icons.account_tree_outlined;
-    if (category == 'Timing') return Icons.timer_outlined;
-    if (category == 'Apps') return Icons.apps_rounded;
-    if (category == 'Device') return Icons.phone_android_rounded;
-    if (category == 'Values') return Icons.tune_rounded;
-    return Icons.touch_app_rounded;
-  }
   Widget _apps(Color panel, Color ink) {
     final apps = (_state['apps'] is List ? _state['apps'] as List : const [])
         .whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
@@ -806,19 +674,6 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     );
   }
 
-  Widget _gesturePicker(Color accent, Color panel, Color ink) {
-    return _GestureSelectionSurface(
-      title: (_state['title'] ?? 'Draw a swipe path').toString(),
-      accent: accent,
-      panel: panel,
-      ink: ink,
-      backgroundPath: _state['framePath'] is String ? _state['framePath'] as String : null,
-      onCancel: () => _action('gestureCancel'),
-      onUse: (points) => _action('gestureSelected', <String, dynamic>{
-        'points': points.map((point) => <String, double>{'x': point.dx, 'y': point.dy}).toList(),
-      }),
-    );
-  }
   Widget _pointPicker(Color accent, Color panel, Color ink) {
     final hasPoint = _pointPickerX != null && _pointPickerY != null;
     final dpr = MediaQuery.of(context).devicePixelRatio;
@@ -978,162 +833,6 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   }
 }
 
-class _GestureSelectionSurface extends StatefulWidget {
-  const _GestureSelectionSurface({
-    required this.title, required this.accent, required this.panel, required this.ink,
-    this.backgroundPath, required this.onCancel, required this.onUse,
-  });
-  final String title;
-  final Color accent;
-  final Color panel;
-  final Color ink;
-  final String? backgroundPath;
-  final VoidCallback onCancel;
-  final ValueChanged<List<Offset>> onUse;
-  @override
-  State<_GestureSelectionSurface> createState() => _GestureSelectionSurfaceState();
-}
-
-class _GestureSelectionSurfaceState extends State<_GestureSelectionSurface> {
-  List<Offset> _points = <Offset>[];
-  List<Offset>? _draft;
-  int? _movingPoint;
-  Offset? _moveOrigin;
-  Offset? _pointOrigin;
-  bool _adjustMode = false;
-
-  int _nearestPoint(Offset point) {
-    var best = -1;
-    var distance = 26.0;
-    for (var i = 0; i < _points.length; i++) {
-      final next = (_points[i] - point).distance;
-      if (next < distance) { distance = next; best = i; }
-    }
-    return best;
-  }
-
-  void _start(DragStartDetails details) {
-    final point = details.localPosition;
-    if (_adjustMode && _points.isNotEmpty) {
-      final index = _nearestPoint(point);
-      if (index >= 0) {
-        setState(() { _movingPoint = index; _moveOrigin = point; _pointOrigin = _points[index]; });
-      }
-      return;
-    }
-    setState(() => _draft = <Offset>[point]);
-  }
-
-  void _update(DragUpdateDetails details) {
-    final point = details.localPosition;
-    final bounds = MediaQuery.sizeOf(context);
-    final safe = Offset(point.dx.clamp(0.0, bounds.width), point.dy.clamp(0.0, bounds.height));
-    if (_movingPoint != null && _moveOrigin != null && _pointOrigin != null) {
-      final index = _movingPoint!;
-      final delta = safe - _moveOrigin!;
-      setState(() => _points[index] = Offset(
-        (_pointOrigin!.dx + delta.dx).clamp(0.0, bounds.width),
-        (_pointOrigin!.dy + delta.dy).clamp(0.0, bounds.height),
-      ));
-      return;
-    }
-    final draft = _draft;
-    if (draft == null) return;
-    if ((safe - draft.last).distance >= 3) {
-      setState(() => _draft = <Offset>[...draft, safe]);
-    }
-  }
-
-  void _end(DragEndDetails details) {
-    if (_movingPoint != null) {
-      setState(() { _movingPoint = null; _moveOrigin = null; _pointOrigin = null; });
-      return;
-    }
-    final draft = _draft;
-    if (draft == null) return;
-    var length = 0.0;
-    for (var i = 1; i < draft.length; i++) { length += (draft[i] - draft[i - 1]).distance; }
-    setState(() {
-      if (draft.length >= 2 && length >= 12) { _points = List<Offset>.from(draft); _adjustMode = false; }
-      _draft = null;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final preview = _draft ?? _points;
-    final canUse = _points.length >= 2;
-    return Stack(children: [
-      if (widget.backgroundPath != null)
-        Positioned.fill(child: Image.file(File(widget.backgroundPath!), fit: BoxFit.fill, errorBuilder: (_, __, ___) => const SizedBox.expand())),
-      Positioned.fill(child: GestureDetector(
-        behavior: HitTestBehavior.opaque, onPanStart: _start, onPanUpdate: _update, onPanEnd: _end,
-        child: CustomPaint(painter: _GestureSelectionPainter(points: preview, accent: widget.accent), child: const SizedBox.expand()),
-      )),
-      Positioned(top: 20, left: 14, right: 14, child: IgnorePointer(child: Material(
-        color: widget.panel.withValues(alpha: .94), elevation: 8, borderRadius: BorderRadius.circular(18),
-        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11), child: Row(children: [
-          Icon(Icons.gesture_rounded, color: widget.accent, size: 22),
-          const SizedBox(width: 9),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(widget.title, style: TextStyle(color: widget.ink, fontWeight: FontWeight.w800)),
-            Text(_points.isEmpty ? 'Drag across the screen to draw' : 'Path preview · adjust handles', style: TextStyle(color: widget.ink.withValues(alpha: .72), fontSize: 11)),
-          ])),
-          Text(preview.length.toString(), style: TextStyle(color: widget.ink.withValues(alpha: .75))),
-        ])),
-      ))),
-      Align(alignment: Alignment.bottomCenter, child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
-        child: Material(color: widget.panel, elevation: 14, borderRadius: BorderRadius.circular(24),
-          child: Padding(padding: const EdgeInsets.all(10), child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Row(children: [
-              Expanded(child: _adjustMode
-                ? FilledButton.tonalIcon(onPressed: () => setState(() => _adjustMode = false), icon: const Icon(Icons.gesture_rounded, size: 17), label: const Text('Draw'))
-                : OutlinedButton.icon(onPressed: () => setState(() => _adjustMode = true), icon: const Icon(Icons.open_with_rounded, size: 17), label: const Text('Adjust'))),
-              const SizedBox(width: 6),
-              Expanded(child: OutlinedButton.icon(onPressed: _points.isEmpty ? null : () => setState(() { if (_points.length <= 2) { _points = <Offset>[]; } else { _points = _points.sublist(0, _points.length - 1); } }), icon: const Icon(Icons.undo_rounded, size: 17), label: const Text('Undo'))),
-              const SizedBox(width: 6),
-              Expanded(child: OutlinedButton.icon(onPressed: _points.isEmpty ? null : () => setState(() { _points = <Offset>[]; _draft = null; _adjustMode = false; }), icon: const Icon(Icons.delete_outline_rounded, size: 17), label: const Text('Clear'))),
-            ]),
-            const SizedBox(height: 8),
-            Row(children: [
-              Expanded(child: OutlinedButton(onPressed: widget.onCancel, child: const Text('Cancel'))),
-              const SizedBox(width: 8),
-              Expanded(child: FilledButton.icon(onPressed: canUse ? () => widget.onUse(List<Offset>.from(_points)) : null, icon: const Icon(Icons.check_rounded, size: 18), label: const Text('Done'))),
-            ]),
-          ])),
-        ),
-      )),
-    ]);
-  }
-}
-
-class _GestureSelectionPainter extends CustomPainter {
-  const _GestureSelectionPainter({required this.points, required this.accent});
-  final List<Offset> points;
-  final Color accent;
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0x22000000));
-    if (points.isEmpty) return;
-    final path = Path()..moveTo(points.first.dx, points.first.dy);
-    for (var i = 1; i < points.length; i++) { path.lineTo(points[i].dx, points[i].dy); }
-    canvas.drawPath(path, Paint()..color = accent.withValues(alpha: .28)..style = PaintingStyle.stroke..strokeWidth = 10..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
-    canvas.drawPath(path, Paint()..color = accent..style = PaintingStyle.stroke..strokeWidth = 3.5..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
-    canvas.drawCircle(points.first, 9, Paint()..color = Colors.white);
-    canvas.drawCircle(points.first, 5, Paint()..color = accent);
-    canvas.drawCircle(points.last, 9, Paint()..color = accent);
-    canvas.drawCircle(points.last, 4, Paint()..color = Colors.white);
-    if (points.length > 2) {
-      for (final point in points.skip(1).take(points.length - 2)) {
-        canvas.drawCircle(point, 5, Paint()..color = Colors.white);
-        canvas.drawCircle(point, 3, Paint()..color = accent);
-      }
-    }
-  }
-  @override
-  bool shouldRepaint(covariant _GestureSelectionPainter oldDelegate) => oldDelegate.points != points || oldDelegate.accent != accent;
-}
 class _AreaSelectionSurface extends StatefulWidget {
   const _AreaSelectionSurface({
     required this.title,
