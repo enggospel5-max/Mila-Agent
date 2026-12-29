@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:material_3_expressive/material_3_expressive.dart' show M3EAppBar, M3EListItem, M3ENavigationBar;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show EditableText;
+import 'package:flutter/widgets.dart' as flutter_widgets;
 import 'package:material_ui/material_ui.dart' show ListView, ReorderableListView;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
@@ -9,17 +10,24 @@ import 'package:mila_flutter_module/mila_database.dart';
 import 'package:mila_flutter_module/mila_runtime.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+Finder _scrollableInside(Finder viewport) => find.descendant(
+      of: viewport,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is flutter_widgets.Scrollable,
+      ),
+    ).first;
+
 Future<void> _dragUntilVisible(
   WidgetTester tester, {
   required Finder viewport,
   required Finder target,
 }) async {
-  for (var attempt = 0;
-      attempt < 12 && target.hitTestable().evaluate().isEmpty;
-      attempt++) {
-    await tester.drag(viewport, const Offset(0, -320));
-    await tester.pumpAndSettle();
-  }
+  final scrollable = _scrollableInside(viewport);
+  await tester.scrollUntilVisible(
+    target,
+    180,
+    scrollable: scrollable,
+  );
   expect(target.hitTestable(), findsOneWidget);
 }
 
