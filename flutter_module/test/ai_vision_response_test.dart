@@ -16,6 +16,26 @@ void main() {
       expect(result.bounds, isNull);
     });
 
+    test('parses a tap grounded to an exact accessibility node', () {
+      final result = MilaAiVisionResponse.parse(
+        '{"found":true,"confidence":0.96,"matches":[{"confidence":0.95,"node_id":"com.example:id/submit","map_id":"node-instance-42"}]}',
+      );
+      expect(result.found, isTrue);
+      expect(result.matches, hasLength(1));
+      expect(result.matches.single.nodeId, 'com.example:id/submit');
+      expect(result.matches.single.mapId, 'node-instance-42');
+      expect(result.matches.single.bounds, isNull);
+    });
+
+    test('rejects AI accessibility targets without a supplied identifier or bounds', () {
+      expect(
+        () => MilaAiVisionResponse.parse(
+          '{"found":true,"confidence":0.96,"matches":[{"confidence":0.95,"node_id":"\n"}]}',
+        ),
+        throwsFormatException,
+      );
+    });
+
     test('parses a normalized tap target', () {
       final result = MilaAiVisionResponse.parse(
         '{"found":true,"confidence":0.91,"bounds":{"left":0.2,"top":0.3,"right":0.6,"bottom":0.5}}',
