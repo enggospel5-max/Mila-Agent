@@ -4060,7 +4060,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   static const Map<String, String> _fieldLabels = <String, String>{
     'target': 'Target',
     'ai_prompt': 'What should AI look for?',
-    'expected_result': 'Expected result after tap',
+    'expected_result': 'Expected result',
     'task_id': 'Saved automation',
     'task_name': 'Automation name',
     'x': 'Selected point',
@@ -5606,17 +5606,19 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 M3ECard(
                   variant: M3ECardVariant.filled,
                   expanded: true,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: Row(
                     children: [
+                      Icon(
+                        Icons.screen_share_outlined,
+                        color: Theme.of(context).colorScheme.primary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
                       const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Allow screen sharing', style: TextStyle(fontWeight: FontWeight.w700)),
-                            SizedBox(height: 3),
-                            Text('Sends a screenshot and visible, non-editable control labels to your AI service.', style: TextStyle(fontSize: 12)),
-                          ],
+                        child: Text(
+                          'Share screen with AI',
+                          style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                       M3ESwitch(
