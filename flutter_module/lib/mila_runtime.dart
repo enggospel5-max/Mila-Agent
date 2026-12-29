@@ -655,8 +655,18 @@ class MilaNative {
     final executor = MilaDartStepExecutor(
       database: _database,
       captureFrame: pickScreenColorFrame,
-      analyzeScreenWithAi: (prompt, screenshot, mode) =>
-          analyzeScreenWithAi(prompt, screenshot, mode: mode),
+      analyzeScreenWithAi: (
+        prompt,
+        screenshot,
+        mode, {
+        beforeScreenshot,
+      }) =>
+          analyzeScreenWithAi(
+            prompt,
+            screenshot,
+            mode: mode,
+            beforeScreenshot: beforeScreenshot,
+          ),
       readVariable: readVariableValue,
       writeVariable: (name, value, persistent) => setVariableValue(
         name,
@@ -1118,6 +1128,7 @@ class MilaNative {
     String prompt,
     Uint8List screenshot, {
     required String mode,
+    Uint8List? beforeScreenshot,
   }) async {
     final settings = await getAiChatSettings();
     final endpoint = _text(settings['endpoint']).trim();
@@ -1138,6 +1149,7 @@ class MilaNative {
       'read' => 'Extract the exact requested value from the screenshot. Do not infer missing characters. Return JSON only: {"found":boolean,"value":"exact value or empty","confidence":number,"explanation":"short reason"}.',
       'tap' => 'Find the single best UI target described by the user. Return JSON only: {"found":boolean,"confidence":number,"bounds":{"left":0.0,"top":0.0,"right":1.0,"bottom":1.0},"matches":[{"confidence":number,"bounds":{"left":0.0,"top":0.0,"right":1.0,"bottom":1.0}}],"explanation":"short reason"}. Include the best match in bounds and optional distinct candidates in matches. Bounds are normalized 0..1 relative to the supplied image. Return found=false when uncertain, ambiguous or obscured. Never choose destructive controls or unrelated targets.',
       'tap_all' => 'Find every distinct visible occurrence of the target described by the user, up to 8. Return JSON only: {"found":boolean,"confidence":number,"matches":[{"confidence":number,"bounds":{"left":0.0,"top":0.0,"right":1.0,"bottom":1.0}}],"explanation":"short reason"}. Sort matches in natural reading order. Bounds are normalized 0..1 relative to the supplied image and should cover only the requested target. Return found=false with an empty matches list if none can be identified confidently. Never choose destructive or unrelated controls.',
+      'verify' => 'Compare the BEFORE and AFTER screenshots. Decide whether the user-specified postcondition is visibly established in the AFTER screenshot and was not already true in the BEFORE screenshot. Ignore cursor movement, the tap gesture itself, loading shimmer, transient animation and unrelated changes. If the target merely remains visible and there is no evidence of the expected resulting state, return found=false. Return JSON only: {"found":boolean,"confidence":number,"explanation":"short reason"}.',
       _ => throw ArgumentError.value(mode, 'mode', 'Unsupported screen analysis mode'),
     };
     final headers = <String, String>{'Content-Type': 'application/json'};
@@ -1156,7 +1168,17 @@ class MilaNative {
           <String, dynamic>{
             'role': 'user',
             'content': <Map<String, dynamic>>[
-              <String, dynamic>{'type': 'text', 'text': prompt},
+              if (beforeScreenshot != null) ...<Map<String, dynamic>>[
+                <String, dynamic>{'type': 'text', 'text': 'BEFORE SCREENSHOT (before the action):'},
+                <String, dynamic>{
+                  'type': 'image_url',
+                  'image_url': <String, dynamic>{
+                    'url': 'data:image/png;base64,' + base64Encode(beforeScreenshot),
+                    'detail': 'high',
+                  },
+                },
+              ],
+              <String, dynamic>{'type': 'text', 'text': beforeScreenshot == null ? prompt : 'AFTER SCREENSHOT (after the action): ' + prompt},
               <String, dynamic>{
                 'type': 'image_url',
                 'image_url': <String, dynamic>{
