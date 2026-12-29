@@ -1,0 +1,49 @@
+name: mila_flutter_module
+description: Flutter application interface for Mila Agent.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+  flutter: '>=3.47.0'
+
+dependencies:
+  dynamic_color: ^2.1.0
+  material_ui: ^1.14.0
+  material_3_expressive: ^1.2.5
+  flutter:
+    sdk: flutter
+  path: ^1.9.1
+  sqflite: ^2.4.8
+  flutter_accessibility_service: ^1.2.0
+  flutter_screen_overlay: ^1.0.7
+  device_screenshot:
+    path: ../plugins/device_screenshot
+  file_picker: ^13.6.3
+  flutter_secure_storage: ^11.2.0
+  google_mlkit_text_recognition: ^1.0.3
+  http: ^1.7.0
+  image: ^4.14.0
+  path_provider: ^2.1.5
+  url_launcher: ^6.3.3
+  android_intent_plus: ^6.1.0
+  mila_platform:
+    path: ../plugins/mila_platform
+
+# Keep the Android implementation on its Groovy Gradle script until the
+# upstream Kotlin DSL build supports this Flutter add-to-app host.
+dependency_overrides:
+  url_launcher_android: 6.3.28
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  sqflite_common_ffi: ^2.4.8
+
+flutter:
+  module:
+    androidX: true
+    androidPackage: com.mila.flutter_module
+    iosBundleIdentifier: com.mila.flutterModule
+  uses-material-design: true

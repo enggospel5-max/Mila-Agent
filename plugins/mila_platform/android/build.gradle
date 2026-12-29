@@ -1,0 +1,24 @@
+plugins {
+    id 'com.android.library'
+}
+
+group 'com.mila.platform'
+version '1.0-SNAPSHOT'
+
+android {
+    namespace 'com.mila.platform'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 24
+    }
+
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

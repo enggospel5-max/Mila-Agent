@@ -1,0 +1,27 @@
+pluginManagement {
+    repositories {
+        google()
+        // Google-hosted Maven Central mirror avoids transient rate limits on repo.maven.apache.org.
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        maven { url 'https://maven.aliyun.com/repository/central/' }
+        maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    // The Flutter Gradle plugin adds a project Maven repository for its embedded engine.
+    repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
+    repositories {
+        google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        maven { url 'https://maven.aliyun.com/repository/central/' }
+    }
+}
+rootProject.name = 'MilaAgent'
+include ':app'
+setBinding(new Binding([gradle: this]))
+def flutterModuleInclude = new File(settingsDir, 'flutter_module/.android/include_flutter.groovy')
+if (!flutterModuleInclude.isFile()) {
+    throw new GradleException("Flutter module is not bootstrapped. Run flutter pub get in flutter_module before Gradle.")
+}
+apply from: flutterModuleInclude

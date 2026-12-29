@@ -1,0 +1,351 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ABI="${1:-x86_64}"
+EXPECTED_API="${2:?Pass the expected Android API level}"
+ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}"
+SCREENSHOT_DIR="$ROOT/artifacts/screenshots/api-$EXPECTED_API"
+mkdir -p "$SCREENSHOT_DIR"
+
+APK="$(find "$ROOT/artifacts/apks" -type f -name "app-$ABI-preview.apk" -print -quit)"
+if [[ -z "$APK" || ! -s "$APK" ]]; then
+  echo "Missing preview APK for ABI $ABI under artifacts/apks" >&2
+  find "$ROOT/artifacts/apks" -maxdepth 4 -type f -print >&2 || true
+  exit 1
+fi
+
+capture_screen() {
+  local name="$1"
+  adb exec-out screencap -p > "$SCREENSHOT_DIR/$name.png"
+  adb shell uiautomator dump /sdcard/mila-ui.xml >/dev/null 2>&1 || true
+  adb exec-out cat /sdcard/mila-ui.xml > "$SCREENSHOT_DIR/$name.xml" 2>/dev/null || true
+}
+
+INTERACTION_COUNTER=0
+capture_interaction() {
+  local label="$1" safe screenshot_name
+  safe="$(printf '%s' "$label" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]/-/g')"
+  INTERACTION_COUNTER=$((INTERACTION_COUNTER + 1))
+  printf -v screenshot_name 'interaction-%03d-%s' "$INTERACTION_COUNTER" "$safe"
+  capture_screen "$screenshot_name"
+}
+
+capture_diagnostics() {
+  capture_screen 99-final-state >/dev/null 2>&1 || true
+  adb logcat -d -v threadtime -s flutter:V SQLiteLog:V Sqflite:V AndroidRuntime:E \
+    > "$SCREENSHOT_DIR/99-logcat.txt" 2>/dev/null || true
+  adb shell dumpsys activity activities \
+    > "$SCREENSHOT_DIR/99-activities.txt" 2>/dev/null || true
+  adb shell dumpsys accessibility \
+    > "$SCREENSHOT_DIR/99-accessibility.txt" 2>/dev/null || true
+}
+trap 'capture_diagnostics' EXIT
+
+adb wait-for-device
+for attempt in $(seq 1 45); do
+  [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]] && break
+  sleep 2
+done
+ACTUAL_API="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+if [[ "$ACTUAL_API" != "$EXPECTED_API" ]]; then
+  echo "Expected API $EXPECTED_API but emulator booted API $ACTUAL_API" >&2
+  exit 1
+fi
+
+adb logcat -c
+adb install -r "$APK"
+adb shell am force-stop com.mila.agent
+adb shell am start -n com.mila.agent/.MainActivity
+APP_PID=""
+for attempt in $(seq 1 90); do
+  APP_PID="$(adb shell pidof com.mila.agent | tr -d '\r' || true)"
+  [[ -n "$APP_PID" ]] && break
+  sleep 1
+done
+if [[ -z "$APP_PID" ]]; then
+  echo "Mila Agent did not remain alive after launch" >&2
+  adb logcat -d -v threadtime -s flutter:V SQLiteLog:V Sqflite:V AndroidRuntime:E >&2
+  exit 1
+fi
+sleep 3
+capture_screen 01-home
+
+ui_xml() {
+  adb shell uiautomator dump /sdcard/mila-ui.xml >/dev/null 2>&1 || true
+  adb exec-out cat /sdcard/mila-ui.xml 2>/dev/null || true
+}
+
+assert_text() {
+  local expected="$1"
+  local xml=""
+  for attempt in $(seq 1 15); do
+    xml="$(ui_xml)"
+    if printf '%s' "$xml" | python3 -c '
+import sys, xml.etree.ElementTree as ET
+needle=sys.argv[1].strip().casefold()
+try:
+    root=ET.fromstring(sys.stdin.read())
+except ET.ParseError:
+    raise SystemExit(2)
+for node in root.iter():
+    values=(node.attrib.get("text",""), node.attrib.get("content-desc",""))
+    if any(
+        value.strip().casefold()==needle
+        or needle in [part.strip().casefold() for part in value.splitlines()]
+        or value.strip().casefold().startswith(needle + " ")
+        for value in values
+    ):
+        raise SystemExit(0)
+raise SystemExit(1)
+' "$expected" 2>/dev/null; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "Expected visible UI text: $expected" >&2
+  printf '%s\\n' "$xml" >&2
+  exit 1
+}
+
+tap_text() {
+  local expected="$1" bounds
+  for attempt in $(seq 1 20); do
+    bounds="$(ui_xml | python3 -c '
+import re, sys, xml.etree.ElementTree as ET
+needle=sys.argv[1].strip().casefold()
+root=ET.fromstring(sys.stdin.read())
+for node in root.iter():
+    if node.attrib.get("enabled","true")!="true":
+        continue
+    values=(node.attrib.get("text",""),node.attrib.get("content-desc",""))
+    if not any(
+        value.strip().casefold()==needle
+        or needle in [part.strip().casefold() for part in value.splitlines()]
+        or value.strip().casefold().startswith(needle + " ")
+        for value in values
+    ):
+        continue
+    match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
+    if match:
+        x1,y1,x2,y2=map(int,match.groups())
+        if x2>x1 and y2>y1:
+            print((x1+x2)//2,(y1+y2)//2)
+            raise SystemExit(0)
+raise SystemExit(1)
+' "$expected" 2>/dev/null || true)"
+    if [[ -n "$bounds" ]]; then
+      read -r x y <<<"$bounds"
+      adb shell input tap "$x" "$y"
+      sleep 1
+      capture_interaction "tap-$expected"
+      return 0
+    fi
+    sleep 0.5
+  done
+  echo "Could not tap visible control: $expected" >&2
+  ui_xml >&2
+  exit 1
+}
+
+long_press_text() {
+  local expected="$1" bounds
+  for attempt in $(seq 1 20); do
+    bounds="$(ui_xml | python3 -c '
+import re, sys, xml.etree.ElementTree as ET
+needle=sys.argv[1].strip().casefold()
+root=ET.fromstring(sys.stdin.read())
+for node in root.iter():
+    if node.attrib.get("enabled","true")!="true":
+        continue
+    values=(node.attrib.get("text",""),node.attrib.get("content-desc",""))
+    if not any(
+        value.strip().casefold()==needle
+        or needle in [part.strip().casefold() for part in value.splitlines()]
+        or value.strip().casefold().startswith(needle + " ")
+        for value in values
+    ):
+        continue
+    match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
+    if match:
+        x1,y1,x2,y2=map(int,match.groups())
+        if x2>x1 and y2>y1:
+            print((x1+x2)//2,(y1+y2)//2)
+            raise SystemExit(0)
+raise SystemExit(1)
+' "$expected" 2>/dev/null || true)"
+    if [[ -n "$bounds" ]]; then
+      read -r x y <<<"$bounds"
+      adb shell input swipe "$x" "$y" "$x" "$y" 900
+      sleep 1
+      capture_interaction "long-press-$expected"
+      return 0
+    fi
+    sleep 0.5
+  done
+  echo "Could not long-press visible control: $expected" >&2
+  ui_xml >&2
+  exit 1
+}
+
+tap_semantic_card_offset() {
+  local expected="$1" fraction="${2:-0.083}" bounds
+  bounds="$(ui_xml | python3 -c '
+import re, sys, xml.etree.ElementTree as ET
+needle=sys.argv[1].strip().casefold()
+fraction=float(sys.argv[2])
+root=ET.fromstring(sys.stdin.read())
+for node in root.iter():
+    if node.attrib.get("enabled","true")!="true":
+        continue
+    value=node.attrib.get("content-desc","").strip()
+    if not (value.casefold()==needle or value.casefold().startswith(needle+"\n")):
+        continue
+    match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
+    if match:
+        x1,y1,x2,y2=map(int,match.groups())
+        if x2>x1 and y2>y1:
+            print((x1+x2)//2, y1+int((y2-y1)*fraction))
+            raise SystemExit(0)
+raise SystemExit(1)
+' "$expected" "$fraction" 2>/dev/null || true)"
+  if [[ -z "$bounds" ]]; then
+    echo "Could not locate the expanded $expected control" >&2
+    ui_xml >&2
+    exit 1
+  fi
+  read -r x y <<<"$bounds"
+  adb shell input tap "$x" "$y"
+  sleep 1
+  capture_interaction "tap-$expected-field"
+}
+
+type_first_field() {
+  local value="$1" bounds
+  bounds="$(ui_xml | python3 -c '
+import re,sys,xml.etree.ElementTree as ET
+root=ET.fromstring(sys.stdin.read())
+fields=[]
+for node in root.iter():
+    if node.attrib.get("class","").endswith("EditText") and node.attrib.get("enabled","true")=="true":
+        match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
+        if match:
+            x1,y1,x2,y2=map(int,match.groups())
+            if x2>x1 and y2>y1:
+                fields.append(((x1+x2)//2,(y1+y2)//2))
+if fields:
+    print(*fields[-1])
+    raise SystemExit(0)
+raise SystemExit(1)
+' 2>/dev/null || true)"
+  if [[ -z "$bounds" ]]; then
+    echo "Could not find the action-library search field" >&2
+    ui_xml >&2
+    exit 1
+  fi
+  read -r x y <<<"$bounds"
+  adb shell input tap "$x" "$y"
+  sleep 1
+  capture_interaction "focus-$value"
+  adb shell input text "$value"
+  sleep 1
+  capture_interaction "type-$value"
+}
+
+# Home is a status/overview tab, then all work is done in Automation.
+for tab in Home Automation "AI Chat" Settings; do
+  assert_text "$tab"
+done
+tap_text Automation
+assert_text "Add task"
+capture_screen 02-automation
+
+# Exercise the inline Tap controls and then build a runnable ordered task.
+tap_text "Add task"
+sleep 2
+assert_text "My automation"
+assert_text "Add action"
+capture_screen 03-empty-task-editor
+
+# Tap style stays inside the Tap action; it is not another action in the library.
+tap_text "Add action"
+sleep 1
+tap_text Tap
+sleep 2
+assert_text "Tap style"
+# Tap the dropdown field, not the centre of its merged parent card.
+tap_semantic_card_offset "Tap style" 0.083
+assert_text "Long press"
+tap_text "Long press"
+assert_text "Press duration"
+capture_screen 04-tap-long-press
+
+# Remove the targetless UI-test Tap before creating the runnable Wait action.
+long_press_text "Select step 1"
+assert_text Delete
+tap_text Delete
+sleep 1
+assert_text "Add action"
+
+tap_text "Add action"
+sleep 1
+type_first_field wait
+assert_text Wait
+tap_text Wait
+sleep 2
+assert_text "On success / failure"
+capture_screen 05-wait-step
+tap_text Done
+sleep 1
+tap_text "Save automation"
+sleep 3
+assert_text "My automation"
+capture_screen 06-task-saved
+
+# Enable the plugin-provided AccessibilityService in this disposable emulator.
+# This only changes this GitHub-hosted test device, not the user's phone.
+COMPONENT="com.mila.agent/slayer.accessibility.service.flutter_accessibility_service.AccessibilityListener"
+adb shell settings put secure enabled_accessibility_services "$COMPONENT"
+adb shell settings put secure accessibility_enabled 1
+sleep 5
+ENABLED="$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')"
+if [[ "$ENABLED" != *"flutter_accessibility_service.AccessibilityListener"* ]]; then
+  echo "The Flutter AccessibilityService did not enable in the emulator" >&2
+  adb shell dumpsys accessibility >&2
+  exit 1
+fi
+capture_interaction "accessibility-service-enabled"
+
+# Run the Wait action using the Dart task interpreter and check the run history.
+tap_text Run
+sleep 4
+capture_screen 07-task-run
+tap_text "More"
+sleep 1
+tap_text "History"
+sleep 3
+assert_text "Execution history"
+capture_screen 08-run-history
+
+# Verify all four tabs remain reachable after running.
+tap_text Home
+assert_text Home
+capture_screen 09-home-after-run
+tap_text "AI Chat"
+assert_text "Describe an automation"
+capture_screen 10-ai-chat
+tap_text Settings
+assert_text Settings
+capture_screen 11-settings
+
+# Confirm the process is alive and has not emitted a fatal exception or ANR.
+if ! adb shell pidof com.mila.agent >/dev/null; then
+  echo "Mila Agent process died during the smoke test" >&2
+  exit 1
+fi
+LOGS="$(adb logcat -d -s AndroidRuntime:E)"
+if grep -Eq "FATAL EXCEPTION|ANR in com\.mila\.agent" <<<"$LOGS"; then
+  printf '%s\n' "$LOGS" >&2
+  exit 1
+fi
+
+echo "PASS: Android API $ACTUAL_API — Flutter launch, four tabs, inline Tap mode selection, action deletion, Wait action, save, Dart-run execution, history and interaction screenshots."

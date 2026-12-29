@@ -1,0 +1,296 @@
+name: Mila Agent Flutter Android
+
+on:
+  push:
+    branches:
+      - "rebuild/**"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mila-flutter-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  flutter-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.1"
+          cache: true
+
+      - name: Bootstrap Flutter module
+        working-directory: flutter_module
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter --version
+          bootstrap_dir="$(mktemp -d)"
+          flutter create --template=module --org com.mila.flutter --project-name mila_flutter_module --no-pub "$bootstrap_dir/mila_flutter_module"
+          (cd "$bootstrap_dir/mila_flutter_module" && flutter pub get)
+          test -f "$bootstrap_dir/mila_flutter_module/.android/include_flutter.groovy"
+          cp -a "$bootstrap_dir/mila_flutter_module/.android" .android
+          cp "$bootstrap_dir/mila_flutter_module/.metadata" .metadata
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path(".android")
+          for path in root.rglob("*"):
+              if not path.is_file() or not (
+                  path.name.endswith(".gradle") or path.name.endswith(".gradle.kts")
+              ):
+                  continue
+              content = path.read_text(encoding="utf-8")
+              if path.name.endswith(".gradle.kts"):
+                  content = re.sub(
+                      r"\bmavenCentral\(\)",
+                      'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }\n'
+                      '        maven { url = uri("https://maven.aliyun.com/repository/central/") }',
+                      content,
+                  )
+                  content = content.replace(
+                      "gradlePluginPortal()",
+                      'maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin/") }\n'
+                      "        gradlePluginPortal()",
+                  )
+              else:
+                  content = re.sub(
+                      r"\bmavenCentral\(\)",
+                      "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }\n"
+                      "        maven { url 'https://maven.aliyun.com/repository/central/' }",
+                      content,
+                  )
+                  content = content.replace(
+                      "gradlePluginPortal()",
+                      "maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }\n"
+                      "        gradlePluginPortal()",
+                  )
+              if re.search(r"\bmavenCentral\(\)", content):
+                  raise SystemExit(f"Unmirrored Maven Central declaration remains in {path}")
+              path.write_text(content, encoding="utf-8")
+          PY
+
+      - name: Resolve dependencies
+        working-directory: flutter_module
+        run: flutter pub get
+
+      - name: Validate Flutter ownership and source
+        run: python3 tools/validate_source.py
+
+      - name: Analyze Dart
+        working-directory: flutter_module
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run Flutter tests
+        working-directory: flutter_module
+        run: flutter test --reporter expanded
+
+  android-build:
+    needs: flutter-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version_name: ${{ steps.app_version.outputs.version_name }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.1"
+          cache: true
+
+      - name: Bootstrap Flutter module
+        working-directory: flutter_module
+        shell: bash
+        run: |
+          set -euo pipefail
+          bootstrap_dir="$(mktemp -d)"
+          flutter create --template=module --org com.mila.flutter --project-name mila_flutter_module --no-pub "$bootstrap_dir/mila_flutter_module"
+          (cd "$bootstrap_dir/mila_flutter_module" && flutter pub get)
+          cp -a "$bootstrap_dir/mila_flutter_module/.android" .android
+          cp "$bootstrap_dir/mila_flutter_module/.metadata" .metadata
+          flutter pub get
+
+      - name: Patch dynamic_color for the add-to-app host
+        run: python3 tools/patch_dynamic_color_gradle.py
+
+      - name: Set up Java 17 for Android Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android build platform
+        run: sdkmanager "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.5.0"
+
+      - name: Read app version
+        id: app_version
+        run: |
+          version_name="$(sed -nE "s/^[[:space:]]*versionName[[:space:]]+'([^']+)'.*/\1/p" app/build.gradle | head -n 1)"
+          test -n "$version_name"
+          echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
+
+      - name: Build APKs
+        run: gradle --no-parallel --max-workers=2 assemblePreview assembleRelease --no-daemon
+
+      - name: Verify device APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          PREVIEW="app/build/outputs/apk/preview"
+          RELEASE="app/build/outputs/apk/release"
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            apk="$(find "$PREVIEW" -maxdepth 1 -name "app-${abi}-preview.apk" -print -quit)"
+            test -n "$apk" && test -s "$apk"
+            "$AAPT" dump badging "$apk" | grep -q "sdkVersion:'24'"
+            echo "Verified $(basename "$apk")"
+          done
+          test -d "$RELEASE"
+          find "$RELEASE" -maxdepth 1 -name "*.apk" -size +0c | grep -q .
+          if find "$PREVIEW" "$RELEASE" -maxdepth 1 -iname '*universal*.apk' | grep -q .; then
+            echo "Unexpected universal APK found" >&2
+            exit 1
+          fi
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mila-agent-${{ steps.app_version.outputs.version_name }}-apks
+          path: |
+            app/build/outputs/apk/preview/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  android-emulator-matrix:
+    needs: android-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api_level: "30"
+            smoke_api_level: "30"
+            android_release: "11"
+            device_profile: "pixel_4"
+            avd_name: "Mila_Pixel4_API30"
+          - api_level: "32"
+            smoke_api_level: "32"
+            android_release: "12L"
+            device_profile: "pixel_5"
+            avd_name: "Mila_Pixel5_API32"
+          - api_level: "35"
+            smoke_api_level: "35"
+            android_release: "15"
+            device_profile: "pixel_7"
+            avd_name: "Mila_Pixel7_API35"
+          - api_level: "37.0"
+            smoke_api_level: "37"
+            android_release: "17"
+            device_profile: "pixel_9"
+            avd_name: "Mila_Pixel9_API37"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Download preview APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: mila-agent-${{ needs.android-build.outputs.version_name }}-apks
+          path: artifacts/apks
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Enable KVM hardware acceleration
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          if [[ ! -e /dev/kvm ]]; then
+            sudo modprobe kvm || true
+            sudo modprobe kvm_intel || true
+            sudo modprobe kvm_amd || true
+          fi
+          if [[ ! -e /dev/kvm ]]; then
+            echo "KVM is unavailable on this GitHub runner" >&2
+            exit 1
+          fi
+          sudo chmod 0666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
+
+      - name: Prepare Android 17 command-line tools and packages
+        if: matrix.api_level == '37.0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+          CURRENT_SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          "$CURRENT_SDKMANAGER" --install "cmdline-tools;22.0" >/dev/null
+          test -x "$SDK/cmdline-tools/22.0/bin/sdkmanager"
+          rm -rf "$SDK/cmdline-tools/latest"
+          ln -s "$SDK/cmdline-tools/22.0" "$SDK/cmdline-tools/latest"
+          echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-37.0" \
+            "system-images;android-37.0;google_apis;x86_64" \
+            "build-tools;37.0.0" \
+            "emulator" >/dev/null
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --version
+
+      - name: Run on Android ${{ matrix.android_release }} API ${{ matrix.api_level }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api_level }}
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.device_profile }}
+          avd-name: ${{ matrix.avd_name }}
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-linux-hw-accel: false
+          disable-animations: true
+          working-directory: ${{ github.workspace }}
+          script: bash tools/android_emulator_smoke.sh x86_64 ${{ matrix.smoke_api_level }}
+
+      - name: Upload emulator screenshots and UI dumps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mila-screenshots-api-${{ matrix.smoke_api_level }}
+          path: artifacts/screenshots/api-${{ matrix.api_level }}/
+          if-no-files-found: warn
+          retention-days: 14
