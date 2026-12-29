@@ -28,6 +28,48 @@ void main() {
       expect(report.blockers.any((issue) => issue.code == 'ai_screen_consent'), isTrue);
     });
 
+    test('AI double tap and long press share the same explicit consent gate', () {
+      for (final type in <String>['ai_find_double_tap', 'ai_find_long_press']) {
+        final blocked = TaskPreflight.inspect(
+          <String, dynamic>{
+            'steps': <dynamic>[
+              <String, dynamic>{
+                'type': type,
+                'ai_prompt': 'the selected control',
+                'allow_ai_screen_upload': false,
+                'enabled': true,
+              },
+            ],
+          },
+          accessibilityEnabled: true,
+          notificationListenerEnabled: true,
+        );
+        expect(blocked.canRun, isFalse, reason: type);
+        expect(blocked.requiresScreenCapture, isTrue, reason: type);
+        expect(
+          blocked.blockers.any((issue) => issue.code == 'ai_screen_consent'),
+          isTrue,
+          reason: type,
+        );
+
+        final approved = TaskPreflight.inspect(
+          <String, dynamic>{
+            'steps': <dynamic>[
+              <String, dynamic>{
+                'type': type,
+                'ai_prompt': 'the selected control',
+                'allow_ai_screen_upload': true,
+                'enabled': true,
+              },
+            ],
+          },
+          accessibilityEnabled: true,
+          notificationListenerEnabled: true,
+        );
+        expect(approved.canRun, isTrue, reason: type);
+      }
+    });
+
     test('AI waits require explicit screenshot consent and screen access', () {
       final consentMissing = TaskPreflight.inspect(
         <String, dynamic>{
