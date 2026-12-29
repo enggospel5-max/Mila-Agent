@@ -18,6 +18,7 @@ import 'package:flutter_accessibility_service/gesture_description.dart';
 import 'mila_database.dart';
 import 'task_interpreter.dart';
 import 'task_models.dart';
+import 'ai_action_verification.dart';
 import 'ai_vision_response.dart';
 import 'image_template_matcher.dart';
 
@@ -966,19 +967,20 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       }
       if (tapped == 0) return MilaStepResult.fail('AI matches were outside the selected search area');
 
-      final expectedResult = _value(step.fields['expected_result']).trim();
-      final verificationPrompt = expectedResult.isEmpty
-          ? 'Compare the BEFORE and AFTER screenshots after the requested tap. Confirm only if the screen visibly changed in a way consistent with activating the chosen target. Do not treat the tap itself, cursor movement, animation alone, or unrelated changes as success. If there is no clear resulting state, return found=false.'
-          : 'Compare the BEFORE and AFTER screenshots after the requested tap. Expected result: ' +
-              expectedResult +
-              '. Return found=true only when this postcondition is visibly present in the AFTER screenshot and was not already present in the BEFORE screenshot. If uncertain, return found=false.';
+      if (_cancelled) return MilaStepResult.fail('Automation stopped');
+      final verificationPrompt = MilaAiActionVerification.buildPrompt(
+        target: prompt,
+        expectedResult: _value(step.fields['expected_result']),
+        tappedCount: tapped,
+      );
       final verification = await _requestAiScreen(
         step,
         mode: 'verify',
         promptOverride: verificationPrompt,
         beforeScreenshot: analysis.screenshot,
       );
-      if (!verification.result.found || verification.result.confidence < 0.72) {
+      if (_cancelled) return MilaStepResult.fail('Automation stopped');
+      if (!MilaAiActionVerification.isConfirmed(verification.result)) {
         final reason = verification.result.explanation.isEmpty
             ? 'The screen result could not be confirmed'
             : verification.result.explanation;
