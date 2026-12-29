@@ -271,7 +271,7 @@ void main() {
     await tester.tap(find.text('AI wait until visible').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('ai-screen-prompt')), findsOneWidget);
-    expect(find.text('Allow screen sharing'), findsOneWidget);
+    expect(find.text('Share screen with AI'), findsOneWidget);
     expect(find.text('Search the full screen'), findsOneWidget);
     expect(find.text('Pick area'), findsOneWidget);
     expect(find.text('Pick'), findsNothing);
@@ -324,7 +324,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey<String>('ai-screen-prompt')), findsOneWidget);
-    expect(find.text('Allow screen sharing'), findsOneWidget);
+    expect(find.text('Share screen with AI'), findsOneWidget);
     expect(find.text('Search the full screen'), findsOneWidget);
     expect(find.text('Pick area'), findsOneWidget);
   });
