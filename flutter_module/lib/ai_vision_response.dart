@@ -58,8 +58,8 @@ class MilaAiVisionResponse {
   static MilaAiVisionResponse parse(dynamic rawContent) {
     final text = _contentText(rawContent).trim();
     final cleaned = text
-        .replaceFirst(RegExp(r'^\\s*```(?:json)?\\s*'), '')
-        .replaceFirst(RegExp(r'\\s*```\\s*$'), '')
+        .replaceFirst(RegExp(r'^\s*```(?:json)?\s*'), '')
+        .replaceFirst(RegExp(r'\s*```\s*$'), '')
         .trim();
     final decoded = jsonDecode(cleaned);
     if (decoded is! Map) {
@@ -145,7 +145,7 @@ class MilaAiVisionResponse {
     final identifier = value.toString().trim();
     if (identifier.isEmpty) return null;
     if (identifier.length > 512 ||
-        identifier.contains(RegExp(r'[\\r\\n\\x00]'))) {
+        identifier.contains(RegExp(r'[\r\n\x00]'))) {
       throw const FormatException('AI accessibility identifiers are invalid.');
     }
     return identifier;
@@ -168,7 +168,7 @@ class MilaAiVisionResponse {
           .whereType<Map>()
           .map((part) => (part['text'] ?? '').toString())
           .where((part) => part.isNotEmpty)
-          .join('\\n');
+          .join('\n');
     }
     throw const FormatException('AI screen response has no readable text.');
   }
