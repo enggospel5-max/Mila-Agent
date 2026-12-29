@@ -139,7 +139,14 @@ void main() {
     expect(find.text('More'), findsNothing);
     expect(find.text('On success / failure'), findsOneWidget);
 
-    expect(find.text('Done').hitTestable(), findsOneWidget);
+    final actionList = tester.widget<ReorderableListView>(
+      find.byKey(const ValueKey<String>('automation-action-list')),
+    );
+    await _scrollControllerToEnd(
+      tester,
+      actionList.scrollController!,
+      target: find.text('Done'),
+    );
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
     expect(find.text('1 step'), findsOneWidget);
@@ -186,7 +193,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Child automation'), findsOneWidget);
 
-    expect(find.text('Done').hitTestable(), findsOneWidget);
+    final actionList = tester.widget<ReorderableListView>(
+      find.byKey(const ValueKey<String>('automation-action-list')),
+    );
+    await _scrollControllerToEnd(
+      tester,
+      actionList.scrollController!,
+      target: find.text('Done'),
+    );
     await tester.tap(find.text('Done').last);
     await tester.pumpAndSettle();
     expect(find.text('1 step'), findsOneWidget);
@@ -204,6 +218,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tap').last);
     await tester.pumpAndSettle();
+    final actionList = tester.widget<ReorderableListView>(
+      find.byKey(const ValueKey<String>('automation-action-list')),
+    );
+    await _scrollControllerToEnd(tester, actionList.scrollController!);
     final actionForm = tester.widget<SingleChildScrollView>(
       find.byKey(const ValueKey<String>('action-editor-form-scroll')),
     );
