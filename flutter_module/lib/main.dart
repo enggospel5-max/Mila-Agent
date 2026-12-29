@@ -659,6 +659,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
   bool _loading = true;
   Map<String, dynamic> _data = <String, dynamic>{};
   final TextEditingController _search = TextEditingController();
+  final ScrollController _settingsScrollController = ScrollController();
   String _query = '';
   String _historyStatus = 'All';
   bool _automationFavoritesOnly = false;
@@ -678,6 +679,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _search.dispose();
+    _settingsScrollController.dispose();
     super.dispose();
   }
 
@@ -1520,6 +1522,8 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
 
   Widget _settingsPage() {
     return ListView(
+      key: const ValueKey<String>('settings-page-list'),
+      controller: _settingsScrollController,
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
       children: [
         Text('Settings', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
@@ -2950,6 +2954,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   final Set<int> _selected = <int>{};
   final TextEditingController _groupName = TextEditingController();
   final ActionEditHistory _editHistory = ActionEditHistory(limit: 100);
+  final ScrollController _stepScrollController = ScrollController();
   List<Map<String, dynamic>> _copiedSteps = <Map<String, dynamic>>[];
   bool _busy = false;
   bool _initialActionOpened = false;
@@ -2987,6 +2992,7 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
   @override
   void dispose() {
     _groupName.dispose();
+    _stepScrollController.dispose();
     super.dispose();
   }
 
@@ -3962,6 +3968,8 @@ class _TaskConfigListPageState extends State<_TaskConfigListPage> {
                   ),
                 )
               : ReorderableListView.builder(
+                  key: const ValueKey<String>('automation-action-list'),
+                  scrollController: _stepScrollController,
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                   buildDefaultDragHandles: false,
                   itemCount: rows.length,
