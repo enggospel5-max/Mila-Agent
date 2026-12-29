@@ -434,7 +434,27 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
           break;
         case 'expand':
         case 'panel':
+        case 'closeMenu':
           await MilaNative.refreshFloating();
+          break;
+        case 'collapse':
+          await MilaNative.collapseFloating();
+          break;
+        case 'library':
+        case 'more':
+        case 'tasks':
+        case 'apps':
+        case 'clock':
+          await MilaNative.showFloatingMode(action);
+          break;
+        case 'selectTask':
+          await MilaNative.selectFloatingTask(_text(values['id']));
+          break;
+        case 'newAutomation':
+          await MilaNative.createFloatingTask();
+          break;
+        case 'addAction':
+          await _addFloatingAction(_text(values['type']));
           break;
         case 'nodePicker':
         case 'buttonPicker':
@@ -443,12 +463,118 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
         case 'areaPicker':
           await MilaNative.pickScreenArea();
           break;
+        case 'pointPicker':
+          await MilaNative.pickScreenPoint();
+          break;
+        case 'imagePicker':
+          await MilaNative.pickScreenArea(purpose: 'image', title: 'Pick image');
+          break;
+        case 'textPicker':
+          await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
+          break;
+        case 'colorPicker':
+          await MilaNative.pickScreenArea(purpose: 'color', title: 'Pick colour');
+          break;
       }
     } catch (error) {
       if (mounted) _showMessage(context, 'Could not complete this action: $error');
     }
   }
 
+  Future<void> _addFloatingAction(String type) async {
+    if (type.trim().isEmpty) return;
+    final created = await MilaNative.addFloatingAction(type);
+    final taskId = _text(created['taskId']);
+    final rawStep = created['step'];
+    if (taskId.isEmpty || rawStep is! Map) return;
+    final step = Map<String, dynamic>.from(rawStep);
+    Map<String, dynamic>? picked;
+    if (type == 'swipe' || type == 'drag' || type == 'multi_swipe' || type == 'scroll') {
+      picked = await MilaNative.pickScreenGesture(title: 'Draw the swipe path');
+    } else if (type == 'area_click' || type == 'random_tap') {
+      picked = await MilaNative.pickScreenArea(purpose: 'area', title: 'Select the tap area');
+    } else if (type.contains('image')) {
+      picked = await MilaNative.pickScreenArea(purpose: 'image', title: 'Select the image');
+    } else if (type.contains('color')) {
+      picked = await MilaNative.pickScreenArea(purpose: 'color', title: 'Select the colour');
+    } else if (type.contains('ocr') || type.contains('text') || type == 'tap_text') {
+      picked = await MilaNative.pickScreenArea(purpose: 'text', title: 'Select the text');
+    } else if (type == 'tap_button' || type == 'if_button' || type == 'wait_button' ||
+        type == 'if_node_enabled' || type == 'if_node_selected' || type == 'get_input_text' ||
+        type == 'copy_node_text' || type == 'wait_input') {
+      picked = await MilaNative.pickAccessibilityNode();
+    } else if (type == 'tap' || type == 'double_tap' || type == 'long_press' ||
+        type == 'repeat_click' || type == 'multi_tap') {
+      picked = await MilaNative.pickScreenPoint();
+    } else if (type.startsWith('ai_')) {
+      picked = await MilaNative.pickScreenArea(purpose: 'area', title: 'Select the AI search area');
+    }
+    if (picked != null) {
+      if (picked['cancelled'] == true) {
+        await MilaNative.removeFloatingStep(taskId, _text(step['id']));
+        await MilaNative.refreshFloating();
+        return;
+      }
+      final fields = <String, dynamic>{};
+      final event = _text(picked['event']);
+      if (event == 'com.mila.agent.SCREEN_POINT_PICKED' || picked['purpose'] == 'point') {
+        fields.addAll(<String, dynamic>{
+          'x': picked['screen_x'] ?? picked['x'],
+          'y': picked['screen_y'] ?? picked['y'],
+          'screen_width_px': picked['screen_width_px'] ?? picked['screenWidth'],
+          'screen_height_px': picked['screen_height_px'] ?? picked['screenHeight'],
+        });
+      } else if (event == 'com.mila.agent.SCREEN_GESTURE_PICKED') {
+        final points = picked['points'];
+        if (points is List && points.length >= 2) {
+          fields['points'] = points;
+          final first = Map<String, dynamic>.from(points.first as Map);
+          final last = Map<String, dynamic>.from(points.last as Map);
+          fields.addAll(<String, dynamic>{
+            'x': first['x'], 'y': first['y'], 'x2': last['x'], 'y2': last['y'],
+            'screen_width_px': picked['screen_width_px'],
+            'screen_height_px': picked['screen_height_px'],
+          });
+        }
+      } else if (event == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED') {
+        final left = _int(picked['node_left']);
+        final top = _int(picked['node_top']);
+        final right = _int(picked['node_right']);
+        final bottom = _int(picked['node_bottom']);
+        fields.addAll(<String, dynamic>{
+          'target': _text(picked['node_text'] ?? picked['node_label']),
+          'view_id': _text(picked['node_view_id']),
+          'target_package': _text(picked['node_package']),
+          'x': (left + right) ~/ 2, 'y': (top + bottom) ~/ 2,
+        });
+      } else if (event == 'com.mila.agent.SCREEN_IMAGE_PICKED') {
+        fields['image_uri'] = picked['image_uri'];
+        fields['image_name'] = picked['image_name'];
+      } else if (event == 'com.mila.agent.SCREEN_TEXT_PICKED') {
+        fields['target'] = picked['text'];
+      } else if (event == 'com.mila.agent.SCREEN_COLOR_PICKED') {
+        fields['color'] = picked['color'];
+      } else if (event == 'com.mila.agent.SCREEN_AREA_PICKED' || picked['purpose'] == 'area') {
+        final left = _int(picked['area_left'] ?? picked['left']);
+        final top = _int(picked['area_top'] ?? picked['top']);
+        final right = _int(picked['area_right'] ?? picked['right']);
+        final bottom = _int(picked['area_bottom'] ?? picked['bottom']);
+        final region = <String, dynamic>{'left': left, 'top': top, 'right': right, 'bottom': bottom};
+        if (type.startsWith('ai_') || type == 'if_image' || type == 'if_color' || type == 'if_ocr_text') {
+          fields['recognition_region'] = region;
+        } else {
+          fields.addAll(<String, dynamic>{'x': left, 'y': top, 'x2': right, 'y2': bottom});
+        }
+        fields.addAll(<String, dynamic>{
+          'screen_width_px': picked['screen_width_px'] ?? picked['screenWidth'],
+          'screen_height_px': picked['screen_height_px'] ?? picked['screenHeight'],
+        });
+      }
+      if (fields.isNotEmpty) await MilaNative.updateFloatingStep(taskId, _text(step['id']), fields);
+    }
+    await MilaNative.refreshFloating();
+    await _openRoute('editAutomation', taskId);
+  }
   Future<void> _showAutomationPrompt(
     Map<dynamic, dynamic> event, {
     required bool isChoice,
@@ -4268,6 +4394,21 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       if (event['screen_width_px'] != null) _step['screen_width_px'] = _int(event['screen_width_px']);
       if (event['screen_height_px'] != null) _step['screen_height_px'] = _int(event['screen_height_px']);
       if (mounted) setState(() => _error = null);
+    } else if (name == 'com.mila.agent.SCREEN_GESTURE_PICKED') {
+      final rawPoints = event['points'];
+      if (rawPoints is List && rawPoints.length >= 2) {
+        final points = rawPoints.whereType<Map>().map((point) => <String, int>{
+          'x': _int(point['x']), 'y': _int(point['y']),
+        }).toList();
+        _step['points'] = points;
+        _controllers['x']?.text = points.first['x'].toString();
+        _controllers['y']?.text = points.first['y'].toString();
+        _controllers['x2']?.text = points.last['x'].toString();
+        _controllers['y2']?.text = points.last['y'].toString();
+      }
+      if (event['screen_width_px'] != null) _step['screen_width_px'] = _int(event['screen_width_px']);
+      if (event['screen_height_px'] != null) _step['screen_height_px'] = _int(event['screen_height_px']);
+      if (mounted) setState(() => _error = null);
     } else if (name == 'com.mila.agent.SCREEN_AREA_PICKED') {
       final left = _int(event['area_left']);
       final top = _int(event['area_top']);
@@ -4636,6 +4777,15 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     );
   }
 
+  Future<void> _pickPointTarget() async {
+    if (!await _ensureAccessibilityAccess(context) || !mounted) return;
+    try {
+      await MilaNative.pickScreenPoint();
+    } catch (_) {
+      if (mounted) _showMessage(context, 'Could not open the point picker');
+    }
+  }
+
   Future<void> _pickVisibleTarget() async {
     if (!await _ensureAccessibilityAccess(context) || !mounted) return;
     try {
@@ -4649,7 +4799,9 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         request = await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
       } else if (_aiScreenTypes.contains(_type)) {
         request = await MilaNative.pickScreenArea(purpose: 'area', title: 'Pick AI search area');
-      } else if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' || _type == 'drag' ||
+      } else if (_type == 'swipe' || _type == 'drag' || _type == 'multi_swipe') {
+        request = await MilaNative.pickScreenGesture(title: 'Draw swipe path');
+      } else if (_type == 'area_click' || _type == 'random_tap' ||
           (_type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area'))) {
         request = await MilaNative.pickScreenArea(purpose: 'area', title: 'Pick area');
       } else {
@@ -5665,6 +5817,14 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                       icon: const Icon(Icons.center_focus_strong_rounded),
                       label: Text(hasSelectedTarget ? 'Change' : 'Pick'),
                     ),
+                    if (_type == 'tap' || _type == 'double_tap' || _type == 'long_press' ||
+                        _type == 'repeat_click' || _type == 'multi_tap')
+                      M3EIconButton(
+                        tooltip: 'Pick exact point',
+                        variant: M3EIconButtonVariant.standard,
+                        onPressed: _pickPointTarget,
+                        icon: const Icon(Icons.add_location_alt_rounded),
+                      ),
                   ]),
                 ),
               ],
