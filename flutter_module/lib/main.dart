@@ -4033,6 +4033,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   final Map<String, dynamic> _extraFields = <String, dynamic>{};
   final Map<String, TextEditingController> _controllers = <String, TextEditingController>{};
   final Map<String, bool> _switchValues = <String, bool>{};
+  final ScrollController _formScrollController = ScrollController();
   late List<Map<String, dynamic>> _recognitionAssets;
   late List<String> _recognitionGroups;
   String? _error;
@@ -4298,6 +4299,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     for (final controller in _controllers.values) {
       controller.dispose();
     }
+    _formScrollController.dispose();
     super.dispose();
   }
 
@@ -5791,18 +5793,37 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 ),
             ],
     );
+    final screenHeight = MediaQuery.of(context).size.height;
+    final editorMaxHeight = (screenHeight - 220).clamp(260.0, 560.0).toDouble();
     return M3ECard(
       variant: M3ECardVariant.filled,
       expanded: true,
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          form,
-          Align(alignment: Alignment.centerRight,
-            child: M3EButton.filled(onPressed: _save, icon: const Icon(Icons.check_rounded), child: const Text('Done'))),
-        ],
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: editorMaxHeight),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              fit: FlexFit.loose,
+              child: SingleChildScrollView(
+                key: const ValueKey<String>('action-editor-form-scroll'),
+                controller: _formScrollController,
+                child: form,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: M3EButton.filled(
+                onPressed: _save,
+                icon: const Icon(Icons.check_rounded),
+                child: const Text('Done'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
