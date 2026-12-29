@@ -5597,7 +5597,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                           children: [
                             Text('Allow screen sharing', style: TextStyle(fontWeight: FontWeight.w700)),
                             SizedBox(height: 3),
-                            Text('Only this step sends a screen image to your AI service.', style: TextStyle(fontSize: 12)),
+                            Text('Sends a screenshot and visible, non-editable control labels to your AI service.', style: TextStyle(fontSize: 12)),
                           ],
                         ),
                       ),
