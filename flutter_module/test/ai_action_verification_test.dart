@@ -58,6 +58,24 @@ void main() {
       expect(longPress, contains('after long-pressing one target'));
     });
 
+    test('uses direction-specific postcondition prompts for AI scrolling', () {
+      final down = MilaAiActionVerification.buildPrompt(
+        target: 'the messages list',
+        expectedResult: 'Older messages appear',
+        tappedCount: 1,
+        action: 'scroll_down',
+      );
+      final up = MilaAiActionVerification.buildPrompt(
+        target: 'the messages list',
+        expectedResult: 'Newest messages appear',
+        tappedCount: 1,
+        action: 'scroll_up',
+      );
+
+      expect(down, contains('after scrolling down in one target'));
+      expect(up, contains('after scrolling up in one target'));
+    });
+
     test('does not accept missing, false, or low-confidence results', () {
       expect(
         MilaAiActionVerification.isConfirmed(
