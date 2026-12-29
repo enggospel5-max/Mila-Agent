@@ -1033,49 +1033,52 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     ];
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: M3EAppBar.top(
-        leading: Padding(padding: const EdgeInsetsDirectional.only(start: 14), child: Icon(Icons.ads_click_rounded, color: scheme.primary, size: 25)),
-        titleText: const <String>['Home', 'Automation', 'AI Chat', 'Settings'][_tab],
-        foregroundColor: scheme.onSurface,
-        backgroundColor: scheme.surface,
+      appBar: AppBar(
+        leading: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 14),
+          child: Icon(Icons.ads_click_rounded, color: scheme.primary, size: 25),
+        ),
+        title: Text(const <String>['Home', 'Automation', 'AI Chat', 'Settings'][_tab]),
         actions: [
-          Tooltip(message: 'Guide', child: M3EIconButton(icon: const Icon(Icons.help_outline_rounded), tooltip: 'Guide', variant: M3EIconButtonVariant.standard, onPressed: _showGuide)),
-          Tooltip(message: 'Refresh', child: M3EIconButton(icon: const Icon(Icons.refresh_rounded), tooltip: 'Refresh', variant: M3EIconButtonVariant.standard, onPressed: _refresh)),
+          IconButton(
+            tooltip: 'Guide',
+            onPressed: _showGuide,
+            icon: const Icon(Icons.help_outline_rounded),
+          ),
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
           const SizedBox(width: 6),
         ],
       ),
       body: _loading && _data.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: M3ENavigationBar(
+      bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (index) {
           setState(() => _tab = index);
           if (index != 0) _refresh();
         },
-        size: M3ENavBarSize.small,
-        density: M3ENavBarDensity.compact,
-        shapeFamily: M3ENavBarShapeFamily.round,
-        labelBehavior: M3ENavBarLabelBehavior.alwaysShow,
-        backgroundColor: scheme.surfaceContainerLow,
-        indicatorColor: scheme.secondaryContainer,
         destinations: const [
-          M3ENavigationBarDestination(
+          NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home_rounded),
             label: 'Home',
           ),
-          M3ENavigationBarDestination(
+          NavigationDestination(
             icon: Icon(Icons.touch_app_outlined),
             selectedIcon: Icon(Icons.touch_app_rounded),
             label: 'Automation',
           ),
-          M3ENavigationBarDestination(
+          NavigationDestination(
             icon: Icon(Icons.auto_awesome_outlined),
             selectedIcon: Icon(Icons.auto_awesome_rounded),
             label: 'AI Chat',
           ),
-          M3ENavigationBarDestination(
+          NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings_rounded),
             label: 'Settings',
@@ -5648,8 +5651,11 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                       Text(hasSelectedTarget ? 'Target selected' : 'Choose a live screen target',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ])),
-                    M3EButton.filled(onPressed: _pickVisibleTarget, icon: const Icon(Icons.center_focus_strong_rounded),
-                      child: Text(hasSelectedTarget ? 'Change' : 'Pick')),
+                    FilledButton.icon(
+                      onPressed: _pickVisibleTarget,
+                      icon: const Icon(Icons.center_focus_strong_rounded),
+                      label: Text(hasSelectedTarget ? 'Change' : 'Pick'),
+                    ),
                   ]),
                 ),
               ],
@@ -5856,10 +5862,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
-              child: M3EButton.filled(
+              child: FilledButton.icon(
                 onPressed: _save,
                 icon: const Icon(Icons.check_rounded),
-                child: const Text('Done'),
+                label: const Text('Done'),
               ),
             ),
           ],
