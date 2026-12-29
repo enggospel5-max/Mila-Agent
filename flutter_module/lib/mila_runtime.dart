@@ -1769,13 +1769,6 @@ class MilaNative {
   static Future<Map<String, dynamic>> pickScreenArea({
     String purpose = 'area',
     String title = 'Select screen area',
-  }) async {
-    return _beginVisualPick(purpose, title: title);
-  }
-
-  static Future<Map<String, dynamic>> pickScreenArea({
-    String purpose = 'area',
-    String title = 'Select screen area',
   }) async => _beginVisualPick(purpose, title: title);
 
   static Future<Map<String, dynamic>> pickScreenPoint({String purpose = 'point'}) async =>
