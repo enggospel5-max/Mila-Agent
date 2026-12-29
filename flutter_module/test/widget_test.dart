@@ -302,6 +302,33 @@ void main() {
     expect(find.text('Pick'), findsNothing);
   });
 
+  testWidgets('AI scroll actions are available in the shared action editor', (tester) async {
+    await tester.pumpWidget(const MilaApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Automation').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add task'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add action').last);
+    await tester.pumpAndSettle();
+
+    final search = find.descendant(
+      of: find.byKey(const ValueKey<String>('action-library-search')),
+      matching: find.byType(EditableText),
+    );
+    await tester.enterText(search, 'AI find and scroll down');
+    await tester.pumpAndSettle();
+    expect(find.text('AI find and scroll down'), findsWidgets);
+    await tester.tap(find.text('AI find and scroll down').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey<String>('ai-screen-prompt')), findsOneWidget);
+    expect(find.text('Allow screen sharing'), findsOneWidget);
+    expect(find.text('Search the full screen'), findsOneWidget);
+    expect(find.text('Pick area'), findsOneWidget);
+  });
+
   testWidgets('AI Chat has an explicit unconfigured state rather than a fake response', (tester) async {
     await tester.pumpWidget(const MilaApp());
     await tester.pumpAndSettle();
