@@ -4050,6 +4050,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   static const Map<String, String> _fieldLabels = <String, String>{
     'target': 'Target',
     'ai_prompt': 'What should AI look for?',
+    'expected_result': 'Expected result after tap',
     'task_id': 'Saved automation',
     'task_name': 'Automation name',
     'x': 'Selected point',
@@ -4126,7 +4127,7 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   };
 
   static const List<String> _fieldKeys = <String>[
-    'target', 'ai_prompt', 'task_id', 'task_name', 'x', 'y', 'x2', 'y2', 'before_delay_ms', 'delay_ms',
+    'target', 'ai_prompt', 'expected_result', 'task_id', 'task_name', 'x', 'y', 'x2', 'y2', 'before_delay_ms', 'delay_ms',
     'duration_ms', 'repeat_count', 'prompt_timeout_seconds', 'min_ms',
     'max_ms', 'count', 'var_name', 'value', 'choice_source_variable',
     'builtin_name', 'counter_key', 'counter_operation', 'counter_scope',
@@ -5543,6 +5544,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                 if (_type == 'ai_read_value') ...[
                   const SizedBox(height: 10),
                   ..._fields(const <String>['var_name']),
+                ],
+                if (_type == 'ai_find_tap' || _type == 'ai_find_tap_all') ...[
+                  const SizedBox(height: 10),
+                  ..._fields(const <String>['expected_result']),
                 ],
                 if (_type == 'ai_find_tap') ...[
                   const SizedBox(height: 10),
