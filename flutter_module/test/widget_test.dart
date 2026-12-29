@@ -10,25 +10,17 @@ import 'package:mila_flutter_module/mila_database.dart';
 import 'package:mila_flutter_module/mila_runtime.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-Finder _scrollableInside(Finder viewport) => find.descendant(
-      of: viewport,
-      matching: find.byWidgetPredicate(
-        (widget) => widget is flutter_widgets.Scrollable,
-      ),
-    ).first;
-
-Future<void> _dragUntilVisible(
-  WidgetTester tester, {
-  required Finder viewport,
-  required Finder target,
+Future<void> _scrollControllerToEnd(
+  WidgetTester tester,
+  flutter_widgets.ScrollController controller, {
+  Finder? target,
 }) async {
-  final scrollable = _scrollableInside(viewport);
-  await tester.scrollUntilVisible(
-    target,
-    180,
-    scrollable: scrollable,
-  );
-  expect(target.hitTestable(), findsOneWidget);
+  expect(controller.hasClients, isTrue);
+  controller.jumpTo(controller.position.maxScrollExtent);
+  await tester.pumpAndSettle();
+  if (target != null) {
+    expect(target.hitTestable(), findsOneWidget);
+  }
 }
 
 void main() {
@@ -149,9 +141,12 @@ void main() {
     expect(find.text('More'), findsNothing);
     expect(find.text('On success / failure'), findsOneWidget);
 
-    await _dragUntilVisible(
+    final actionList = tester.widget<ReorderableListView>(
+      find.byKey(const ValueKey<String>('automation-action-list')),
+    );
+    await _scrollControllerToEnd(
       tester,
-      viewport: find.byType(ReorderableListView).first,
+      actionList.scrollController!,
       target: find.text('Done'),
     );
     await tester.tap(find.text('Done').last);
@@ -200,9 +195,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Child automation'), findsOneWidget);
 
-    await _dragUntilVisible(
+    final actionList = tester.widget<ReorderableListView>(
+      find.byKey(const ValueKey<String>('automation-action-list')),
+    );
+    await _scrollControllerToEnd(
       tester,
-      viewport: find.byType(ReorderableListView).first,
+      actionList.scrollController!,
       target: find.text('Done'),
     );
     await tester.tap(find.text('Done').last);
@@ -222,9 +220,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tap').last);
     await tester.pumpAndSettle();
-    await _dragUntilVisible(
+    final actionList = tester.widget<ReorderableListView>(
+      find.byKey(const ValueKey<String>('automation-action-list')),
+    );
+    await _scrollControllerToEnd(
       tester,
-      viewport: find.byType(ReorderableListView).first,
+      actionList.scrollController!,
       target: find.text('Pick'),
     );
     expect(find.text('Pick'), findsOneWidget);
@@ -321,18 +322,12 @@ void main() {
     await tester.tap(find.text('Settings').last);
     await tester.pumpAndSettle();
 
-    await _dragUntilVisible(
-      tester,
-      viewport: find.byType(ListView).first,
-      target: find.text('Permissions'),
+    final settingsList = tester.widget<ListView>(
+      find.byKey(const ValueKey<String>('settings-page-list')),
     );
+    await _scrollControllerToEnd(tester, settingsList.controller!);
     expect(find.text('Permissions'), findsOneWidget);
-
-    await _dragUntilVisible(
-      tester,
-      viewport: find.byType(ListView).first,
-      target: find.text('About Mila'),
-    );
+    expect(find.text('About Mila').hitTestable(), findsOneWidget);
     await tester.tap(find.text('About Mila'));
     await tester.pumpAndSettle();
 
