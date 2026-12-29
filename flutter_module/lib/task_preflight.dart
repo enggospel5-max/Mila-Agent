@@ -53,6 +53,8 @@ class TaskPreflight {
     'ai_screen_check',
     'ai_read_value',
     'ai_find_tap',
+    'ai_find_double_tap',
+    'ai_find_long_press',
     'ai_find_tap_all',
     'ai_wait_for',
     'ai_wait_until_gone',
