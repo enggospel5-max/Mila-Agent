@@ -71,19 +71,20 @@ The Flutter run path now calls the Dart `TaskPreflight` checker before asking th
 
 Automated unit cases cover empty tasks, missing targets, selected coordinates, screen-capture detection, Accessibility, notification access, nested follow-ups, disabled/preview actions and unsupported imports. This is a preflight of saved configuration. It cannot prove that a target will still be visible on a future screen, that a remote app will expose its accessibility node, or that a conditional route will succeed at runtime. Full step-jump graph and missing-outcome-route validation remains partial.
 
-## Dart architecture compliance — material gap
+## Dart architecture and Android capability boundary
 
-The MD asks for a typed Dart task model, a Dart ordered interpreter and Drift/SQLite persistence, with Android services used only for platform capabilities. The current branch does not yet meet that deeper architecture requirement:
+The current `main` source has moved the ordered run path into Flutter/Dart. The old Java `TaskStore` / `AutomationAccessibilityService` implementation is not the active task interpreter in this tree.
 
 | Spec requirement | Current implementation | Status |
 |---|---|---|
-| Flutter/Dart user interface and overlay UI | Flutter workspace, task editor, AI Chat, contextual guide and Flutter overlay surfaces | Implemented |
-| Typed serialisable Dart models for all tasks/actions/groups | Flutter currently exchanges JSON maps with the native TaskStore; a complete typed model layer for every action schema is not present | Partial |
-| Dart ordered workflow interpreter | The 108-action runner and action sequencing remain in `AutomationAccessibilityService.java` | Not migrated |
-| Drift/SQLite persistence | Task, folder, variable and history JSON is stored by Android `TaskStore` in `SharedPreferences` | Not migrated |
-| One shared state-management layer | Flutter uses workspace StatefulWidget state plus a MethodChannel dashboard bridge | Partial; Riverpod/equivalent central state layer is not implemented |
+| Flutter owns the product UI and navigation | Flutter workspace, task editor, AI Chat, contextual guide, settings and Flutter floating overlay entry point | Implemented in source; full visual/device review pending |
+| Typed serialisable task/action model | `MilaTask`, `MilaStep` and `MilaActionBranch` parse and serialise nested sequences; unrecognised action-specific fields are preserved for round-tripping | Implemented for the core task graph; fields remain an extensible map rather than a generated schema per action |
+| Dart ordered workflow interpreter | `MilaTaskInterpreter` runs typed tasks with nested groups, branches, loops, jumps, subtasks, retries, pause/resume/stop and run-state snapshots; `MilaDartStepExecutor` performs the action-specific work | Implemented in source; full regression and Android interaction verification pending |
+| SQLite persistence | `MilaDatabase` uses `sqflite`, schema version 3, migrations and persisted tasks, text groups, history, settings snapshots and task/list-shared paste cursors | SQLite implemented; Drift ORM/code generation is not used |
+| Android system capabilities | Flutter plugins bridge AccessibilityService, MediaProjection/screen capture, overlay windows and secure storage; the local `mila_platform` Kotlin adapter currently provides the Android share sheet | Platform boundary in source; API/OEM verification pending |
+| One central state-management layer | Runtime state is coordinated by `MilaNative` and Flutter widget state; the app does not yet use one complete Riverpod/Bloc-style state graph | Partial |
 
-The mature native action runner is being retained to avoid deleting working automation while the Flutter app shell is rebuilt. This is a deliberate interim architecture, not a claim that the MD's Dart interpreter/Drift requirement is complete. A safe migration requires porting the action model and interpreter with runner-equivalence tests before removing the native implementation.
+The typed Dart runtime and SQLite implementation are present in `main`; they must not be described as still being the old Java/SharedPreferences runner. Remaining architecture work includes centralising state ownership, deciding whether the extra Drift abstraction is needed beyond sqflite, and completing runner-equivalence/device tests before release.
 
 ## Other acceptance gaps
 
