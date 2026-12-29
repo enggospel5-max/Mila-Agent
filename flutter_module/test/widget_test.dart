@@ -17,12 +17,12 @@ Future<void> _scrollControllerToEnd(
 }) async {
   expect(controller.hasClients, isTrue);
   final before = controller.position;
-  debugPrint('[MilaTestScroll] before min=${before.minScrollExtent} max=${before.maxScrollExtent} pixels=${before.pixels} viewport=${before.viewportDimension}');
+  print('[MilaTestScroll] before min=${before.minScrollExtent} max=${before.maxScrollExtent} pixels=${before.pixels} viewport=${before.viewportDimension}');
   controller.jumpTo(before.maxScrollExtent);
   await tester.pumpAndSettle();
   if (target != null) {
     final after = controller.position;
-    debugPrint('[MilaTestScroll] after min=${after.minScrollExtent} max=${after.maxScrollExtent} pixels=${after.pixels} viewport=${after.viewportDimension} target=${target.evaluate().length} hit=${target.hitTestable().evaluate().length}');
+    print('[MilaTestScroll] after min=${after.minScrollExtent} max=${after.maxScrollExtent} pixels=${after.pixels} viewport=${after.viewportDimension} target=${target.evaluate().length} hit=${target.hitTestable().evaluate().length}');
     expect(target.hitTestable(), findsOneWidget);
   }
 }
