@@ -1080,9 +1080,16 @@ class MilaDartStepExecutor implements MilaStepExecutor {
             nodeActions.contains(NodeAction.actionLongClick);
         final supportsClick = node.isClickable == true ||
             nodeActions.contains(NodeAction.actionClick);
-        final supportsRequestedAction = interactionMode == 'long_press'
-            ? supportsLongPress
-            : supportsClick;
+        final supportsRequestedAction = switch (interactionMode) {
+          'long_press' => supportsLongPress,
+          'scroll_down' =>
+            node.isScrollable == true ||
+            nodeActions.contains(NodeAction.actionScrollForward),
+          'scroll_up' =>
+            node.isScrollable == true ||
+            nodeActions.contains(NodeAction.actionScrollBackward),
+          _ => supportsClick,
+        };
         if ((mapMatches || nodeMatches) &&
             node.isEditable != true &&
             supportsRequestedAction) {
@@ -1132,6 +1139,8 @@ class MilaDartStepExecutor implements MilaStepExecutor {
             mode == 'tap_all' ||
             mode == 'double_tap' ||
             mode == 'long_press' ||
+            mode == 'scroll_down' ||
+            mode == 'scroll_up' ||
             mode == 'check' ||
             mode == 'read');
     final inventory = includeAccessibility ? _aiAccessibilityInventory(step) : '[]';
@@ -1190,6 +1199,8 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       'ai_find_tap' => 'tap',
       'ai_find_double_tap' => 'double_tap',
       'ai_find_long_press' => 'long_press',
+      'ai_find_scroll_down' => 'scroll_down',
+      'ai_find_scroll_up' => 'scroll_up',
       'ai_find_tap_all' => 'tap_all',
       _ => '',
     };
@@ -1260,6 +1271,17 @@ class MilaDartStepExecutor implements MilaStepExecutor {
             if (!performed) {
               return MilaStepResult.fail('Android could not long-press the selected accessibility control');
             }
+          } else if (mode == 'scroll_down' || mode == 'scroll_up') {
+            final action = mode == 'scroll_down'
+                ? NodeAction.actionScrollForward
+                : NodeAction.actionScrollBackward;
+            final performed = await FlutterAccessibilityService.performAction(
+              node,
+              action,
+            );
+            if (!performed) {
+              return MilaStepResult.fail('Android could not scroll the selected control');
+            }
           } else {
             final firstClick = await FlutterAccessibilityService.performAction(
               node,
@@ -1318,10 +1340,31 @@ class MilaDartStepExecutor implements MilaStepExecutor {
                         duration: _bounded(step.fields['duration_ms'], 65, 1, 1000),
                       ),
                     ])
-                  : await _tapPoint(
-                      targetPoint,
-                      durationMs: _bounded(step.fields['duration_ms'], 65, 1, 2000),
-                    );
+                  : mode == 'scroll_down' || mode == 'scroll_up'
+                      ? await _gesture(<GestureStroke>[
+                          GestureStroke(
+                            path: <GesturePoint>[
+                              GesturePoint(
+                                targetPoint.x,
+                                mode == 'scroll_down'
+                                    ? top + (bottom - top) * 0.78
+                                    : top + (bottom - top) * 0.22,
+                              ),
+                              GesturePoint(
+                                targetPoint.x,
+                                mode == 'scroll_down'
+                                    ? top + (bottom - top) * 0.22
+                                    : top + (bottom - top) * 0.78,
+                              ),
+                            ],
+                            startTime: 0,
+                            duration: _bounded(step.fields['duration_ms'], 420, 150, 2500),
+                          ),
+                        ])
+                      : await _tapPoint(
+                          targetPoint,
+                          durationMs: _bounded(step.fields['duration_ms'], 65, 1, 2000),
+                        );
           if (!gestureResult.success) return gestureResult;
         }
 
@@ -1890,6 +1933,8 @@ class MilaDartStepExecutor implements MilaStepExecutor {
       case 'ai_find_tap':
       case 'ai_find_double_tap':
       case 'ai_find_long_press':
+      case 'ai_find_scroll_down':
+      case 'ai_find_scroll_up':
       case 'ai_find_tap_all':
         return _aiScreenAction(task, step);
       case 'ai_wait_for':
