@@ -672,8 +672,8 @@ class MilaNative {
 
     if (await FlutterScreenOverlay.isActive()) {
       await FlutterScreenOverlay.resizeOverlay(
-        _floatingWidth,
-        _floatingHeight,
+        WindowSize.matchParent,
+        WindowSize.matchParent,
         false,
       );
     } else {
