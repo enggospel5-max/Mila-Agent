@@ -60,12 +60,10 @@ void main() {
     expect(find.text('Required'), findsOneWidget);
     expect(find.text('Display over other apps'), findsOneWidget);
     expect(find.text('Accessibility'), findsOneWidget);
-    // The launcher intentionally asks only for the two mandatory grants.
-    // Battery, notifications and scheduling options live in the floating Tools > Permissions view.
-    expect(find.text('Background reliability'), findsNothing);
-    expect(find.text('Unrestricted battery'), findsNothing);
-    expect(find.text('Notifications'), findsNothing);
-    expect(find.text('Exact alarms'), findsNothing);
+    expect(find.text('Background reliability'), findsOneWidget);
+    expect(find.text('Unrestricted battery'), findsOneWidget);
+    expect(find.text('Notifications'), findsOneWidget);
+    // Exact alarms are shown only on Android 12+ and remain optional.
     expect(find.text('Open floating workspace'), findsOneWidget);
 
     expect(find.byType(ListView), findsOneWidget);
@@ -297,6 +295,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('floating-tools-button')));
     await tester.pumpAndSettle();
     expect(find.text('More'), findsOneWidget);
+    final toolsList = find.byType(Scrollable).last;
     for (final label in <String>[
       'Permissions',
       'History',
@@ -307,8 +306,15 @@ void main() {
       'Daily list',
       'Backup',
     ]) {
+      await tester.scrollUntilVisible(
+        find.text(label),
+        180,
+        scrollable: toolsList,
+      );
       expect(find.text(label), findsOneWidget);
     }
+    await tester.drag(toolsList, const Offset(0, 1800));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Permissions'));
     await tester.pumpAndSettle();
 
