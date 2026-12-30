@@ -1067,6 +1067,11 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
         title: Text(const <String>['Home', 'Automation', 'AI Chat', 'Settings'][_tab]),
         actions: [
           IconButton(
+            tooltip: 'Guide',
+            onPressed: _showGuide,
+            icon: const Icon(Icons.help_outline_rounded),
+          ),
+          IconButton(
             tooltip: 'Minimize floating workspace',
             onPressed: () => unawaited(MilaNative.collapseFloating()),
             icon: const Icon(Icons.minimize_rounded),
