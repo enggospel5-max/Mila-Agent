@@ -631,6 +631,13 @@ class _FloatingControllerWorkspaceState extends State<_FloatingControllerWorkspa
         );
         return;
       }
+      if (_text(event['kind']) == 'selection') {
+        final raw = event['selection'];
+        if (raw is Map) {
+          MilaNative.forwardExternalSelection(Map<String, dynamic>.from(raw));
+        }
+        return;
+      }
       if (_text(event['kind']) != 'state') return;
       final mode = _text(event['mode'], 'workspace');
       setState(() {
