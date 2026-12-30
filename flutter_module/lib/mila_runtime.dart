@@ -2240,13 +2240,42 @@ class MilaNative {
       _floatingTaskName = _text(selectedTask['name'], 'Untitled automation');
     }
 
+    final running = _interpreter?.isRunning == true;
+    final paused = running && _text(_lastRun['status']).toLowerCase() == 'paused';
+    final steps = selectedTask == null ? <Map<String, dynamic>>[] : _maps(selectedTask['steps']);
+    final completed = _int(_lastRun['completed']);
+    final failed = _int(_lastRun['failed']);
+    final retries = _int(_lastRun['retryCount']);
+    final duration = Duration(milliseconds: _int(_lastRun['elapsedMs']));
+    final elapsed = [
+      duration.inHours.toString().padLeft(2, '0'),
+      duration.inMinutes.remainder(60).toString().padLeft(2, '0'),
+      duration.inSeconds.remainder(60).toString().padLeft(2, '0'),
+    ].join(':');
+    var currentAction = _text(_lastRun['currentStep']);
+    for (final step in steps) {
+      if (_text(step['id']) == currentAction) {
+        currentAction = _text(step['label'], _text(step['name'], _text(step['type'], currentAction)));
+        break;
+      }
+    }
+
     await _saveOverlayState(<String, dynamic>{
       'mode': _floatingMode,
       ..._floatingAppearance,
       'taskId': _floatingTaskId,
       'taskName': _floatingTaskName,
-      'running': _interpreter?.isRunning == true,
+      'running': running,
+      'paused': paused,
       'recording': _recordingSubscription != null,
+      'lastRun': Map<String, dynamic>.from(_lastRun),
+      'currentAction': currentAction,
+      'progress': steps.isEmpty ? '' : '$completed/${steps.length} steps',
+      'count': steps.isEmpty ? completed.toString() : '$completed/${steps.length}',
+      'completed': completed,
+      'failed': failed,
+      'retryCount': retries,
+      'elapsed': elapsed,
     });
   }
 
