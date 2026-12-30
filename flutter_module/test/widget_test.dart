@@ -59,9 +59,10 @@ void main() {
     expect(find.text('Mila'), findsOneWidget);
     expect(find.text('Required'), findsOneWidget);
     expect(find.text('Display over other apps'), findsOneWidget);
-    expect(find.text('Accessibility'), findsOneWidget);
-    expect(find.text('Unrestricted battery'), findsNothing);
-    expect(find.text('Notifications'), findsNothing);
+    expect(find.text('Accessibility service'), findsOneWidget);
+    expect(find.text('Background reliability'), findsOneWidget);
+    expect(find.text('Unrestricted battery'), findsOneWidget);
+    expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('Exact alarms'), findsNothing);
     expect(find.text('Open floating workspace'), findsOneWidget);
 
@@ -81,7 +82,7 @@ void main() {
     expect(find.text('Create your first automation'), findsOneWidget);
     expect(find.text('New'), findsOneWidget);
     expect(find.byTooltip('Open app'), findsOneWidget);
-    expect(find.byTooltip('Mila settings'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('floating-settings-button')), findsOneWidget);
     expect(find.byTooltip('Minimize'), findsOneWidget);
     expect(find.byType(ReorderableListView), findsNothing);
     expect(find.byType(NavigationBar), findsNothing);
@@ -290,12 +291,12 @@ void main() {
 
   testWidgets('Floating settings show system permissions without duplicate navigation', (tester) async {
     await _pumpFloatingWorkspace(tester);
-    await tester.tap(find.byTooltip('Mila settings'));
+    await tester.tap(find.byKey(const ValueKey<String>('floating-settings-button')));
     await tester.pumpAndSettle();
 
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Display over other apps'), findsOneWidget);
-    expect(find.text('Accessibility'), findsOneWidget);
+    expect(find.text('Accessibility service'), findsOneWidget);
     expect(find.text('Unrestricted battery'), findsOneWidget);
     expect(find.text('Screen recognition'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
