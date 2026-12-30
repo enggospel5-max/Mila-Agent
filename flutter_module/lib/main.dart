@@ -643,6 +643,7 @@ class _FloatingControllerWorkspaceState extends State<_FloatingControllerWorkspa
         return;
       }
       if (_text(event['kind']) != 'state') return;
+      MilaNative.forwardExternalControllerState(Map<String, dynamic>.from(event));
       final mode = _text(event['mode'], 'workspace');
       setState(() {
         if (mode == 'workspace') {
