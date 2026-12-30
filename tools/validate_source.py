@@ -109,12 +109,20 @@ for token in (
 
 # Normal launcher is a permission/start gate; full task UI belongs to the
 # Flutter overlay entry point. The workspace itself must not add a tab bar.
-if "class _MainWorkspace" in main:
-    floating_workspace = main.split(
-        "class _FloatingControllerWorkspaceState", 1
-    )[1].split("class _FloatingSettingsPage", 1)[0]
-    if "NavigationBar(" in floating_workspace or "NavigationDestination(" in floating_workspace:
-        fail("The floating workspace must not contain a second navigation system")
+for retired_surface in (
+    "class _MainWorkspace",
+    "class _MilaGuideDialog",
+    "class _TaskCard",
+    "class _PermissionTile",
+    "class _ToolItem",
+    "Widget _permissionsBody()",
+):
+    if retired_surface in main:
+        fail("Retired duplicate Activity UI remains in Flutter source: " + retired_surface)
+if "tooltip: 'Tools'" not in main or "Future<void> _openTools()" not in main:
+    fail("Floating workspace is missing its single grouped Tools launcher")
+if "NavigationBar(" in main or "NavigationDestination(" in main:
+    fail("The retired four-tab navigation must not remain in the Flutter UI source")
 if "Open floating workspace" not in main or "Display over other apps" not in main:
     fail("The launcher permission gate is missing its required overlay setup")
 
