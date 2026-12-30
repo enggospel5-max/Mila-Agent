@@ -407,7 +407,7 @@ tap_text "Collapse floating controls"
 sleep 1
 tap_text Automation
 assert_text "Add task"
-tap_text More
+tap_text "More"
 sleep 1
 tap_text History
 sleep 3
