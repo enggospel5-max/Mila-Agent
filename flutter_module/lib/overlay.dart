@@ -75,10 +75,12 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   Future<void> _action(String action, [Map<String, dynamic> values = const {}]) async {
     try {
-      final isPick = action == 'areaSelected' || action == 'pointSelected';
-      final isCancelPick = action == 'areaCancel' ||
-          action == 'pointCancel' || action == 'nodeCancel';
-      final kind = isPick ? 'pick' : (isCancelPick ? 'cancelPick' : 'action');
+      final isHitTest = action == 'nodeHitTest';
+      final isPick = action == 'areaSelected' || action == 'pointSelected' ||
+          action == 'liveNodeUse' || action == 'gestureSelected';
+      final isCancelPick = action == 'areaCancel' || action == 'pointCancel' ||
+          action == 'nodeCancel' || action == 'livePickCancel';
+      final kind = isHitTest ? 'hitTest' : (isPick ? 'pick' : (isCancelPick ? 'cancelPick' : 'action'));
       await FlutterScreenOverlay.shareData(
         <String, dynamic>{'kind': kind, 'action': action, ...values},
       );
@@ -141,6 +143,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       case 'tasks': return _tasks(panel, ink);
       case 'apps': return _apps(panel, ink);
       case 'clock': return _clock(panel, ink);
+      case 'livePicker': return _livePicker(accent, panel, ink);
       case 'nodePicker': return _nodePicker(panel, ink);
       case 'nodeDetails': return _nodeDetails(panel, ink);
       case 'recording': return _recordingToolbar(accent, panel, ink);
@@ -674,6 +677,63 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     );
   }
 
+
+  Widget _livePicker(Color accent, Color panel, Color ink) {
+    final purpose = (_state['purpose'] ?? 'node').toString();
+    final title = (_state['title'] ?? 'Pick a screen target').toString();
+    if (purpose == 'node' || purpose == 'button' || purpose == 'input') {
+      return _LiveNodePickerSurface(
+        title: title,
+        purpose: purpose,
+        accent: accent,
+        panel: panel,
+        ink: ink,
+        selectedNode: _state['selectedNode'] is Map
+            ? Map<String, dynamic>.from(_state['selectedNode'] as Map)
+            : null,
+        status: (_state['pickerStatus'] ?? '').toString(),
+        onHit: (point) => _action('nodeHitTest', <String, dynamic>{
+          'x': point.dx,
+          'y': point.dy,
+        }),
+        onClear: () => _action('nodeClear'),
+        onCancel: () => _action('livePickCancel'),
+        onDone: () => _action('liveNodeUse'),
+      );
+    }
+    if (purpose == 'point') {
+      return _pointPicker(accent, panel, ink);
+    }
+    if (purpose == 'gesture') {
+      return _LiveGesturePathSurface(
+        title: title,
+        accent: accent,
+        panel: panel,
+        ink: ink,
+        onCancel: () => _action('livePickCancel'),
+        onUse: (points) => _action('gestureSelected', <String, dynamic>{
+          'points': points.map((point) => <String, double>{
+            'x': point.dx,
+            'y': point.dy,
+          }).toList(),
+        }),
+      );
+    }
+    return _AreaSelectionSurface(
+      title: title,
+      accent: accent,
+      backgroundPath: null,
+      onCancel: () => _action('livePickCancel'),
+      onClear: () => _action('areaClear'),
+      onUse: (rect) => _action('areaSelected', <String, dynamic>{
+        'left': rect.left,
+        'top': rect.top,
+        'right': rect.right,
+        'bottom': rect.bottom,
+      }),
+    );
+  }
+
   Widget _pointPicker(Color accent, Color panel, Color ink) {
     final hasPoint = _pointPickerX != null && _pointPickerY != null;
     final dpr = MediaQuery.of(context).devicePixelRatio;
@@ -831,6 +891,362 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       default: return Icons.bolt_rounded;
     }
   }
+}
+
+
+class _LiveNodePickerSurface extends StatelessWidget {
+  const _LiveNodePickerSurface({
+    required this.title,
+    required this.purpose,
+    required this.accent,
+    required this.panel,
+    required this.ink,
+    required this.selectedNode,
+    required this.status,
+    required this.onHit,
+    required this.onClear,
+    required this.onCancel,
+    required this.onDone,
+  });
+
+  final String title;
+  final String purpose;
+  final Color accent;
+  final Color panel;
+  final Color ink;
+  final Map<String, dynamic>? selectedNode;
+  final String status;
+  final ValueChanged<Offset> onHit;
+  final VoidCallback onClear;
+  final VoidCallback onCancel;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final node = selectedNode;
+    final rect = node == null ? null : Rect.fromLTRB(
+      ((node['left'] as num?)?.toDouble() ?? 0) / dpr,
+      ((node['top'] as num?)?.toDouble() ?? 0) / dpr,
+      ((node['right'] as num?)?.toDouble() ?? 0) / dpr,
+      ((node['bottom'] as num?)?.toDouble() ?? 0) / dpr,
+    );
+    final label = (node?['nodeText'] ?? node?['nodeDescription'] ?? '').toString().trim();
+    final className = (node?['nodeClass'] ?? '').toString().split('.').last;
+    final isInput = purpose == 'input';
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (details) => onHit(details.globalPosition),
+            child: const SizedBox.expand(),
+          ),
+        ),
+        if (rect != null && rect.width > 0 && rect.height > 0)
+          Positioned.fromRect(
+            rect: rect,
+            child: IgnorePointer(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                curve: Curves.easeOutCubic,
+                decoration: BoxDecoration(
+                  border: Border.all(color: accent, width: 2.5),
+                  borderRadius: BorderRadius.circular(9),
+                  color: accent.withValues(alpha: .12),
+                  boxShadow: [
+                    BoxShadow(color: accent.withValues(alpha: .34), blurRadius: 16, spreadRadius: 2),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        Positioned(
+          top: 18,
+          left: 12,
+          right: 12,
+          child: Material(
+            color: panel.withValues(alpha: .96),
+            elevation: 12,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              child: Row(
+                children: [
+                  Icon(isInput ? Icons.keyboard_alt_rounded : Icons.ads_click_rounded,
+                    color: accent, size: 23),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
+                        Text(
+                          node == null ? (isInput ? 'Tap an input field' : 'Tap a button or control')
+                              : 'Target highlighted · tap another to change',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: ink.withValues(alpha: .7), fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                  M3EIconButton(
+                    tooltip: 'Cancel picker',
+                    variant: M3EIconButtonVariant.standard,
+                    onPressed: onCancel,
+                    icon: Icon(Icons.close_rounded, color: ink),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
+            child: Material(
+              color: panel.withValues(alpha: .98),
+              elevation: 16,
+              borderRadius: BorderRadius.circular(24),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      child: node == null
+                          ? Text(
+                              status.isEmpty ? 'Choose the control on the screen' : status,
+                              key: const ValueKey<String>('no-node'),
+                              style: TextStyle(color: ink.withValues(alpha: .72), fontSize: 12),
+                            )
+                          : Row(
+                              key: ValueKey<String>((node['mapId'] ?? '').toString()),
+                              children: [
+                                Icon(Icons.check_circle_rounded, color: accent, size: 20),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(label.isEmpty ? className : label,
+                                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(color: ink, fontWeight: FontWeight.w700)),
+                                      Text(className.isEmpty ? 'Screen control' : className,
+                                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(color: ink.withValues(alpha: .62), fontSize: 11)),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Change target',
+                                  onPressed: onClear,
+                                  icon: Icon(Icons.close_rounded, color: ink.withValues(alpha: .65), size: 18),
+                                ),
+                              ],
+                            ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: onCancel,
+                            icon: const Icon(Icons.close_rounded, size: 17),
+                            label: const Text('Cancel'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: node == null ? null : onDone,
+                            icon: const Icon(Icons.check_rounded, size: 18),
+                            label: const Text('Use target'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LiveGesturePathSurface extends StatefulWidget {
+  const _LiveGesturePathSurface({
+    required this.title,
+    required this.accent,
+    required this.panel,
+    required this.ink,
+    required this.onCancel,
+    required this.onUse,
+  });
+
+  final String title;
+  final Color accent;
+  final Color panel;
+  final Color ink;
+  final VoidCallback onCancel;
+  final ValueChanged<List<Offset>> onUse;
+
+  @override
+  State<_LiveGesturePathSurface> createState() => _LiveGesturePathSurfaceState();
+}
+
+class _LiveGesturePathSurfaceState extends State<_LiveGesturePathSurface> {
+  List<Offset> _points = <Offset>[];
+  List<Offset>? _draft;
+
+  void _start(DragStartDetails details) {
+    setState(() => _draft = <Offset>[details.localPosition]);
+  }
+
+  void _update(DragUpdateDetails details) {
+    final draft = _draft;
+    if (draft == null) return;
+    final point = details.localPosition;
+    if ((point - draft.last).distance >= 4) {
+      setState(() => _draft = <Offset>[...draft, point]);
+    }
+  }
+
+  void _end(DragEndDetails details) {
+    final draft = _draft;
+    if (draft == null) return;
+    var length = 0.0;
+    for (var i = 1; i < draft.length; i++) length += (draft[i] - draft[i - 1]).distance;
+    setState(() {
+      if (draft.length >= 2 && length >= 16) _points = List<Offset>.from(draft);
+      _draft = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final drawing = _draft ?? _points;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onPanStart: _start,
+            onPanUpdate: _update,
+            onPanEnd: _end,
+            child: CustomPaint(
+              painter: _LiveGesturePainter(points: drawing, color: widget.accent),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 18,
+          left: 12,
+          right: 12,
+          child: Material(
+            color: widget.panel.withValues(alpha: .96),
+            elevation: 12,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              child: Row(
+                children: [
+                  Icon(Icons.gesture_rounded, color: widget.accent, size: 22),
+                  const SizedBox(width: 9),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(widget.title, style: TextStyle(color: widget.ink, fontWeight: FontWeight.w800)),
+                      Text('Draw across the live screen', style: TextStyle(color: widget.ink.withValues(alpha: .68), fontSize: 11)),
+                    ],
+                  )),
+                  Text(drawing.length.toString(), style: TextStyle(color: widget.ink.withValues(alpha: .72))),
+                  const SizedBox(width: 4),
+                  M3EIconButton(tooltip: 'Cancel', onPressed: widget.onCancel,
+                    icon: Icon(Icons.close_rounded, color: widget.ink), variant: M3EIconButtonVariant.standard),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
+            child: Material(
+              color: widget.panel.withValues(alpha: .98),
+              elevation: 16,
+              borderRadius: BorderRadius.circular(24),
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  children: [
+                    Expanded(child: OutlinedButton.icon(
+                      onPressed: _points.isEmpty ? null : () => setState(() => _points = <Offset>[]),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                      label: const Text('Clear'),
+                    )),
+                    const SizedBox(width: 8),
+                    Expanded(child: FilledButton.icon(
+                      onPressed: _points.length < 2 ? null : () => widget.onUse(List<Offset>.from(_points)),
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: const Text('Use path'),
+                    )),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LiveGesturePainter extends CustomPainter {
+  const _LiveGesturePainter({required this.points, required this.color});
+  final List<Offset> points;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.isEmpty) return;
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (final point in points.skip(1)) path.lineTo(point.dx, point.dy);
+    canvas.drawPath(path, Paint()
+      ..color = color.withValues(alpha: .26)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 10
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round);
+    canvas.drawPath(path, Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round);
+    canvas.drawCircle(points.first, 9, Paint()..color = Colors.white);
+    canvas.drawCircle(points.first, 5, Paint()..color = color);
+    canvas.drawCircle(points.last, 9, Paint()..color = color);
+    canvas.drawCircle(points.last, 4, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LiveGesturePainter oldDelegate) =>
+      oldDelegate.points != points || oldDelegate.color != color;
 }
 
 class _AreaSelectionSurface extends StatefulWidget {
