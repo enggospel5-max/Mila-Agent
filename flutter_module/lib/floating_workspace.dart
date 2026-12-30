@@ -1,14 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mila_platform/mila_platform.dart';
 
 import 'action_editor_model.dart';
 import 'mila_runtime.dart';
 import 'mila_action_step_editor.dart';
-import 'text_list_codec.dart';
 
 class MilaFloatingWorkspace extends StatefulWidget {
   const MilaFloatingWorkspace({super.key});
@@ -70,9 +68,6 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
   List<Map<String, dynamic>> _maps(dynamic value) => value is List
       ? value.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
       : <Map<String, dynamic>>[];
-
-  List<String> _strings(dynamic value) =>
-      value is List ? value.map((item) => _s(item)).where((item) => item.isNotEmpty).toList() : <String>[];
 
   Map<String, dynamic> _copy(Map<String, dynamic> value) =>
       Map<String, dynamic>.from(jsonDecode(jsonEncode(value)) as Map);
@@ -246,17 +241,6 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
     await _saveSteps();
   }
 
-  Future<void> _update(String key, dynamic value) async {
-    final current = step;
-    if (current == null) return;
-    setState(() => current[key] = value);
-  }
-
-  Future<void> _finishStep() async {
-    await _saveSteps();
-    if (mounted) setState(() { page = 'steps'; editingId = null; });
-  }
-
   Future<void> _removeStep(String id) async {
     setState(() => steps.removeWhere((item) => _s(item['id']) == id));
     await _saveSteps();
@@ -375,125 +359,6 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
       type.contains('button') || type.contains('node') ||
       const {'set_text', 'wait_input', 'get_input_text', 'copy_node_text', 'tap_text'}.contains(type) ||
       (MilaActionEditorModel.isTapAction(type) && const {'button', 'text_control'}.contains(_tapMode(item)));
-  bool _needsPicker(String type, Map<String, dynamic> item) =>
-      _gesture(type) || _point(type, item) || _area(type, item) || _image(type, item) ||
-      _color(type, item) || _visualText(type, item) || _node(type, item) || type.startsWith('ai_');
-
-  Future<void> _pickTarget() async {
-    final item = step;
-    if (item == null || busy) return;
-    final type = _s(item['type']);
-    final selected = Completer<Map<dynamic, dynamic>>();
-    final subscription = MilaNative.selections.listen((event) {
-      if (!selected.isCompleted) selected.complete(Map<dynamic, dynamic>.from(event));
-    });
-    try {
-      if (_gesture(type)) {
-        await MilaNative.pickGesturePath(
-          title: type == 'multi_swipe' ? 'Draw each finger path' : 'Draw swipe path',
-          multiple: type == 'multi_swipe',
-        );
-      } else if (_image(type, item)) {
-        await MilaNative.pickScreenArea(purpose: 'image', title: 'Select image');
-      } else if (_color(type, item)) {
-        await MilaNative.pickScreenArea(purpose: 'color', title: 'Select colour');
-      } else if (_visualText(type, item)) {
-        await MilaNative.pickScreenArea(purpose: 'text', title: 'Select text');
-      } else if (_area(type, item)) {
-        await MilaNative.pickScreenArea(purpose: 'area', title: 'Select tap area');
-      } else if (_point(type, item)) {
-        await MilaNative.pickScreenPoint();
-      } else if (_node(type, item)) {
-        if (const {'set_text', 'wait_input', 'get_input_text'}.contains(type)) {
-          await MilaNative.pickAccessibilityInput();
-        } else {
-          await MilaNative.pickAccessibilityNode();
-        }
-      } else if (type.startsWith('ai_')) {
-        await MilaNative.pickScreenArea(purpose: 'area', title: 'Select search area');
-      } else {
-        return;
-      }
-      final result = await selected.future.timeout(const Duration(minutes: 2));
-      if (result['cancelled'] == true) return;
-      await _applySelection(result);
-    } on TimeoutException {
-      _message('No target was selected');
-    } catch (error) {
-      _message(error.toString());
-    } finally {
-      await subscription.cancel();
-    }
-  }
-
-  Future<void> _applySelection(Map<dynamic, dynamic> event) async {
-    final item = step;
-    if (item == null) return;
-    final type = _s(item['type']);
-    final name = _s(event['event']);
-    final updated = _copy(item);
-    if (name == 'com.mila.agent.SCREEN_POINT_PICKED') {
-      updated.addAll({
-        'x': _n(event['screen_x']), 'y': _n(event['screen_y']),
-        'screen_width_px': _n(event['screen_width_px']), 'screen_height_px': _n(event['screen_height_px']),
-        'preview_uri': _s(event['preview_uri']),
-      });
-    } else if (name == 'com.mila.agent.SCREEN_AREA_PICKED') {
-      if (_area(type, item)) {
-        updated.addAll({'x': _n(event['area_left']), 'y': _n(event['area_top']),
-          'x2': _n(event['area_right']), 'y2': _n(event['area_bottom'])});
-      } else {
-        updated['recognition_region'] = {
-          'left': _n(event['area_left']), 'top': _n(event['area_top']),
-          'right': _n(event['area_right']), 'bottom': _n(event['area_bottom']),
-        };
-      }
-      updated['screen_width_px'] = _n(event['screen_width_px']);
-      updated['screen_height_px'] = _n(event['screen_height_px']);
-    } else if (name == 'com.mila.agent.SCREEN_GESTURE_PICKED') {
-      updated['points'] = _maps(event['points']);
-      final points = _maps(event['points']);
-      if (points.isNotEmpty) {
-        updated['x'] = _n(points.first['x']); updated['y'] = _n(points.first['y']);
-        updated['x2'] = _n(points.last['x']); updated['y2'] = _n(points.last['y']);
-      }
-      updated['screen_width_px'] = _n(event['screen_width_px']);
-      updated['screen_height_px'] = _n(event['screen_height_px']);
-      updated['preview_uri'] = _s(event['preview_uri']);
-    } else if (name == 'com.mila.agent.SCREEN_MULTIGESTURE_PICKED') {
-      updated['paths'] = event['paths'] ?? [];
-      updated['screen_width_px'] = _n(event['screen_width_px']);
-      updated['screen_height_px'] = _n(event['screen_height_px']);
-      updated['preview_uri'] = _s(event['preview_uri']);
-    } else if (name == 'com.mila.agent.SCREEN_IMAGE_PICKED') {
-      updated['image_uri'] = _s(event['image_uri']);
-      updated['target'] = _s(event['image_name'], 'Selected image');
-      updated['preview_uri'] = _s(event['preview_uri'], _s(event['image_uri']));
-    } else if (name == 'com.mila.agent.SCREEN_TEXT_PICKED') {
-      updated['target'] = _s(event['text']);
-      updated['target_text'] = _s(event['text']);
-      updated['preview_uri'] = _s(event['preview_uri']);
-    } else if (name == 'com.mila.agent.SCREEN_COLOR_PICKED') {
-      updated['color'] = _s(event['color']);
-      updated['preview_uri'] = _s(event['preview_uri']);
-    } else if (name == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED') {
-      updated.addAll({
-        'target': _s(event['node_text'], _s(event['node_label'], 'Selected control')),
-        'target_package': _s(event['node_package']), 'view_id': _s(event['node_view_id']),
-        'target_class': _s(event['node_class']), 'x': _n(event['node_left']), 'y': _n(event['node_top']),
-        'x2': _n(event['node_right']), 'y2': _n(event['node_bottom']),
-        'node_clickable': event['node_clickable'] == true, 'node_editable': event['node_editable'] == true,
-      });
-    } else {
-      return;
-    }
-    setState(() {
-      final index = steps.indexWhere((value) => _s(value['id']) == editingId);
-      if (index >= 0) steps[index] = updated;
-    });
-    await _saveSteps();
-  }
-
   IconData _icon(String type, [Map<String, dynamic>? item]) {
     if (_gesture(type)) return Icons.gesture_rounded;
     if (_image(type, item)) return Icons.image_search_rounded;
@@ -536,61 +401,6 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
     if (type.startsWith('ai_')) return _s(item['ai_prompt']).isEmpty ? 'Describe AI target' : _s(item['ai_prompt']);
     return '';
   }
-
-  Widget _targetPreview(Map<String, dynamic> item, ColorScheme scheme) {
-    final uri = _s(item['preview_uri'], _s(item['image_uri']));
-    final type = _s(item['type']);
-    final points = _maps(item['points']);
-    if (uri.startsWith('file:')) {
-      final fullFrame = _gesture(type) || _point(type, item);
-      final width = _n(item['screen_width_px'], 1080);
-      final height = _n(item['screen_height_px'], 2400);
-      final h = 140.0;
-      final w = fullFrame && height > 0 ? (h * width / height).clamp(58.0, 110.0) : double.infinity;
-      final paths = item['paths'] is List
-          ? (item['paths'] as List).map((value) => _maps(value)).where((value) => value.length > 1).toList()
-          : <List<Map<String, dynamic>>>[];
-      final preview = ClipRRect(
-        borderRadius: BorderRadius.circular(13),
-        child: SizedBox(
-          width: w,
-          height: fullFrame ? h : 94,
-          child: Stack(fit: StackFit.expand, children: [
-            Image.file(File.fromUri(Uri.parse(uri)), fit: BoxFit.fill,
-              errorBuilder: (_, __, ___) => _previewPlaceholder(type, scheme)),
-            if (points.length > 1)
-              CustomPaint(painter: _ClickPathPainter(
-                points.map((value) => Offset(_n(value['x']).toDouble(), _n(value['y']).toDouble())).toList(),
-                width, height, scheme.primary)),
-            if (paths.isNotEmpty)
-              CustomPaint(painter: _ClickMultiPathPainter(
-                paths.map((path) => path.map((value) => Offset(_n(value['x']).toDouble(), _n(value['y']).toDouble())).toList()).toList(),
-                width, height, scheme.primary)),
-            if (_point(type, item) && item['x'] != null)
-              CustomPaint(painter: _ClickPointPainter(
-                Offset(_n(item['x']).toDouble(), _n(item['y']).toDouble()), width, height, scheme.primary)),
-          ]),
-        ),
-      );
-      return fullFrame
-          ? Row(children: [preview, const SizedBox(width: 10), Expanded(child: Text(_summary(item),
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)))])
-          : preview;
-    }
-    final color = _s(item['color']);
-    if (_color(type, item) && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(color)) {
-      return Container(height: 66, decoration: BoxDecoration(color: Color(int.parse('FF' + color.substring(1), radix: 16)),
-        borderRadius: BorderRadius.circular(14)));
-    }
-    return _previewPlaceholder(type, scheme);
-  }
-
-  Widget _previewPlaceholder(String type, ColorScheme scheme) => Container(
-    height: 80,
-    decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(14)),
-    alignment: Alignment.center,
-    child: Icon(_icon(type), color: scheme.primary, size: 30),
-  );
 
   Widget _runStrip(ColorScheme scheme) {
     final running = runStatus == 'running' || runStatus == 'paused' || busy;
@@ -949,17 +759,6 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
     ]);
   }
 
-  Widget _field(String label, String value, ValueChanged<String> changed, ColorScheme scheme, {int lines = 1}) =>
-      TextFormField(
-        key: ValueKey(label + (_s(step?['id']))),
-        initialValue: value,
-        onChanged: changed,
-        minLines: lines == 1 ? 1 : 2,
-        maxLines: lines,
-        decoration: InputDecoration(labelText: label, filled: true, fillColor: scheme.surfaceContainer,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
-      );
-
   Widget _editor(ColorScheme scheme) {
     final current = step;
     if (current == null || task == null) {
@@ -1238,78 +1037,3 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
   }
 }
 
-class _ClickPathPainter extends CustomPainter {
-  _ClickPathPainter(this.points, this.width, this.height, this.color);
-  final List<Offset> points;
-  final int width;
-  final int height;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (points.length < 2 || width <= 0 || height <= 0) return;
-    final mapped = points.map((point) => Offset(
-      (point.dx / width * size.width).clamp(0.0, size.width),
-      (point.dy / height * size.height).clamp(0.0, size.height),
-    )).toList();
-    final path = Path()..moveTo(mapped.first.dx, mapped.first.dy);
-    for (final point in mapped.skip(1)) { path.lineTo(point.dx, point.dy); }
-    canvas.drawPath(path, Paint()..color = color.withValues(alpha: .18)..style = PaintingStyle.stroke..strokeWidth = 12..strokeCap = StrokeCap.round);
-    canvas.drawPath(path, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 4..strokeCap = StrokeCap.round);
-    canvas.drawCircle(mapped.first, 5, Paint()..color = color);
-    canvas.drawCircle(mapped.last, 7, Paint()..color = Colors.white);
-    canvas.drawCircle(mapped.last, 4, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(covariant _ClickPathPainter old) =>
-      old.points != points || old.width != width || old.height != height || old.color != color;
-}
-
-class _ClickMultiPathPainter extends CustomPainter {
-  _ClickMultiPathPainter(this.paths, this.width, this.height, this.color);
-  final List<List<Offset>> paths;
-  final int width;
-  final int height;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (width <= 0 || height <= 0) return;
-    for (final points in paths) {
-      if (points.length < 2) continue;
-      final mapped = points.map((point) => Offset(
-        (point.dx / width * size.width).clamp(0.0, size.width),
-        (point.dy / height * size.height).clamp(0.0, size.height),
-      )).toList();
-      final path = Path()..moveTo(mapped.first.dx, mapped.first.dy);
-      for (final point in mapped.skip(1)) { path.lineTo(point.dx, point.dy); }
-      canvas.drawPath(path, Paint()..color = color.withValues(alpha: .2)..style = PaintingStyle.stroke..strokeWidth = 8..strokeCap = StrokeCap.round);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ClickMultiPathPainter old) =>
-      old.paths != paths || old.width != width || old.height != height || old.color != color;
-}
-
-class _ClickPointPainter extends CustomPainter {
-  _ClickPointPainter(this.point, this.width, this.height, this.color);
-  final Offset point;
-  final int width;
-  final int height;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (width <= 0 || height <= 0) return;
-    final center = Offset(point.dx / width * size.width, point.dy / height * size.height);
-    canvas.drawCircle(center, 11, Paint()..color = color.withValues(alpha: .2));
-    canvas.drawCircle(center, 6, Paint()..color = color);
-    canvas.drawCircle(center, 2, Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(covariant _ClickPointPainter old) =>
-      old.point != point || old.width != width || old.height != height || old.color != color;
-}
