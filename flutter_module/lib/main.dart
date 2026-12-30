@@ -1425,7 +1425,7 @@ class _FloatingSettingsPageState extends State<_FloatingSettingsPage>
   bool get _overlay => _bool(_data['overlayEnabled']);
   bool get _accessibility => _bool(_data['accessibilityEnabled']);
   bool get _battery => _bool(_data['batteryUnrestricted']);
-  bool get _notifications => _bool(_data['notificationsAllowed'], true);
+  bool get _notificationsEnabled => _bool(_data['notificationsAllowed'], true);
   bool get _alarms => _bool(_data['exactAlarmsAllowed'], true);
   bool get _capture => _bool(_data['screenCaptureRunning']);
   int get _sdk => _int(_data['androidSdk']);
@@ -1528,7 +1528,7 @@ class _FloatingSettingsPageState extends State<_FloatingSettingsPage>
                   _SetupPermissionRow(
                     icon: Icons.notifications_active_outlined,
                     title: 'Notifications',
-                    enabled: _notifications,
+                    enabled: _notificationsEnabled,
                     onTap: _notifications,
                   ),
                 if (_sdk >= 31)
