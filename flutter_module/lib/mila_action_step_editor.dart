@@ -2815,3 +2815,192 @@ class _NestedBranchEditorState extends State<_NestedBranchEditor> {
   }
 }
 
+class _SwipePathPreview extends StatelessWidget {
+  const _SwipePathPreview({required this.points});
+
+  final List<Offset> points;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      height: 72,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: .66),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .7)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: CustomPaint(
+        painter: _SwipePathPreviewPainter(points: points, color: scheme.primary),
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+}
+
+class _SwipePathPreviewPainter extends CustomPainter {
+  const _SwipePathPreviewPainter({required this.points, required this.color});
+
+  final List<Offset> points;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.length < 2) return;
+    var minX = points.first.dx;
+    var maxX = points.first.dx;
+    var minY = points.first.dy;
+    var maxY = points.first.dy;
+    for (final point in points.skip(1)) {
+      if (point.dx < minX) minX = point.dx;
+      if (point.dx > maxX) maxX = point.dx;
+      if (point.dy < minY) minY = point.dy;
+      if (point.dy > maxY) maxY = point.dy;
+    }
+    final rangeX = maxX - minX;
+    final rangeY = maxY - minY;
+    const padding = 13.0;
+    final availableWidth = size.width - padding * 2;
+    final availableHeight = size.height - padding * 2;
+    Offset project(Offset point) => Offset(
+      padding + (rangeX == 0 ? .5 : (point.dx - minX) / rangeX) * availableWidth,
+      padding + (rangeY == 0 ? .5 : (point.dy - minY) / rangeY) * availableHeight,
+    );
+    final projected = points.map(project).toList(growable: false);
+    final path = Path()..moveTo(projected.first.dx, projected.first.dy);
+    for (final point in projected.skip(1)) {
+      path.lineTo(point.dx, point.dy);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.5
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawCircle(projected.first, 5.5, Paint()..color = color);
+    canvas.drawCircle(projected.last, 6.5, Paint()..color = Colors.white);
+    canvas.drawCircle(projected.last, 4, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SwipePathPreviewPainter oldDelegate) =>
+      oldDelegate.points != points || oldDelegate.color != color;
+}
+
+class _MultiSwipePathPreview extends StatelessWidget {
+  const _MultiSwipePathPreview({required this.paths});
+
+  final List<List<Offset>> paths;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      height: 82,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: .66),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .7)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _MultiSwipePathPreviewPainter(
+                paths: paths,
+                colors: <Color>[
+                  scheme.primary,
+                  scheme.secondary,
+                  scheme.tertiary,
+                  scheme.error,
+                  scheme.primaryContainer,
+                  scheme.secondaryContainer,
+                  scheme.tertiaryContainer,
+                  scheme.inversePrimary,
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            right: 9,
+            top: 7,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surface.withValues(alpha: .9),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Text(
+                  paths.length.toString() + ' paths',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MultiSwipePathPreviewPainter extends CustomPainter {
+  const _MultiSwipePathPreviewPainter({required this.paths, required this.colors});
+
+  final List<List<Offset>> paths;
+  final List<Color> colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final points = paths.expand((path) => path).toList(growable: false);
+    if (points.isEmpty) return;
+    var minX = points.first.dx;
+    var maxX = points.first.dx;
+    var minY = points.first.dy;
+    var maxY = points.first.dy;
+    for (final point in points.skip(1)) {
+      if (point.dx < minX) minX = point.dx;
+      if (point.dx > maxX) maxX = point.dx;
+      if (point.dy < minY) minY = point.dy;
+      if (point.dy > maxY) maxY = point.dy;
+    }
+    final rangeX = maxX - minX;
+    final rangeY = maxY - minY;
+    const padding = 12.0;
+    Offset project(Offset point) => Offset(
+      padding + (rangeX == 0 ? .5 : (point.dx - minX) / rangeX) * (size.width - padding * 2),
+      padding + (rangeY == 0 ? .5 : (point.dy - minY) / rangeY) * (size.height - padding * 2),
+    );
+    for (var index = 0; index < paths.length; index++) {
+      final source = paths[index];
+      if (source.length < 2) continue;
+      final projected = source.map(project).toList(growable: false);
+      final path = Path()..moveTo(projected.first.dx, projected.first.dy);
+      for (final point in projected.skip(1)) {
+        path.lineTo(point.dx, point.dy);
+      }
+      final color = colors[index % colors.length];
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.2
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+      canvas.drawCircle(projected.first, 4.5, Paint()..color = color);
+      canvas.drawCircle(projected.last, 5, Paint()..color = Colors.white);
+      canvas.drawCircle(projected.last, 3.2, Paint()..color = color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MultiSwipePathPreviewPainter oldDelegate) => true;
+}
+
