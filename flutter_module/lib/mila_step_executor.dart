@@ -570,7 +570,8 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   }
 
   Future<MilaStepResult> _setText(MilaStep step) async {
-    final target = _value(step.fields['target']).trim();
+    final pickedViewId = _value(step.fields['view_id']).trim();
+    final target = pickedViewId.isNotEmpty ? pickedViewId : _value(step.fields['target']).trim();
     final node = _findNode(target: target, editable: true) ??
         _findNode(editable: true, focused: true);
     if (node == null) return MilaStepResult.fail('Select or focus a text field first');
@@ -1831,8 +1832,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         return MilaStepResult.ok();
       case 'copy_node_text':
       case 'get_input_text':
+        final pickedViewId = _value(step.fields['view_id']).trim();
         final node = _findNode(
-          target: _value(step.fields['target']),
+          target: pickedViewId.isNotEmpty ? pickedViewId : _value(step.fields['target']),
           editable: step.type == 'get_input_text',
         );
         if (node == null) return MilaStepResult.fail('Could not find that field');
@@ -2049,7 +2051,9 @@ class MilaDartStepExecutor implements MilaStepExecutor {
         }
         return MilaStepResult.ok('Screenshot saved');
       case 'wait_input':
+        final pickedViewId = _value(step.fields['view_id']).trim();
         final input = await _waitForNode(
+          target: pickedViewId,
           editable: true,
           timeout: _stepTimeout(step),
         );

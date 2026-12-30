@@ -77,6 +77,7 @@ for path in ROOT.rglob("*.xml"):
         fail("Invalid XML: " + path.relative_to(ROOT).as_posix() + ": " + str(error))
 
 main = read(LIB / "main.dart")
+action_editor = read(LIB / "mila_action_step_editor.dart")
 runtime = read(LIB / "mila_runtime.dart")
 models = read(LIB / "task_models.dart")
 database = read(LIB / "mila_database.dart")
@@ -109,6 +110,12 @@ if "final raw = step.fields['points']" not in executor or "GestureStroke(" not i
     fail("The recorded swipe path must reach the Dart Accessibility gesture executor")
 if "static void dispatchOverlayMessage" not in runtime or "MilaNative.dispatchOverlayMessage" not in overlay:
     fail("Picker completions and actions must be dispatched inside the floating Flutter engine")
+if "pickAccessibilityInput" not in action_editor or "_type.contains('input')" not in action_editor:
+    fail("Input actions must expose the live Accessibility input-field picker")
+if "_type == 'scroll'" not in action_editor or "Draw scroll direction" not in action_editor:
+    fail("Scroll actions must expose the drawn start/end gesture picker")
+if "step.fields['view_id']" not in executor:
+    fail("Selected input field resource IDs must be used by the Dart executor")
 if "static Future<Map<String, dynamic>> pickGesturePath" not in runtime:
     fail("The shared Accessibility picker must support swipe and drag path recording")
 if "gestureSelected" not in overlay or "SCREEN_GESTURE_PICKED" not in runtime or "SCREEN_GESTURE_PICKED" not in main:

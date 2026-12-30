@@ -302,6 +302,68 @@ void main() {
     expect(find.text('Pick'), findsNothing);
   });
 
+  testWidgets('Input actions expose the live Accessibility field picker', (tester) async {
+    await tester.pumpWidget(const MilaApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Automation').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add task'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add action').last);
+    await tester.pumpAndSettle();
+
+    final search = find.descendant(
+      of: find.byKey(const ValueKey<String>('action-library-search')),
+      matching: find.byType(EditableText),
+    );
+    await tester.enterText(search, 'Wait for input');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wait for input').last);
+    await tester.pumpAndSettle();
+
+    final actionList = tester.widget<ReorderableListView>(
+      find.byKey(const ValueKey<String>('automation-action-list')),
+    );
+    await _scrollControllerToEnd(tester, actionList.scrollController!);
+    final actionForm = tester.widget<SingleChildScrollView>(
+      find.byKey(const ValueKey<String>('action-editor-form-scroll')),
+    );
+    await _scrollControllerToEnd(tester, actionForm.controller!, target: find.text('Pick'));
+    expect(find.text('Pick input field'), findsOneWidget);
+    expect(find.text('Pick'), findsOneWidget);
+  });
+
+  testWidgets('Scroll actions expose a drawn direction picker', (tester) async {
+    await tester.pumpWidget(const MilaApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Automation').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add task'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add action').last);
+    await tester.pumpAndSettle();
+
+    final search = find.descendant(
+      of: find.byKey(const ValueKey<String>('action-library-search')),
+      matching: find.byType(EditableText),
+    );
+    await tester.enterText(search, 'Scroll');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scroll').last);
+    await tester.pumpAndSettle();
+
+    final actionList = tester.widget<ReorderableListView>(
+      find.byKey(const ValueKey<String>('automation-action-list')),
+    );
+    await _scrollControllerToEnd(tester, actionList.scrollController!);
+    final actionForm = tester.widget<SingleChildScrollView>(
+      find.byKey(const ValueKey<String>('action-editor-form-scroll')),
+    );
+    await _scrollControllerToEnd(tester, actionForm.controller!, target: find.text('Pick'));
+    expect(find.text('Draw a scroll path'), findsOneWidget);
+    expect(find.text('Pick'), findsOneWidget);
+  });
+
   testWidgets('AI scroll actions are available in the shared action editor', (tester) async {
     await tester.pumpWidget(const MilaApp());
     await tester.pumpAndSettle();

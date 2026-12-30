@@ -768,9 +768,17 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
 
   Future<void> _pickVisibleTarget() async {
     if (!await _ensureAccessibilityAccess(context) || !mounted) return;
+    const inputActions = <String>{
+      'set_text', 'set_node_text', 'set_input_text_index', 'get_input_text', 'wait_input',
+    };
     try {
       Map<String, dynamic> request = <String, dynamic>{};
-      if (_type.contains('color') || (_type == 'tap' && _tapMode == 'color')) {
+      if (inputActions.contains(_type) || (_type == 'tap' && _tapMode == 'text_control')) {
+        await MilaNative.pickAccessibilityInput();
+        return;
+      } else if (_type == 'scroll') {
+        request = await MilaNative.pickGesturePath(title: 'Draw scroll direction');
+      } else if (_type.contains('color') || (_type == 'tap' && _tapMode == 'color')) {
         request = await MilaNative.pickScreenArea(purpose: 'color', title: 'Pick colour');
       } else if (_type.contains('image') || (_type == 'tap' && _tapMode == 'image')) {
         request = await MilaNative.pickScreenArea(purpose: 'image', title: 'Pick image');
@@ -1455,10 +1463,10 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
         return;
       }
     }
-    if (_type == 'swipe' || _type == 'drag') {
+    if (_type == 'swipe' || _type == 'drag' || _type == 'scroll') {
       if (!_hasCoordinates(changed, const <String>['x', 'y', 'x2', 'y2']) &&
           (changed['points'] is! List || (changed['points'] as List).length < 2)) {
-        setState(() => _error = 'Pick a swipe path');
+        setState(() => _error = _type == 'scroll' ? 'Draw a scroll path' : 'Pick a swipe path');
         return;
       }
       if ((changed['duration_ms'] as num? ?? 400) < 100) {
@@ -1651,7 +1659,7 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
       'set_variables',
     }.contains(_type);
     final needsPicker = !_aiScreenTypes.contains(_type) &&
-        (_type.contains('tap') || _type.contains('click') ||
+        (_type.contains('input') || _type.contains('tap') || _type.contains('click') ||
             _type.contains('press') || _type.contains('swipe') ||
             _type.contains('drag') || _type.contains('scroll') ||
             _type.contains('image') || (_type == 'tap' && _tapMode == 'image') ||
@@ -1694,9 +1702,14 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
     final hasSelectedPath = _type == 'multi_swipe'
         ? multiGesturePaths.length >= 2
         : gesturePathPoints.length >= 2;
-    final isGestureAction = _type == 'swipe' || _type == 'drag' || _type == 'multi_swipe';
+    final isGestureAction = _type == 'swipe' || _type == 'drag' || _type == 'scroll' || _type == 'multi_swipe';
+    final isInputAction = const <String>{
+      'set_text', 'set_node_text', 'set_input_text_index', 'get_input_text', 'wait_input',
+    }.contains(_type) || (_type == 'tap' && _tapMode == 'text_control');
     final tapAreaMode = _type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area');
-    final selectedTargetLabel = _type == 'multi_tap'
+    final selectedTargetLabel = isInputAction
+        ? (_controllers['view_id']?.text.trim().isNotEmpty == true ? 'Input field selected' : 'Pick input field')
+        : _type == 'multi_tap'
         ? (hasSelectedMultiTap ? '${multiTapPoints.length} touch points selected' : 'Pick touch points')
         : _type == 'tap' && _tapMode == 'image'
         ? (_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Image selected' : 'Pick an image')
@@ -1711,7 +1724,9 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
                         : _type == 'area_click' || _type == 'random_tap'
                             ? (hasSelectedArea ? 'Area selected' : 'Pick an area')
                             : isGestureAction
-                                ? (hasSelectedPath ? 'Swipe path selected' : 'Record a swipe path')
+                                ? (hasSelectedPath
+                                    ? (_type == 'scroll' ? 'Scroll path selected' : 'Swipe path selected')
+                                    : (_type == 'scroll' ? 'Draw a scroll path' : 'Record a swipe path'))
                                 : hasSelectedPoint
                                     ? 'Screen target selected'
                                     : (_type.contains('image') || (_type == 'tap' && _tapMode == 'image'))
@@ -1727,6 +1742,7 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
             ? hasSelectedArea
             : hasSelectedPoint ||
             _controllers['target']?.text.trim().isNotEmpty == true ||
+            _controllers['view_id']?.text.trim().isNotEmpty == true ||
             _controllers['image_uri']?.text.trim().isNotEmpty == true ||
             _controllers['color']?.text.trim().isNotEmpty == true;
 
