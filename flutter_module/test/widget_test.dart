@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:material_3_expressive/material_3_expressive.dart' show M3EListItem;
 import 'package:flutter/widgets.dart' show EditableText;
 import 'package:flutter/widgets.dart' as flutter_widgets;
-import 'package:material_ui/material_ui.dart' show ListView, ReorderableListView, SingleChildScrollView;
+import 'package:material_ui/material_ui.dart' show ListView, NavigationBar, ReorderableListView, SingleChildScrollView;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
 import 'package:mila_flutter_module/mila_database.dart';
