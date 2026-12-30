@@ -60,9 +60,11 @@ void main() {
     expect(find.text('Required'), findsOneWidget);
     expect(find.text('Display over other apps'), findsOneWidget);
     expect(find.text('Accessibility'), findsOneWidget);
-    expect(find.text('Background reliability'), findsOneWidget);
-    expect(find.text('Unrestricted battery'), findsOneWidget);
-    expect(find.text('Notifications'), findsOneWidget);
+    // The launcher intentionally asks only for the two mandatory grants.
+    // Battery, notifications and scheduling options live in the floating Tools > Permissions view.
+    expect(find.text('Background reliability'), findsNothing);
+    expect(find.text('Unrestricted battery'), findsNothing);
+    expect(find.text('Notifications'), findsNothing);
     expect(find.text('Exact alarms'), findsNothing);
     expect(find.text('Open floating workspace'), findsOneWidget);
 
