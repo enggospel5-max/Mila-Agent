@@ -294,6 +294,19 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('floating-tools-button')));
     await tester.pumpAndSettle();
     expect(find.text('Tools'), findsOneWidget);
+    for (final label in <String>[
+      'History',
+      'Variables',
+      'Text lists',
+      'Recognition',
+      'Schedules',
+      'Daily list',
+      'Backup',
+      'App settings',
+      'Permissions',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
     await tester.tap(find.text('Permissions'));
     await tester.pumpAndSettle();
 
