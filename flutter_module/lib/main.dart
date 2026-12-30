@@ -1981,9 +1981,15 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
       ));
       return;
     }
+    if (route == 'permissions') {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const _FloatingSettingsPage(),
+      ));
+      return;
+    }
     if (route == 'variables' || route == 'textGroups' || route == 'recognitionLibrary'
         || route == 'foldersAndSchedules' || route == 'dailyTasks'
-        || route == 'backup' || route == 'settings' || route == 'permissions') {
+        || route == 'history' || route == 'backup' || route == 'settings') {
       await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => _FlutterToolScreen(route: route),
       ));
