@@ -2390,6 +2390,10 @@ class MilaNative {
         _floatingMode = 'workspace';
         _appliedFloatingMode = 'workspace';
         await resizeFloatingWindow(expanded: true);
+        await FlutterScreenOverlay.shareData(<String, dynamic>{
+          'kind': 'controller',
+          'action': 'expand',
+        });
         await refreshFloating();
         return <String, dynamic>{'started': true, 'active': true, 'existing': true};
       }
