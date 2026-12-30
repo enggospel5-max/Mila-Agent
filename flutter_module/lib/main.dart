@@ -602,6 +602,7 @@ class _FloatingControllerWorkspaceState extends State<_FloatingControllerWorkspa
   @override
   void initState() {
     super.initState();
+    if (MilaNative.isTestingMode) return;
     _overlaySubscription = FlutterScreenOverlay.overlayListener.listen((dynamic value) {
       if (!mounted || value is! Map) return;
       final event = Map<dynamic, dynamic>.from(value);
