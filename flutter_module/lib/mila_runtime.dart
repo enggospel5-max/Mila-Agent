@@ -293,7 +293,7 @@ class MilaNative {
     await FlutterScreenOverlay.resizeOverlay(
       dimensions[0],
       dimensions[1],
-      enableDrag: false,
+      false,
     );
     await FlutterScreenOverlay.updateFlag(OverlayFlag.focusPointer);
     await _saveOverlayState(<String, dynamic>{
@@ -557,7 +557,7 @@ class MilaNative {
       await FlutterScreenOverlay.resizeOverlay(
         WindowSize.matchParent,
         WindowSize.matchParent,
-        enableDrag: false,
+        false,
       );
       await FlutterScreenOverlay.updateFlag(OverlayFlag.defaultFlag);
     } else {
@@ -2018,7 +2018,7 @@ class MilaNative {
       await FlutterScreenOverlay.resizeOverlay(
         dimensions[0],
         dimensions[1],
-        enableDrag: false,
+        false,
       );
       await FlutterScreenOverlay.updateFlag(OverlayFlag.focusPointer);
     } else {
@@ -2050,7 +2050,7 @@ class MilaNative {
       'running': _interpreter?.isRunning == true,
       'taskName': _text(_lastRun['taskName']),
     });
-    await FlutterScreenOverlay.resizeOverlay(58, 58, enableDrag: true);
+    await FlutterScreenOverlay.resizeOverlay(58, 58, true);
   }
 
   static Future<void> closeFloating() async {

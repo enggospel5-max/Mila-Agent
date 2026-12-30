@@ -1,5 +1,5 @@
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -332,7 +332,7 @@ class _PermissionRow extends StatelessWidget {
             color: enabled ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
           ),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w650)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(requiredPermission ? 'Required' : 'Recommended'),
         trailing: Icon(
           enabled ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
