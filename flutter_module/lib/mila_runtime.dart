@@ -76,20 +76,23 @@ class MilaNative {
     _runningInsideFloatingOverlay = true;
     _floatingMode = 'workspace';
     _appliedFloatingMode = 'workspace';
+    _ensureOverlaySubscription();
+    unawaited(_database.database);
   }
 
   static Future<List<Map<String, dynamic>>> launchableApps() =>
       MilaPlatform.launchableApps();
 
+  static const int _floatingWidth = 348;
+  static const int _floatingHeight = 610;
+
   static Future<void> resizeFloatingWindow({
     required bool expanded,
   }) async {
-    final width = expanded ? WindowSize.matchParent : 58;
-    final height = expanded ? WindowSize.matchParent : 58;
     final resized = await FlutterScreenOverlay.resizeOverlay(
-      width,
-      height,
-      !expanded,
+      expanded ? _floatingWidth : 58,
+      expanded ? _floatingHeight : 58,
+      true,
     );
     if (resized == false) {
       throw StateError('Android could not resize the floating controller.');
@@ -98,8 +101,12 @@ class MilaNative {
 
   static Future<void> openFloatingApp(String packageName) async {
     if (_runningInsideFloatingOverlay) {
+      await FlutterScreenOverlay.shareData(<String, dynamic>{
+        'kind': 'controller',
+        'action': 'collapse',
+      });
       await resizeFloatingWindow(expanded: false);
-      await Future<void>.delayed(const Duration(milliseconds: 220));
+      await Future<void>.delayed(const Duration(milliseconds: 260));
     }
     await MilaPlatform.launchApp(packageName);
   }
@@ -358,10 +365,18 @@ class MilaNative {
     if (purpose != 'image' && purpose != 'text' && purpose != 'color') return;
 
     try {
-      // Remove the transparent picker before capturing, so the target app is
-      // the visual source. API 34+ captures the selected application window.
-      await FlutterScreenOverlay.closeOverlay();
-      _overlayOpen = false;
+      // Keep the Flutter overlay engine alive while changing to a transparent
+      // full-screen picker. Closing it would destroy the floating workspace.
+      if (_runningInsideFloatingOverlay) {
+        await FlutterScreenOverlay.resizeOverlay(
+          WindowSize.matchParent,
+          WindowSize.matchParent,
+          false,
+        );
+      } else {
+        await FlutterScreenOverlay.closeOverlay();
+        _overlayOpen = false;
+      }
       final capturePath = await _captureFrameForPicker();
       if (capturePath == null) {
         throw StateError('Screen capture was not available. Allow screen access and try again.');
@@ -397,9 +412,10 @@ class MilaNative {
     if (_runningInsideFloatingOverlay) {
       _floatingMode = 'workspace';
       _appliedFloatingMode = 'workspace';
+      _overlayOpen = true;
       unawaited(FlutterScreenOverlay.resizeOverlay(
-        WindowSize.matchParent,
-        WindowSize.matchParent,
+        _floatingWidth,
+        _floatingHeight,
         true,
       ).catchError((Object _) => false));
       unawaited(_saveOverlayState(<String, dynamic>{
@@ -1982,8 +1998,8 @@ class MilaNative {
         height = 520;
         break;
       case 'workspace':
-        width = WindowSize.matchParent;
-        height = WindowSize.matchParent;
+        width = _floatingWidth;
+        height = _floatingHeight;
         break;
       case 'clock':
         width = 230;
@@ -2198,14 +2214,25 @@ class MilaNative {
       };
     }
     try {
+      if (await FlutterScreenOverlay.isActive()) {
+        await resizeFloatingWindow(expanded: true);
+        await FlutterScreenOverlay.shareData(<String, dynamic>{
+          'kind': 'controller',
+          'action': 'expand',
+        });
+        _overlayOpen = true;
+        _floatingMode = 'workspace';
+        _appliedFloatingMode = 'workspace';
+        return <String, dynamic>{'started': true, 'active': true, 'existing': true};
+      }
       await FlutterScreenOverlay.showOverlay(
-        height: expanded ? WindowSize.matchParent : 58,
-        width: expanded ? WindowSize.matchParent : 58,
-        alignment: expanded ? OverlayAlignment.center : OverlayAlignment.centerRight,
+        height: expanded ? _floatingHeight : 58,
+        width: expanded ? _floatingWidth : 58,
+        alignment: OverlayAlignment.centerRight,
         flag: OverlayFlag.defaultFlag,
-        enableDrag: !expanded,
+        enableDrag: true,
         overlayTitle: 'Mila Agent',
-        overlayContent: 'Floating controls active above other apps',
+        overlayContent: 'Mila floating workspace',
         positionGravity: PositionGravity.auto,
       );
       var active = false;
@@ -2221,9 +2248,13 @@ class MilaNative {
         };
       }
       _overlayOpen = true;
-      _floatingMode = expanded ? 'workspace' : 'bubble';
-      _appliedFloatingMode = expanded ? 'workspace' : 'bubble';
+      _floatingMode = 'workspace';
+      _appliedFloatingMode = 'workspace';
       await refreshFloating();
+      await FlutterScreenOverlay.shareData(<String, dynamic>{
+        'kind': 'controller',
+        'action': 'expand',
+      });
       return <String, dynamic>{'started': true, 'active': true};
     } on PlatformException catch (error) {
       return <String, dynamic>{
