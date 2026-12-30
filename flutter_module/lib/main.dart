@@ -325,7 +325,7 @@ List<Widget> _permissionCenterRows(
     ),
     _SetupPermissionRow(
       icon: Icons.accessibility_new_rounded,
-      title: 'Accessibility service',
+      title: 'Accessibility',
       enabled: accessibility,
       onTap: () => onOpenSetting('accessibility'),
     ),
@@ -9616,7 +9616,7 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
           onPressed: () => MilaNative.openSystemSettings('overlay'),
         ),
         _PermissionTile(
-          title: 'Accessibility service',
+          title: 'Accessibility',
           detail: access ? 'Enabled' : 'Required to interact with apps and replay actions',
           enabled: access,
           button: 'Open accessibility settings',
