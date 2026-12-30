@@ -6,8 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 
-StreamSubscription<dynamic>? _overlayUpdates;
-
 class MilaTargetPickerOverlay extends StatefulWidget {
   const MilaTargetPickerOverlay({super.key});
 
@@ -75,14 +73,6 @@ class _MilaTargetPickerOverlayState extends State<MilaTargetPickerOverlay> {
         <String, dynamic>{'kind': kind, 'action': action, ...values},
       );
     } catch (_) {}
-  }
-
-  void _move(DragUpdateDetails details) {
-    _action('move', <String, dynamic>{'dx': details.delta.dx, 'dy': details.delta.dy});
-  }
-
-  void _moveEnd(DragEndDetails details) {
-    _action('moveEnd');
   }
 
   int _color(dynamic value, int fallback) {
@@ -584,26 +574,7 @@ class _MilaTargetPickerOverlayState extends State<MilaTargetPickerOverlay> {
     );
   }
 
-  IconData _icon(dynamic key) {
-    switch (key?.toString()) {
-      case 'play': return Icons.play_arrow_rounded;
-      case 'pause': return Icons.pause_rounded;
-      case 'stop': return Icons.stop_rounded;
-      case 'record': return Icons.fiber_manual_record_rounded;
-      case 'tasks': return Icons.playlist_play_rounded;
-      case 'apps': return Icons.apps_rounded;
-      case 'pick': return Icons.touch_app_rounded;
-      case 'gesture': return Icons.gesture_rounded;
-      case 'save': return Icons.save_rounded;
-      case 'undo': return Icons.undo_rounded;
-      case 'mini': return Icons.picture_in_picture_alt_rounded;
-      case 'close': return Icons.close_rounded;
-      case 'more': return Icons.more_horiz_rounded;
-      case 'settings': return Icons.settings_rounded;
-      default: return Icons.bolt_rounded;
-    }
-  }
-}
+
 
 
 class _LiveNodePickerSurface extends StatelessWidget {
