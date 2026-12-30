@@ -22,6 +22,14 @@ def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+# Product layouts belong to Flutter; no Android XML screen/layout resources remain.
+native_layout_dir = APP / "src/main/res/layout"
+if native_layout_dir.exists() and any(native_layout_dir.glob("*.xml")):
+    fail("Native Android layout XML remains; product screens must be Flutter/Dart")
+widget_meta = APP / "src/main/res/xml/mila_image_widget_info.xml"
+if widget_meta.exists():
+    fail("Orphaned native image-widget metadata remains")
+
 # The only application-owned Android source is the tiny FlutterActivity launcher.
 java_files = sorted(
     path.relative_to(ROOT).as_posix()

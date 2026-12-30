@@ -946,8 +946,8 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                     M3EButton.filled(
                       onPressed: hasPoint
                           ? () => _action('pointSelected', <String, dynamic>{
-                                'x': _pointPickerX,
-                                'y': _pointPickerY,
+                                'x': _pointPickerLocal!.dx,
+                                'y': _pointPickerLocal!.dy,
                                 'screenWidth': (screen.width * dpr).round(),
                                 'screenHeight': (screen.height * dpr).round(),
                               })
