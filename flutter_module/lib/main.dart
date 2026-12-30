@@ -608,7 +608,6 @@ class _FloatingControllerWorkspaceState extends State<_FloatingControllerWorkspa
     'livePicker',
     'nodePicker',
     'nodeDetails',
-    'recording',
     'areaPicker',
     'pointPicker',
     'gestureTrail',
