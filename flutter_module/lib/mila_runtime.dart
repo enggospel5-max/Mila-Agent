@@ -198,6 +198,15 @@ class MilaNative {
     return _bool(response['success']);
   }
 
+  static Future<bool> _launchHostApp(String packageName) async {
+    try {
+      await MilaPlatform.launchApp(packageName);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> handleOverlayPlatformAction(
     Map<String, dynamic> request,
   ) async {
@@ -207,11 +216,13 @@ class MilaNative {
         : <String, dynamic>{};
     var response = <String, dynamic>{'success': false};
     try {
-      final completed = await MilaPlatform.performSystemAction(
-        action,
-        target: _text(args['target']),
-        packageName: _text(args['packageName']),
-      );
+      final completed = action == 'launchApp'
+          ? await _launchHostApp(_text(args['packageName']))
+          : await MilaPlatform.performSystemAction(
+              action,
+              target: _text(args['target']),
+              packageName: _text(args['packageName']),
+            );
       response = <String, dynamic>{'success': completed};
     } catch (error) {
       response = <String, dynamic>{'success': false, 'error': error.toString()};
