@@ -871,6 +871,16 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     );
   }
 
+  void _setPointPickerPosition(Offset local, double dpr, Size screen) {
+    final x = local.dx.clamp(0.0, screen.width).toDouble();
+    final y = local.dy.clamp(0.0, screen.height).toDouble();
+    setState(() {
+      _pointPickerLocal = Offset(x, y);
+      _pointPickerX = (x * dpr).round();
+      _pointPickerY = (y * dpr).round();
+    });
+  }
+
   Widget _pointPicker(Color accent, Color panel, Color ink) {
     final hasPoint = _pointPickerX != null && _pointPickerY != null;
     final dpr = MediaQuery.of(context).devicePixelRatio;
@@ -894,14 +904,12 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapDown: (details) {
-              final local = details.localPosition;
-              setState(() {
-                _pointPickerLocal = local;
-                _pointPickerX = (local.dx * dpr).round();
-                _pointPickerY = (local.dy * dpr).round();
-              });
-            },
+            onTapDown: (details) =>
+                _setPointPickerPosition(details.localPosition, dpr, screen),
+            onPanStart: (details) =>
+                _setPointPickerPosition(details.localPosition, dpr, screen),
+            onPanUpdate: (details) =>
+                _setPointPickerPosition(details.localPosition, dpr, screen),
             child: const ColoredBox(color: Colors.transparent),
           ),
         ),
