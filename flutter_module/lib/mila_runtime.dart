@@ -166,7 +166,7 @@ class MilaNative {
     final x = (_int(event['x']).toDouble() * dpr).round();
     final y = (_int(event['y']).toDouble() * dpr).round();
 
-    final node = await FlutterAccessibilityService.pickNodeAt(x, y, purpose: purpose);
+    final node = await FlutterAccessibilityService.pickNodeAt(x, y, purpose: purpose!);
     _livePickerNode = node;
     await _saveOverlayState(<String, dynamic>{
       'mode': 'livePicker',
