@@ -359,12 +359,26 @@ class MilaNative {
       final framePath = _temporaryCapturePath;
       if (framePath != null) {
         final frame = img.decodeImage(await File(framePath).readAsBytes());
-        if (frame != null) {
-          selection['preview_uri'] = await _savePickerPreview(frame);
-        }
+        if (frame != null) selection['preview_uri'] = await _savePickerPreview(frame);
       }
       _selections.add(selection);
       _finishPicker(selection);
+    } else if (purpose == 'multi_point') {
+      final raw = event['points'];
+      final points = raw is List ? raw.whereType<Map>().map((p) => <String, dynamic>{
+        'x': (_int(p['x']) * dpr).round(), 'y': (_int(p['y']) * dpr).round(),
+      }).toList(growable: false) : const <Map<String, dynamic>>[];
+      if (points.isEmpty || points.length > 10) return;
+      final selection = <String, dynamic>{
+        'event': 'com.mila.agent.SCREEN_MULTIPOINT_PICKED', 'points': points,
+        'screen_width_px': view?.physicalSize.width.round() ?? 0, 'screen_height_px': view?.physicalSize.height.round() ?? 0,
+      };
+      final framePath = _temporaryCapturePath;
+      if (framePath != null) {
+        final frame = img.decodeImage(await File(framePath).readAsBytes());
+        if (frame != null) selection['preview_uri'] = await _savePickerPreview(frame);
+      }
+      _selections.add(selection); _finishPicker(selection);
     }
   }
 
@@ -678,7 +692,7 @@ class MilaNative {
     }
     _pickerReturnToWorkspace = await FlutterScreenOverlay.isActive();
     _pickCompleter = completer;
-    _pickPurpose = point ? 'point' : purpose;
+    _pickPurpose = purpose;
     _ensureOverlaySubscription();
     if (!await FlutterAccessibilityService.isAccessibilityPermissionEnabled()) {
       await FlutterAccessibilityService.requestAccessibilityPermission();
@@ -2036,6 +2050,9 @@ class MilaNative {
   }) async {
     return _beginVisualPick(purpose, title: 'Pick point', point: true);
   }
+
+  static Future<Map<String, dynamic>> pickScreenPoints({String title = 'Pick touch points'}) async =>
+      _beginVisualPick('multi_point', title: title, point: true);
 
   static Future<Map<String, dynamic>> pickGesturePath({
     String title = 'Record swipe path',

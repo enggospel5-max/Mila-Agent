@@ -41,6 +41,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   Offset? _pointPickerLocal;
   int? _pointPickerX;
   int? _pointPickerY;
+  final List<Offset> _pointPickerPoints = <Offset>[];
 
   @override
   void initState() {
@@ -83,6 +84,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
         _pointPickerLocal = null;
         _pointPickerX = null;
         _pointPickerY = null;
+        _pointPickerPoints.clear();
       }
       if (next['mode'] == 'nodePicker') {
         final seconds = (next['secondsRemaining'] as num?)?.toInt() ?? 60;
@@ -132,7 +134,8 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       final isPick = action == 'areaSelected' ||
           action == 'pointSelected' ||
           action == 'gestureSelected' ||
-          action == 'multiGestureSelected';
+          action == 'multiGestureSelected' ||
+          action == 'multiPointSelected';
       final isCancelPick = action == 'areaCancel' ||
           action == 'pointCancel' || action == 'nodeCancel';
       final kind = isPick ? 'pick' : (isCancelPick ? 'cancelPick' : 'action');
@@ -882,6 +885,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   }
 
   Widget _pointPicker(Color accent, Color panel, Color ink) {
+    if (_state['purpose'] == 'multi_point') return _multiPointPicker(accent, panel, ink);
     final hasPoint = _pointPickerX != null && _pointPickerY != null;
     final dpr = MediaQuery.of(context).devicePixelRatio;
     final screen = MediaQuery.sizeOf(context);
@@ -1099,6 +1103,30 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
         ),
       ],
     );
+  }
+
+  Widget _multiPointPicker(Color accent, Color panel, Color ink) {
+    final dpr=MediaQuery.of(context).devicePixelRatio, screen=MediaQuery.sizeOf(context);
+    final framePath=_state['framePath'] is String?_state['framePath'] as String:null;
+    return Stack(fit:StackFit.expand,children:[
+      if(framePath!=null) Positioned.fill(child:AnimatedSwitcher(duration:const Duration(milliseconds:220),child:Image.file(File(framePath),key:ValueKey<String>(framePath),fit:BoxFit.fill,errorBuilder:(_,__,___)=>const SizedBox.expand()))),
+      Positioned.fill(child:GestureDetector(behavior:HitTestBehavior.opaque,onTapDown:(d){if(_pointPickerPoints.length<10)setState(()=>_pointPickerPoints.add(d.localPosition));},child:const ColoredBox(color:Colors.transparent))),
+      for(var i=0;i<_pointPickerPoints.length;i++)
+        AnimatedPositioned(duration:const Duration(milliseconds:150),curve:Curves.easeOutCubic,left:_pointPickerPoints[i].dx-20,top:_pointPickerPoints[i].dy-20,
+          child:GestureDetector(behavior:HitTestBehavior.opaque,onPanUpdate:(d)=>setState(()=>_pointPickerPoints[i]=Offset((_pointPickerPoints[i].dx+d.delta.dx).clamp(0.0,screen.width),(_pointPickerPoints[i].dy+d.delta.dy).clamp(0.0,screen.height))),
+            child:Container(width:40,height:40,alignment:Alignment.center,decoration:BoxDecoration(color:accent,shape:BoxShape.circle,border:Border.all(color:Colors.white,width:2.5),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.4),blurRadius:14)]),child:Text('${i+1}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900))))),
+      Positioned(top:0,left:0,right:0,child:Material(color:panel.withValues(alpha:.96),elevation:10,child:SafeArea(bottom:false,child:Padding(padding:const EdgeInsets.fromLTRB(14,9,8,9),child:Row(children:[
+        Icon(Icons.control_point_duplicate_rounded,color:accent,size:22),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text('Multi-touch points',style:TextStyle(color:ink,fontWeight:FontWeight.w800)),Text('Tap to add · drag a marker to adjust',style:TextStyle(color:ink.withValues(alpha:.68),fontSize:11))])),
+        M3EIconButton(tooltip:'Cancel',onPressed:()=>_action('pointCancel'),icon:Icon(Icons.close_rounded,color:ink),variant:M3EIconButtonVariant.standard)
+      ]))))),
+      Positioned(bottom:0,left:0,right:0,child:Material(color:panel.withValues(alpha:.98),elevation:12,child:SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(10,9,10,9),child:Row(children:[
+        Expanded(child:Text('${_pointPickerPoints.length} / 10 targets',style:TextStyle(color:ink,fontWeight:FontWeight.w700,fontSize:12))),
+        M3EIconButton(tooltip:'Undo last point',variant:M3EIconButtonVariant.standard,onPressed:_pointPickerPoints.isEmpty?null:()=>setState(()=>_pointPickerPoints.removeLast()),icon:Icon(Icons.undo_rounded,color:ink)),
+        M3EIconButton(tooltip:'Clear points',variant:M3EIconButtonVariant.standard,onPressed:_pointPickerPoints.isEmpty?null:()=>setState(()=>_pointPickerPoints.clear()),icon:Icon(Icons.delete_outline_rounded,color:ink)),
+        M3EButton.text(onPressed:()=>_action('pointCancel'),child:const Text('Cancel')),const SizedBox(width:4),
+        M3EButton.filled(onPressed:_pointPickerPoints.isEmpty?null:()=>_action('multiPointSelected',{'points':_pointPickerPoints.map((p)=>{'x':p.dx,'y':p.dy}).toList(growable:false),'screenWidth':(screen.width*dpr).round(),'screenHeight':(screen.height*dpr).round()}),icon:const Icon(Icons.check_rounded,size:18),child:const Text('Done'))
+      ]))))),
+    ]);
   }
 
   Widget _gesturePicker(Color accent, Color panel, Color ink) {

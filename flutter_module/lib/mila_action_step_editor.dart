@@ -333,6 +333,17 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
       if (mounted) {
         setState(() => _error = _text(event['message'], 'Selection is unavailable on this screen'));
       }
+    } else if (name == 'com.mila.agent.SCREEN_MULTIPOINT_PICKED') {
+      final raw = event['points'];
+      final points = raw is List ? raw.whereType<Map>().map((p) => <String, dynamic>{'x': _int(p['x']), 'y': _int(p['y'])}).toList(growable: false) : const <Map<String, dynamic>>[];
+      if (points.isNotEmpty && points.length <= 10) {
+        _step['points'] = points;
+        _controllers['points']?.text = jsonEncode(points);
+        _extraFields['points'] = points;
+        _step['screen_width_px'] = _int(event['screen_width_px']);
+        _step['screen_height_px'] = _int(event['screen_height_px']);
+      }
+      if (mounted) setState(() => _error = null);
     } else if (name == 'com.mila.agent.SCREEN_POINT_PICKED') {
       _controllers['x']?.text = _text(event['screen_x']);
       _controllers['y']?.text = _text(event['screen_y']);
@@ -768,6 +779,8 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
         request = await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
       } else if (_aiScreenTypes.contains(_type)) {
         request = await MilaNative.pickScreenArea(purpose: 'area', title: 'Pick AI search area');
+      } else if (_type == 'multi_tap') {
+        request = await MilaNative.pickScreenPoints();
       } else if (_type == 'multi_swipe') {
         request = await MilaNative.pickGesturePath(
           title: 'Record multiple swipe paths',
@@ -1453,6 +1466,14 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
         return;
       }
     }
+    if (_type == 'multi_tap') {
+      final raw = changed['points'] ?? _step['points'];
+      final points = raw is List ? raw.whereType<Map>().toList(growable: false) : const <Map>[];
+      if (points.isEmpty || points.length > 10 || points.any((p) => _int(p['x'], -1) < 0 || _int(p['y'], -1) < 0)) {
+        setState(() => _error = 'Pick between 1 and 10 valid touch points');
+        return;
+      }
+    }
     if (_type == 'multi_swipe') {
       final rawPaths = changed['paths'] ?? _step['paths'];
       final paths = rawPaths is List
@@ -1640,6 +1661,8 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
             _type == 'find_text' || _type == 'text_recognition');
     final hasSelectedPoint = _controllers['x']?.text.trim().isNotEmpty == true &&
         _controllers['y']?.text.trim().isNotEmpty == true;
+    final multiTapPoints = _mapList(_step['points']);
+    final hasSelectedMultiTap = _type == 'multi_tap' && multiTapPoints.isNotEmpty;
     final hasSelectedArea = hasSelectedPoint &&
         _controllers['x2']?.text.trim().isNotEmpty == true &&
         _controllers['y2']?.text.trim().isNotEmpty == true;
@@ -1673,7 +1696,9 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
         : gesturePathPoints.length >= 2;
     final isGestureAction = _type == 'swipe' || _type == 'drag' || _type == 'multi_swipe';
     final tapAreaMode = _type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area');
-    final selectedTargetLabel = _type == 'tap' && _tapMode == 'image'
+    final selectedTargetLabel = _type == 'multi_tap'
+        ? (hasSelectedMultiTap ? '${multiTapPoints.length} touch points selected' : 'Pick touch points')
+        : _type == 'tap' && _tapMode == 'image'
         ? (_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Image selected' : 'Pick an image')
         : _type == 'tap' && _tapMode == 'color'
             ? (_controllers['color']?.text.trim().isNotEmpty == true ? 'Colour selected' : 'Pick a colour')
@@ -1694,9 +1719,11 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
                                         : (_type.contains('color') || (_type == 'tap' && _tapMode == 'color'))
                                             ? (_controllers['color']?.text.trim().isNotEmpty == true ? 'Colour selected' : 'No colour selected')
                                             : 'Pick a target';
-    final hasSelectedTarget = isGestureAction
-        ? hasSelectedPath
-        : tapAreaMode || _type == 'area_click' || _type == 'random_tap'
+    final hasSelectedTarget = _type == 'multi_tap'
+        ? hasSelectedMultiTap
+        : isGestureAction
+            ? hasSelectedPath
+            : tapAreaMode || _type == 'area_click' || _type == 'random_tap'
             ? hasSelectedArea
             : hasSelectedPoint ||
             _controllers['target']?.text.trim().isNotEmpty == true ||
@@ -1857,15 +1884,19 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
                 const SizedBox(height: 9),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14),
-                  child: Image.file(
-                    File.fromUri(Uri.parse(previewUri)),
-                    height: 132,
-                    width: double.infinity,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const SizedBox(
-                      height: 70,
-                      child: Center(child: Icon(Icons.broken_image_outlined)),
-                    ),
+                  child: SizedBox(
+                    height: 132, width: double.infinity,
+                    child: Stack(fit: StackFit.expand, children: [
+                      Image.file(File.fromUri(Uri.parse(previewUri)), fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const SizedBox(height: 70, child: Center(child: Icon(Icons.broken_image_outlined)))),
+                      if (_type == 'multi_tap' && multiTapPoints.isNotEmpty)
+                        CustomPaint(painter: _MultiTapPointPreviewPainter(
+                          points: multiTapPoints.map((p) => Offset(_int(p['x']).toDouble(), _int(p['y']).toDouble())).toList(growable: false),
+                          sourceWidth: _int(_step['screen_width_px'], 1080),
+                          sourceHeight: _int(_step['screen_height_px'], 2400),
+                          color: Theme.of(context).colorScheme.primary,
+                        )),
+                    ]),
                   ),
                 ),
               ],
@@ -3000,3 +3031,24 @@ class _MultiSwipePathPreviewPainter extends CustomPainter {
   bool shouldRepaint(covariant _MultiSwipePathPreviewPainter oldDelegate) => true;
 }
 
+
+class _MultiTapPointPreviewPainter extends CustomPainter {
+  const _MultiTapPointPreviewPainter({required this.points, required this.sourceWidth, required this.sourceHeight, required this.color});
+  final List<Offset> points; final int sourceWidth; final int sourceHeight; final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (sourceWidth <= 0 || sourceHeight <= 0 || points.isEmpty) return;
+    final fit = applyBoxFit(BoxFit.contain, Size(sourceWidth.toDouble(), sourceHeight.toDouble()), size);
+    final rect = Alignment.center.inscribe(fit.destination, Offset.zero & size);
+    final fill = Paint()..color = color;
+    final ring = Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 1.8;
+    for (var i=0;i<points.length;i++) {
+      final p=Offset(rect.left+points[i].dx/sourceWidth*rect.width,rect.top+points[i].dy/sourceHeight*rect.height);
+      canvas.drawCircle(p,10,fill); canvas.drawCircle(p,10,ring);
+      final t=TextPainter(text:TextSpan(text:'${i+1}',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w900)),textDirection:TextDirection.ltr)..layout();
+      t.paint(canvas,p-Offset(t.width/2,t.height/2));
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _MultiTapPointPreviewPainter old) => old.points!=points||old.sourceWidth!=sourceWidth||old.sourceHeight!=sourceHeight||old.color!=color;
+}
