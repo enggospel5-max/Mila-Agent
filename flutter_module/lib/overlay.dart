@@ -68,6 +68,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   }
 
   void _applyOverlayState(Map<String, dynamic> next) {
+    MilaNative.rememberOverlayState(next);
     final width = next['workspaceWidth'];
     final height = next['workspaceHeight'];
     if (width is num && width > 0) _workspaceWidth = width.toInt();
@@ -140,6 +141,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   }
 
   void _move(DragUpdateDetails details) {
+    if (_state['moveLocked'] == true) return;
     _action('move', <String, dynamic>{'dx': details.delta.dx, 'dy': details.delta.dy});
   }
 
@@ -307,9 +309,22 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   Widget _panel(Color accent, Color panel, Color ink) {
     final vertical = _state['orientation'] == 'vertical';
-    final controls = (_state['controls'] is List ? _state['controls'] as List : const [])
+    final running = _state['running'] == true;
+    final paused = _state['paused'] == true;
+    final rawControls = (_state['controls'] is List ? _state['controls'] as List : const [])
         .whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
-    final status = (_state['status'] ?? 'READY').toString();
+    final controls = rawControls.isNotEmpty ? rawControls : <Map<String, dynamic>>[
+      <String, dynamic>{
+        'action': running ? (paused ? 'resume' : 'pause') : 'tasks',
+        'label': running ? (paused ? 'Resume' : 'Pause') : 'Choose',
+        'icon': running ? (paused ? 'play' : 'pause') : 'touch_app',
+        'primary': true,
+      },
+      <String, dynamic>{'action': 'stop', 'label': 'Stop', 'icon': 'stop'},
+      <String, dynamic>{'action': 'tasks', 'label': 'Tasks', 'icon': 'list'},
+      <String, dynamic>{'action': 'more', 'label': 'More', 'icon': 'more'},
+    ];
+    final status = (_state['status'] ?? (running ? 'RUNNING' : 'READY')).toString();
     final task = (_state['taskName'] ?? '').toString();
     final current = (_state['currentAction'] ?? '').toString();
     final timer = (_state['elapsed'] ?? '00:00:00').toString();
@@ -433,14 +448,17 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   }
 
   Widget _menu(Color panel, Color ink) {
-    const items = <(String, String, IconData)>[
+    final items = <(String, String, IconData)>[
       ('home', 'Android Home', Icons.home_rounded), ('back', 'Back', Icons.arrow_back_rounded),
       ('recents', 'Recent apps', Icons.crop_square_rounded), ('apps', 'Launch app', Icons.apps_rounded),
+      ('tasks', 'Choose automation', Icons.play_circle_outline_rounded), ('panel', 'Controller', Icons.dashboard_customize_rounded),
       ('pointPicker', 'Pick click point', Icons.add_location_alt_rounded), ('areaPicker', 'Pick click area', Icons.crop_free_rounded),
-      ('buttonPicker', 'Button recognition', Icons.touch_app_rounded), ('imagePicker', 'Image recognition', Icons.image_search_rounded),
-      ('textPicker', 'Text recognition', Icons.text_fields_rounded), ('colorPicker', 'Colour recognition', Icons.color_lens_rounded),
-      ('clock', 'Clock', Icons.schedule_rounded), ('toggleLock', 'Panel movement lock', Icons.lock_outline_rounded),
-      ('openMila', 'Open Mila', Icons.open_in_new_rounded), ('closeMenu', 'Close', Icons.close_rounded),
+      ('swipePicker', 'Record swipe path', Icons.swipe_rounded), ('buttonPicker', 'Button recognition', Icons.touch_app_rounded),
+      ('imagePicker', 'Image recognition', Icons.image_search_rounded), ('textPicker', 'Text recognition', Icons.text_fields_rounded),
+      ('colorPicker', 'Colour recognition', Icons.color_lens_rounded), ('clock', 'Clock', Icons.schedule_rounded),
+      ('toggleLock', _state['moveLocked'] == true ? 'Unlock movement' : 'Lock movement',
+        _state['moveLocked'] == true ? Icons.lock_open_rounded : Icons.lock_outline_rounded),
+      ('openMila', 'Open Mila AI', Icons.auto_awesome_rounded), ('closeMenu', 'Close', Icons.close_rounded),
     ];
     return _sheet(
       title: 'More controls', panel: panel, ink: ink,

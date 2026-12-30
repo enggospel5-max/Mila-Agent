@@ -440,6 +440,40 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
         case 'colorPicker':
           await MilaNative.pickScreenArea(purpose: 'color', title: 'Pick colour');
           break;
+        case 'home':
+        case 'back':
+        case 'recents':
+          await MilaNative.performSystemNavigation(action);
+          break;
+        case 'tasks':
+        case 'apps':
+        case 'more':
+        case 'panel':
+        case 'clock':
+          await MilaNative.openFloatingMode(action);
+          break;
+        case 'selectTask':
+          final taskId = _text(values['id'] ?? values['taskId']);
+          if (taskId.isNotEmpty) {
+            await _runFromFloatingController(taskId);
+            await MilaNative.refreshFloating();
+          }
+          break;
+        case 'launchApp':
+          final packageName = _text(values['package']);
+          if (packageName.isNotEmpty) {
+            await MilaNative.launchApp(packageName);
+            await MilaNative.closeFloating();
+          }
+          break;
+        case 'toggleLock':
+          await MilaNative.toggleFloatingMoveLock();
+          break;
+        case 'openMila':
+          setState(() => _tab = 2);
+          await MilaNative.refreshFloating();
+          break;
+        case 'clockClose':
         case 'closeMenu':
           await MilaNative.refreshFloating();
           break;
@@ -692,7 +726,10 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     if (mounted) setState(() => _loading = true);
     try {
       final next = await MilaNative.dashboard();
-      if (mounted) setState(() => _data = next);
+      if (mounted) {
+        setState(() => _data = next);
+        unawaited(MilaNative.updateFloatingContext(_tasks));
+      }
     } catch (error, stackTrace) {
       debugPrint('[Mila] Dashboard load failed: $error');
       debugPrintStack(stackTrace: stackTrace);

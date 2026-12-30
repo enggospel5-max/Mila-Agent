@@ -44,6 +44,8 @@ class MilaPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && accessibilityService() != null
             )
             "takeAccessibilityScreenshot" -> takeAccessibilityScreenshot(result)
+            "getLaunchableApps" -> getLaunchableApps(result)
+            "launchApp" -> launchApp(call, result)
             else -> result.notImplemented()
         }
     }
@@ -163,6 +165,53 @@ class MilaPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 } catch (_: Throwable) {
                 }
             }
+        }
+    }
+
+    private fun getLaunchableApps(result: MethodChannel.Result) {
+        val context = appContext
+        if (context == null) {
+            result.error("PLATFORM_UNAVAILABLE", "Mila's Android bridge is unavailable.", null)
+            return
+        }
+        try {
+            val packageManager = context.packageManager
+            val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val applications = packageManager.queryIntentActivities(launcherIntent, 0)
+                .mapNotNull { info ->
+                    val activity = info.activityInfo ?: return@mapNotNull null
+                    if (activity.packageName == context.packageName) return@mapNotNull null
+                    mapOf(
+                        "package" to activity.packageName,
+                        "label" to info.loadLabel(packageManager).toString()
+                    )
+                }
+                .distinctBy { it["package"] }
+                .sortedBy { it["label"].toString().lowercase() }
+            result.success(applications)
+        } catch (error: Exception) {
+            result.error("APP_LIST_FAILED", error.message ?: "Could not read installed apps.", null)
+        }
+    }
+
+    private fun launchApp(call: MethodCall, result: MethodChannel.Result) {
+        val context = appContext
+        val packageName = call.argument<String>("package")?.trim().orEmpty()
+        if (context == null || packageName.isEmpty()) {
+            result.error("INVALID_APP", "Choose an installed app first.", null)
+            return
+        }
+        try {
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+            if (launchIntent == null) {
+                result.error("APP_NOT_LAUNCHABLE", "This app does not expose a launch screen.", packageName)
+                return
+            }
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(launchIntent)
+            result.success(null)
+        } catch (error: Exception) {
+            result.error("APP_LAUNCH_FAILED", error.message ?: "Android could not launch this app.", packageName)
         }
     }
 

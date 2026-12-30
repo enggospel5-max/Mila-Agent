@@ -25,6 +25,24 @@ class MilaPlatform {
     }
   }
 
+  static Future<List<Map<String, dynamic>>> getLaunchableApps() async {
+    try {
+      final values = await _channel.invokeMethod<List<dynamic>>('getLaunchableApps') ?? const <dynamic>[];
+      return values.whereType<Map>().map((value) => Map<String, dynamic>.from(value)).toList(growable: false);
+    } on PlatformException {
+      return const <Map<String, dynamic>>[];
+    }
+  }
+
+  static Future<void> launchApp(String packageName) async {
+    final value = packageName.trim();
+    if (value.isEmpty) throw ArgumentError.value(packageName, 'packageName');
+    await _channel.invokeMethod<void>(
+      'launchApp',
+      <String, dynamic>{'package': value},
+    );
+  }
+
   static Future<void> shareText(
     String text, {
     String? subject,

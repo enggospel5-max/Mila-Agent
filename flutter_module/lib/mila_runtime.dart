@@ -81,6 +81,11 @@ class MilaNative {
   static double _overlayMoveY = 0;
   static int _storedFloatingWidth = 0;
   static int _storedFloatingHeight = 0;
+  static bool _floatingMoveLocked = false;
+  static bool _launchableAppsLoaded = false;
+  static List<Map<String, dynamic>> _floatingTasks = <Map<String, dynamic>>[];
+  static List<Map<String, dynamic>> _floatingApps = <Map<String, dynamic>>[];
+  static final Map<String, dynamic> _overlayState = <String, dynamic>{};
 
   static String _text(dynamic value, [String fallback = '']) =>
       value == null ? fallback : value.toString();
@@ -129,14 +134,79 @@ class MilaNative {
   ) =>
       _database.saveSnapshot(bucket, values);
 
+  static void rememberOverlayState(Map<String, dynamic> state) {
+    _overlayState.addAll(state);
+    final width = state['workspaceWidth'];
+    final height = state['workspaceHeight'];
+    if (width is num && height is num) {
+      rememberFloatingWindowSize(width.toInt(), height.toInt());
+    }
+    if (state['moveLocked'] is bool) {
+      _floatingMoveLocked = state['moveLocked'] as bool;
+    }
+  }
+
   static Future<void> _saveOverlayState(Map<String, dynamic> state) async {
-    _overlayStates.add(Map<String, dynamic>.from(state));
+    rememberOverlayState(state);
+    final snapshot = Map<String, dynamic>.from(_overlayState);
+    _overlayStates.add(snapshot);
     try {
       await FlutterScreenOverlay.shareData(<String, dynamic>{
         'kind': 'state',
-        ...state,
+        ...snapshot,
       });
     } catch (_) {}
+  }
+
+  static Future<void> updateFloatingContext(
+    List<Map<String, dynamic>> tasks,
+  ) async {
+    _floatingTasks = tasks.map((task) {
+      final steps = task['steps'];
+      return <String, dynamic>{
+        'id': _text(task['id']),
+        'name': _text(task['name'], 'Untitled automation'),
+        'actions': steps is List ? steps.length : _int(task['action_count']),
+        'enabled': _bool(task['enabled'], true),
+      };
+    }).where((task) => _text(task['id']).isNotEmpty).toList(growable: false);
+    if (!_launchableAppsLoaded) {
+      try {
+        _floatingApps = await MilaPlatform.getLaunchableApps();
+      } catch (_) {
+        _floatingApps = <Map<String, dynamic>>[];
+      }
+      _launchableAppsLoaded = true;
+    }
+    await _saveOverlayState(<String, dynamic>{
+      'tasks': _floatingTasks,
+      'apps': _floatingApps,
+    });
+  }
+
+  static Future<void> openFloatingMode(String mode) async {
+    const allowed = <String>{'workspace', 'panel', 'more', 'tasks', 'apps', 'clock'};
+    if (!allowed.contains(mode)) return;
+    await _saveOverlayState(<String, dynamic>{'mode': mode});
+  }
+
+  static Future<void> toggleFloatingMoveLock() async {
+    _floatingMoveLocked = !_floatingMoveLocked;
+    await _saveOverlayState(<String, dynamic>{'moveLocked': _floatingMoveLocked});
+  }
+
+  static Future<bool> performSystemNavigation(String action) async {
+    final globalAction = switch (action) {
+      'back' => GlobalAction.globalActionBack,
+      'home' => GlobalAction.globalActionHome,
+      'recents' => GlobalAction.globalActionRecents,
+      _ => GlobalAction.unknown,
+    };
+    return FlutterAccessibilityService.performGlobalAction(globalAction);
+  }
+
+  static Future<void> launchApp(String packageName) async {
+    await MilaPlatform.launchApp(packageName);
   }
 
   /// Keeps UI actions and picker results inside the Flutter engine that owns
@@ -1922,7 +1992,7 @@ class MilaNative {
   }
 
   static Future<void> moveFloating(double dx, double dy) async {
-    if (!await FlutterScreenOverlay.isActive()) return;
+    if (_floatingMoveLocked || !await FlutterScreenOverlay.isActive()) return;
     _overlayMoveX += dx;
     _overlayMoveY += dy;
     _overlayMoveTimer?.cancel();
@@ -1976,7 +2046,7 @@ class MilaNative {
     await FlutterScreenOverlay.resizeOverlay(
       dimensions[0],
       dimensions[1],
-      enableDrag: false,
+      false,
     );
     await FlutterScreenOverlay.updateFlag(OverlayFlag.focusPointer);
     await _saveOverlayState(<String, dynamic>{
