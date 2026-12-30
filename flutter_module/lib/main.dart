@@ -2,7 +2,7 @@ import 'action_history.dart';
 import 'text_list_codec.dart';
 import 'action_editor_model.dart';
 import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
-import 'overlay.dart' show MilaFloatingOverlayApp;
+import 'overlay.dart' show MilaTargetPickerOverlay;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -729,7 +729,7 @@ class _FloatingControllerWorkspaceState extends State<_FloatingControllerWorkspa
   @override
   Widget build(BuildContext context) {
     if (_overlayTool != 'workspace') {
-      return const MilaFloatingOverlayApp();
+      return const MilaTargetPickerOverlay();
     }
     if (_collapsed) {
       final scheme = Theme.of(context).colorScheme;
