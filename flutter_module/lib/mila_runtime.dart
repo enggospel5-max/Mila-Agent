@@ -63,6 +63,7 @@ class MilaNative {
   static StreamSubscription<AccessibilityEvent>? _pickSubscription;
   static Completer<Map<String, dynamic>>? _pickCompleter;
   static Completer<Map<String, dynamic>>? _remotePickCompleter;
+  static Completer<Map<String, dynamic>>? _remoteScreenCaptureCompleter;
   static String? _pickPurpose;
   static String _pickTitle = 'Pick a target';
   static Map<String, dynamic>? _livePickerNode;
@@ -121,6 +122,12 @@ class MilaNative {
     if (completer != null && !completer.isCompleted) {
       completer.complete(selection);
     }
+  }
+
+  static void forwardExternalScreenCaptureResult(Map<String, dynamic> result) {
+    final completer = _remoteScreenCaptureCompleter;
+    _remoteScreenCaptureCompleter = null;
+    if (completer != null && !completer.isCompleted) completer.complete(result);
   }
 
   static Future<void> initialize() async {
@@ -906,9 +913,6 @@ class MilaNative {
     // Every entry point (Automation tab, daily tools and floating controls)
     // passes the same Dart preflight. The UI asks for screen-capture consent;
     // background floating runs never silently launch the Android consent flow.
-    final captureReady = await _safePermissionCheck(
-      DeviceScreenshot.instance.checkMediaProjectionService,
-    );
     final savedTasks = await _database.tasks();
     final availableTaskIds = savedTasks
         .map((saved) => _text(saved['id']).trim())
@@ -933,11 +937,22 @@ class MilaNative {
             .toList(growable: false),
       };
     }
+    var captureReady = await _safePermissionCheck(
+      DeviceScreenshot.instance.checkMediaProjectionService,
+    );
+    if (preflight.requiresScreenCapture && !captureReady) {
+      try {
+        final accessibleFrame = await FlutterAccessibilityService.captureScreen();
+        captureReady = accessibleFrame != null && accessibleFrame.isNotEmpty;
+      } catch (_) {
+        captureReady = false;
+      }
+    }
     if (preflight.requiresScreenCapture && !captureReady) {
       return <String, dynamic>{
         'started': false,
         'requiresScreenCapture': true,
-        'message': 'Open Mila to approve screen access before running this automation',
+        'message': 'This Android version requires one-time screen capture approval for this recognition step.',
       };
     }
 
@@ -989,7 +1004,7 @@ class MilaNative {
     _stepExecutor = executor;
     _floatingTaskId = task.id;
     _floatingTaskName = task.name;
-    if (_overlayOpen) _floatingMode = 'panel';
+    if (_overlayOpen || _runningInsideFloatingOverlay) _floatingMode = 'workspace';
     await refreshFloating();
     try {
       finalSnapshot = await interpreter.run(task);
@@ -1984,6 +1999,36 @@ class MilaNative {
   }
 
   static Future<Map<String, dynamic>> startScreenCapture() async {
+    if (_runningInsideFloatingOverlay) {
+      final completer = Completer<Map<String, dynamic>>();
+      _remoteScreenCaptureCompleter?.complete(<String, dynamic>{
+        'granted': false,
+        'message': 'A previous screen permission request was replaced.',
+      });
+      _remoteScreenCaptureCompleter = completer;
+      try {
+        await FlutterScreenOverlay.shareData(<String, dynamic>{
+          'kind': 'action',
+          'action': 'requestScreenCapture',
+        });
+      } catch (error) {
+        _remoteScreenCaptureCompleter = null;
+        return <String, dynamic>{
+          'granted': false,
+          'message': 'Could not request screen permission: $error',
+        };
+      }
+      return completer.future.timeout(
+        const Duration(minutes: 2),
+        onTimeout: () {
+          _remoteScreenCaptureCompleter = null;
+          return <String, dynamic>{
+            'granted': false,
+            'message': 'Screen permission request timed out.',
+          };
+        },
+      );
+    }
     final granted = await DeviceScreenshot.instance.requestMediaProjection();
     final running = granted &&
         await DeviceScreenshot.instance.checkMediaProjectionService();
@@ -1995,6 +2040,13 @@ class MilaNative {
   }
 
   static Future<void> stopScreenCapture() async {
+    if (_runningInsideFloatingOverlay) {
+      await FlutterScreenOverlay.shareData(<String, dynamic>{
+        'kind': 'action',
+        'action': 'stopScreenCapture',
+      });
+      return;
+    }
     DeviceScreenshot.instance.stopMediaProjectionService();
   }
 
