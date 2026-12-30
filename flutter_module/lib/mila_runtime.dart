@@ -2165,26 +2165,20 @@ class MilaNative {
     var width = 58;
     var height = 58;
     switch (mode) {
-      case 'panel':
-        width = WindowSize.matchParent;
-        height = 190;
-        break;
-      case 'more':
-      case 'tasks':
-      case 'apps':
-        width = WindowSize.matchParent;
-        height = 520;
+      case 'bubble':
         break;
       case 'workspace':
+      case 'livePicker':
+      case 'nodePicker':
+      case 'nodeDetails':
+      case 'recording':
+      case 'areaPicker':
+      case 'pointPicker':
+      case 'gestureTrail':
+      case 'notice':
+      default:
         width = _floatingWidth;
         height = _floatingHeight;
-        break;
-      case 'clock':
-        width = 230;
-        height = 80;
-        break;
-      case 'bubble':
-      default:
         break;
     }
 
@@ -2340,9 +2334,25 @@ class MilaNative {
   }
 
   static Future<void> setFloatingMode(String mode) async {
-    const allowed = <String>{'bubble', 'panel', 'more', 'tasks', 'apps', 'workspace', 'clock'};
-    if (!allowed.contains(mode)) throw ArgumentError.value(mode, 'mode');
-    _floatingMode = mode;
+    final normalized = switch (mode) {
+      'panel' || 'more' || 'tasks' || 'apps' || 'clock' || 'expand' => 'workspace',
+      'collapse' => 'workspace',
+      _ => mode,
+    };
+    const allowed = <String>{
+      'workspace',
+      'bubble',
+      'livePicker',
+      'nodePicker',
+      'nodeDetails',
+      'recording',
+      'areaPicker',
+      'pointPicker',
+      'gestureTrail',
+      'notice',
+    };
+    if (!allowed.contains(normalized)) throw ArgumentError.value(mode, 'mode');
+    _floatingMode = normalized;
     await refreshFloating();
   }
 
@@ -2358,12 +2368,8 @@ class MilaNative {
     await refreshFloating();
   }
 
-  static Future<void> launchFloatingApp(String packageName) async {
-    _floatingMode = 'bubble';
-    await refreshFloating();
-    await resizeFloatingWindow(expanded: false);
-    await MilaPlatform.launchApp(packageName);
-  }
+  static Future<void> launchFloatingApp(String packageName) =>
+      openFloatingApp(packageName);
 
   static Future<bool> performDeviceAction(String action) async {
     switch (action) {
