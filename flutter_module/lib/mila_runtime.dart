@@ -62,6 +62,8 @@ class MilaNative {
   static StreamSubscription<AccessibilityEvent>? _pickSubscription;
   static Completer<Map<String, dynamic>>? _pickCompleter;
   static String? _pickPurpose;
+  static String _pickTitle = 'Pick a target';
+  static Map<String, dynamic>? _livePickerNode;
   static StreamSubscription<dynamic>? _overlaySubscription;
   static StreamSubscription<AccessibilityEvent>? _recordingSubscription;
   static final List<Map<String, dynamic>> _recordedSteps = <Map<String, dynamic>>[];
@@ -136,6 +138,8 @@ class MilaNative {
             'event': 'overlayAction',
             ...event,
           });
+        } else if (_text(event['kind']) == 'hitTest') {
+          unawaited(_handleLivePickerHitTest(event));
         } else if (_text(event['kind']) == 'pick') {
           unawaited(_handleOverlayPick(event));
         } else if (_text(event['kind']) == 'cancelPick') {
@@ -151,66 +155,190 @@ class MilaNative {
     );
   }
 
-  static Future<void> _handleOverlayPick(Map<dynamic, dynamic> event) async {
+
+  static Future<void> _handleLivePickerHitTest(Map<dynamic, dynamic> event) async {
     final purpose = _pickPurpose;
-    if (purpose == null) return;
+    if (purpose != 'node' && purpose != 'button' && purpose != 'input') return;
     final view = ui.PlatformDispatcher.instance.views.isEmpty
         ? null
         : ui.PlatformDispatcher.instance.views.first;
     final dpr = view?.devicePixelRatio ?? 1.0;
-    if (purpose == 'area' || purpose == 'image' || purpose == 'text' || purpose == 'color') {
-      final left = (_int(event['left']) * dpr).round();
-      final top = (_int(event['top']) * dpr).round();
-      final right = (_int(event['right']) * dpr).round();
-      final bottom = (_int(event['bottom']) * dpr).round();
-      if (right <= left || bottom <= top) return;
-      final width = ((view?.physicalSize.width ?? 0).round());
-      final height = ((view?.physicalSize.height ?? 0).round());
-      final selection = <String, dynamic>{
+    final x = (_int(event['x']).toDouble() * dpr).round();
+    final y = (_int(event['y']).toDouble() * dpr).round();
+
+    final node = await FlutterAccessibilityService.pickNodeAt(x, y, purpose: purpose);
+    _livePickerNode = node;
+    await _saveOverlayState(<String, dynamic>{
+      'mode': 'livePicker',
+      'purpose': purpose,
+      'title': _pickTitle,
+      'selectedNode': node,
+      'pickerStatus': node == null
+          ? (purpose == 'input' ? 'No input field found at that point' : 'No actionable control found at that point')
+          : '',
+    });
+  }
+
+  static Map<String, dynamic> _liveNodeSelection(Map<String, dynamic> node) {
+    final label = _text(node['nodeText']).trim();
+    final description = _text(node['nodeDescription']).trim();
+    return <String, dynamic>{
+      'event': 'com.mila.agent.ACCESSIBILITY_NODE_PICKED',
+      'node_text': label,
+      'node_label': description.isNotEmpty ? description : label,
+      'node_view_id': _text(node['nodeId']),
+      'node_description': description,
+      'node_package': _text(node['packageName']),
+      'node_class': _text(node['nodeClass']),
+      'node_map_id': _text(node['mapId']),
+      'node_left': _int(node['left']),
+      'node_top': _int(node['top']),
+      'node_right': _int(node['right']),
+      'node_bottom': _int(node['bottom']),
+      'node_clickable': node['clickable'] == true,
+      'node_editable': node['editable'] == true,
+      'node_scrollable': node['scrollable'] == true,
+      'node_focused': false,
+    };
+  }
+
+
+  static Future<void> _handleOverlayPick(Map<dynamic, dynamic> event) async {
+    final purpose = _pickPurpose;
+    if (purpose == null) return;
+    final action = _text(event['action']);
+    final view = ui.PlatformDispatcher.instance.views.isEmpty
+        ? null
+        : ui.PlatformDispatcher.instance.views.first;
+    final dpr = view?.devicePixelRatio ?? 1.0;
+    final screenWidth = view?.physicalSize.width.round() ?? 0;
+    final screenHeight = view?.physicalSize.height.round() ?? 0;
+
+    if (action == 'nodeClear') {
+      _livePickerNode = null;
+      await _saveOverlayState(<String, dynamic>{
+        'mode': 'livePicker',
         'purpose': purpose,
-        'left': left,
-        'top': top,
-        'right': right,
-        'bottom': bottom,
-        'screenWidth': width,
-        'screenHeight': height,
-      };
-      final capturePath = _temporaryCapturePath;
-      if (capturePath == null) {
-        _finishPicker(<String, dynamic>{'cancelled': true});
-        _selections.add(<String, dynamic>{
-          'event': 'com.mila.agent.SCREEN_PICK_FAILED',
-          'message': 'The screen sample is no longer available. Pick again.',
-        });
-        return;
-      }
-      try {
-        await _emitVisualSelection(purpose, selection, capturePath);
-        _finishPicker(selection);
-      } catch (error) {
-        _finishPicker(<String, dynamic>{'cancelled': true});
-        _selections.add(<String, dynamic>{
-          'event': 'com.mila.agent.SCREEN_PICK_FAILED',
-          'message': error.toString(),
-        });
-      }
+        'title': _pickTitle,
+        'selectedNode': null,
+        'pickerStatus': '',
+      });
       return;
     }
-    if (purpose == 'point') {
-      _finishPicker(<String, dynamic>{
+
+    if (action == 'liveNodeUse') {
+      final node = _livePickerNode;
+      if (node == null) return;
+      final selection = _liveNodeSelection(node);
+      _selections.add(selection);
+      _finishPicker(selection);
+      return;
+    }
+
+    if (action == 'pointSelected' || purpose == 'point') {
+      final x = _int(event['x']);
+      final y = _int(event['y']);
+      final selection = <String, dynamic>{
+        'event': 'com.mila.agent.SCREEN_POINT_PICKED',
+        'purpose': 'point',
+        'x': x,
+        'y': y,
+        'screen_x': x,
+        'screen_y': y,
+        'screenWidth': screenWidth,
+        'screenHeight': screenHeight,
+        'screen_width_px': screenWidth,
+        'screen_height_px': screenHeight,
+      };
+      _selections.add(selection);
+      _finishPicker(selection);
+      return;
+    }
+
+    if (action == 'gestureSelected' || purpose == 'gesture') {
+      final rawPoints = event['points'];
+      final points = rawPoints is List
+          ? rawPoints.whereType<Map>().map((point) => <String, int>{
+                'x': (((point['x'] as num?)?.toDouble() ?? 0) * dpr).round(),
+                'y': (((point['y'] as num?)?.toDouble() ?? 0) * dpr).round(),
+              }).toList()
+          : <Map<String, int>>[];
+      if (points.length < 2) return;
+      final selection = <String, dynamic>{
+        'event': 'com.mila.agent.SCREEN_GESTURE_PICKED',
         'purpose': purpose,
-        'x': (_int(event['x']) * dpr).round(),
-        'y': (_int(event['y']) * dpr).round(),
-        'screenWidth': view?.physicalSize.width.round() ?? 0,
-        'screenHeight': view?.physicalSize.height.round() ?? 0,
+        'points': points,
+        'screen_width_px': screenWidth,
+        'screen_height_px': screenHeight,
+      };
+      _selections.add(selection);
+      _finishPicker(selection);
+      return;
+    }
+
+    if (action != 'areaSelected') return;
+    final left = (_int(event['left']) * dpr).round();
+    final top = (_int(event['top']) * dpr).round();
+    final right = (_int(event['right']) * dpr).round();
+    final bottom = (_int(event['bottom']) * dpr).round();
+    if (right <= left || bottom <= top) return;
+
+    final selection = <String, dynamic>{
+      'purpose': purpose,
+      'left': left,
+      'top': top,
+      'right': right,
+      'bottom': bottom,
+      'screenWidth': screenWidth,
+      'screenHeight': screenHeight,
+    };
+
+    if (purpose == 'area') {
+      final result = <String, dynamic>{
+        'event': 'com.mila.agent.SCREEN_AREA_PICKED',
+        'area_left': left,
+        'area_top': top,
+        'area_right': right,
+        'area_bottom': bottom,
+        'screen_width_px': screenWidth,
+        'screen_height_px': screenHeight,
+      };
+      _selections.add(result);
+      _finishPicker(result);
+      return;
+    }
+
+    if (purpose != 'image' && purpose != 'text' && purpose != 'color') return;
+
+    try {
+      // Remove the transparent picker before capturing, so the target app is
+      // the visual source. API 34+ captures the selected application window.
+      await FlutterScreenOverlay.closeOverlay();
+      _overlayOpen = false;
+      final capturePath = await _captureFrameForPicker();
+      if (capturePath == null) {
+        throw StateError('Screen capture was not available. Allow screen access and try again.');
+      }
+      final visualSelection = await _emitVisualSelection(purpose, selection, capturePath);
+      _selections.add(visualSelection);
+      _finishPicker(visualSelection);
+    } catch (error) {
+      _finishPicker(<String, dynamic>{'cancelled': true});
+      _selections.add(<String, dynamic>{
+        'event': 'com.mila.agent.SCREEN_PICK_FAILED',
+        'message': error.toString(),
       });
     }
   }
 
+  static Future<Map<String, dynamic>> _unusedLivePickerAnchor() async => <String, dynamic>{};
+
   static void _finishPicker(Map<String, dynamic> result) {
+    _livePickerNode = null;
     final completer = _pickCompleter;
     _pickCompleter = null;
     _pickPurpose = null;
+    _pickTitle = 'Pick a target';
     _pickSubscription?.cancel();
     _pickSubscription = null;
     if (completer != null && !completer.isCompleted) completer.complete(result);
@@ -222,19 +350,29 @@ class MilaNative {
     unawaited(FlutterScreenOverlay.closeOverlay().catchError((Object _) {}));
   }
 
+
   static Future<String?> _captureFrameForPicker() async {
+    final bytes = await FlutterAccessibilityService.captureScreen();
+    if (bytes != null && bytes.isNotEmpty) {
+      final directory = await getTemporaryDirectory();
+      final file = File(directory.path + '/' + _newId('accessibility-shot-') + '.png');
+      await file.writeAsBytes(bytes, flush: true);
+      _temporaryCapturePath = file.path;
+      return file.path;
+    }
+
+    // Pre-API 30 fallback: retain the existing consent-based MediaProjection path.
     if (!await DeviceScreenshot.instance.checkMediaProjectionService()) {
       final access = await startScreenCapture();
       if (!_bool(access['granted'])) return null;
     }
     final uri = await DeviceScreenshot.instance.takeScreenshot();
     if (uri == null) return null;
-    final path = uri.toFilePath();
-    _temporaryCapturePath = path;
-    return path;
+    _temporaryCapturePath = uri.toFilePath();
+    return _temporaryCapturePath;
   }
 
-  static Future<void> _emitVisualSelection(
+  static Future<Map<String, dynamic>> _emitVisualSelection(
     String purpose,
     Map<String, dynamic> result,
     String capturePath,
@@ -318,7 +456,7 @@ class MilaNative {
         'screen_height_px': _int(result['screenHeight']),
       };
     }
-    _selections.add(selection);
+    return selection;
   }
 
   static Map<String, dynamic> _nodeSelection(AccessibilityEvent node) {
@@ -340,7 +478,18 @@ class MilaNative {
     };
   }
 
-  static Future<void> _beginNodePick({bool inputOnly = false}) async {
+
+  static Future<Map<String, dynamic>> _beginNodePick({bool inputOnly = false}) async {
+    return _beginLivePicker(
+      inputOnly ? 'input' : 'button',
+      title: inputOnly ? 'Pick input field' : 'Pick button or control',
+    );
+  }
+
+  static Future<Map<String, dynamic>> _beginLivePicker(
+    String purpose, {
+    String title = 'Pick a target',
+  }) async {
     if (!await FlutterAccessibilityService.isAccessibilityPermissionEnabled()) {
       await FlutterAccessibilityService.requestAccessibilityPermission();
       if (!await FlutterAccessibilityService.isAccessibilityPermissionEnabled()) {
@@ -350,69 +499,11 @@ class MilaNative {
     _finishPicker(const <String, dynamic>{'cancelled': true});
     final completer = Completer<Map<String, dynamic>>();
     _pickCompleter = completer;
-    _pickPurpose = 'node';
-    _pickSubscription = FlutterAccessibilityService.accessStream.listen((node) {
-      if (node.isClickable != true && !(inputOnly && node.isEditable == true)) return;
-      final text = _text(node.text).trim();
-      final nodeId = _text(node.nodeId).trim();
-      if (text.isEmpty && nodeId.isEmpty) return;
-      final selection = _nodeSelection(node);
-      _selections.add(selection);
-      _finishPicker(selection);
-    });
+    _pickPurpose = purpose;
+    _pickTitle = title;
+    _livePickerNode = null;
     _ensureOverlaySubscription();
-    if (!await FlutterScreenOverlay.isPermissionGranted()) {
-      await FlutterScreenOverlay.requestPermission();
-    }
-    if (!await FlutterScreenOverlay.isPermissionGranted()) {
-      _finishPicker(<String, dynamic>{'cancelled': true});
-      throw StateError('Overlay permission is required for Pick.');
-    }
-    await FlutterScreenOverlay.showOverlay(
-      height: 96,
-      width: WindowSize.matchParent,
-      alignment: OverlayAlignment.topCenter,
-      flag: OverlayFlag.defaultFlag,
-      enableDrag: false,
-      overlayTitle: 'Mila Agent',
-      overlayContent: 'Pick a control',
-    );
-    _overlayOpen = true;
-    await _saveOverlayState(<String, dynamic>{
-      'mode': 'nodePicker',
-      'inputOnly': inputOnly,
-      'title': inputOnly ? 'Pick input field' : 'Pick button or control',
-    });
-    await completer.future.timeout(
-      const Duration(minutes: 2),
-      onTimeout: () {
-        _finishPicker(<String, dynamic>{'cancelled': true});
-        throw TimeoutException('Pick cancelled.');
-      },
-    );
-  }
 
-  static Future<Map<String, dynamic>> _beginVisualPick(
-    String purpose, {
-    String title = 'Pick area',
-    bool point = false,
-  }) async {
-    final completer = Completer<Map<String, dynamic>>();
-    _finishPicker(const <String, dynamic>{'cancelled': true});
-    _pickCompleter = completer;
-    _pickPurpose = point ? 'point' : purpose;
-    _ensureOverlaySubscription();
-    if (!await FlutterAccessibilityService.isAccessibilityPermissionEnabled()) {
-      await FlutterAccessibilityService.requestAccessibilityPermission();
-    }
-    String? capturePath;
-    if (!point) {
-      capturePath = await _captureFrameForPicker();
-      if (capturePath == null) {
-        _finishPicker(<String, dynamic>{'cancelled': true});
-        throw StateError('Screen access is required to select that target.');
-      }
-    }
     if (!await FlutterScreenOverlay.isPermissionGranted()) {
       await FlutterScreenOverlay.requestPermission();
     }
@@ -420,6 +511,7 @@ class MilaNative {
       _finishPicker(<String, dynamic>{'cancelled': true});
       throw StateError('Overlay permission is required for Pick.');
     }
+
     await FlutterScreenOverlay.showOverlay(
       height: WindowSize.matchParent,
       width: WindowSize.matchParent,
@@ -427,14 +519,15 @@ class MilaNative {
       flag: OverlayFlag.defaultFlag,
       enableDrag: false,
       overlayTitle: 'Mila Agent',
-      overlayContent: 'Select a target',
+      overlayContent: 'Live target picker',
     );
     _overlayOpen = true;
     await _saveOverlayState(<String, dynamic>{
-      'mode': point ? 'pointPicker' : 'areaPicker',
-      'title': title,
+      'mode': 'livePicker',
       'purpose': purpose,
-      if (capturePath != null) 'framePath': capturePath,
+      'title': title,
+      'selectedNode': null,
+      'pickerStatus': '',
     });
     return completer.future.timeout(
       const Duration(minutes: 2),
@@ -443,6 +536,15 @@ class MilaNative {
         throw TimeoutException('Pick cancelled.');
       },
     );
+  }
+
+
+  static Future<Map<String, dynamic>> _beginVisualPick(
+    String purpose, {
+    String title = 'Pick area',
+    bool point = false,
+  }) async {
+    return _beginLivePicker(point ? 'point' : purpose, title: title);
   }
 
   static Future<bool> _safePermissionCheck(Future<bool> Function() check) async {
