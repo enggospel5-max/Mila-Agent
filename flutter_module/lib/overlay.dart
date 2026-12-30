@@ -159,6 +159,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   Widget _bubble(Color accent) {
     final recording = _state['recording'] == true;
     final paused = _state['paused'] == true;
+    final running = _state['running'] == true;
     final scheme = Theme.of(context).colorScheme;
     return Align(
       alignment: Alignment.center,
@@ -178,7 +179,13 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
               color: M3EFabColor.primaryFilled,
               tooltip: 'Open Mila controls · long press to stop',
               icon: Icon(
-                recording ? Icons.fiber_manual_record_rounded : (paused ? Icons.pause_rounded : Icons.ads_click_rounded),
+                recording
+                    ? Icons.fiber_manual_record_rounded
+                    : paused
+                        ? Icons.pause_rounded
+                        : running
+                            ? Icons.autorenew_rounded
+                            : Icons.ads_click_rounded,
                 size: 21,
                 color: scheme.onPrimary,
               ),

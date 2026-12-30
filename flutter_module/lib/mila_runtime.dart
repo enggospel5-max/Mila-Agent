@@ -1972,7 +1972,9 @@ class MilaNative {
     final applicationSettings = await _snapshotMap('applicationSettings');
 
     await _saveOverlayState(<String, dynamic>{
-      'mode': running ? 'panel' : _floatingMode,
+      'mode': _floatingMode,
+      'paused': paused,
+      'recording': _recordingSubscription != null,
       'taskId': _floatingTaskId,
       'taskName': _floatingTaskName,
       'tasks': enabledTasks.map((task) => <String, dynamic>{
@@ -2083,13 +2085,17 @@ class MilaNative {
         'enabled': true,
       });
     });
+    await refreshFloating();
     return <String, dynamic>{'started': true};
   }
 
   static Future<void> stopRecording() async {
     await _recordingSubscription?.cancel();
     _recordingSubscription = null;
-    if (_recordedSteps.isEmpty) return;
+    if (_recordedSteps.isEmpty) {
+      await refreshFloating();
+      return;
+    }
     final task = <String, dynamic>{
       'id': _newId('task-'),
       'name': 'Recorded automation',
@@ -2101,6 +2107,7 @@ class MilaNative {
       'event': 'recordingComplete',
       'taskId': task['id'],
     });
+    await refreshFloating();
   }
 
   static Future<void> stopSingleStep() async {

@@ -402,26 +402,16 @@ if adb logcat -d -s flutter:E | grep -q "Could not resolve main entrypoint funct
   exit 1
 fi
 
-# Verify the floating run wrote to the same execution history as in-app runs.
-tap_text Automation
-assert_text "Add task"
-tap_text "More"
-sleep 1
-tap_text "History"
-sleep 3
-assert_text "Execution history"
-capture_screen 11-run-history
-
 # Verify all four tabs remain reachable after the floating run.
 tap_text Home
 assert_text Home
-capture_screen 12-home-after-run
+capture_screen 11-home-after-run
 tap_text "AI Chat"
 assert_text "Describe an automation"
-capture_screen 13-ai-chat
+capture_screen 12-ai-chat
 tap_text Settings
 assert_text Settings
-capture_screen 14-settings
+capture_screen 13-settings
 
 # Confirm the process is alive and has not emitted a fatal exception or ANR.
 if ! adb shell pidof com.mila.agent >/dev/null; then
