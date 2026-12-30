@@ -112,6 +112,8 @@ if "gestureSelected" not in overlay or "SCREEN_GESTURE_PICKED" not in runtime or
     fail("Swipe paths must be recorded in the picker, returned to the editor and saved")
 if "_startPickerFrameRefresh" not in runtime or "AnimatedSwitcher" not in overlay:
     fail("Picker previews must refresh and transition smoothly")
+if "DynamicColorBuilder" not in overlay or "_MagnifierCrosshairPainter" not in overlay:
+    fail("The floating picker must use system dynamic colours and a precise magnifying loupe")
 if "pickerOwnedFields" not in main or "_SwipePathPreview" not in main:
     fail("Coordinate fields must stay hidden and gesture steps must show a visual preview")
 if "Permission.ignoreBatteryOptimizations" not in runtime or "Permission.notification" not in runtime:

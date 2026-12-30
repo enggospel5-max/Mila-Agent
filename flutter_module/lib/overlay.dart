@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 
 import 'main.dart' show MilaApp;
@@ -162,48 +163,67 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   @override
   Widget build(BuildContext context) {
-    final mode = (_state['mode'] ?? 'bubble').toString();
-    final accent = Color(_color(_state['accent'], 0xFF6A5ACD));
+    final storedAccent = _state['accent'];
     final panel = Color(_color(_state['panel'], 0xFF24243A));
     final ink = Color(_color(_state['panelInk'], 0xFFFFFFFF));
-    final colorScheme = ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark,
-      dynamicSchemeVariant: DynamicSchemeVariant.expressive);
-    return M3EMaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Mila floating controls',
-      data: M3EThemeData.dark(seedColor: accent),
-      autoTheming: false,
-      dynamicColoring: false,
-      drawUnderSystemBars: true,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: colorScheme,
-        scaffoldBackgroundColor: Colors.transparent,
-        filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(48, 48))),
-        outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48))),
-      ),
-      home: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SizedBox.expand(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 260),
-            reverseDuration: const Duration(milliseconds: 180),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: ScaleTransition(
-                scale: Tween<double>(begin: .975, end: 1).animate(animation),
-                child: child,
-              ),
+    final mode = (_state['mode'] ?? 'bubble').toString();
+    return DynamicColorBuilder(
+      builder: (lightDynamic, darkDynamic) {
+        final systemScheme = darkDynamic ?? ColorScheme.fromSeed(
+          seedColor: const Color(0xFF6A5ACD),
+          brightness: Brightness.dark,
+          dynamicSchemeVariant: DynamicSchemeVariant.expressive,
+        );
+        final accent = storedAccent is num
+            ? Color(storedAccent.toInt())
+            : systemScheme.primary;
+        final colorScheme = ColorScheme.fromSeed(
+          seedColor: accent,
+          brightness: Brightness.dark,
+          dynamicSchemeVariant: DynamicSchemeVariant.expressive,
+        );
+        return M3EMaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'Mila floating controls',
+          data: M3EThemeData.dark(seedColor: accent),
+          autoTheming: false,
+          dynamicColoring: false,
+          drawUnderSystemBars: true,
+          theme: ThemeData(
+            useMaterial3: true,
+            colorScheme: colorScheme,
+            scaffoldBackgroundColor: Colors.transparent,
+            filledButtonTheme: FilledButtonThemeData(
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
             ),
-            child: KeyedSubtree(
-              key: ValueKey<String>(mode),
-              child: _buildMode(mode, accent, panel, ink),
+            outlinedButtonTheme: OutlinedButtonThemeData(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
             ),
           ),
-        ),
-      ),
+          home: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: SizedBox.expand(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                reverseDuration: const Duration(milliseconds: 190),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: .975, end: 1).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey<String>(mode),
+                  child: _buildMode(mode, accent, panel, ink),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -842,6 +862,71 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
             child: const ColoredBox(color: Colors.transparent),
           ),
         ),
+        if (_pointPickerLocal != null && framePath != null)
+          Builder(builder: (context) {
+            final selected = _pointPickerLocal!;
+            const lensSize = 112.0;
+            const zoom = 2.7;
+            final lensLeft = (selected.dx + 24 + lensSize <= screen.width
+                    ? selected.dx + 24
+                    : selected.dx - lensSize - 24)
+                .clamp(8.0, math.max(8.0, screen.width - lensSize - 8))
+                .toDouble();
+            final lensTop = (selected.dy - lensSize - 18 >= 58
+                    ? selected.dy - lensSize - 18
+                    : selected.dy + 28)
+                .clamp(58.0, math.max(58.0, screen.height - lensSize - 82))
+                .toDouble();
+            return Positioned(
+              left: lensLeft,
+              top: lensTop,
+              child: IgnorePointer(
+                child: Container(
+                  width: lensSize,
+                  height: lensSize,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 3),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: .42),
+                        blurRadius: 18,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    clipBehavior: Clip.hardEdge,
+                    children: [
+                      Positioned(
+                        left: lensSize / 2 - selected.dx * zoom,
+                        top: lensSize / 2 - selected.dy * zoom,
+                        child: Transform.scale(
+                          alignment: Alignment.topLeft,
+                          scale: zoom,
+                          child: SizedBox(
+                            width: screen.width,
+                            height: screen.height,
+                            child: Image.file(
+                              File(framePath),
+                              fit: BoxFit.fill,
+                              filterQuality: FilterQuality.high,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _MagnifierCrosshairPainter(accent: accent),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
         if (_pointPickerLocal != null)
           AnimatedPositioned(
             duration: const Duration(milliseconds: 150),
@@ -1566,3 +1651,34 @@ class _AreaSelectionPainter extends CustomPainter {
       oldDelegate.rect != rect || oldDelegate.accent != accent;
 }
 
+class _MagnifierCrosshairPainter extends CustomPainter {
+  const _MagnifierCrosshairPainter({required this.accent});
+
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final line = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 1.3
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(center.translate(-22, 0), center.translate(-7, 0), line);
+    canvas.drawLine(center.translate(7, 0), center.translate(22, 0), line);
+    canvas.drawLine(center.translate(0, -22), center.translate(0, -7), line);
+    canvas.drawLine(center.translate(0, 7), center.translate(0, 22), line);
+    canvas.drawCircle(center, 5.5, Paint()..color = accent);
+    canvas.drawCircle(
+      center,
+      5.5,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _MagnifierCrosshairPainter oldDelegate) =>
+      oldDelegate.accent != accent;
+}
