@@ -287,6 +287,13 @@ class MilaNative {
         'screen_width_px': view?.physicalSize.width.round() ?? 0,
         'screen_height_px': view?.physicalSize.height.round() ?? 0,
       };
+      final framePath = _temporaryCapturePath;
+      if (framePath != null) {
+        final frame = img.decodeImage(await File(framePath).readAsBytes());
+        if (frame != null) {
+          selection['preview_uri'] = await _savePickerPreview(frame);
+        }
+      }
       if (purpose == 'multi_gesture') {
         final rawPaths = event['paths'];
         final paths = rawPaths is List
@@ -349,6 +356,13 @@ class MilaNative {
         'screen_width_px': view?.physicalSize.width.round() ?? 0,
         'screen_height_px': view?.physicalSize.height.round() ?? 0,
       };
+      final framePath = _temporaryCapturePath;
+      if (framePath != null) {
+        final frame = img.decodeImage(await File(framePath).readAsBytes());
+        if (frame != null) {
+          selection['preview_uri'] = await _savePickerPreview(frame);
+        }
+      }
       _selections.add(selection);
       _finishPicker(selection);
     }
@@ -450,6 +464,20 @@ class MilaNative {
     return file.path;
   }
 
+  static Future<String> _savePickerPreview(img.Image source) async {
+    final directory = await getApplicationSupportDirectory();
+    final targetDirectory = Directory(directory.path + '/target-previews');
+    if (!await targetDirectory.exists()) {
+      await targetDirectory.create(recursive: true);
+    }
+    final preview = source.width > 480
+        ? img.copyResize(source, width: 480)
+        : source;
+    final path = targetDirectory.path + '/' + _newId('preview-') + '.jpg';
+    await File(path).writeAsBytes(img.encodeJpg(preview, quality: 82), flush: true);
+    return Uri.file(path).toString();
+  }
+
   static Future<void> _emitVisualSelection(
     String purpose,
     Map<String, dynamic> result,
@@ -469,6 +497,14 @@ class MilaNative {
     final y = (top * scaleY).round().clamp(0, decoded.height - 1);
     final width = ((right - left) * scaleX).round().clamp(1, decoded.width - x);
     final height = ((bottom - top) * scaleY).round().clamp(1, decoded.height - y);
+    final selectedPreviewImage = img.copyCrop(
+      decoded,
+      x: x,
+      y: y,
+      width: width,
+      height: height,
+    );
+    final selectedPreviewUri = await _savePickerPreview(selectedPreviewImage);
 
     Map<String, dynamic> selection;
     if (purpose == 'image') {
@@ -486,6 +522,7 @@ class MilaNative {
         'image_top': top,
         'image_right': right,
         'image_bottom': bottom,
+        'preview_uri': Uri.file(targetPath).toString(),
       };
     } else if (purpose == 'text') {
       final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
@@ -506,6 +543,7 @@ class MilaNative {
         selection = <String, dynamic>{
           'event': 'com.mila.agent.SCREEN_TEXT_PICKED',
           'text': text,
+          'preview_uri': selectedPreviewUri,
         };
       } finally {
         await recognizer.close();
@@ -522,6 +560,7 @@ class MilaNative {
       selection = <String, dynamic>{
         'event': 'com.mila.agent.SCREEN_COLOR_PICKED',
         'color': color,
+        'preview_uri': selectedPreviewUri,
       };
     } else {
       selection = <String, dynamic>{
@@ -532,6 +571,7 @@ class MilaNative {
         'area_bottom': bottom,
         'screen_width_px': _int(result['screenWidth']),
         'screen_height_px': _int(result['screenHeight']),
+        'preview_uri': selectedPreviewUri,
       };
     }
     _selections.add(selection);
@@ -563,7 +603,10 @@ class MilaNative {
         throw StateError('Enable Mila Accessibility in Android settings first.');
       }
     }
-    _finishPicker(const <String, dynamic>{'cancelled': true});
+    if (_pickCompleter != null) {
+      _finishPicker(const <String, dynamic>{'cancelled': true});
+    }
+    _pickerReturnToWorkspace = await FlutterScreenOverlay.isActive();
     final completer = Completer<Map<String, dynamic>>();
     _pickCompleter = completer;
     _pickPurpose = 'node';
@@ -584,15 +627,24 @@ class MilaNative {
       _finishPicker(<String, dynamic>{'cancelled': true});
       throw StateError('Overlay permission is required for Pick.');
     }
-    await FlutterScreenOverlay.showOverlay(
-      height: 96,
-      width: WindowSize.matchParent,
-      alignment: OverlayAlignment.topCenter,
-      flag: OverlayFlag.defaultFlag,
-      enableDrag: false,
-      overlayTitle: 'Mila Agent',
-      overlayContent: 'Pick a control',
-    );
+    if (_pickerReturnToWorkspace) {
+      await FlutterScreenOverlay.resizeOverlay(
+        WindowSize.matchParent,
+        96,
+        false,
+      );
+      await FlutterScreenOverlay.updateFlag(OverlayFlag.defaultFlag);
+    } else {
+      await FlutterScreenOverlay.showOverlay(
+        height: 96,
+        width: WindowSize.matchParent,
+        alignment: OverlayAlignment.topCenter,
+        flag: OverlayFlag.defaultFlag,
+        enableDrag: false,
+        overlayTitle: 'Mila Agent',
+        overlayContent: 'Pick a control',
+      );
+    }
     _overlayOpen = true;
     await _saveOverlayState(<String, dynamic>{
       'mode': 'nodePicker',
@@ -1966,6 +2018,10 @@ class MilaNative {
 
   static Future<void> pickAccessibilityNode() async {
     await _beginNodePick();
+  }
+
+  static Future<void> pickAccessibilityInput() async {
+    await _beginNodePick(inputOnly: true);
   }
 
   static Future<Map<String, dynamic>> pickScreenArea({
