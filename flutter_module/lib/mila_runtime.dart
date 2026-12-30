@@ -68,6 +68,7 @@ class MilaNative {
   static StreamSubscription<AccessibilityEvent>? _pickSubscription;
   static Completer<Map<String, dynamic>>? _pickCompleter;
   static Completer<Map<String, dynamic>>? _remotePickCompleter;
+  static Completer<Map<String, dynamic>>? _remoteFilePickerCompleter;
   static Completer<Map<String, dynamic>>? _remoteScreenCaptureCompleter;
   static Completer<bool>? _remoteNotificationPermissionCompleter;
   static String? _pickPurpose;
@@ -145,6 +146,85 @@ class MilaNative {
     final completer = _remoteNotificationPermissionCompleter;
     _remoteNotificationPermissionCompleter = null;
     if (completer != null && !completer.isCompleted) completer.complete(granted);
+  }
+
+  static void forwardExternalFilePickerResult(Map<String, dynamic> result) {
+    final completer = _remoteFilePickerCompleter;
+    _remoteFilePickerCompleter = null;
+    if (completer != null && !completer.isCompleted) completer.complete(result);
+  }
+
+  static Future<Map<String, dynamic>?> _requestHostFilePicker(
+    String picker, {
+    Map<String, dynamic> values = const <String, dynamic>{},
+  }) async {
+    final completer = Completer<Map<String, dynamic>>();
+    _remoteFilePickerCompleter?.complete(<String, dynamic>{'cancelled': true});
+    _remoteFilePickerCompleter = completer;
+    try {
+      await FlutterScreenOverlay.shareData(<String, dynamic>{
+        'kind': 'action',
+        'action': 'hostFilePicker',
+        'picker': picker,
+        ...values,
+      });
+    } catch (error) {
+      _remoteFilePickerCompleter = null;
+      throw StateError('Could not open Android file picker: $error');
+    }
+    final response = await completer.future.timeout(
+      const Duration(minutes: 3),
+      onTimeout: () {
+        _remoteFilePickerCompleter = null;
+        throw TimeoutException('File selection timed out.');
+      },
+    );
+    if (_bool(response['cancelled'])) return null;
+    if (_text(response['error']).isNotEmpty) throw StateError(_text(response['error']));
+    return response;
+  }
+
+  static Future<void> handleOverlayFilePickerRequest(
+    Map<String, dynamic> request,
+  ) async {
+    final picker = _text(request['picker']);
+    try {
+      Map<String, dynamic> response;
+      switch (picker) {
+        case 'textList':
+          final file = await pickTextListFile();
+          response = <String, dynamic>{'cancelled': file == null, 'file': file};
+          break;
+        case 'backup':
+          final file = await pickCmmbkArchive();
+          response = <String, dynamic>{'cancelled': file == null, 'file': file};
+          break;
+        case 'image':
+          final data = await pickImageTemplate();
+          response = <String, dynamic>{'cancelled': data == null, 'data': data};
+          break;
+        case 'saveTextList':
+          await exportTextListFile(
+            _text(request['fileName'], 'messages.txt'),
+            _text(request['content']),
+          );
+          response = <String, dynamic>{'cancelled': false, 'saved': true};
+          break;
+        default:
+          throw ArgumentError.value(picker, 'picker', 'Unsupported file picker request.');
+      }
+      await FlutterScreenOverlay.shareData(<String, dynamic>{
+        'kind': 'filePickerResult',
+        ...response,
+      });
+    } catch (error) {
+      try {
+        await FlutterScreenOverlay.shareData(<String, dynamic>{
+          'kind': 'filePickerResult',
+          'error': error.toString(),
+        });
+      } catch (_) {}
+    }
   }
 
   static Future<void> initialize() async {
@@ -256,6 +336,8 @@ class MilaNative {
           unawaited(_handleOverlayPick(event));
         } else if (_text(event['kind']) == 'cancelPick') {
           _finishPicker(<String, dynamic>{'cancelled': true});
+        } else if (_text(event['kind']) == 'filePickerResult') {
+          forwardExternalFilePickerResult(event);
         }
       },
       onError: (Object error, StackTrace stack) {
@@ -1946,6 +2028,11 @@ class MilaNative {
   }
 
   static Future<Map<String, dynamic>?> pickTextListFile() async {
+    if (_runningInsideFloatingOverlay) {
+      final response = await _requestHostFilePicker('textList');
+      if (response == null || response['file'] is! Map) return null;
+      return Map<String, dynamic>.from(response['file'] as Map);
+    }
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: <String>['txt', 'csv', 'json', 'text'],
@@ -1960,6 +2047,13 @@ class MilaNative {
   }
 
   static Future<void> exportTextListFile(String fileName, String content) async {
+    if (_runningInsideFloatingOverlay) {
+      await _requestHostFilePicker(
+        'saveTextList',
+        values: <String, dynamic>{'fileName': fileName, 'content': content},
+      );
+      return;
+    }
     await FilePicker.saveFile(
       fileName: fileName,
       bytes: Uint8List.fromList(utf8.encode(content)),
@@ -1967,6 +2061,11 @@ class MilaNative {
   }
 
   static Future<Map<String, dynamic>?> pickCmmbkArchive() async {
+    if (_runningInsideFloatingOverlay) {
+      final response = await _requestHostFilePicker('backup');
+      if (response == null || response['file'] is! Map) return null;
+      return Map<String, dynamic>.from(response['file'] as Map);
+    }
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: <String>['cmmbk', 'json'],
@@ -1989,6 +2088,11 @@ class MilaNative {
   }
 
   static Future<String?> pickImageTemplate() async {
+    if (_runningInsideFloatingOverlay) {
+      final response = await _requestHostFilePicker('image');
+      final data = response?['data'];
+      return data is String ? data : null;
+    }
     final files = await FilePicker.pickFiles(type: FileType.image);
     if (files.isEmpty) return null;
     final file = files.single;
