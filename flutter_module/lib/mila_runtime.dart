@@ -840,7 +840,7 @@ class MilaNative {
     <String, dynamic>{'type': 'task_counter', 'label': 'Task counter', 'category': 'Values'},
     <String, dynamic>{'type': 'time_counter', 'label': 'Time counter', 'category': 'Values'},
 
-    <String, dynamic>{'type': 'launch_app', 'label': 'Open app', 'category': 'Apps'},
+    <String, dynamic>{'type': 'launch_app', 'label': 'Launch app', 'category': 'Apps'},
     <String, dynamic>{'type': 'open_url', 'label': 'Open link', 'category': 'Apps'},
     <String, dynamic>{'type': 'search_web', 'label': 'Search the web', 'category': 'Apps'},
     <String, dynamic>{'type': 'open_dialer', 'label': 'Open dialer', 'category': 'Apps'},
