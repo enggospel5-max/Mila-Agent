@@ -114,23 +114,36 @@ tap_text() {
 import re, sys, xml.etree.ElementTree as ET
 needle=sys.argv[1].strip().casefold()
 root=ET.fromstring(sys.stdin.read())
-for node in root.iter():
+candidates=[]
+for order,node in enumerate(root.iter()):
     if node.attrib.get("enabled","true")!="true":
         continue
     values=(node.attrib.get("text",""),node.attrib.get("content-desc",""))
-    if not any(
-        value.strip().casefold()==needle
-        or needle in [part.strip().casefold() for part in value.splitlines()]
-        or value.strip().casefold().startswith(needle + " ")
-        for value in values
-    ):
+    matched=[]
+    for value in values:
+        normalized=value.strip().casefold()
+        parts=[part.strip().casefold() for part in value.splitlines()]
+        if normalized==needle or needle in parts:
+            matched.append(0)
+        elif normalized.startswith(needle + " "):
+            matched.append(1)
+    if not matched:
         continue
     match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
-    if match:
-        x1,y1,x2,y2=map(int,match.groups())
-        if x2>x1 and y2>y1:
-            print((x1+x2)//2,(y1+y2)//2)
-            raise SystemExit(0)
+    if not match:
+        continue
+    x1,y1,x2,y2=map(int,match.groups())
+    if x2<=x1 or y2<=y1:
+        continue
+    # Prefer exact clickable controls over text fields or non-clickable
+    # semantic wrappers; retain a fallback for controls exposed only by bounds.
+    clickable=0 if node.attrib.get("clickable","false")=="true" else 1
+    is_edit_text=1 if node.attrib.get("class","").endswith("EditText") else 0
+    candidates.append((min(matched),clickable,is_edit_text,order,(x1+x2)//2,(y1+y2)//2))
+if candidates:
+    candidates.sort()
+    print(candidates[0][4],candidates[0][5])
+    raise SystemExit(0)
 raise SystemExit(1)
 ' "$expected" 2>/dev/null || true)"
     if [[ -n "$bounds" ]]; then
