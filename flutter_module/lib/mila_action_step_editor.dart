@@ -295,6 +295,10 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
 
   void _handleSelection(Map<dynamic, dynamic> event) {
     final name = _text(event['event']);
+    final previewUri = _text(event['preview_uri']);
+    if (previewUri.startsWith('file:')) {
+      _step['preview_uri'] = previewUri;
+    }
     if (name == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED') {
       final nodeText = _text(event['node_text']);
       final nodeLabel = _text(event['node_label']);
@@ -335,28 +339,6 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
       _controllers['y']?.text = _text(event['screen_y']);
       if (event['screen_width_px'] != null) _step['screen_width_px'] = _int(event['screen_width_px']);
       if (event['screen_height_px'] != null) _step['screen_height_px'] = _int(event['screen_height_px']);
-      if (mounted) setState(() => _error = null);
-    } else if (name == 'com.mila.agent.SCREEN_MULTIGESTURE_PICKED') {
-      final rawPaths = event['paths'];
-      final paths = rawPaths is List
-          ? rawPaths.map((rawPath) {
-              if (rawPath is! List) return <Map<String, dynamic>>[];
-              return rawPath.whereType<Map>().map((point) => <String, dynamic>{
-                'x': _int(point['x']),
-                'y': _int(point['y']),
-              }).toList(growable: false);
-            }).where((path) => path.length >= 2).toList(growable: false)
-          : <List<Map<String, dynamic>>>[];
-      if (paths.length >= 2 && paths.length <= 8) {
-        _step['paths'] = paths;
-        _step.remove('points');
-        if (event['screen_width_px'] != null) {
-          _step['screen_width_px'] = _int(event['screen_width_px']);
-        }
-        if (event['screen_height_px'] != null) {
-          _step['screen_height_px'] = _int(event['screen_height_px']);
-        }
-      }
       if (mounted) setState(() => _error = null);
     } else if (name == 'com.mila.agent.SCREEN_MULTIGESTURE_PICKED') {
       final rawPaths = event['paths'];
@@ -1728,6 +1710,7 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
     final friendlyScanRate = _friendlyScanRatePreset();
     final friendlyUiChangeScope = _friendlyUiChangeScope();
     final imageUri = _controllers['image_uri']?.text.trim() ?? '';
+    final previewUri = _text(_step['preview_uri']);
     final colorValue = _controllers['color']?.text.trim() ?? '';
     final hasColorSample = RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(colorValue);
     final selectedColor = hasColorSample
@@ -1871,6 +1854,22 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
                   ]),
                 ),
               ],
+              if (previewUri.startsWith('file:')) ...[
+                const SizedBox(height: 9),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.file(
+                    File.fromUri(Uri.parse(previewUri)),
+                    height: 132,
+                    width: double.infinity,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const SizedBox(
+                      height: 70,
+                      child: Center(child: Icon(Icons.broken_image_outlined)),
+                    ),
+                  ),
+                ),
+              ],
               if (hasSelectedPath) ...[
                 const SizedBox(height: 9),
                 if (_type == 'multi_swipe')
@@ -1878,7 +1877,7 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
                 else
                   _SwipePathPreview(points: gesturePathPoints),
               ],
-              if (friendlyTiming != null) ...[
+              if (friendlyTiming != null) [...
                 const SizedBox(height: 12),
                 friendlyTiming,
               ],
