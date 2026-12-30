@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 
+StreamSubscription<dynamic>? _overlayUpdates;
+
 class MilaTargetPickerOverlay extends StatefulWidget {
   const MilaTargetPickerOverlay({super.key});
 
@@ -296,6 +298,9 @@ class _MilaTargetPickerOverlayState extends State<MilaTargetPickerOverlay> {
     );
   }
 
+  int _intValue(dynamic value) =>
+      value is num ? value.toInt() : int.tryParse(value?.toString() ?? '') ?? 0;
+
   Widget _gestureTrail() {
     final lines = (_state['lines'] is List ? _state['lines'] as List : const [])
         .whereType<Map>()
@@ -512,6 +517,7 @@ class _MilaTargetPickerOverlayState extends State<MilaTargetPickerOverlay> {
 
 
 
+}
 
 class _LiveNodePickerSurface extends StatelessWidget {
   const _LiveNodePickerSurface({
