@@ -114,24 +114,50 @@ tap_text() {
 import re, sys, xml.etree.ElementTree as ET
 needle=sys.argv[1].strip().casefold()
 root=ET.fromstring(sys.stdin.read())
-for node in root.iter():
-    if node.attrib.get("enabled","true")!="true":
-        continue
-    values=(node.attrib.get("text",""),node.attrib.get("content-desc",""))
-    if not any(
-        value.strip().casefold()==needle
-        or needle in [part.strip().casefold() for part in value.splitlines()]
-        or value.strip().casefold().startswith(needle + " ")
+candidates=[]
+
+def screen_bounds(node):
+    match=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",node.attrib.get("bounds",""))
+    if not match:
+        return None
+    x1,y1,x2,y2=map(int,match.groups())
+    if x2<=x1 or y2<=y1:
+        return None
+    return x1,y1,x2,y2
+
+def subtree_matches(node):
+    values=[]
+    for item in node.iter():
+        values.extend((item.attrib.get("text",""),item.attrib.get("content-desc","")))
+    exact=any(value.strip().casefold()==needle for value in values)
+    line_match=any(
+        needle in [part.strip().casefold() for part in value.splitlines()]
         for value in values
-    ):
-        continue
-    match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
-    if match:
-        x1,y1,x2,y2=map(int,match.groups())
-        if x2>x1 and y2>y1:
-            print((x1+x2)//2,(y1+y2)//2)
-            raise SystemExit(0)
-raise SystemExit(1)
+    )
+    prefix=any(value.strip().casefold().startswith(needle+" ") for value in values)
+    return exact or line_match or prefix, exact, line_match
+
+def visit(node, depth=0):
+    attrs=node.attrib
+    class_name=attrs.get("class","").casefold()
+    editable="edittext" in class_name or attrs.get("editable")=="true"
+    if attrs.get("enabled","true")=="true" and attrs.get("clickable")=="true" and not editable:
+        matched,exact,line_match=subtree_matches(node)
+        bounds=screen_bounds(node)
+        if matched and bounds:
+            x1,y1,x2,y2=bounds
+            area=(x2-x1)*(y2-y1)
+            score=(100 if exact else 0)+(25 if line_match else 0)+(10 if attrs.get("long-clickable")=="true" else 0)
+            candidates.append((area,-depth,-score,(x1+x2)//2,(y1+y2)//2))
+    for child in list(node):
+        visit(child,depth+1)
+
+visit(root)
+if not candidates:
+    raise SystemExit(1)
+# The smallest clickable ancestor containing the matching label is the target.
+best=min(candidates)
+print(best[3],best[4])
 ' "$expected" 2>/dev/null || true)"
     if [[ -n "$bounds" ]]; then
       read -r x y <<<"$bounds"
