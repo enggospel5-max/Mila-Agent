@@ -143,7 +143,7 @@ jobs:
           packages: platform-tools
 
       - name: Install Android build platform
-        run: sdkmanager "platform-tools" "platforms;android-35" "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"
+        run: sdkmanager "platform-tools" "platforms;android-35" "platforms;android-36" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -164,7 +164,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          AAPT="$ANDROID_HOME/build-tools/37.0.0/aapt"
           PREVIEW="app/build/outputs/apk/preview"
           RELEASE="app/build/outputs/apk/release"
           for abi in armeabi-v7a arm64-v8a x86_64; do
