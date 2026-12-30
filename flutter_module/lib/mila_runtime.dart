@@ -265,11 +265,11 @@ class MilaNative {
         ? null
         : ui.PlatformDispatcher.instance.views.first;
     final dpr = view?.devicePixelRatio ?? 1.0;
-    if (purpose == 'gesture') {
-      final rawPoints = event['points'];
-      final points = <Map<String, dynamic>>[];
-      if (rawPoints is List) {
-        for (final raw in rawPoints) {
+    if (purpose == 'gesture' || purpose == 'multi_gesture') {
+      List<Map<String, dynamic>> convertPath(dynamic rawPath) {
+        if (rawPath is! List) return <String, dynamic>[];
+        final points = <Map<String, dynamic>>[];
+        for (final raw in rawPath) {
           if (raw is! Map) continue;
           final x = (_int(raw['x']) * dpr).round();
           final y = (_int(raw['y']) * dpr).round();
@@ -277,14 +277,28 @@ class MilaNative {
             points.add(<String, dynamic>{'x': x, 'y': y});
           }
         }
+        return points;
       }
-      if (points.length < 2) return;
+
       final selection = <String, dynamic>{
-        'event': 'com.mila.agent.SCREEN_GESTURE_PICKED',
-        'points': points,
+        'event': purpose == 'multi_gesture'
+            ? 'com.mila.agent.SCREEN_MULTIGESTURE_PICKED'
+            : 'com.mila.agent.SCREEN_GESTURE_PICKED',
         'screen_width_px': view?.physicalSize.width.round() ?? 0,
         'screen_height_px': view?.physicalSize.height.round() ?? 0,
       };
+      if (purpose == 'multi_gesture') {
+        final rawPaths = event['paths'];
+        final paths = rawPaths is List
+            ? rawPaths.map(convertPath).where((path) => path.length >= 2).toList(growable: false)
+            : <List<Map<String, dynamic>>>[];
+        if (paths.length < 2 || paths.length > 8) return;
+        selection['paths'] = paths;
+      } else {
+        final points = convertPath(event['points']);
+        if (points.length < 2) return;
+        selection['points'] = points;
+      }
       _selections.add(selection);
       _finishPicker(selection);
       return;
@@ -650,7 +664,7 @@ class MilaNative {
     _overlayOpen = true;
     final pickerMode = point
         ? 'pointPicker'
-        : purpose == 'gesture'
+        : (purpose == 'gesture' || purpose == 'multi_gesture')
             ? 'gesturePicker'
             : 'areaPicker';
     await _saveOverlayState(<String, dynamic>{
@@ -1969,8 +1983,12 @@ class MilaNative {
 
   static Future<Map<String, dynamic>> pickGesturePath({
     String title = 'Record swipe path',
+    bool multiple = false,
   }) async {
-    return _beginVisualPick('gesture', title: title);
+    return _beginVisualPick(
+      multiple ? 'multi_gesture' : 'gesture',
+      title: title,
+    );
   }
 
   static void rememberFloatingWindowSize(int width, int height) {

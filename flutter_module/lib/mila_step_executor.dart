@@ -417,6 +417,37 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   }
 
   Future<MilaStepResult> _swipe(MilaStep step) async {
+    if (step.type == 'multi_swipe') {
+      final rawPaths = step.fields['paths'];
+      final duration = _bounded(step.fields['duration_ms'], 400, 100, 5000);
+      final strokes = <GestureStroke>[];
+      if (rawPaths is List) {
+        for (final rawPath in rawPaths.take(8)) {
+          if (rawPath is! List) continue;
+          final path = <GesturePoint>[];
+          for (final rawPoint in rawPath) {
+            if (rawPoint is! Map) continue;
+            final x = _int(rawPoint['x'], -1);
+            final y = _int(rawPoint['y'], -1);
+            if (x >= 0 && y >= 0) {
+              path.add(GesturePoint(x.toDouble(), y.toDouble()));
+            }
+          }
+          if (path.length < 2) continue;
+          // Equal start times make Android dispatch simultaneous pointer strokes.
+          strokes.add(GestureStroke(
+            path: path,
+            startTime: 0,
+            duration: duration,
+          ));
+        }
+      }
+      if (strokes.length < 2) {
+        return MilaStepResult.fail('Record at least two finger paths');
+      }
+      return _gesture(strokes, failure: 'Android could not perform the multi-finger swipe');
+    }
+
     final points = <GesturePoint>[];
     final raw = step.fields['points'];
     if (raw is List) {

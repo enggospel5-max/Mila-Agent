@@ -131,7 +131,8 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     try {
       final isPick = action == 'areaSelected' ||
           action == 'pointSelected' ||
-          action == 'gestureSelected';
+          action == 'gestureSelected' ||
+          action == 'multiGestureSelected';
       final isCancelPick = action == 'areaCancel' ||
           action == 'pointCancel' || action == 'nodeCancel';
       final kind = isPick ? 'pick' : (isCancelPick ? 'cancelPick' : 'action');
@@ -1051,21 +1052,30 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   }
 
   Widget _gesturePicker(Color accent, Color panel, Color ink) {
+    final multiple = _state['purpose'] == 'multi_gesture';
     return _GesturePathSelectionSurface(
-      title: (_state['title'] ?? 'Record swipe path').toString(),
+      title: (_state['title'] ?? (multiple ? 'Record multiple swipes' : 'Record swipe path')).toString(),
       accent: accent,
       panel: panel,
       ink: ink,
+      multiple: multiple,
       backgroundPath: _state['framePath'] is String ? _state['framePath'] as String : null,
       onCancel: () => _action('areaCancel'),
-      onUse: (points) => _action(
-        'gestureSelected',
-        <String, dynamic>{
-          'points': points.map((point) => <String, double>{
-            'x': point.dx,
-            'y': point.dy,
-          }).toList(growable: false),
-        },
+      onUse: (paths) => _action(
+        multiple ? 'multiGestureSelected' : 'gestureSelected',
+        multiple
+            ? <String, dynamic>{
+                'paths': paths.map((path) => path.map((point) => <String, double>{
+                  'x': point.dx,
+                  'y': point.dy,
+                }).toList(growable: false)).toList(growable: false),
+              }
+            : <String, dynamic>{
+                'points': paths.first.map((point) => <String, double>{
+                  'x': point.dx,
+                  'y': point.dy,
+                }).toList(growable: false),
+              },
       ),
     );
   }
@@ -1357,6 +1367,7 @@ class _GesturePathSelectionSurface extends StatefulWidget {
     required this.panel,
     required this.ink,
     required this.backgroundPath,
+    required this.multiple,
     required this.onCancel,
     required this.onUse,
   });
@@ -1366,39 +1377,47 @@ class _GesturePathSelectionSurface extends StatefulWidget {
   final Color panel;
   final Color ink;
   final String? backgroundPath;
+  final bool multiple;
   final VoidCallback onCancel;
-  final ValueChanged<List<Offset>> onUse;
+  final ValueChanged<List<List<Offset>>> onUse;
 
   @override
   State<_GesturePathSelectionSurface> createState() => _GesturePathSelectionSurfaceState();
 }
 
 class _GesturePathSelectionSurfaceState extends State<_GesturePathSelectionSurface> {
-  final List<Offset> _points = <Offset>[];
+  final List<List<Offset>> _paths = <List<Offset>>[];
+  List<Offset>? _activePath;
   bool _drawing = false;
 
+  List<List<Offset>> get _validPaths =>
+      _paths.where((path) => path.length >= 2).toList(growable: false);
+
   void _start(DragStartDetails details) {
+    if (widget.multiple && _paths.length >= 8) return;
     setState(() {
-      _points
-        ..clear()
-        ..add(details.localPosition);
+      if (!widget.multiple) _paths.clear();
+      final path = <Offset>[details.localPosition];
+      _paths.add(path);
+      _activePath = path;
       _drawing = true;
     });
   }
 
   void _update(DragUpdateDetails details) {
-    if (!_drawing) return;
+    final active = _activePath;
+    if (!_drawing || active == null) return;
     final point = details.localPosition;
-    if (_points.isNotEmpty && (_points.last - point).distance < 2.5) return;
+    if (active.isNotEmpty && (active.last - point).distance < 2.5) return;
     setState(() {
-      if (_points.length < 220) {
-        _points.add(point);
+      if (active.length < 220) {
+        active.add(point);
       } else {
         final reduced = <Offset>[];
-        for (var i = 0; i < _points.length; i += 2) {
-          reduced.add(_points[i]);
+        for (var i = 0; i < active.length; i += 2) {
+          reduced.add(active[i]);
         }
-        _points
+        active
           ..clear()
           ..addAll(reduced)
           ..add(point);
@@ -1407,17 +1426,30 @@ class _GesturePathSelectionSurfaceState extends State<_GesturePathSelectionSurfa
   }
 
   void _end(DragEndDetails details) {
-    setState(() => _drawing = false);
+    setState(() {
+      _drawing = false;
+      _activePath = null;
+    });
   }
 
-  void _clear() => setState(() {
-    _points.clear();
+  void _undo() => setState(() {
+    if (_paths.isNotEmpty) _paths.removeLast();
     _drawing = false;
+    _activePath = null;
+  });
+
+  void _clear() => setState(() {
+    _paths.clear();
+    _drawing = false;
+    _activePath = null;
   });
 
   @override
   Widget build(BuildContext context) {
-    final ready = _points.length >= 2;
+    final validPaths = _validPaths;
+    final ready = widget.multiple ? validPaths.length >= 2 : validPaths.isNotEmpty;
+    final pathCount = validPaths.length;
+    final pathSnapshot = _paths.map((path) => List<Offset>.unmodifiable(path)).toList(growable: false);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -1440,7 +1472,7 @@ class _GesturePathSelectionSurfaceState extends State<_GesturePathSelectionSurfa
             onPanUpdate: _update,
             onPanEnd: _end,
             child: CustomPaint(
-              painter: _SwipePathPainter(points: _points, accent: widget.accent),
+              painter: _SwipePathsPainter(paths: pathSnapshot, accent: widget.accent),
               child: const SizedBox.expand(),
             ),
           ),
@@ -1461,7 +1493,13 @@ class _GesturePathSelectionSurfaceState extends State<_GesturePathSelectionSurfa
                     Text(widget.title, style: TextStyle(color: widget.ink, fontWeight: FontWeight.w800, fontSize: 14)),
                     const SizedBox(height: 4),
                     Text(
-                      ready ? 'Swipe path preview' + ' · ' + _points.length.toString() + ' points' : 'Drag across the screen to draw the swipe path',
+                      widget.multiple
+                          ? (pathCount == 0
+                              ? 'Drag to draw the first finger path · up to 8 paths'
+                              : pathCount.toString() + ' finger paths · drag again to add another')
+                          : (ready
+                              ? 'Swipe path preview · ' + validPaths.first.length.toString() + ' points'
+                              : 'Drag across the screen to draw the swipe path'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: widget.ink.withValues(alpha: .72), fontSize: 12),
                     ),
@@ -1471,6 +1509,27 @@ class _GesturePathSelectionSurfaceState extends State<_GesturePathSelectionSurfa
             ),
           ),
         ),
+        if (widget.multiple && pathCount > 0)
+          Positioned(
+            right: 17,
+            top: 104,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: widget.panel.withValues(alpha: .94),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: widget.accent.withValues(alpha: .7)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                  child: Text(
+                    pathCount.toString() + ' / 8',
+                    style: TextStyle(color: widget.ink, fontWeight: FontWeight.w800, fontSize: 12),
+                  ),
+                ),
+              ),
+            ),
+          ),
         Positioned(
           left: 14,
           right: 14,
@@ -1484,12 +1543,19 @@ class _GesturePathSelectionSurfaceState extends State<_GesturePathSelectionSurfa
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'Clear path',
-                    onPressed: ready ? _clear : null,
+                    tooltip: 'Undo last path',
+                    onPressed: _paths.isNotEmpty ? _undo : null,
                     icon: const Icon(Icons.undo_rounded),
                     color: widget.ink,
                   ),
                   const SizedBox(width: 4),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _paths.isNotEmpty ? _clear : null,
+                      child: const Text('Clear'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
                       onPressed: widget.onCancel,
@@ -1499,9 +1565,11 @@ class _GesturePathSelectionSurfaceState extends State<_GesturePathSelectionSurfa
                   const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: ready ? () => widget.onUse(List<Offset>.unmodifiable(_points)) : null,
+                      onPressed: ready
+                          ? () => widget.onUse(validPaths.map((path) => List<Offset>.unmodifiable(path)).toList(growable: false))
+                          : null,
                       icon: const Icon(Icons.check_rounded, size: 18),
-                      label: const Text('Use path'),
+                      label: Text(widget.multiple ? 'Use ' + pathCount.toString() + ' paths' : 'Use path'),
                     ),
                   ),
                 ],
@@ -1514,6 +1582,33 @@ class _GesturePathSelectionSurfaceState extends State<_GesturePathSelectionSurfa
   }
 }
 
+class _SwipePathsPainter extends CustomPainter {
+  const _SwipePathsPainter({required this.paths, required this.accent});
+
+  final List<List<Offset>> paths;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final colors = <Color>[
+      accent,
+      Color.lerp(accent, Colors.cyan, .42)!,
+      Color.lerp(accent, Colors.orange, .52)!,
+      Color.lerp(accent, Colors.green, .56)!,
+      Color.lerp(accent, Colors.pink, .48)!,
+      Color.lerp(accent, Colors.amber, .52)!,
+      Color.lerp(accent, Colors.blue, .48)!,
+      Color.lerp(accent, Colors.deepPurple, .45)!,
+    ];
+    for (var i = 0; i < paths.length; i++) {
+      if (paths[i].length < 2) continue;
+      _SwipePathPainter(points: paths[i], accent: colors[i % colors.length]).paint(canvas, size);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SwipePathsPainter oldDelegate) => true;
+}
 class _SwipePathPainter extends CustomPainter {
   const _SwipePathPainter({required this.points, required this.accent});
 

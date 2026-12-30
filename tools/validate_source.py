@@ -116,6 +116,12 @@ if "DynamicColorBuilder" not in overlay or "_MagnifierCrosshairPainter" not in o
     fail("The floating picker must use system dynamic colours and a precise magnifying loupe")
 if "pickerOwnedFields" not in main or "_SwipePathPreview" not in main:
     fail("Coordinate fields must stay hidden and gesture steps must show a visual preview")
+if "SCREEN_MULTIGESTURE_PICKED" not in runtime or "multiGestureSelected" not in overlay:
+    fail("Multi-finger recording must return multiple paths through the floating picker")
+if "multiGesturePaths" not in main or "_MultiSwipePathPreview" not in main:
+    fail("Multi-finger paths must be saved and previewed in the Flutter editor")
+if "step.type == 'multi_swipe'" not in executor or "rawPaths.take(8)" not in executor:
+    fail("Multi-finger paths must execute through Accessibility gesture strokes")
 if "Permission.ignoreBatteryOptimizations" not in runtime or "Permission.notification" not in runtime:
     fail("The permission status dashboard is missing battery or notification checks")
 if "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" not in manifest:
