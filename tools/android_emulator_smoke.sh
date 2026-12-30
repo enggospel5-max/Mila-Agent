@@ -286,7 +286,7 @@ sleep 1
 assert_text "Search every action"
 type_first_field wait
 assert_text Wait
-tap_text Wait
+tap_text "Wait"
 sleep 1
 assert_text "Wait time"
 assert_text Advanced
