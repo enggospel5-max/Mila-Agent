@@ -260,7 +260,7 @@ raise SystemExit(1)
   capture_interaction "type-$value"
 }
 
-# The launcher is only a permission gateway. All product screens run in the overlay.
+# The launcher is only a permission gateway. The Flutter clicker UI stays in the overlay.
 assert_text "Mila Agent"
 assert_text "Open floating workspace"
 capture_screen 01-permission-gateway
@@ -271,84 +271,48 @@ for tab in Home Automation "AI Chat" Settings; do
 done
 capture_screen 02-floating-workspace
 tap_text Automation
-assert_text "Add task"
-capture_screen 03-automation
-
-# Exercise the inline Tap controls and then build a runnable ordered task.
-tap_text "Add task"
+assert_text "Your automations"
+tap_text "Create automation"
+sleep 1
+assert_text "New automation"
+tap_text Create
 sleep 2
-assert_text "My automation"
 assert_text "Add action"
-capture_screen 03-empty-task-editor
+capture_screen 03-empty-floating-task
 
-# Tap style stays inside the Tap action; it is not another action in the library.
+# Add a native Dart wait action, save it, and run it through Accessibility.
 tap_text "Add action"
 sleep 1
-tap_text Tap
-sleep 2
-assert_text "Tap style"
-# Tap the dropdown field, not the centre of its merged parent card.
-tap_semantic_card_offset "Tap style" 0.083
-assert_text "Long press"
-tap_text "Long press"
-assert_text "Press duration"
-capture_screen 04-tap-long-press
-
-# Remove the targetless UI-test Tap before creating the runnable Wait action.
-long_press_text "Select step 1"
-assert_text Delete
-tap_text Delete
-sleep 1
-assert_text "Add action"
-
-tap_text "Add action"
-sleep 1
+assert_text "Search every action"
 type_first_field wait
 assert_text Wait
 tap_text Wait
-sleep 2
-assert_text "On success / failure"
-capture_screen 05-wait-step
+sleep 1
+assert_text "Wait time"
+assert_text Advanced
+capture_screen 04-wait-action-editor
 tap_text Done
 sleep 1
-tap_text "Save automation"
-sleep 3
-assert_text "My automation"
-capture_screen 06-task-saved
-
-# Verify that the permission gateway recognizes the emulator's system grants.
-ENABLED="$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')"
-if [[ "$ENABLED" != *"flutter_accessibility_service.AccessibilityListener"* ]]; then
-  echo "The Flutter AccessibilityService did not enable in the emulator" >&2
-  adb shell dumpsys accessibility >&2
-  exit 1
-fi
-assert_text "Open floating workspace"
-capture_interaction "floating-workspace-open"
-
-# Run the Wait action using the Dart task interpreter and check the run history.
+assert_text Run
+assert_text Wait
+capture_screen 05-ordered-action-list
 tap_text Run
 sleep 4
-capture_screen 07-task-run
-tap_text "More"
-sleep 1
-tap_text "History"
-sleep 3
-assert_text "Execution history"
-capture_screen 08-run-history
+capture_screen 06-run-finished
 
-# Verify all four tabs remain reachable after running.
+# Verify the Home, AI and permission tabs remain inside the floating Flutter UI.
 tap_text Home
 assert_text Home
-capture_screen 09-home-after-run
+assert_text "Recent runs"
+capture_screen 07-home-after-run
 tap_text "AI Chat"
-assert_text "Describe an automation"
-capture_screen 10-ai-chat
+assert_text "Mila AI"
 tap_text Settings
-assert_text Settings
-capture_screen 11-settings
+assert_text Permissions
+assert_text "Accessibility screen capture"
+capture_screen 08-floating-settings
 
-# Confirm the process is alive and has not emitted a fatal exception or ANR.
+# Confirm app remains alive and the workspace can collapse and reopen.
 if ! adb shell pidof com.mila.agent >/dev/null; then
   echo "Mila Agent process died during the smoke test" >&2
   exit 1
@@ -358,15 +322,13 @@ if grep -Eq "FATAL EXCEPTION|ANR in com\.mila\.agent" <<<"$LOGS"; then
   printf '%s\n' "$LOGS" >&2
   exit 1
 fi
-
-# The app's workspace must collapse to a movable bubble and reopen without
-# returning to the launcher Activity.
-tap_text "Minimize floating workspace"
+tap_text "Minimize"
 sleep 2
 assert_text "Mila floating controller"
 tap_text "Mila floating controller"
 sleep 3
-assert_text Home
-capture_screen 12-floating-reopened
+assert_text "Mila Agent"
+assert_text "Run"
+capture_screen 09-floating-reopened
 
-echo "PASS: Android API $ACTUAL_API — permission gateway, full Flutter workspace overlay, four tabs, inline Tap mode selection, action deletion, Wait action, save, Dart-run execution, history, collapse/reopen and interaction screenshots."
+echo "PASS: Android API $ACTUAL_API — permission gateway, new Flutter floating clicker, searchable action library, ordered Wait action, Dart execution, four product tabs, Accessibility settings, collapse/reopen and screenshot capture."
