@@ -917,7 +917,7 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
           ),
         );
         if (granted == true && mounted) {
-          await MilaPlatform.openSystemSettings('application');
+          await MilaNative.openSystemSettings('application');
           _showMessage(context, 'Return to Mila setup to approve screen access, then start this automation again');
         }
       } else if (result['started'] != true) {
@@ -940,17 +940,16 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
 
   Future<void> _toggleRun() async {
     if (_busy) return;
+    if (!_running) {
+      await _runSelected();
+      return;
+    }
     setState(() => _busy = true);
     try {
-      if (_running) {
-        if (_paused) {
-          await MilaNative.resumeAutomation();
-        } else {
-          await MilaNative.pauseAutomation();
-        }
+      if (_paused) {
+        await MilaNative.resumeAutomation();
       } else {
-        await _runSelected();
-        return;
+        await MilaNative.pauseAutomation();
       }
     } catch (error) {
       if (mounted) _showMessage(context, 'Could not update automation: $error');
@@ -1065,7 +1064,9 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final selected = _selectedTask;
-    final lastRun = _map(_controller['lastRun']);
+    final lastRun = _controller['lastRun'] is Map
+        ? Map<String, dynamic>.from(_controller['lastRun'] as Map)
+        : <String, dynamic>{};
     final progress = selected == null
         ? ''
         : '${_int(lastRun['completed'])}/${_mapList(selected['steps']).length}';
@@ -1404,6 +1405,178 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _FloatingSettingsPage extends StatefulWidget {
+  const _FloatingSettingsPage();
+
+  @override
+  State<_FloatingSettingsPage> createState() => _FloatingSettingsPageState();
+}
+
+class _FloatingSettingsPageState extends State<_FloatingSettingsPage>
+    with WidgetsBindingObserver {
+  Map<String, dynamic> _data = <String, dynamic>{};
+  bool _loading = true;
+
+  bool get _overlay => _bool(_data['overlayEnabled']);
+  bool get _accessibility => _bool(_data['accessibilityEnabled']);
+  bool get _battery => _bool(_data['batteryUnrestricted']);
+  bool get _notifications => _bool(_data['notificationsAllowed'], true);
+  bool get _alarms => _bool(_data['exactAlarmsAllowed'], true);
+  bool get _capture => _bool(_data['screenCaptureRunning']);
+  int get _sdk => _int(_data['androidSdk']);
+  String get _manufacturer => _text(_data['manufacturer']).toLowerCase();
+  bool get _xiaomi => _manufacturer.contains('xiaomi') ||
+      _manufacturer.contains('redmi') || _manufacturer.contains('poco');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final next = await MilaNative.dashboard();
+      if (mounted) setState(() => _data = next);
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not check permissions: $error');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _open(String key) async {
+    try {
+      await MilaNative.openSystemSettings(key);
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not open Android settings: $error');
+    }
+  }
+
+  Future<void> _notifications() async {
+    try {
+      final granted = await MilaNative.requestNotificationsPermission();
+      if (!granted) await _open('notifications');
+    } catch (_) {
+      await _open('notifications');
+    }
+    await _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: M3EAppBar.top(
+        titleText: 'Settings',
+        leading: M3EIconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back_rounded),
+          variant: M3EIconButtonVariant.standard,
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        actions: [
+          M3EIconButton(
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh_rounded),
+            variant: M3EIconButtonVariant.standard,
+            onPressed: _refresh,
+          ),
+        ],
+      ),
+      body: _loading && _data.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 22),
+              children: [
+                _SetupPermissionRow(
+                  icon: Icons.picture_in_picture_alt_rounded,
+                  title: 'Display over other apps',
+                  enabled: _overlay,
+                  onTap: () => _open('overlay'),
+                ),
+                _SetupPermissionRow(
+                  icon: Icons.accessibility_new_rounded,
+                  title: 'Accessibility',
+                  enabled: _accessibility,
+                  onTap: () => _open('accessibility'),
+                ),
+                _SetupPermissionRow(
+                  icon: Icons.battery_saver_rounded,
+                  title: 'Unrestricted battery',
+                  enabled: _battery,
+                  onTap: () => _open('battery'),
+                ),
+                if (_sdk >= 33)
+                  _SetupPermissionRow(
+                    icon: Icons.notifications_active_outlined,
+                    title: 'Notifications',
+                    enabled: _notifications,
+                    onTap: _notifications,
+                  ),
+                if (_sdk >= 31)
+                  _SetupPermissionRow(
+                    icon: Icons.alarm_rounded,
+                    title: 'Exact alarms',
+                    enabled: _alarms,
+                    status: _alarms ? 'Allowed' : 'Optional',
+                    onTap: () => _open('exact_alarms'),
+                  ),
+                if (_xiaomi)
+                  _SetupPermissionRow(
+                    icon: Icons.rocket_launch_rounded,
+                    title: 'Auto-start',
+                    enabled: false,
+                    status: 'Open',
+                    onTap: () => _open('autostart'),
+                  ),
+                const SizedBox(height: 14),
+                Material(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(17),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                    child: Row(
+                      children: [
+                        Icon(Icons.screenshot_monitor_rounded, color: scheme.onSurfaceVariant),
+                        const SizedBox(width: 12),
+                        const Expanded(child: Text('Screen recognition')),
+                        Text(
+                          _capture ? 'Active' : 'On demand',
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: _capture ? scheme.primary : scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Screen access is requested only when a task needs visual recognition.',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
