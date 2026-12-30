@@ -37,7 +37,7 @@ source = source.replace(
 )
 source = source.replace(
     "compileSdk = flutter.compileSdkVersion",
-    "compileSdk = 36",
+    "compileSdk = 37",
 )
 source = source.replace(
     """val agpMajor = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.substringBefore('.').toInt()
@@ -50,8 +50,8 @@ if (agpMajor < 9) {
 )
 if "compileSdk = flutter.compileSdkVersion" in source:
     fail("dynamic_color still references the missing Flutter Gradle extension")
-if "compileSdk = 36" not in source:
-    fail("dynamic_color compile SDK was not pinned to host SDK 36")
+if "compileSdk = 37" not in source:
+    fail("dynamic_color compile SDK was not pinned to host SDK 37")
 if 'apply(plugin = "org.jetbrains.kotlin.android")' not in source:
     fail("dynamic_color Kotlin plugin was not enabled for the add-to-app host")
 if 'classpath("com.android.tools.build:gradle:8.13.1")' in source:
