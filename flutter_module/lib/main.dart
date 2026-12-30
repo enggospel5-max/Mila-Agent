@@ -1308,100 +1308,16 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
                                         onTap: _openAi,
                                       ),
                                       const SizedBox(width: 7),
-                                      _quickAction(
-                                        icon: Icons.apps_rounded,
-                                        label: 'Apps',
-                                        onTap: widget.onOpenApps,
-                                      ),
                                     ],
                                   ),
                                 ],
-                                const SizedBox(height: 17),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text('Saved automations', style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.w800,
-                                      )),
-                                    ),
-                                    Text(_tasks.length.toString(), style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    )),
-                                  ],
-                                ),
                                 const SizedBox(height: 7),
-                                if (_tasks.isEmpty)
-                                  const SizedBox.shrink()
-                                else
-                                  ..._tasks.take(8).map((task) {
-                                    final active = _text(task['id']) == _text(selected?['id']);
-                                    return Padding(
-                                      padding: const EdgeInsets.only(bottom: 5),
-                                      child: Material(
-                                        color: active ? scheme.primaryContainer : scheme.surfaceContainerLow,
-                                        borderRadius: BorderRadius.circular(15),
-                                        child: InkWell(
-                                          borderRadius: BorderRadius.circular(15),
-                                          onTap: () => setState(() => _selectedTaskId = _text(task['id'])),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-                                            child: Row(
-                                              children: [
-                                                Icon(
-                                                  Icons.bolt_rounded,
-                                                  size: 18,
-                                                  color: active ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Expanded(
-                                                  child: Text(
-                                                    _text(task['name'], 'Untitled automation'),
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                                      color: active ? scheme.onPrimaryContainer : scheme.onSurface,
-                                                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                ),
-                                                Text(
-                                                  _mapList(task['steps']).length.toString(),
-                                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                                    color: active ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }),
                               ]),
                             ),
                           ),
                         ],
                       ),
               ),
-              if (_recording)
-                Container(
-                  padding: const EdgeInsets.fromLTRB(13, 8, 13, 10),
-                  decoration: BoxDecoration(
-                    color: scheme.errorContainer,
-                    border: Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: .5))),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.fiber_manual_record_rounded, color: scheme.error, size: 16),
-                      const SizedBox(width: 8),
-                      const Expanded(child: Text('Recording')),
-                      FilledButton.tonal(
-                        onPressed: _busy ? null : _toggleRecording,
-                        child: const Text('Stop'),
-                      ),
-                    ],
-                  ),
-                ),
             ],
           ),
         ),
