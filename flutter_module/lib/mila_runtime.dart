@@ -2336,7 +2336,7 @@ class MilaNative {
   static Future<void> setFloatingMode(String mode) async {
     final normalized = switch (mode) {
       'panel' || 'more' || 'tasks' || 'apps' || 'clock' || 'expand' => 'workspace',
-      'collapse' => 'workspace',
+      'collapse' => 'bubble',
       _ => mode,
     };
     const allowed = <String>{
@@ -2352,6 +2352,16 @@ class MilaNative {
       'notice',
     };
     if (!allowed.contains(normalized)) throw ArgumentError.value(mode, 'mode');
+    if (normalized == 'bubble') {
+      await FlutterScreenOverlay.shareData(<String, dynamic>{
+        'kind': 'controller',
+        'action': 'collapse',
+      });
+      await resizeFloatingWindow(expanded: false);
+      _floatingMode = 'workspace';
+      _appliedFloatingMode = 'workspace';
+      return;
+    }
     _floatingMode = normalized;
     await refreshFloating();
   }
