@@ -9600,7 +9600,8 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
   Widget _permissionsBody() {
     final overlay = _bool(_data['overlayEnabled']);
     final access = _bool(_data['accessibilityEnabled']);
-    final notifications = _bool(_data['notificationListenerEnabled']);
+    final notifications = _bool(_data['notificationsAllowed'], true);
+    final battery = _bool(_data['batteryUnrestricted']);
     final capture = _bool(_data['screenCaptureRunning']);
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -9622,11 +9623,16 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
           onPressed: () => MilaNative.openSystemSettings('accessibility'),
         ),
         _PermissionTile(
-          title: 'Notification access',
-          detail: notifications ? 'Enabled' : 'Required for notification triggers',
+          title: 'Notifications',
+          detail: notifications
+              ? 'Enabled for ongoing automation status'
+              : 'Recommended for visible service and run updates',
           enabled: notifications,
           button: 'Open notification settings',
-          onPressed: () => MilaNative.openSystemSettings('notifications'),
+          onPressed: () async {
+            final granted = await MilaNative.requestNotificationsPermission();
+            if (!granted) await MilaNative.openSystemSettings('notifications');
+          },
         ),
         _PermissionTile(
           title: 'Screen recognition',
@@ -9643,10 +9649,12 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
           },
         ),
         _PermissionTile(
-          title: 'Battery and background behavior',
-          detail: 'Review Android power restrictions to help scheduled automations run reliably',
-          enabled: false,
-          button: 'Battery optimization settings',
+          title: 'Unrestricted battery',
+          detail: battery
+              ? 'Enabled · Android is less likely to stop Mila in the background'
+              : 'Recommended to keep long automations and the floating service alive',
+          enabled: battery,
+          button: battery ? 'Battery settings' : 'Allow',
           onPressed: () => MilaNative.openSystemSettings('battery'),
         ),
         _PermissionTile(
