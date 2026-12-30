@@ -9,6 +9,7 @@ import 'package:device_screenshot/device_screenshot.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_accessibility_service/accessibility_event.dart';
+import 'package:flutter_accessibility_service/constants.dart';
 import 'package:flutter_accessibility_service/config/overlay_config.dart';
 import 'package:flutter_accessibility_service/flutter_accessibility_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -69,6 +70,9 @@ class MilaNative {
   static final List<Map<String, dynamic>> _recordedSteps = <Map<String, dynamic>>[];
   static Map<String, dynamic> _lastRun = <String, dynamic>{};
   static bool _overlayOpen = false;
+  static String _floatingMode = 'bubble';
+  static String _floatingTaskId = '';
+  static String _floatingTaskName = '';
   static int _idSequence = 0;
   static String? _temporaryCapturePath;
 
@@ -805,6 +809,9 @@ class MilaNative {
     );
     _interpreter = interpreter;
     _stepExecutor = executor;
+    _floatingTaskId = task.id;
+    _floatingTaskName = task.name;
+    if (_overlayOpen) _floatingMode = 'panel';
     await refreshFloating();
     try {
       finalSnapshot = await interpreter.run(task);
@@ -1879,18 +1886,147 @@ class MilaNative {
 
   static Future<void> refreshFloating() async {
     if (!await FlutterScreenOverlay.isActive()) return;
+
+    final tasks = await _database.tasks();
+    final preferredId = _floatingTaskId.isNotEmpty
+        ? _floatingTaskId
+        : _text(_lastRun['taskId']);
+    Map<String, dynamic>? selectedTask;
+    for (final task in tasks) {
+      if (_text(task['id']) == preferredId) {
+        selectedTask = task;
+        break;
+      }
+    }
+    if (selectedTask == null) {
+      _floatingTaskId = '';
+      _floatingTaskName = '';
+    } else {
+      _floatingTaskId = _text(selectedTask['id']);
+      _floatingTaskName = _text(selectedTask['name'], 'Untitled automation');
+    }
+
+    final running = _interpreter?.isRunning == true;
+    final paused = running && _text(_lastRun['status']).toLowerCase() == 'paused';
+    final enabledTasks = tasks.where((task) => task['enabled'] != false).toList();
+    final selectedSteps = selectedTask == null ? <Map<String, dynamic>>[] : _maps(selectedTask['steps']);
+    final stepCount = selectedSteps.length;
+    final completed = _int(_lastRun['completed']);
+    final failed = _int(_lastRun['failed']);
+    final retries = _int(_lastRun['retryCount']);
+    final duration = Duration(milliseconds: _int(_lastRun['elapsedMs']));
+    final elapsed = [
+      duration.inHours.toString().padLeft(2, '0'),
+      duration.inMinutes.remainder(60).toString().padLeft(2, '0'),
+      duration.inSeconds.remainder(60).toString().padLeft(2, '0'),
+    ].join(':');
+    final currentStepId = _text(_lastRun['currentStep']);
+    var currentStepLabel = currentStepId;
+    for (final step in selectedSteps) {
+      if (_text(step['id']) == currentStepId) {
+        currentStepLabel = _text(step['label'], _text(step['name'], _text(step['type'], currentStepId)));
+        break;
+      }
+    }
+
+    final controls = <Map<String, dynamic>>[];
+    if (running) {
+      controls.add(<String, dynamic>{
+        'action': paused ? 'resume' : 'pause',
+        'label': paused ? 'Resume' : 'Pause',
+        'icon': paused ? 'play' : 'pause',
+        'primary': true,
+      });
+      controls.add(<String, dynamic>{
+        'action': 'stop',
+        'label': 'Stop',
+        'icon': 'stop',
+      });
+    } else if (selectedTask != null && selectedTask['enabled'] != false) {
+      controls.add(<String, dynamic>{
+        'action': 'run',
+        'taskId': _floatingTaskId,
+        'label': 'Start',
+        'icon': 'play',
+        'primary': true,
+      });
+    }
+    controls.addAll(<Map<String, dynamic>>[
+      <String, dynamic>{'action': 'tasks', 'label': 'Choose', 'icon': 'tasks'},
+      <String, dynamic>{'action': 'buttonPicker', 'label': 'Pick', 'icon': 'pick'},
+      <String, dynamic>{'action': 'gesturePicker', 'label': 'Swipe', 'icon': 'gesture'},
+      <String, dynamic>{
+        'action': _recordingSubscription == null ? 'record' : 'recordStop',
+        'label': _recordingSubscription == null ? 'Record' : 'Stop rec',
+        'icon': 'record',
+      },
+      <String, dynamic>{'action': 'more', 'label': 'More', 'icon': 'more'},
+    ]);
+
+    final completedCount = stepCount == 0 ? '' : '$completed/$stepCount steps';
+    final progress = <String>[
+      if (completedCount.isNotEmpty) completedCount,
+      if (failed > 0) '$failed failed',
+      if (retries > 0) '$retries retries',
+    ].join(' · ');
+    final applicationSettings = await _snapshotMap('applicationSettings');
+
     await _saveOverlayState(<String, dynamic>{
-      'mode': 'panel',
-      'taskId': _text(_lastRun['taskId']),
-      'taskName': _text(_lastRun['taskName']),
-      'status': _text(_lastRun['status'], 'ready'),
-      'currentAction': _text(_lastRun['currentStep']),
-      'completed': _int(_lastRun['completed']),
-      'failed': _int(_lastRun['failed']),
-      'retryCount': _int(_lastRun['retryCount']),
+      'mode': running ? 'panel' : _floatingMode,
+      'taskId': _floatingTaskId,
+      'taskName': _floatingTaskName,
+      'tasks': enabledTasks.map((task) => <String, dynamic>{
+        'id': task['id'],
+        'name': task['name'],
+        'actions': _maps(task['steps']).length,
+      }).toList(),
+      'controls': controls,
+      'status': running
+          ? (paused ? 'PAUSED' : 'RUNNING')
+          : _text(_lastRun['status'], 'READY').toUpperCase(),
+      'currentAction': currentStepLabel,
+      'progress': progress,
+      'completed': completed,
+      'failed': failed,
+      'retryCount': retries,
       'elapsedMs': _int(_lastRun['elapsedMs']),
-      'running': _interpreter?.isRunning == true,
+      'elapsed': elapsed,
+      'count': stepCount == 0 ? completed.toString() : '$completed/$stepCount',
+      'showPerformance': applicationSettings['show_performance'] == true,
+      'running': running,
     });
+  }
+
+  static Future<void> setFloatingMode(String mode) async {
+    const allowed = <String>{'bubble', 'panel', 'more', 'tasks', 'clock'};
+    if (!allowed.contains(mode)) throw ArgumentError.value(mode, 'mode');
+    _floatingMode = mode;
+    await refreshFloating();
+  }
+
+  static Future<void> selectFloatingTask(String taskId) async {
+    final id = taskId.trim();
+    if (id.isEmpty) throw StateError('Choose an automation first.');
+    final task = await _database.task(id);
+    if (task == null) throw StateError('That automation is no longer available.');
+    if (task['enabled'] == false) throw StateError('Enable this automation before running it.');
+    _floatingTaskId = id;
+    _floatingTaskName = _text(task['name'], 'Untitled automation');
+    _floatingMode = 'panel';
+    await refreshFloating();
+  }
+
+  static Future<bool> performDeviceAction(String action) async {
+    switch (action) {
+      case 'home':
+        return FlutterAccessibilityService.performGlobalAction(GlobalAction.globalActionHome);
+      case 'back':
+        return FlutterAccessibilityService.performGlobalAction(GlobalAction.globalActionBack);
+      case 'recents':
+        return FlutterAccessibilityService.performGlobalAction(GlobalAction.globalActionRecents);
+      default:
+        return false;
+    }
   }
 
   static Future<Map<String, dynamic>> floating() async {
@@ -1915,13 +2051,14 @@ class MilaNative {
       positionGravity: PositionGravity.auto,
     );
     _overlayOpen = true;
-    await _saveOverlayState(<String, dynamic>{'mode': 'bubble'});
+    _floatingMode = 'bubble';
     await refreshFloating();
     return <String, dynamic>{'started': true};
   }
 
   static Future<void> closeFloating() async {
     _overlayOpen = false;
+    _floatingMode = 'bubble';
     await FlutterScreenOverlay.closeOverlay();
   }
 

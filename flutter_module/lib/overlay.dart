@@ -289,7 +289,9 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
         child: M3EListItem(
           headline: label,
           leading: Icon(_icon(item['icon']), color: primary ? scheme.primary : ink, size: 20),
-          onTap: () => _action(action),
+          onTap: () => _action(action, <String, dynamic>{
+            if (item['taskId'] != null) 'taskId': item['taskId'],
+          }),
         ),
       );
     }
@@ -299,7 +301,9 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
         variant: primary ? M3ECardVariant.filled : M3ECardVariant.outlined,
         expanded: true,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
-        onPressed: () => _action(action),
+        onPressed: () => _action(action, <String, dynamic>{
+          if (item['taskId'] != null) 'taskId': item['taskId'],
+        }),
         child: SizedBox(
           width: 54,
           child: Column(
@@ -321,13 +325,18 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   Widget _menu(Color panel, Color ink) {
     const items = <(String, String, IconData)>[
-      ('home', 'Android Home', Icons.home_rounded), ('back', 'Back', Icons.arrow_back_rounded),
-      ('recents', 'Recent apps', Icons.crop_square_rounded), ('apps', 'Launch app', Icons.apps_rounded),
-      ('pointPicker', 'Pick click point', Icons.add_location_alt_rounded), ('areaPicker', 'Pick click area', Icons.crop_free_rounded),
-      ('buttonPicker', 'Button recognition', Icons.touch_app_rounded), ('imagePicker', 'Image recognition', Icons.image_search_rounded),
-      ('textPicker', 'Text recognition', Icons.text_fields_rounded), ('colorPicker', 'Colour recognition', Icons.color_lens_rounded),
-      ('clock', 'Clock', Icons.schedule_rounded), ('toggleLock', 'Panel movement lock', Icons.lock_outline_rounded),
-      ('openMila', 'Open Mila', Icons.open_in_new_rounded), ('closeMenu', 'Close', Icons.close_rounded),
+      ('home', 'Android Home', Icons.home_rounded),
+      ('back', 'Back', Icons.arrow_back_rounded),
+      ('recents', 'Recent apps', Icons.crop_square_rounded),
+      ('pointPicker', 'Pick click point', Icons.add_location_alt_rounded),
+      ('areaPicker', 'Pick click area', Icons.crop_free_rounded),
+      ('buttonPicker', 'Pick button', Icons.touch_app_rounded),
+      ('gesturePicker', 'Draw swipe path', Icons.gesture_rounded),
+      ('imagePicker', 'Pick image', Icons.image_search_rounded),
+      ('textPicker', 'Pick text', Icons.text_fields_rounded),
+      ('colorPicker', 'Pick colour', Icons.color_lens_rounded),
+      ('clock', 'Clock', Icons.schedule_rounded),
+      ('closeMenu', 'Back to controls', Icons.arrow_back_rounded),
     ];
     return _sheet(
       title: 'More controls', panel: panel, ink: ink,
@@ -882,6 +891,9 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       case 'pause': return Icons.pause_rounded;
       case 'stop': return Icons.stop_rounded;
       case 'record': return Icons.fiber_manual_record_rounded;
+      case 'tasks': return Icons.playlist_play_rounded;
+      case 'pick': return Icons.touch_app_rounded;
+      case 'gesture': return Icons.gesture_rounded;
       case 'save': return Icons.save_rounded;
       case 'undo': return Icons.undo_rounded;
       case 'mini': return Icons.picture_in_picture_alt_rounded;

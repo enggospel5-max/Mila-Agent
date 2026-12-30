@@ -14,6 +14,12 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'task_preflight.dart';
 import 'mila_runtime.dart';
 
+@pragma('vm:entry-point')
+void overlayMain() {
+  WidgetsFlutterBinding.ensureInitialized();
+  milaOverlayMain();
+}
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   if (const bool.fromEnvironment('mila.overlayEntrypoint')) {
@@ -406,9 +412,8 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
         case 'run':
         case 'runLast':
           final taskId = _text(values['taskId'] ?? values['id'] ?? values['task_id']);
-          if (taskId.isNotEmpty) {
-            await _runFromFloatingController(taskId);
-          }
+          if (taskId.isEmpty) throw StateError('Choose an automation first.');
+          await _runFromFloatingController(taskId);
           break;
         case 'pause':
         case 'pauseResume':
@@ -434,14 +439,60 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
           break;
         case 'expand':
         case 'panel':
-          await MilaNative.refreshFloating();
+          await MilaNative.setFloatingMode('panel');
+          break;
+        case 'collapse':
+          await MilaNative.setFloatingMode('bubble');
+          break;
+        case 'tasks':
+          await MilaNative.setFloatingMode('tasks');
+          break;
+        case 'selectTask':
+          await MilaNative.selectFloatingTask(_text(values['id']));
+          break;
+        case 'more':
+          await MilaNative.setFloatingMode('more');
+          break;
+        case 'closeMenu':
+        case 'clockClose':
+          await MilaNative.setFloatingMode('panel');
+          break;
+        case 'clock':
+          await MilaNative.setFloatingMode('clock');
+          break;
+        case 'home':
+        case 'back':
+        case 'recents':
+          final completed = await MilaNative.performDeviceAction(action);
+          if (!completed) throw StateError('Android did not accept this system action.');
           break;
         case 'nodePicker':
         case 'buttonPicker':
           await MilaNative.pickAccessibilityNode();
           break;
+        case 'pointPicker':
+          await MilaNative.pickScreenPoint();
+          break;
+        case 'gesturePicker':
+          await MilaNative.pickScreenGesture();
+          break;
         case 'areaPicker':
           await MilaNative.pickScreenArea();
+          break;
+        case 'imagePicker':
+        case 'textPicker':
+        case 'colorPicker':
+          final purpose = action == 'imagePicker'
+              ? 'image'
+              : action == 'textPicker'
+                  ? 'text'
+                  : 'color';
+          final title = action == 'imagePicker'
+              ? 'Pick image'
+              : action == 'textPicker'
+                  ? 'Pick text'
+                  : 'Pick colour';
+          await MilaNative.pickScreenArea(purpose: purpose, title: title);
           break;
       }
     } catch (error) {

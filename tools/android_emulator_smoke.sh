@@ -344,11 +344,12 @@ sleep 3
 assert_text "My automation"
 capture_screen 06-task-saved
 
-# Enable the plugin-provided AccessibilityService in this disposable emulator.
-# This only changes this GitHub-hosted test device, not the user's phone.
+# Enable the plugin-provided AccessibilityService and Android overlay app-op
+# in this disposable emulator only; this never changes the user's phone.
 COMPONENT="com.mila.agent/slayer.accessibility.service.flutter_accessibility_service.AccessibilityListener"
 adb shell settings put secure enabled_accessibility_services "$COMPONENT"
 adb shell settings put secure accessibility_enabled 1
+adb shell appops set com.mila.agent SYSTEM_ALERT_WINDOW allow
 sleep 5
 ENABLED="$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')"
 if [[ "$ENABLED" != *"flutter_accessibility_service.AccessibilityListener"* ]]; then
@@ -358,27 +359,59 @@ if [[ "$ENABLED" != *"flutter_accessibility_service.AccessibilityListener"* ]]; 
 fi
 capture_interaction "accessibility-service-enabled"
 
-# Run the Wait action using the Dart task interpreter and check the run history.
-tap_text Run
-sleep 4
-capture_screen 07-task-run
-tap_text "More"
+# Launch the real overlay from Settings and check the root-library entrypoint.
+tap_text Settings
 sleep 1
-tap_text "History"
-sleep 3
-assert_text "Execution history"
-capture_screen 08-run-history
+tap_text "Floating controls"
+sleep 4
+if adb logcat -d -s flutter:E | grep -q "Could not resolve main entrypoint function"; then
+  echo "Flutter could not resolve the floating overlay entrypoint" >&2
+  adb logcat -d -v threadtime -s flutter:E AndroidRuntime:E >&2
+  exit 1
+fi
+capture_screen 07-floating-bubble
+assert_text "Mila floating controller"
+tap_text "Mila floating controller"
+sleep 2
+assert_text "Choose"
+assert_text "Pick"
+assert_text "Swipe"
+assert_text "Record"
+assert_text "More"
+capture_screen 08-floating-panel
 
-# Verify all four tabs remain reachable after running.
+# Select the task from the controller and execute it through the shared Dart interpreter.
+tap_text Choose
+sleep 1
+assert_text "My automation"
+tap_text "My automation"
+sleep 1
+assert_text Start
+capture_screen 09-floating-selected-task
+tap_text Start
+sleep 4
+capture_screen 10-floating-run
+if adb logcat -d -s AndroidRuntime:E | grep -Eq "FATAL EXCEPTION|ANR in com\.mila\.agent"; then
+  echo "Mila Agent crashed while using the floating controller" >&2
+  adb logcat -d -v threadtime -s AndroidRuntime:E >&2
+  exit 1
+fi
+if adb logcat -d -s flutter:E | grep -q "Could not resolve main entrypoint function"; then
+  echo "The floating overlay engine failed to launch" >&2
+  adb logcat -d -v threadtime -s flutter:E >&2
+  exit 1
+fi
+
+# Verify all four tabs remain reachable after the floating run.
 tap_text Home
 assert_text Home
-capture_screen 09-home-after-run
+capture_screen 11-home-after-run
 tap_text "AI Chat"
 assert_text "Describe an automation"
-capture_screen 10-ai-chat
+capture_screen 12-ai-chat
 tap_text Settings
 assert_text Settings
-capture_screen 11-settings
+capture_screen 13-settings
 
 # Confirm the process is alive and has not emitted a fatal exception or ANR.
 if ! adb shell pidof com.mila.agent >/dev/null; then
