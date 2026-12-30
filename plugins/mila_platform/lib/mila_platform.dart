@@ -59,6 +59,24 @@ class MilaPlatform {
     }
   }
 
+  static Future<bool> performSystemAction(
+    String action, {
+    String target = '',
+    String packageName = '',
+  }) async {
+    final value = action.trim().toLowerCase();
+    if (value.isEmpty) throw ArgumentError.value(action, 'action');
+    return await _channel.invokeMethod<bool>(
+          'performSystemAction',
+          <String, dynamic>{
+            'action': value,
+            'target': target.trim(),
+            'packageName': packageName.trim(),
+          },
+        ) ??
+        false;
+  }
+
   static Future<void> shareText(
     String text, {
     String? subject,
