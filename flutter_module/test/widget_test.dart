@@ -81,7 +81,7 @@ void main() {
     expect(find.text('Create your first automation'), findsOneWidget);
     expect(find.text('New'), findsOneWidget);
     expect(find.byTooltip('Open app'), findsOneWidget);
-    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.byTooltip('Mila settings'), findsOneWidget);
     expect(find.byTooltip('Minimize'), findsOneWidget);
     expect(find.byType(ReorderableListView), findsNothing);
     expect(find.byType(NavigationBar), findsNothing);
@@ -290,7 +290,7 @@ void main() {
 
   testWidgets('Floating settings show system permissions without duplicate navigation', (tester) async {
     await _pumpFloatingWorkspace(tester);
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byTooltip('Mila settings'));
     await tester.pumpAndSettle();
 
     expect(find.text('Settings'), findsOneWidget);
