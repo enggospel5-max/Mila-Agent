@@ -645,7 +645,9 @@ class MilaNative {
         throw StateError('Enable Mila Accessibility in Android settings first.');
       }
     }
-    _finishPicker(const <String, dynamic>{'cancelled': true});
+    if (_pickCompleter != null) {
+      _finishPicker(const <String, dynamic>{'cancelled': true});
+    }
     final completer = Completer<Map<String, dynamic>>();
     _pickCompleter = completer;
     _pickPurpose = purpose;
