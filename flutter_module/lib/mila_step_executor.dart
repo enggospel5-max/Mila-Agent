@@ -4,12 +4,10 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_accessibility_service/accessibility_event.dart';
 import 'package:flutter_accessibility_service/constants.dart';
 import 'package:flutter_accessibility_service/flutter_accessibility_service.dart';
@@ -110,6 +108,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     this.analyzeScreenWithAi,
     this.readVariable,
     this.writeVariable,
+    this.performExternalAction,
   }) {
     _accessSubscription = FlutterAccessibilityService.accessStream.listen(
       _rememberAccessibilityEvent,
@@ -125,6 +124,7 @@ class MilaDartStepExecutor implements MilaStepExecutor {
   final MilaAiScreenAnalyzer? analyzeScreenWithAi;
   final Future<dynamic> Function(String name)? readVariable;
   final Future<void> Function(String name, dynamic value, bool persistent)? writeVariable;
+  final Future<bool> Function(String action, Map<String, dynamic> arguments)? performExternalAction;
   final List<AccessibilityEvent> _recentRoots = <AccessibilityEvent>[];
   final Map<String, Stopwatch> _timeCounters = <String, Stopwatch>{};
   StreamSubscription<AccessibilityEvent>? _accessSubscription;
@@ -1699,26 +1699,48 @@ class MilaDartStepExecutor implements MilaStepExecutor {
     final value = raw.trim();
     if (value.isEmpty) return MilaStepResult.fail('Choose a link first');
     final uri = Uri.tryParse(value.contains(':') ? value : 'https://' + value);
-    if (uri == null ||
-        !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      return MilaStepResult.fail('Could not open that link');
+    if (uri == null || !<String>{'http', 'https', 'mailto'}.contains(uri.scheme.toLowerCase())) {
+      return MilaStepResult.fail('Enter a valid web or email link');
     }
-    return MilaStepResult.ok();
+    final started = await performExternalAction?.call(
+          'openUrl',
+          <String, dynamic>{'target': uri.toString()},
+        ) ??
+        false;
+    return started
+        ? MilaStepResult.ok()
+        : MilaStepResult.fail('Could not open that link');
   }
 
   Future<MilaStepResult> _launchApp(String packageName) async {
     final clean = packageName.trim();
     if (clean.isEmpty) return MilaStepResult.fail('Choose an app first');
-    try {
-      await AndroidIntent(
-        action: 'android.intent.action.MAIN',
-        category: 'android.intent.category.LAUNCHER',
-        package: clean,
-      ).launch();
-      return MilaStepResult.ok();
-    } catch (_) {
-      return MilaStepResult.fail('Could not open that app');
-    }
+    final started = await performExternalAction?.call(
+          'launchApp',
+          <String, dynamic>{'packageName': clean},
+        ) ??
+        false;
+    return started
+        ? MilaStepResult.ok()
+        : MilaStepResult.fail('Could not open that app');
+  }
+
+  Future<MilaStepResult> _performExternalAction(
+    String action, {
+    String target = '',
+    String packageName = '',
+  }) async {
+    final started = await performExternalAction?.call(
+          action,
+          <String, dynamic>{
+            'target': target,
+            'packageName': packageName,
+          },
+        ) ??
+        false;
+    return started
+        ? MilaStepResult.ok()
+        : MilaStepResult.fail('Android could not complete this action');
   }
 
   @override
@@ -1980,32 +2002,26 @@ class MilaDartStepExecutor implements MilaStepExecutor {
           _value(step.fields['package'] ?? step.fields['target_package']),
         );
       case 'open_url':
-      case 'search_web':
         return _launchUrl(_value(step.fields['target'] ?? step.fields['value']));
+      case 'search_web':
+        return _performExternalAction(
+          'searchWeb',
+          target: _value(step.fields['target'] ?? step.fields['value']),
+        );
       case 'open_dialer':
-        return _launchUrl('tel:' + _value(step.fields['target'] ?? step.fields['value']));
+        return _performExternalAction(
+          'openDialer',
+          target: _value(step.fields['target'] ?? step.fields['value']),
+        );
       case 'open_app_settings':
         final packageName = _value(step.fields['package']);
         if (packageName.isEmpty) return MilaStepResult.fail('Choose an app first');
-        try {
-          await AndroidIntent(
-            action: 'android.settings.APPLICATION_DETAILS_SETTINGS',
-            data: 'package:' + packageName,
-          ).launch();
-          return MilaStepResult.ok();
-        } catch (_) {
-          return MilaStepResult.fail('Could not open app settings');
-        }
+        return _performExternalAction(
+          'openAppSettings',
+          packageName: packageName,
+        );
       case 'open_contacts':
-        try {
-          await AndroidIntent(
-            action: 'android.intent.action.VIEW',
-            data: 'content://contacts/people/',
-          ).launch();
-          return MilaStepResult.ok();
-        } catch (_) {
-          return MilaStepResult.fail('Could not open contacts');
-        }
+        return _performExternalAction('openContacts');
       case 'take_screenshot':
         final bytes = await captureFrame?.call();
         if (bytes == null) return MilaStepResult.fail('Allow screen access first');
