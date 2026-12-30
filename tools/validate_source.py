@@ -86,10 +86,25 @@ database = read(LIB / "mila_database.dart")
 interpreter = read(LIB / "task_interpreter.dart")
 executor = read(LIB / "mila_step_executor.dart")
 overlay = read(LIB / "overlay.dart")
+setup = read(LIB / "setup.dart")
 pubspec = read(FLUTTER / "pubspec.yaml")
 
 if not re.search(r"^  url_launcher_android:\s*6\.3\.28\s*$", pubspec, re.MULTILINE):
     fail("Pin url_launcher_android to the compatible Gradle-script release")
+if not re.search(r"^  permission_handler:\s*\^13\.1\.1\s*$", pubspec, re.MULTILINE):
+    fail("Permission gateway needs the tested permission_handler release")
+if "runApp(const MilaPermissionSetupApp())" not in main:
+    fail("The normal launcher must be a permission gateway, not the product workspace")
+if "case 'workspace':" not in overlay or "return const MilaApp();" not in overlay:
+    fail("The complete Flutter workspace must run inside the floating overlay")
+if "WindowSize.matchParent" not in runtime or "collapseFloating" not in runtime:
+    fail("Floating workspace must expand to full size and collapse to a draggable bubble")
+if "Permission.ignoreBatteryOptimizations" not in runtime or "Permission.notification" not in runtime:
+    fail("The permission status dashboard is missing battery or notification checks")
+if "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" not in manifest:
+    fail("Battery optimization exemption permission is not declared")
+if "class MilaPermissionSetupApp" not in setup or "Open floating workspace" not in setup:
+    fail("The launcher permission gateway is missing")
 readme = read(ROOT / "README.md")
 
 for token in (
@@ -213,5 +228,9 @@ if re.search(r"^tap_text Add$", smoke, re.MULTILINE):
     fail("Emulator script still taps the obsolete Add label")
 if 'tap_text "Add action"' not in smoke or 'tap_text "More"' not in smoke or 'tap_text "History"' not in smoke:
     fail("Emulator smoke selectors do not match the compact automation UI")
+if "permission gateway" not in smoke or 'tap_text "Open floating workspace"' not in smoke:
+    fail("Emulator smoke test must enter the product through the permission gateway")
+if 'tap_text "Minimize floating workspace"' not in smoke or 'tap_text "Mila floating controller"' not in smoke:
+    fail("Emulator smoke test must verify overlay collapse and reopen")
 
-print("PASS: Flutter/Dart app ownership, typed task model, SQLite storage, ordered interpreter, plugin platform adapters, clean README, and API 30/32/35/37 emulator matrix.")
+print("PASS: Flutter/Dart task engine, SQLite storage, ordered interpreter, complete floating workspace, permission gateway, system permission checks, plugin adapters, and API 30/32/35/37 emulator matrix.")

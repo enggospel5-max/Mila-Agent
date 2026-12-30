@@ -2,6 +2,7 @@ import 'action_history.dart';
 import 'text_list_codec.dart';
 import 'action_editor_model.dart';
 import 'overlay.dart' show milaOverlayMain;
+import 'setup.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -19,7 +20,7 @@ void main() {
   if (const bool.fromEnvironment('mila.overlayEntrypoint')) {
     milaOverlayMain();
   } else {
-    runApp(const MilaApp());
+    runApp(const MilaPermissionSetupApp());
   }
 }
 
@@ -435,6 +436,13 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
         case 'expand':
         case 'panel':
           await MilaNative.refreshFloating();
+          break;
+        case 'collapse':
+          await MilaNative.collapseFloating();
+          break;
+        case 'close':
+        case 'closeOverlay':
+          await MilaNative.closeFloating();
           break;
         case 'nodePicker':
         case 'buttonPicker':
@@ -1041,14 +1049,9 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
         title: Text(const <String>['Home', 'Automation', 'AI Chat', 'Settings'][_tab]),
         actions: [
           IconButton(
-            tooltip: 'Guide',
-            onPressed: _showGuide,
-            icon: const Icon(Icons.help_outline_rounded),
-          ),
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Minimize floating workspace',
+            onPressed: () => unawaited(MilaNative.collapseFloating()),
+            icon: const Icon(Icons.minimize_rounded),
           ),
           const SizedBox(width: 6),
         ],

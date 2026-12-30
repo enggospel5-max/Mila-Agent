@@ -8,6 +8,8 @@ import 'dart:ui' as ui;
 import 'package:device_screenshot/device_screenshot.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter_accessibility_service/accessibility_event.dart';
 import 'package:flutter_accessibility_service/config/overlay_config.dart';
 import 'package:flutter_accessibility_service/flutter_accessibility_service.dart';
@@ -578,6 +580,14 @@ class MilaNative {
         : await _safePermissionCheck(
             DeviceScreenshot.instance.checkMediaProjectionService,
           );
+    final notificationsGranted = _testingMode
+        ? false
+        : await _safePermissionCheck(() async =>
+            (await Permission.notification.status).isGranted);
+    final batteryOptimizationIgnored = _testingMode
+        ? false
+        : await _safePermissionCheck(() async =>
+            (await Permission.ignoreBatteryOptimizations.status).isGranted);
     return <String, dynamic>{
       'tasks': tasks,
       'textGroups': groups,
@@ -593,6 +603,8 @@ class MilaNative {
       'accessibilityEnabled': accessibilityEnabled,
       'overlayPermissionGranted': overlayEnabled,
       'screenCaptureRunning': captureEnabled,
+      'notificationPermissionGranted': notificationsGranted,
+      'batteryOptimizationIgnored': batteryOptimizationIgnored,
       'notificationListenerEnabled': false,
       'remoteRecognitionEndpoint': _text(app['remoteRecognitionEndpoint']),
     };
@@ -1683,8 +1695,27 @@ class MilaNative {
       case 'display_over_other_apps':
         await FlutterScreenOverlay.requestPermission();
         break;
+      case 'battery':
+        final status = await Permission.ignoreBatteryOptimizations.request();
+        if (!status.isGranted) {
+          await const AndroidIntent(
+            action: 'android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS',
+          ).launch();
+        }
+        break;
+      case 'notifications':
+        await Permission.notification.request();
+        break;
+      case 'application':
+        await openAppSettings();
+        break;
+      case 'notification_listener':
+        await const AndroidIntent(
+          action: 'android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS',
+        ).launch();
+        break;
       default:
-        await FlutterScreenOverlay.requestPermission();
+        throw ArgumentError.value(screen, 'screen', 'Unsupported system settings route');
     }
   }
 
@@ -1738,8 +1769,13 @@ class MilaNative {
 
   static Future<void> refreshFloating() async {
     if (!await FlutterScreenOverlay.isActive()) return;
+    await FlutterScreenOverlay.resizeOverlay(
+      WindowSize.matchParent,
+      WindowSize.matchParent,
+      enableDrag: false,
+    );
     await _saveOverlayState(<String, dynamic>{
-      'mode': 'panel',
+      'mode': 'workspace',
       'taskId': _text(_lastRun['taskId']),
       'taskName': _text(_lastRun['taskName']),
       'status': _text(_lastRun['status'], 'ready'),
@@ -1754,29 +1790,53 @@ class MilaNative {
 
   static Future<Map<String, dynamic>> floating() async {
     _ensureOverlaySubscription();
+    if (!await FlutterAccessibilityService.isAccessibilityPermissionEnabled()) {
+      return <String, dynamic>{
+        'started': false,
+        'requiresAccessibility': true,
+        'message': 'Enable Mila Accessibility before opening the workspace',
+      };
+    }
     if (!await FlutterScreenOverlay.isPermissionGranted()) {
       await FlutterScreenOverlay.requestPermission();
     }
     if (!await FlutterScreenOverlay.isPermissionGranted()) {
       return <String, dynamic>{
         'started': false,
-        'message': 'Overlay permission was not granted',
+        'message': 'Display over other apps permission was not granted',
       };
     }
-    await FlutterScreenOverlay.showOverlay(
-      height: 58,
-      width: 58,
-      alignment: OverlayAlignment.centerRight,
-      flag: OverlayFlag.defaultFlag,
-      enableDrag: true,
-      overlayTitle: 'Mila Agent',
-      overlayContent: 'Automation controls',
-      positionGravity: PositionGravity.auto,
-    );
+    if (await FlutterScreenOverlay.isActive()) {
+      await FlutterScreenOverlay.resizeOverlay(
+        WindowSize.matchParent,
+        WindowSize.matchParent,
+        enableDrag: false,
+      );
+    } else {
+      await FlutterScreenOverlay.showOverlay(
+        height: WindowSize.matchParent,
+        width: WindowSize.matchParent,
+        alignment: OverlayAlignment.center,
+        flag: OverlayFlag.focusPointer,
+        enableDrag: false,
+        overlayTitle: 'Mila Agent',
+        overlayContent: 'Floating automation workspace',
+        positionGravity: PositionGravity.none,
+      );
+    }
     _overlayOpen = true;
-    await _saveOverlayState(<String, dynamic>{'mode': 'bubble'});
-    await refreshFloating();
+    await _saveOverlayState(<String, dynamic>{'mode': 'workspace'});
     return <String, dynamic>{'started': true};
+  }
+
+  static Future<void> collapseFloating() async {
+    if (!await FlutterScreenOverlay.isActive()) return;
+    await _saveOverlayState(<String, dynamic>{
+      'mode': 'bubble',
+      'running': _interpreter?.isRunning == true,
+      'taskName': _text(_lastRun['taskName']),
+    });
+    await FlutterScreenOverlay.resizeOverlay(58, 58, enableDrag: true);
   }
 
   static Future<void> closeFloating() async {

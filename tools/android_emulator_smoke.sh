@@ -54,6 +54,15 @@ fi
 
 adb logcat -c
 adb install -r "$APK"
+adb shell appops set com.mila.agent SYSTEM_ALERT_WINDOW allow
+adb shell cmd deviceidle whitelist +com.mila.agent >/dev/null 2>&1 || true
+if (( EXPECTED_API >= 33 )); then
+  adb shell pm grant com.mila.agent android.permission.POST_NOTIFICATIONS
+fi
+# Enable the Flutter plugin's AccessibilityService on this disposable emulator.
+COMPONENT="com.mila.agent/slayer.accessibility.service.flutter_accessibility_service.AccessibilityListener"
+adb shell settings put secure enabled_accessibility_services "$COMPONENT"
+adb shell settings put secure accessibility_enabled 1
 adb shell am force-stop com.mila.agent
 adb shell am start -n com.mila.agent/.MainActivity
 APP_PID=""
@@ -251,13 +260,19 @@ raise SystemExit(1)
   capture_interaction "type-$value"
 }
 
-# Home is a status/overview tab, then all work is done in Automation.
+# The launcher is only a permission gateway. All product screens run in the overlay.
+assert_text "Mila Agent"
+assert_text "Open floating workspace"
+capture_screen 01-permission-gateway
+tap_text "Open floating workspace"
+sleep 5
 for tab in Home Automation "AI Chat" Settings; do
   assert_text "$tab"
 done
+capture_screen 02-floating-workspace
 tap_text Automation
 assert_text "Add task"
-capture_screen 02-automation
+capture_screen 03-automation
 
 # Exercise the inline Tap controls and then build a runnable ordered task.
 tap_text "Add task"
@@ -301,19 +316,15 @@ sleep 3
 assert_text "My automation"
 capture_screen 06-task-saved
 
-# Enable the plugin-provided AccessibilityService in this disposable emulator.
-# This only changes this GitHub-hosted test device, not the user's phone.
-COMPONENT="com.mila.agent/slayer.accessibility.service.flutter_accessibility_service.AccessibilityListener"
-adb shell settings put secure enabled_accessibility_services "$COMPONENT"
-adb shell settings put secure accessibility_enabled 1
-sleep 5
+# Verify that the permission gateway recognizes the emulator's system grants.
 ENABLED="$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')"
 if [[ "$ENABLED" != *"flutter_accessibility_service.AccessibilityListener"* ]]; then
   echo "The Flutter AccessibilityService did not enable in the emulator" >&2
   adb shell dumpsys accessibility >&2
   exit 1
 fi
-capture_interaction "accessibility-service-enabled"
+assert_text "Open floating workspace"
+capture_interaction "floating-workspace-open"
 
 # Run the Wait action using the Dart task interpreter and check the run history.
 tap_text Run
@@ -348,4 +359,14 @@ if grep -Eq "FATAL EXCEPTION|ANR in com\.mila\.agent" <<<"$LOGS"; then
   exit 1
 fi
 
-echo "PASS: Android API $ACTUAL_API — Flutter launch, four tabs, inline Tap mode selection, action deletion, Wait action, save, Dart-run execution, history and interaction screenshots."
+# The app's workspace must collapse to a movable bubble and reopen without
+# returning to the launcher Activity.
+tap_text "Minimize floating workspace"
+sleep 2
+assert_text "Mila floating controller"
+tap_text "Mila floating controller"
+sleep 3
+assert_text Home
+capture_screen 12-floating-reopened
+
+echo "PASS: Android API $ACTUAL_API — permission gateway, full Flutter workspace overlay, four tabs, inline Tap mode selection, action deletion, Wait action, save, Dart-run execution, history, collapse/reopen and interaction screenshots."

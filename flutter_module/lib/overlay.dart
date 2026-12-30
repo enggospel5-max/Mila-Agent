@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 
+import 'main.dart' show MilaApp;
+import 'mila_runtime.dart' show MilaNative;
+
 StreamSubscription<dynamic>? _overlayUpdates;
 
 @pragma('vm:entry-point')
@@ -25,7 +28,7 @@ class MilaFloatingOverlayApp extends StatefulWidget {
 }
 
 class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
-  Map<String, dynamic> _state = <String, dynamic>{'mode': 'bubble'};
+  Map<String, dynamic> _state = <String, dynamic>{'mode': 'workspace'};
   Timer? _clockTimer;
   DateTime _now = DateTime.now();
   DateTime? _nodePickDeadline;
@@ -41,6 +44,10 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     _overlayUpdates = FlutterScreenOverlay.overlayListener.listen((dynamic value) {
       if (value is! Map || !mounted) return;
       final next = Map<String, dynamic>.from(value);
+      if (next['kind'] == 'action') {
+        unawaited(_handleCompactAction((next['action'] ?? '').toString()));
+        return;
+      }
       if (next['kind'] != 'state') return;
       if (next['mode'] == 'nodePicker') {
         final seconds = (next['secondsRemaining'] as num?)?.toInt() ?? 60;
@@ -71,6 +78,31 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     _clockTimer?.cancel();
     _overlayUpdates?.cancel();
     super.dispose();
+  }
+
+  Future<void> _handleCompactAction(String action) async {
+    try {
+      switch (action) {
+        case 'expand':
+        case 'panel':
+          await FlutterScreenOverlay.resizeOverlay(
+            WindowSize.matchParent,
+            WindowSize.matchParent,
+            enableDrag: false,
+          );
+          await FlutterScreenOverlay.shareData(<String, dynamic>{
+            'kind': 'state',
+            'mode': 'workspace',
+          });
+          break;
+        case 'close':
+          await MilaNative.stopAutomation();
+          await FlutterScreenOverlay.closeOverlay();
+          break;
+        default:
+          break;
+      }
+    } catch (_) {}
   }
 
   Future<void> _action(String action, [Map<String, dynamic> values = const {}]) async {
@@ -136,10 +168,12 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   Widget _buildMode(String mode, Color accent, Color panel, Color ink) {
     switch (mode) {
       case 'bubble': return _bubble(accent);
-      case 'panel': return _panel(accent, panel, ink);
-      case 'more': return _menu(panel, ink);
-      case 'tasks': return _tasks(panel, ink);
-      case 'apps': return _apps(panel, ink);
+      case 'workspace':
+      case 'panel':
+      case 'more':
+      case 'tasks':
+      case 'apps':
+        return const MilaApp();
       case 'clock': return _clock(panel, ink);
       case 'nodePicker': return _nodePicker(panel, ink);
       case 'nodeDetails': return _nodeDetails(panel, ink);
@@ -164,16 +198,16 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
         button: true,
         label: 'Mila floating controller',
         onTap: () => _action('expand'),
-        onLongPress: () => _action('stop'),
+        onLongPress: () => _action('close'),
         child: ExcludeSemantics(
           child: GestureDetector(
-            onLongPress: () => _action('stop'),
+            onLongPress: () => _action('close'),
             onPanUpdate: _move,
             onPanEnd: _moveEnd,
             child: M3EFab(
               size: M3EFabSize.small,
               color: M3EFabColor.primaryFilled,
-              tooltip: 'Open Mila controls · long press to stop',
+              tooltip: 'Open Mila workspace · long press to close',
               icon: Icon(
                 recording ? Icons.fiber_manual_record_rounded : (paused ? Icons.pause_rounded : Icons.ads_click_rounded),
                 size: 21,
