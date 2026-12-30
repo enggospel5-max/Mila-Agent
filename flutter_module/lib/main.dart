@@ -631,6 +631,10 @@ class _FloatingControllerWorkspaceState extends State<_FloatingControllerWorkspa
         );
         return;
       }
+      if (_text(event['kind']) == 'notificationPermissionResult') {
+        MilaNative.forwardExternalNotificationPermissionResult(event['granted'] == true);
+        return;
+      }
       if (_text(event['kind']) == 'selection') {
         final raw = event['selection'];
         if (raw is Map) {
@@ -1784,7 +1788,11 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
           await MilaNative.openSystemSettings(_text(values['screen'], 'application'));
           break;
         case 'requestNotificationsPermission':
-          await MilaNative.requestNotificationsPermission();
+          final granted = await MilaNative.requestNotificationsPermission();
+          await FlutterScreenOverlay.shareData(<String, dynamic>{
+            'kind': 'notificationPermissionResult',
+            'granted': granted,
+          });
           break;
         case 'requestScreenCapture':
           final capture = await MilaNative.startScreenCapture();
