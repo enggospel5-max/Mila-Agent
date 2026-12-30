@@ -1831,6 +1831,9 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
         case 'launchApp':
           await MilaNative.launchFloatingApp(_text(values['package']));
           break;
+        case 'hostFilePicker':
+          await MilaNative.handleOverlayFilePickerRequest(values);
+          break;
         case 'openSettings':
           await MilaNative.openSystemSettings(_text(values['screen'], 'application'));
           break;
