@@ -68,7 +68,6 @@ if [[ -z "$APP_PID" ]]; then
   exit 1
 fi
 sleep 3
-capture_screen 01-home
 
 ui_xml() {
   adb shell uiautomator dump /sdcard/mila-ui.xml >/dev/null 2>&1 || true
@@ -106,6 +105,11 @@ raise SystemExit(1)
   printf '%s\\n' "$xml" >&2
   exit 1
 }
+
+# Wait for the real dashboard content rather than saving a loading-spinner frame.
+assert_text "Mila Agent"
+capture_screen 01-home
+
 
 tap_text() {
   local expected="$1" bounds
