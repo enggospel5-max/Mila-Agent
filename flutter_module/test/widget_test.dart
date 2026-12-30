@@ -272,8 +272,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('ai-screen-prompt')), findsOneWidget);
     expect(find.text('Share screen with AI'), findsOneWidget);
-    expect(find.text('Search the full screen'), findsOneWidget);
-    expect(find.text('Pick area'), findsOneWidget);
+    expect(find.text('Search area'), findsOneWidget);
+    expect(find.text('Search area'), findsOneWidget);
     expect(find.text('Pick'), findsNothing);
   });
 
@@ -298,7 +298,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('What should AI look for?'), findsOneWidget);
-    expect(find.text('Pick area'), findsOneWidget);
+    expect(find.text('Search area'), findsOneWidget);
     expect(find.text('Pick'), findsNothing);
   });
 
@@ -325,8 +325,8 @@ void main() {
 
     expect(find.byKey(const ValueKey<String>('ai-screen-prompt')), findsOneWidget);
     expect(find.text('Share screen with AI'), findsOneWidget);
-    expect(find.text('Search the full screen'), findsOneWidget);
-    expect(find.text('Pick area'), findsOneWidget);
+    expect(find.text('Search area'), findsOneWidget);
+    expect(find.text('Search area'), findsOneWidget);
   });
 
   testWidgets('AI Chat has an explicit unconfigured state rather than a fake response', (tester) async {
