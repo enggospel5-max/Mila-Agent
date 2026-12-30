@@ -1805,6 +1805,10 @@ class MilaNative {
   }
 
   static Future<Uint8List?> pickScreenColorFrame() async {
+    final accessibilityFrame = await FlutterAccessibilityService.captureScreen();
+    if (accessibilityFrame != null && accessibilityFrame.isNotEmpty) {
+      return accessibilityFrame;
+    }
     if (!await DeviceScreenshot.instance.checkMediaProjectionService()) {
       final result = await startScreenCapture();
       if (!_bool(result['granted'])) return null;
@@ -1818,6 +1822,36 @@ class MilaNative {
         await File(uri.toFilePath()).delete();
       } catch (_) {}
     }
+  }
+
+  static Future<Map<String, dynamic>> previewAiTarget(String prompt) async {
+    final query = prompt.trim();
+    if (query.isEmpty) throw StateError('Describe the target first.');
+    final screenshot = await pickScreenColorFrame();
+    if (screenshot == null || screenshot.isEmpty) {
+      throw StateError('Screen capture is not available. No screenshot was sent.');
+    }
+    final response = await analyzeScreenWithAi(
+      query,
+      screenshot,
+      mode: 'tap',
+    );
+    final matches = response.matches.toList()
+      ..sort((a, b) => b.confidence.compareTo(a.confidence));
+    final first = matches.isEmpty ? null : matches.first;
+    return <String, dynamic>{
+      'found': response.found,
+      'confidence': first?.confidence ?? response.confidence,
+      'explanation': response.explanation,
+      if (first?.bounds != null)
+        'bounds': <String, double>{
+          'left': first!.bounds!.left,
+          'top': first.bounds!.top,
+          'right': first.bounds!.right,
+          'bottom': first.bounds!.bottom,
+        },
+      'usesAccessibilityNode': first?.mapId?.isNotEmpty == true || first?.nodeId?.isNotEmpty == true,
+    };
   }
 
   static Future<void> pickAccessibilityNode({bool inputOnly = false}) async {

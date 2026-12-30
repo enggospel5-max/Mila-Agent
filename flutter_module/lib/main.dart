@@ -4042,6 +4042,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   late List<Map<String, dynamic>> _recognitionAssets;
   late List<String> _recognitionGroups;
   String? _error;
+  bool _previewingAi = false;
+  Map<String, dynamic>? _aiPreview;
   StreamSubscription<Map<dynamic, dynamic>>? _selectionSubscription;
 
   static const Set<String> _aiScreenTypes = <String>{
@@ -4222,6 +4224,31 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
           entry.key != 'type') {
         _extraFields[entry.key] = entry.value;
       }
+    }
+  }
+
+  Future<void> _previewAiTarget() async {
+    final prompt = _controllers['ai_prompt']?.text.trim() ?? '';
+    if (prompt.isEmpty) {
+      setState(() => _error = 'Describe the target first');
+      return;
+    }
+    if (_switchValues['allow_ai_screen_upload'] != true) {
+      setState(() => _error = 'Allow screen sharing for this action before previewing');
+      return;
+    }
+    setState(() {
+      _previewingAi = true;
+      _aiPreview = null;
+      _error = null;
+    });
+    try {
+      final result = await MilaNative.previewAiTarget(prompt);
+      if (mounted) setState(() => _aiPreview = result);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _previewingAi = false);
     }
   }
 
@@ -5570,21 +5597,25 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                   maxLines: 4,
                   textCapitalization: TextCapitalization.sentences,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        _step['recognition_region'] is Map && (_step['recognition_region'] as Map).isNotEmpty
-                            ? 'Custom search area selected'
-                            : 'Search the full screen',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      child: M3EButton.outlined(
+                        onPressed: _previewingAi ? null : _previewAiTarget,
+                        icon: _previewingAi
+                            ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.visibility_outlined),
+                        child: Text(_previewingAi ? 'Checking…' : 'Preview target'),
                       ),
                     ),
-                    M3EButton.outlined(
-                      onPressed: _pickVisibleTarget,
-                      icon: const Icon(Icons.center_focus_strong_rounded),
-                      label: Text(_step['recognition_region'] is Map && (_step['recognition_region'] as Map).isNotEmpty ? 'Change area' : 'Pick area'),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: M3EButton.outlined(
+                        onPressed: _pickVisibleTarget,
+                        icon: const Icon(Icons.crop_free_rounded),
+                        child: Text(_step['recognition_region'] is Map && (_step['recognition_region'] as Map).isNotEmpty ? 'Change area' : 'Search area'),
+                      ),
                     ),
                     if (_step['recognition_region'] is Map && (_step['recognition_region'] as Map).isNotEmpty)
                       M3EIconButton(
@@ -5598,6 +5629,54 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                       ),
                   ],
                 ),
+                if (_aiPreview != null) ...[
+                  const SizedBox(height: 8),
+                  M3ECard(
+                    variant: M3ECardVariant.filled,
+                    expanded: true,
+                    color: _aiPreview!['found'] == true &&
+                            ((_aiPreview!['confidence'] as num?)?.toDouble() ?? 0) >= 0.82
+                        ? Theme.of(context).colorScheme.secondaryContainer
+                        : Theme.of(context).colorScheme.errorContainer,
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _aiPreview!['found'] == true
+                              ? Icons.center_focus_strong_rounded
+                              : Icons.search_off_rounded,
+                          color: _aiPreview!['found'] == true
+                              ? Theme.of(context).colorScheme.onSecondaryContainer
+                              : Theme.of(context).colorScheme.onErrorContainer,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _aiPreview!['found'] == true
+                                    ? 'Target detected'
+                                    : 'No confident match',
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              Text(
+                                ((_aiPreview!['confidence'] as num?)?.toDouble() ?? 0).toStringAsFixed(2) +
+                                    ' confidence · ' +
+                                    (_text(_aiPreview!['explanation']).isEmpty
+                                        ? (_aiPreview!['usesAccessibilityNode'] == true ? 'Accessibility control' : 'Visual target')
+                                        : _text(_aiPreview!['explanation'])),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (_type == 'ai_read_value') ...[
                   const SizedBox(height: 10),
                   ..._fields(const <String>['var_name']),
