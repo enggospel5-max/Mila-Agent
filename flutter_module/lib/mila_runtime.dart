@@ -80,6 +80,7 @@ class MilaNative {
   static bool _overlayOpen = false;
   static bool _runningInsideFloatingOverlay = false;
   static bool _floatingSessionStarted = false;
+  static Map<String, dynamic> _externalControllerState = <String, dynamic>{};
 
   static void markRunningInsideFloatingOverlay() {
     _runningInsideFloatingOverlay = true;
@@ -148,7 +149,15 @@ class MilaNative {
     await dashboard();
   }
 
+  static void forwardExternalControllerState(Map<String, dynamic> state) {
+    _externalControllerState = Map<String, dynamic>.from(state);
+    _events.add(<String, dynamic>{'event': 'runState'});
+  }
+
   static Map<String, dynamic> controllerState() {
+    if (_runningInsideFloatingOverlay && _externalControllerState.isNotEmpty) {
+      return Map<String, dynamic>.from(_externalControllerState);
+    }
     final running = _interpreter?.isRunning == true;
     final paused = running && _text(_lastRun['status']).toLowerCase() == 'paused';
     return <String, dynamic>{
@@ -2303,6 +2312,9 @@ class MilaNative {
       'paused': paused,
       'recording': _recordingSubscription != null,
       'taskId': _floatingTaskId,
+      'taskName': _floatingTaskName,
+      'running': running,
+      'lastRun': Map<String, dynamic>.from(_lastRun),
       'taskName': _floatingTaskName,
       'tasks': enabledTasks.map((task) => <String, dynamic>{
         'id': task['id'],
