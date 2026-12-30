@@ -331,14 +331,13 @@ class MilaNative {
     }
   }
 
-  static Future<Map<String, dynamic>> _unusedLivePickerAnchor() async => <String, dynamic>{};
-
   static void _finishPicker(Map<String, dynamic> result) {
     _livePickerNode = null;
     final completer = _pickCompleter;
     _pickCompleter = null;
     _pickPurpose = null;
     _pickTitle = 'Pick a target';
+    _overlayOpen = false;
     _pickSubscription?.cancel();
     _pickSubscription = null;
     if (completer != null && !completer.isCompleted) completer.complete(result);
@@ -1836,6 +1835,12 @@ class MilaNative {
     String purpose = 'point',
   }) async {
     return _beginVisualPick(purpose, title: 'Pick point', point: true);
+  }
+
+  static Future<Map<String, dynamic>> pickScreenGesture({
+    String title = 'Draw swipe path',
+  }) async {
+    return _beginLivePicker('gesture', title: title);
   }
 
   static Future<void> refreshFloating() async {

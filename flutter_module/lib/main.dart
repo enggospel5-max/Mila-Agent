@@ -4268,6 +4268,23 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       if (event['screen_width_px'] != null) _step['screen_width_px'] = _int(event['screen_width_px']);
       if (event['screen_height_px'] != null) _step['screen_height_px'] = _int(event['screen_height_px']);
       if (mounted) setState(() => _error = null);
+    } else if (name == 'com.mila.agent.SCREEN_GESTURE_PICKED') {
+      final rawPoints = event['points'];
+      if (rawPoints is List && rawPoints.length >= 2) {
+        final points = rawPoints.whereType<Map>().map((point) => <String, int>{
+          'x': _int(point['x']),
+          'y': _int(point['y']),
+        }).toList();
+        _controllers['points']?.text = _pretty(points);
+        _controllers['x']?.text = points.first['x'].toString();
+        _controllers['y']?.text = points.first['y'].toString();
+        _controllers['x2']?.text = points.last['x'].toString();
+        _controllers['y2']?.text = points.last['y'].toString();
+        _step['points'] = points;
+      }
+      if (event['screen_width_px'] != null) _step['screen_width_px'] = _int(event['screen_width_px']);
+      if (event['screen_height_px'] != null) _step['screen_height_px'] = _int(event['screen_height_px']);
+      if (mounted) setState(() => _error = null);
     } else if (name == 'com.mila.agent.SCREEN_AREA_PICKED') {
       final left = _int(event['area_left']);
       final top = _int(event['area_top']);
@@ -4649,7 +4666,9 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         request = await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
       } else if (_aiScreenTypes.contains(_type)) {
         request = await MilaNative.pickScreenArea(purpose: 'area', title: 'Pick AI search area');
-      } else if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' || _type == 'drag' ||
+      } else if (_type == 'swipe' || _type == 'drag') {
+        request = await MilaNative.pickScreenGesture(title: 'Draw swipe path');
+      } else if (_type == 'area_click' || _type == 'random_tap' ||
           (_type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area'))) {
         request = await MilaNative.pickScreenArea(purpose: 'area', title: 'Pick area');
       } else {
