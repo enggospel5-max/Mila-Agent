@@ -8,24 +8,15 @@ import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 
 StreamSubscription<dynamic>? _overlayUpdates;
 
-@pragma('vm:entry-point')
-void overlayMain() {
-  WidgetsFlutterBinding.ensureInitialized();
-  runApp(const MilaFloatingOverlayApp());
-}
-
-@pragma('vm:entry-point')
-void milaOverlayMain() => overlayMain();
-
-class MilaFloatingOverlayApp extends StatefulWidget {
-  const MilaFloatingOverlayApp({super.key});
+class MilaTargetPickerOverlay extends StatefulWidget {
+  const MilaTargetPickerOverlay({super.key});
 
   @override
-  State<MilaFloatingOverlayApp> createState() => _MilaFloatingOverlayAppState();
+  State<MilaTargetPickerOverlay> createState() => _MilaTargetPickerOverlayState();
 }
 
-class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
-  Map<String, dynamic> _state = <String, dynamic>{'mode': 'bubble'};
+class _MilaTargetPickerOverlayState extends State<MilaTargetPickerOverlay> {
+  Map<String, dynamic> _state = <String, dynamic>{'mode': 'livePicker'};
   Timer? _clockTimer;
   DateTime _now = DateTime.now();
   DateTime? _nodePickDeadline;
@@ -57,7 +48,6 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     });
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && (
-          _state['mode'] == 'clock' ||
           _state['mode'] == 'recording' ||
           _state['mode'] == 'nodePicker'
       )) {
@@ -121,7 +111,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     );
     return M3EMaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Mila floating controls',
+      title: 'Mila target picker',
       data: light
           ? M3EThemeData.light(seedColor: accent)
           : M3EThemeData.dark(seedColor: accent),
@@ -145,12 +135,6 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   Widget _buildMode(String mode, Color accent, Color panel, Color ink) {
     switch (mode) {
-      case 'bubble': return _bubble(accent);
-      case 'panel': return _panel(accent, panel, ink);
-      case 'more': return _menu(panel, ink);
-      case 'tasks': return _tasks(panel, ink);
-      case 'apps': return _apps(panel, ink);
-      case 'clock': return _clock(panel, ink);
       case 'livePicker': return _livePicker(accent, panel, ink);
       case 'nodePicker': return _nodePicker(panel, ink);
       case 'nodeDetails': return _nodeDetails(panel, ink);
@@ -163,299 +147,6 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       default: return const SizedBox.shrink();
     }
   }
-
-  Widget _bubble(Color accent) {
-    final recording = _state['recording'] == true;
-    final paused = _state['paused'] == true;
-    final running = _state['running'] == true;
-    final scheme = Theme.of(context).colorScheme;
-    return Align(
-      alignment: Alignment.center,
-      child: Semantics(
-        container: true,
-        button: true,
-        label: 'Mila floating controller',
-        onTap: () => _action('expand'),
-        onLongPress: () => _action('stop'),
-        child: ExcludeSemantics(
-          child: GestureDetector(
-            onLongPress: () => _action('stop'),
-            onPanUpdate: _move,
-            onPanEnd: _moveEnd,
-            child: M3EFab(
-              size: M3EFabSize.small,
-              color: M3EFabColor.primaryFilled,
-              tooltip: 'Open Mila controls · long press to stop',
-              icon: Icon(
-                recording
-                    ? Icons.fiber_manual_record_rounded
-                    : paused
-                        ? Icons.pause_rounded
-                        : running
-                            ? Icons.autorenew_rounded
-                            : Icons.ads_click_rounded,
-                size: 21,
-                color: scheme.onPrimary,
-              ),
-              appear: true,
-              onPressed: () => _action('expand'),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-
-  Widget _panel(Color accent, Color panel, Color ink) {
-    final vertical = _state['orientation'] == 'vertical';
-    final controls = (_state['controls'] is List ? _state['controls'] as List : const [])
-        .whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
-    final status = (_state['status'] ?? 'READY').toString();
-    final task = (_state['taskName'] ?? '').toString();
-    final current = (_state['currentAction'] ?? '').toString();
-    final timer = (_state['elapsed'] ?? '00:00:00').toString();
-    final count = (_state['count'] ?? '0').toString();
-    final progress = (_state['progress'] ?? '').toString();
-    final stopCountdown = (_state['stopCountdown'] ?? '').toString();
-    final scheme = Theme.of(context).colorScheme;
-    return Align(
-      alignment: Alignment.topRight,
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: M3ECard(
-          variant: M3ECardVariant.elevated,
-          color: panel,
-          expanded: true,
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              GestureDetector(
-                onTap: () => _action('tasks'),
-                onLongPress: () => _action('more'),
-                onPanUpdate: _move,
-                onPanEnd: _moveEnd,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 7, 5),
-                  child: Row(
-                    children: [
-                      Container(width: 9, height: 9, decoration: BoxDecoration(color: accent, shape: BoxShape.circle)),
-                      const SizedBox(width: 8),
-                      Expanded(child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: ink, fontWeight: FontWeight.w800)),
-                          if (task.isNotEmpty) Text(task, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: ink.withValues(alpha: .72))),
-                        ],
-                      )),
-                      if (_state['showPerformance'] == true) ...[
-                        Text(timer, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: ink, fontFeatures: const [FontFeature.tabularFigures()])),
-                        const SizedBox(width: 8),
-                        Text(count, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: ink, fontWeight: FontWeight.w800)),
-                      ],
-                      M3EIconButton(tooltip: 'More controls', variant: M3EIconButtonVariant.standard,
-                        onPressed: () => _action('more'), icon: Icon(Icons.more_horiz_rounded, color: ink)),
-                      M3EIconButton(tooltip: 'Collapse floating controls', variant: M3EIconButtonVariant.standard,
-                        onPressed: () => _action('collapse'), icon: Icon(Icons.close_rounded, color: ink)),
-                    ],
-                  ),
-                ),
-              ),
-              if (current.isNotEmpty)
-                Padding(padding: const EdgeInsets.fromLTRB(13, 0, 13, 3),
-                  child: Align(alignment: Alignment.centerLeft,
-                    child: Text(current, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: ink.withValues(alpha: .78))))),
-              if (progress.isNotEmpty || stopCountdown.isNotEmpty)
-                Padding(padding: const EdgeInsets.fromLTRB(13, 0, 13, 5),
-                  child: Row(children: [
-                    Expanded(child: Text(progress, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: ink.withValues(alpha: .62)))),
-                    Text(stopCountdown, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: accent, fontWeight: FontWeight.w800)),
-                  ])),
-              Expanded(
-                child: vertical
-                    ? ListView(padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
-                        children: controls.map((item) => _control(item, accent, ink, dense: true)).toList())
-                    : Align(alignment: Alignment.center,
-                        child: SingleChildScrollView(scrollDirection: Axis.horizontal,
-                          child: Row(mainAxisSize: MainAxisSize.min,
-                            children: controls.map((item) => _control(item, accent, ink)).toList())),
-                      ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-
-  Widget _control(Map<String, dynamic> item, Color accent, Color ink, {bool dense = false}) {
-    final action = (item['action'] ?? '').toString();
-    final label = (item['label'] ?? action).toString();
-    final primary = item['primary'] == true;
-    final scheme = Theme.of(context).colorScheme;
-    if (dense) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: M3EListItem(
-          headline: label,
-          leading: Icon(_icon(item['icon']), color: primary ? scheme.primary : ink, size: 20),
-          onTap: () => _action(action, <String, dynamic>{
-            if (item['taskId'] != null) 'taskId': item['taskId'],
-          }),
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-      child: M3ECard(
-        variant: primary ? M3ECardVariant.filled : M3ECardVariant.outlined,
-        expanded: true,
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
-        onPressed: () => _action(action, <String, dynamic>{
-          if (item['taskId'] != null) 'taskId': item['taskId'],
-        }),
-        child: SizedBox(
-          width: 54,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(_icon(item['icon']), color: primary ? scheme.onPrimaryContainer : ink, size: 21),
-              const SizedBox(height: 3),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: primary ? scheme.onPrimaryContainer : ink,
-                  fontWeight: FontWeight.w700,
-                )),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _menu(Color panel, Color ink) {
-    const items = <(String, String, IconData)>[
-      ('home', 'Android Home', Icons.home_rounded),
-      ('back', 'Back', Icons.arrow_back_rounded),
-      ('recents', 'Recent apps', Icons.crop_square_rounded),
-      ('clock', 'Clock', Icons.schedule_rounded),
-      ('closeMenu', 'Back to workspace', Icons.arrow_back_rounded),
-    ];
-    return _sheet(
-      title: 'More controls', panel: panel, ink: ink,
-      children: items.map((item) => M3EListItem(headline: item.$2, leading: Icon(item.$3, color: ink, size: 20), onTap: () => _action(item.$1))).toList(),
-    );
-  }
-
-
-  Widget _tasks(Color panel, Color ink) {
-    final tasks = (_state['tasks'] is List ? _state['tasks'] as List : const [])
-        .whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
-    return _sheet(
-      title: 'Choose automation',
-      panel: panel,
-      ink: ink,
-      children: tasks.isEmpty
-          ? [Padding(padding: const EdgeInsets.all(18), child: Text('No enabled automations', style: TextStyle(color: ink)))]
-          : tasks.map((task) => M3EListItem(
-              headline: (task['name'] ?? 'Untitled automation').toString(),
-              supportingText: (task['actions'] ?? 0).toString() + ' actions',
-              leading: Icon(Icons.play_circle_outline_rounded, color: ink, size: 20),
-              onTap: () => _action('selectTask', <String, dynamic>{'id': task['id']}),
-            )).toList(),
-    );
-  }
-
-
-  Widget _apps(Color panel, Color ink) {
-    final apps = (_state['apps'] is List ? _state['apps'] as List : const [])
-        .whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
-    return _sheet(
-      title: 'Launch app',
-      panel: panel,
-      ink: ink,
-      children: apps.isEmpty
-          ? [Padding(padding: const EdgeInsets.all(18), child: Text('No launchable apps found', style: TextStyle(color: ink)))]
-          : apps.map((app) => M3EListItem(
-              headline: (app['label'] ?? app['package']).toString(),
-              leading: Icon(Icons.apps_rounded, color: ink, size: 20),
-              onTap: () => _action('launchApp', <String, dynamic>{'package': app['package']}),
-            )).toList(),
-    );
-  }
-
-
-  Widget _sheet({
-    required String title,
-    required Color panel,
-    required Color ink,
-    required List<Widget> children,
-  }) {
-    return Align(
-      alignment: Alignment.topRight,
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: M3ECard(
-          variant: M3ECardVariant.elevated,
-          color: panel,
-          expanded: true,
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 7, 5),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: ink, fontWeight: FontWeight.w800))),
-                    M3EIconButton(
-                      tooltip: 'Close',
-                      variant: M3EIconButtonVariant.standard,
-                      onPressed: () => _action('closeMenu'),
-                      icon: Icon(Icons.close_rounded, color: ink, size: 19),
-                    ),
-                  ],
-                ),
-              ),
-              Divider(height: 1, color: ink.withValues(alpha: .14)),
-              Expanded(child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                children: children,
-              )),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _clock(Color panel, Color ink) {
-    final hour = _now.hour.toString().padLeft(2, '0');
-    final minute = _now.minute.toString().padLeft(2, '0');
-    final second = _now.second.toString().padLeft(2, '0');
-    return Align(
-      alignment: Alignment.center,
-      child: GestureDetector(onPanUpdate: _move, onPanEnd: _moveEnd,
-        child: M3ECard(
-          variant: M3ECardVariant.elevated, color: panel,
-          padding: const EdgeInsets.fromLTRB(14, 7, 6, 7),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text('$hour:$minute:$second', style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: ink, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
-            const SizedBox(width: 7),
-            M3EIconButton(tooltip: 'Hide clock', variant: M3EIconButtonVariant.standard,
-              onPressed: () => _action('clockClose'), icon: Icon(Icons.close_rounded, color: ink, size: 17)),
-          ]),
-        ),
-      ),
-    );
-  }
-
 
   Widget _nodePicker(Color panel, Color ink) {
     final inputOnly = _state['inputOnly'] == true;
