@@ -267,7 +267,7 @@ class MilaNative {
     final dpr = view?.devicePixelRatio ?? 1.0;
     if (purpose == 'gesture' || purpose == 'multi_gesture') {
       List<Map<String, dynamic>> convertPath(dynamic rawPath) {
-        if (rawPath is! List) return <String, dynamic>[];
+        if (rawPath is! List) return <Map<String, dynamic>>[];
         final points = <Map<String, dynamic>>[];
         for (final raw in rawPath) {
           if (raw is! Map) continue;
