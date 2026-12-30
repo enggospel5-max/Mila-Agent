@@ -7,6 +7,30 @@ class MilaPlatform {
 
   static const MethodChannel _channel = MethodChannel('mila_platform');
 
+  static Future<Map<String, dynamic>> permissionStatus() async {
+    final raw = await _channel.invokeMethod<Map<dynamic, dynamic>>('getPermissionStatus') ??
+        const <dynamic, dynamic>{};
+    return Map<String, dynamic>.from(raw);
+  }
+
+  static Future<bool> openSystemSettings(String screen) async {
+    final value = screen.trim().toLowerCase();
+    if (value.isEmpty) throw ArgumentError.value(screen, 'screen', 'Settings page cannot be empty.');
+    return await _channel.invokeMethod<bool>(
+          'openSystemSettings',
+          <String, dynamic>{'screen': value},
+        ) ??
+        false;
+  }
+
+  static Future<bool> requestNotificationsPermission() async {
+    return await _channel.invokeMethod<bool>('requestNotificationsPermission') ?? false;
+  }
+
+  static Future<bool> moveHostToBack() async {
+    return await _channel.invokeMethod<bool>('moveHostToBack') ?? false;
+  }
+
   static Future<List<Map<String, dynamic>>> launchableApps() async {
     final raw = await _channel.invokeMethod<List<dynamic>>('getLaunchableApps') ??
         const <dynamic>[];

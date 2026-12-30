@@ -70,6 +70,19 @@ class MilaNative {
   static final List<Map<String, dynamic>> _recordedSteps = <Map<String, dynamic>>[];
   static Map<String, dynamic> _lastRun = <String, dynamic>{};
   static bool _overlayOpen = false;
+  static bool _runningInsideFloatingOverlay = false;
+
+  static void markRunningInsideFloatingOverlay() {
+    _runningInsideFloatingOverlay = true;
+  }
+
+  static Future<void> initialize() async {
+    await _database.database;
+    _ensureOverlaySubscription();
+    await dashboard();
+  }
+
+  static Future<bool> minimizeHostActivity() => MilaPlatform.moveHostToBack();
   static String _floatingMode = 'bubble';
   static String _appliedFloatingMode = '';
   static String _floatingTaskId = '';
@@ -353,7 +366,19 @@ class MilaNative {
     if (path != null) {
       unawaited(File(path).delete().catchError((Object _) => File(path)));
     }
-    unawaited(FlutterScreenOverlay.closeOverlay().catchError((Object _) {}));
+    if (_runningInsideFloatingOverlay) {
+      unawaited(FlutterScreenOverlay.resizeOverlay(
+        WindowSize.matchParent,
+        WindowSize.matchParent,
+        true,
+      ).catchError((Object _) => false));
+      unawaited(_saveOverlayState(<String, dynamic>{
+        'mode': 'workspace',
+        'pickerCompleted': true,
+      }));
+    } else {
+      unawaited(FlutterScreenOverlay.closeOverlay().catchError((Object _) {}));
+    }
   }
 
 
@@ -518,15 +543,23 @@ class MilaNative {
       throw StateError('Overlay permission is required for Pick.');
     }
 
-    await FlutterScreenOverlay.showOverlay(
-      height: WindowSize.matchParent,
-      width: WindowSize.matchParent,
-      alignment: OverlayAlignment.center,
-      flag: OverlayFlag.defaultFlag,
-      enableDrag: false,
-      overlayTitle: 'Mila Agent',
-      overlayContent: 'Live target picker',
-    );
+    if (_runningInsideFloatingOverlay && await FlutterScreenOverlay.isActive()) {
+      await FlutterScreenOverlay.resizeOverlay(
+        WindowSize.matchParent,
+        WindowSize.matchParent,
+        false,
+      );
+    } else {
+      await FlutterScreenOverlay.showOverlay(
+        height: WindowSize.matchParent,
+        width: WindowSize.matchParent,
+        alignment: OverlayAlignment.center,
+        flag: OverlayFlag.defaultFlag,
+        enableDrag: false,
+        overlayTitle: 'Mila Agent',
+        overlayContent: 'Live target picker',
+      );
+    }
     _overlayOpen = true;
     await _saveOverlayState(<String, dynamic>{
       'mode': 'livePicker',
@@ -551,6 +584,18 @@ class MilaNative {
     bool point = false,
   }) async {
     return _beginLivePicker(point ? 'point' : purpose, title: title);
+  }
+
+  static Future<Map<String, dynamic>> _safePermissionCheckMap(
+    Future<Map<String, dynamic>> Function() check,
+  ) async {
+    try {
+      return await check();
+    } on PlatformException {
+      return <String, dynamic>{};
+    } on MissingPluginException {
+      return <String, dynamic>{};
+    }
   }
 
   static Future<bool> _safePermissionCheck(Future<bool> Function() check) async {
@@ -686,6 +731,10 @@ class MilaNative {
         : await _safePermissionCheck(
             DeviceScreenshot.instance.checkMediaProjectionService,
           );
+    final systemPermissions = _testingMode
+        ? <String, dynamic>{}
+        : await _safePermissionCheckMap(MilaPlatform.permissionStatus);
+    final overlayGranted = _bool(systemPermissions['overlayEnabled'], overlayEnabled);
     return <String, dynamic>{
       'tasks': tasks,
       'textGroups': groups,
@@ -699,7 +748,13 @@ class MilaNative {
       'applicationSettings': app,
       'appearanceSettings': appearance,
       'accessibilityEnabled': accessibilityEnabled,
-      'overlayPermissionGranted': overlayEnabled,
+      'overlayEnabled': overlayGranted,
+      'overlayPermissionGranted': overlayGranted,
+      'batteryUnrestricted': _bool(systemPermissions['batteryUnrestricted']),
+      'notificationsAllowed': _bool(systemPermissions['notificationsAllowed'], true),
+      'exactAlarmsAllowed': _bool(systemPermissions['exactAlarmsAllowed'], true),
+      'manufacturer': _text(systemPermissions['manufacturer']),
+      'androidSdk': _int(systemPermissions['sdkInt']),
       'screenCaptureRunning': captureEnabled,
       'notificationListenerEnabled': false,
       'remoteRecognitionEndpoint': _text(app['remoteRecognitionEndpoint']),
@@ -1786,18 +1841,11 @@ class MilaNative {
   }
 
   static Future<void> openSystemSettings(String screen) async {
-    switch (screen.toLowerCase()) {
-      case 'accessibility':
-        await FlutterAccessibilityService.requestAccessibilityPermission();
-        break;
-      case 'overlay':
-      case 'display_over_other_apps':
-        await FlutterScreenOverlay.requestPermission();
-        break;
-      default:
-        await FlutterScreenOverlay.requestPermission();
-    }
+    await MilaPlatform.openSystemSettings(screen);
   }
+
+  static Future<bool> requestNotificationsPermission() =>
+      MilaPlatform.requestNotificationsPermission();
 
   static Future<Map<String, dynamic>> startScreenCapture() async {
     final granted = await DeviceScreenshot.instance.requestMediaProjection();
@@ -1902,6 +1950,10 @@ class MilaNative {
       case 'apps':
         width = WindowSize.matchParent;
         height = 520;
+        break;
+      case 'workspace':
+        width = WindowSize.matchParent;
+        height = WindowSize.matchParent;
         break;
       case 'clock':
         width = 230;
@@ -2061,7 +2113,7 @@ class MilaNative {
   }
 
   static Future<void> setFloatingMode(String mode) async {
-    const allowed = <String>{'bubble', 'panel', 'more', 'tasks', 'apps', 'clock'};
+    const allowed = <String>{'bubble', 'panel', 'more', 'tasks', 'apps', 'workspace', 'clock'};
     if (!allowed.contains(mode)) throw ArgumentError.value(mode, 'mode');
     _floatingMode = mode;
     await refreshFloating();
@@ -2100,6 +2152,7 @@ class MilaNative {
 
   static Future<Map<String, dynamic>> floating({
     Map<String, dynamic>? appearance,
+    bool expanded = false,
   }) async {
     if (appearance != null) {
       _floatingAppearance = Map<String, dynamic>.from(appearance);
@@ -2116,11 +2169,11 @@ class MilaNative {
     }
     try {
       await FlutterScreenOverlay.showOverlay(
-        height: 58,
-        width: 58,
-        alignment: OverlayAlignment.centerRight,
+        height: expanded ? WindowSize.matchParent : 58,
+        width: expanded ? WindowSize.matchParent : 58,
+        alignment: expanded ? OverlayAlignment.center : OverlayAlignment.centerRight,
         flag: OverlayFlag.defaultFlag,
-        enableDrag: true,
+        enableDrag: !expanded,
         overlayTitle: 'Mila Agent',
         overlayContent: 'Floating controls active above other apps',
         positionGravity: PositionGravity.auto,
@@ -2138,8 +2191,8 @@ class MilaNative {
         };
       }
       _overlayOpen = true;
-      _floatingMode = 'bubble';
-      _appliedFloatingMode = 'bubble';
+      _floatingMode = expanded ? 'workspace' : 'bubble';
+      _appliedFloatingMode = expanded ? 'workspace' : 'bubble';
       await refreshFloating();
       return <String, dynamic>{'started': true, 'active': true};
     } on PlatformException catch (error) {
