@@ -117,7 +117,8 @@ class MilaPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
                 }
                 "autostart" -> if (Build.MANUFACTURER.equals("Xiaomi", true) ||
-                    Build.MANUFACTURER.equals("Redmi", true)) {
+                    Build.MANUFACTURER.equals("Redmi", true) ||
+                    Build.MANUFACTURER.equals("Poco", true)) {
                     Intent("miui.intent.action.OP_AUTO_START")
                 } else {
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
