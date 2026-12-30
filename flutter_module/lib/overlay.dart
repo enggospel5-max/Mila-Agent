@@ -334,6 +334,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     const items = <(String, String, IconData)>[
       ('home', 'Android Home', Icons.home_rounded),
       ('back', 'Back', Icons.arrow_back_rounded),
+      ('apps', 'Open app', Icons.apps_rounded),
       ('recents', 'Recent apps', Icons.crop_square_rounded),
       ('pointPicker', 'Pick click point', Icons.add_location_alt_rounded),
       ('areaPicker', 'Pick click area', Icons.crop_free_rounded),
@@ -899,6 +900,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       case 'stop': return Icons.stop_rounded;
       case 'record': return Icons.fiber_manual_record_rounded;
       case 'tasks': return Icons.playlist_play_rounded;
+      case 'apps': return Icons.apps_rounded;
       case 'pick': return Icons.touch_app_rounded;
       case 'gesture': return Icons.gesture_rounded;
       case 'save': return Icons.save_rounded;

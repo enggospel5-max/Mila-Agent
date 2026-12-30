@@ -1898,6 +1898,7 @@ class MilaNative {
         break;
       case 'more':
       case 'tasks':
+      case 'apps':
         width = WindowSize.matchParent;
         height = 520;
         break;
@@ -1941,6 +1942,9 @@ class MilaNative {
     if (!await _resizeFloatingForMode(_floatingMode)) return;
 
     final tasks = await _database.tasks();
+    final launchableApps = _floatingMode == 'apps'
+        ? await MilaPlatform.launchableApps()
+        : const <Map<String, dynamic>>[];
     final preferredId = _floatingTaskId.isNotEmpty
         ? _floatingTaskId
         : _text(_lastRun['taskId']);
@@ -2006,6 +2010,7 @@ class MilaNative {
     }
     controls.addAll(<Map<String, dynamic>>[
       <String, dynamic>{'action': 'tasks', 'label': 'Choose', 'icon': 'tasks'},
+      <String, dynamic>{'action': 'apps', 'label': 'Open app', 'icon': 'apps'},
       <String, dynamic>{'action': 'buttonPicker', 'label': 'Pick', 'icon': 'pick'},
       <String, dynamic>{'action': 'gesturePicker', 'label': 'Swipe', 'icon': 'gesture'},
       <String, dynamic>{
@@ -2035,6 +2040,7 @@ class MilaNative {
         'name': task['name'],
         'actions': _maps(task['steps']).length,
       }).toList(),
+      'apps': launchableApps,
       'controls': controls,
       'status': running
           ? (paused ? 'PAUSED' : 'RUNNING')
@@ -2053,7 +2059,7 @@ class MilaNative {
   }
 
   static Future<void> setFloatingMode(String mode) async {
-    const allowed = <String>{'bubble', 'panel', 'more', 'tasks', 'clock'};
+    const allowed = <String>{'bubble', 'panel', 'more', 'tasks', 'apps', 'clock'};
     if (!allowed.contains(mode)) throw ArgumentError.value(mode, 'mode');
     _floatingMode = mode;
     await refreshFloating();
@@ -2068,6 +2074,12 @@ class MilaNative {
     _floatingTaskId = id;
     _floatingTaskName = _text(task['name'], 'Untitled automation');
     _floatingMode = 'panel';
+    await refreshFloating();
+  }
+
+  static Future<void> launchFloatingApp(String packageName) async {
+    await MilaPlatform.launchApp(packageName);
+    _floatingMode = 'bubble';
     await refreshFloating();
   }
 
@@ -2095,21 +2107,40 @@ class MilaNative {
         'message': 'Overlay permission was not granted',
       };
     }
-    await FlutterScreenOverlay.showOverlay(
-      height: 58,
-      width: 58,
-      alignment: OverlayAlignment.centerRight,
-      flag: OverlayFlag.defaultFlag,
-      enableDrag: true,
-      overlayTitle: 'Mila Agent',
-      overlayContent: 'Automation controls',
-      positionGravity: PositionGravity.auto,
-    );
-    _overlayOpen = true;
-    _floatingMode = 'bubble';
-    _appliedFloatingMode = '';
-    await refreshFloating();
-    return <String, dynamic>{'started': true};
+    try {
+      await FlutterScreenOverlay.showOverlay(
+        height: 58,
+        width: 58,
+        alignment: OverlayAlignment.centerRight,
+        flag: OverlayFlag.defaultFlag,
+        enableDrag: true,
+        overlayTitle: 'Mila Agent',
+        overlayContent: 'Floating controls active above other apps',
+        positionGravity: PositionGravity.auto,
+      );
+      var active = false;
+      for (var attempt = 0; attempt < 12; attempt++) {
+        active = await FlutterScreenOverlay.isActive();
+        if (active) break;
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+      }
+      if (!active) {
+        return <String, dynamic>{
+          'started': false,
+          'message': 'Android did not attach the floating window. Check Display over other apps permission and try again.',
+        };
+      }
+      _overlayOpen = true;
+      _floatingMode = 'bubble';
+      _appliedFloatingMode = 'bubble';
+      await refreshFloating();
+      return <String, dynamic>{'started': true, 'active': true};
+    } on PlatformException catch (error) {
+      return <String, dynamic>{
+        'started': false,
+        'message': 'Android could not start the floating service (' + error.code + '): ' + (error.message ?? 'No details'),
+      };
+    }
   }
 
   static Future<void> closeFloating() async {

@@ -447,6 +447,12 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
         case 'tasks':
           await MilaNative.setFloatingMode('tasks');
           break;
+        case 'apps':
+          await MilaNative.setFloatingMode('apps');
+          break;
+        case 'launchApp':
+          await MilaNative.launchFloatingApp(_text(values['package']));
+          break;
         case 'selectTask':
           await MilaNative.selectFloatingTask(_text(values['id']));
           break;
@@ -1059,14 +1065,43 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
   Future<void> _floating() async {
     try {
       final response = await MilaNative.floating();
-      if (response['requiresAccessibility'] == true) {
-        _showMessage(context, 'Enable Mila accessibility access first');
+      if (response['started'] != true) {
+        _showMessage(context, _text(response['message'], 'Floating controls were not started'));
         await _openTool('permissions');
-      } else {
-        _showMessage(context, 'Floating controls requested');
+        return;
       }
-    } catch (_) {
-      _showMessage(context, 'Could not open floating controls');
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.picture_in_picture_alt_rounded, size: 30),
+          title: const Text('Floating controller is active'),
+          content: const Text(
+            'The bubble is an Android system overlay. Press Home or Recent apps to switch to any app; the bubble stays above it. Open the bubble and choose Open app to launch a target, then use Pick to select controls on that screen.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Got it'),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                MilaNative.setFloatingMode('apps');
+              },
+              icon: const Icon(Icons.apps_rounded),
+              label: const Text('Open app list'),
+            ),
+          ],
+        ),
+      );
+    } on PlatformException catch (error) {
+      if (mounted) {
+        _showMessage(context, 'Floating controller failed: ' + (error.message ?? error.code));
+        await _openTool('permissions');
+      }
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Floating controller failed: $error');
     }
   }
 
@@ -8197,12 +8232,22 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
   }
 
   Widget _permissionsBody() {
+    final overlay = _bool(_data['overlayEnabled']);
     final access = _bool(_data['accessibilityEnabled']);
     final notifications = _bool(_data['notificationListenerEnabled']);
     final capture = _bool(_data['screenCaptureRunning']);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        _PermissionTile(
+          title: 'Display over other apps',
+          detail: overlay
+              ? 'Enabled · the floating controller can stay above other apps'
+              : 'Required to show the controller outside Mila Agent',
+          enabled: overlay,
+          button: 'Open overlay permission settings',
+          onPressed: () => MilaNative.openSystemSettings('overlay'),
+        ),
         _PermissionTile(
           title: 'Accessibility service',
           detail: access ? 'Enabled' : 'Required to interact with apps and replay actions',
