@@ -158,20 +158,27 @@ jobs:
           echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
 
       - name: Build APKs
-        run: gradle --no-parallel --max-workers=2 assemblePreview assembleRelease --no-daemon
+        run: gradle --no-parallel --max-workers=2 assembleDebug assemblePreview assembleRelease --no-daemon
 
       - name: Verify device APKs
         shell: bash
         run: |
           set -euo pipefail
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          DEBUG="app/build/outputs/apk/debug"
           PREVIEW="app/build/outputs/apk/preview"
           RELEASE="app/build/outputs/apk/release"
           for abi in armeabi-v7a arm64-v8a x86_64; do
+            debug_apk="$(find "$DEBUG" -maxdepth 1 -name "app-${abi}-debug.apk" -print -quit)"
+            test -n "$debug_apk" && test -s "$debug_apk"
+            "$AAPT" dump badging "$debug_apk" | grep -q "sdkVersion:'24'"
+            "$AAPT" dump badging "$debug_apk" | grep -q "application-debuggable"
+            echo "Verified debug $(basename "$debug_apk")"
+
             apk="$(find "$PREVIEW" -maxdepth 1 -name "app-${abi}-preview.apk" -print -quit)"
             test -n "$apk" && test -s "$apk"
             "$AAPT" dump badging "$apk" | grep -q "sdkVersion:'24'"
-            echo "Verified $(basename "$apk")"
+            echo "Verified preview $(basename "$apk")"
           done
           test -d "$RELEASE"
           find "$RELEASE" -maxdepth 1 -name "*.apk" -size +0c | grep -q .
@@ -185,6 +192,7 @@ jobs:
         with:
           name: mila-agent-${{ steps.app_version.outputs.version_name }}-apks
           path: |
+            app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/preview/*.apk
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
