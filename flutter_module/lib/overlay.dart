@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -38,6 +39,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   int _recordingElapsedBaseSeconds = 0;
   int _workspaceWidth = 360;
   int _workspaceHeight = 560;
+  Timer? _workspaceResizeTimer;
   Offset? _pointPickerLocal;
   int? _pointPickerX;
   int? _pointPickerY;
@@ -104,6 +106,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   @override
   void dispose() {
     _clockTimer?.cancel();
+    _workspaceResizeTimer?.cancel();
     _overlayUpdates?.cancel();
     _localStateUpdates?.cancel();
     super.dispose();
@@ -295,47 +298,106 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     }
   }
 
+  void _resizeWorkspace(DragUpdateDetails details) {
+    final views = ui.PlatformDispatcher.instance.views;
+    final view = views.isEmpty ? null : views.first;
+    final dpr = view?.devicePixelRatio ?? 1.0;
+    final screenWidth = view == null ? 460 : (view.physicalSize.width / dpr).round();
+    final screenHeight = view == null ? 740 : (view.physicalSize.height / dpr).round();
+    final maxWidth = (screenWidth - 24).clamp(280, 460);
+    final maxHeight = (screenHeight - 100).clamp(420, 740);
+    _workspaceWidth = (_workspaceWidth + details.delta.dx.round()).clamp(280, maxWidth);
+    _workspaceHeight = (_workspaceHeight + details.delta.dy.round()).clamp(420, maxHeight);
+    MilaNative.rememberFloatingWindowSize(_workspaceWidth, _workspaceHeight);
+    _workspaceResizeTimer?.cancel();
+    _workspaceResizeTimer = Timer(const Duration(milliseconds: 36), () {
+      unawaited(_commitWorkspaceSize());
+    });
+  }
+
+  Future<void> _commitWorkspaceSize() async {
+    try {
+      await FlutterScreenOverlay.resizeOverlay(
+        _workspaceWidth,
+        _workspaceHeight,
+        false,
+      );
+      await FlutterScreenOverlay.updateFlag(OverlayFlag.focusPointer);
+    } catch (_) {}
+  }
+
   Widget _workspaceShell() {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .58)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .24),
-            blurRadius: 24,
-            spreadRadius: 1,
-            offset: const Offset(0, 8),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Container(
+          margin: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: scheme.outlineVariant.withValues(alpha: .58)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .24),
+                blurRadius: 24,
+                spreadRadius: 1,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          GestureDetector(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onPanUpdate: _move,
+                onPanEnd: _moveEnd,
+                child: SizedBox(
+                  height: 17,
+                  child: Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: scheme.onSurfaceVariant.withValues(alpha: .48),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const Expanded(child: MilaFloatingWorkspace()),
+            ],
+          ),
+        ),
+        Positioned(
+          right: 5,
+          bottom: 5,
+          child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onPanUpdate: _move,
-            onPanEnd: _moveEnd,
-            child: SizedBox(
-              height: 17,
-              child: Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: scheme.onSurfaceVariant.withValues(alpha: .48),
-                    borderRadius: BorderRadius.circular(8),
+            onPanUpdate: _resizeWorkspace,
+            onPanEnd: (_) {
+              _workspaceResizeTimer?.cancel();
+              unawaited(_commitWorkspaceSize());
+            },
+            child: Tooltip(
+              message: 'Resize floating workspace',
+              child: SizedBox(
+                width: 25,
+                height: 25,
+                child: Center(
+                  child: Icon(
+                    Icons.open_in_full_rounded,
+                    size: 14,
+                    color: scheme.onSurfaceVariant.withValues(alpha: .65),
                   ),
                 ),
               ),
             ),
           ),
-          const Expanded(child: MilaFloatingWorkspace()),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
