@@ -1,22 +1,37 @@
 package com.mila.platform
 
+import android.Manifest
+import android.app.Activity
+import android.app.AlarmManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.PluginRegistry
 
 /**
- * Android capability adapter only. Mila's UI, task state, action selection and
- * execution flow remain in Flutter/Dart.
+ * Android capability adapter only. All visible app and floating UI stays in Dart.
  */
-class MilaPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+class MilaPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
+    ActivityAware, PluginRegistry.RequestPermissionsResultListener {
     companion object {
         private const val CHANNEL = "mila_platform"
+        private const val REQUEST_NOTIFICATIONS = 7401
     }
 
     private var appContext: Context? = null
+    private var activity: Activity? = null
     private var channel: MethodChannel? = null
+    private var pendingNotificationResult: MethodChannel.Result? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         appContext = binding.applicationContext
@@ -30,8 +45,145 @@ class MilaPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "shareText" -> shareText(call, result)
             "getLaunchableApps" -> getLaunchableApps(result)
             "launchApp" -> launchApp(call, result)
+            "getPermissionStatus" -> getPermissionStatus(result)
+            "openSystemSettings" -> openSystemSettings(call, result)
+            "requestNotificationsPermission" -> requestNotificationsPermission(result)
+            "moveHostToBack" -> moveHostToBack(result)
             else -> result.notImplemented()
         }
+    }
+
+    private fun getPermissionStatus(result: MethodChannel.Result) {
+        val context = appContext
+        if (context == null) {
+            result.error("PLATFORM_UNAVAILABLE", "Mila's Android bridge is unavailable.", null)
+            return
+        }
+        try {
+            val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val notifications = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val batteryUnrestricted = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                power.isIgnoringBatteryOptimizations(context.packageName)
+            val notificationsAllowed = Build.VERSION.SDK_INT < 33 ||
+                (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
+                    notifications.areNotificationsEnabled())
+            val exactAlarmsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                alarms.canScheduleExactAlarms()
+            result.success(mapOf(
+                "overlayEnabled" to (Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                    Settings.canDrawOverlays(context)),
+                "batteryUnrestricted" to batteryUnrestricted,
+                "notificationsAllowed" to notificationsAllowed,
+                "exactAlarmsAllowed" to exactAlarmsAllowed,
+                "manufacturer" to Build.MANUFACTURER.lowercase(),
+                "sdkInt" to Build.VERSION.SDK_INT,
+                "packageName" to context.packageName
+            ))
+        } catch (error: Exception) {
+            result.error("PERMISSION_STATUS_FAILED", error.message ?: "Android could not check permission status.", null)
+        }
+    }
+
+    private fun openSystemSettings(call: MethodCall, result: MethodChannel.Result) {
+        val context = appContext
+        if (context == null) {
+            result.error("PLATFORM_UNAVAILABLE", "Mila's Android bridge is unavailable.", null)
+            return
+        }
+        val screen = call.argument<String>("screen")?.lowercase().orEmpty()
+        val packageUri = Uri.parse("package:" + context.packageName)
+        try {
+            val intent = when (screen) {
+                "overlay", "display_over_other_apps" ->
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)
+                "accessibility" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                "battery" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
+                } else {
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+                }
+                "battery_list" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                "notifications" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(
+                        Settings.EXTRA_APP_PACKAGE, context.packageName
+                    )
+                } else {
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+                }
+                "exact_alarms" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)
+                } else {
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+                }
+                "autostart" -> if (Build.MANUFACTURER.equals("Xiaomi", true) ||
+                    Build.MANUFACTURER.equals("Redmi", true)) {
+                    Intent("miui.intent.action.OP_AUTO_START")
+                } else {
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+                }
+                "application", "app" ->
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+                else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+            }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+            if (intent.resolveActivity(context.packageManager) == null) {
+                val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(fallback)
+            } else {
+                context.startActivity(intent)
+            }
+            result.success(true)
+        } catch (error: Exception) {
+            result.error("SETTINGS_OPEN_FAILED", error.message ?: "Android could not open that settings page.", null)
+        }
+    }
+
+    private fun requestNotificationsPermission(result: MethodChannel.Result) {
+        val context = appContext
+        if (context == null) {
+            result.error("PLATFORM_UNAVAILABLE", "Mila's Android bridge is unavailable.", null)
+            return
+        }
+        if (Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            result.success(true)
+            return
+        }
+        val host = activity
+        if (host == null) {
+            result.error("NO_ACTIVITY", "Open Mila's setup screen to grant notification permission.", null)
+            return
+        }
+        if (pendingNotificationResult != null) {
+            result.error("PERMISSION_REQUEST_ACTIVE", "A notification permission request is already open.", null)
+            return
+        }
+        pendingNotificationResult = result
+        host.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ): Boolean {
+        if (requestCode != REQUEST_NOTIFICATIONS) return false
+        pendingNotificationResult?.success(
+            grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        )
+        pendingNotificationResult = null
+        return true
+    }
+
+    private fun moveHostToBack(result: MethodChannel.Result) {
+        val host = activity
+        if (host == null) {
+            result.error("NO_ACTIVITY", "Mila's setup activity is no longer attached.", null)
+            return
+        }
+        result.success(host.moveTaskToBack(true))
     }
 
     private fun getLaunchableApps(result: MethodChannel.Result) {
@@ -128,9 +280,28 @@ class MilaPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
     }
 
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        activity = binding.activity
+        binding.addRequestPermissionsResultListener(this)
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() {
+        activity = null
+    }
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
+        onAttachedToActivity(binding)
+    }
+
+    override fun onDetachedFromActivity() {
+        activity = null
+    }
+
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel?.setMethodCallHandler(null)
         channel = null
+        activity = null
         appContext = null
+        pendingNotificationResult = null
     }
 }
