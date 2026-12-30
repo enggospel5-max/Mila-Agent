@@ -2,6 +2,7 @@ import 'action_history.dart';
 import 'text_list_codec.dart';
 import 'action_editor_model.dart';
 import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
+import 'overlay.dart' show MilaFloatingOverlayApp;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -286,6 +287,532 @@ class MilaApp extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _PermissionBootstrapPage extends StatefulWidget {
+  const _PermissionBootstrapPage();
+
+  @override
+  State<_PermissionBootstrapPage> createState() => _PermissionBootstrapPageState();
+}
+
+class _PermissionBootstrapPageState extends State<_PermissionBootstrapPage>
+    with WidgetsBindingObserver {
+  Map<String, dynamic> _data = <String, dynamic>{};
+  bool _loading = true;
+  bool _opening = false;
+
+  bool get _overlay => _bool(_data['overlayEnabled']);
+  bool get _accessibility => _bool(_data['accessibilityEnabled']);
+  bool get _battery => _bool(_data['batteryUnrestricted']);
+  bool get _notifications => _bool(_data['notificationsAllowed'], true);
+  bool get _exactAlarms => _bool(_data['exactAlarmsAllowed'], true);
+  String get _manufacturer => _text(_data['manufacturer']).toLowerCase();
+  bool get _isXiaomi => _manufacturer.contains('xiaomi') ||
+      _manufacturer.contains('redmi') || _manufacturer.contains('poco');
+  bool get _canLaunch => _overlay && _accessibility;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final next = await MilaNative.dashboard();
+      if (mounted) setState(() => _data = next);
+    } catch (_) {
+      if (mounted) _showMessage(context, 'Could not check Android permissions');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _openSetting(String key) async {
+    try {
+      await MilaNative.openSystemSettings(key);
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not open Android settings: $error');
+    }
+  }
+
+  Future<void> _requestNotifications() async {
+    try {
+      final granted = await MilaNative.requestNotificationsPermission();
+      if (!granted && mounted) await _openSetting('notifications');
+    } catch (_) {
+      if (mounted) await _openSetting('notifications');
+    }
+    await _refresh();
+  }
+
+  Future<void> _launchFloating() async {
+    if (!_canLaunch || _opening) return;
+    setState(() => _opening = true);
+    try {
+      final colors = Theme.of(context).colorScheme;
+      final result = await MilaNative.floating(
+        expanded: true,
+        appearance: <String, dynamic>{
+          'accent': colors.primary.toARGB32(),
+          'panel': colors.surfaceContainerHigh.toARGB32(),
+          'panelInk': colors.onSurface.toARGB32(),
+          'brightness': colors.brightness == Brightness.light ? 'light' : 'dark',
+        },
+      );
+      if (result['started'] != true) {
+        throw StateError(_text(result['message'], 'Floating controller could not start'));
+      }
+      await MilaNative.minimizeHostActivity();
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not start Mila: $error');
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final sdk = _int(_data['androidSdk']);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 22, 18, 22),
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Icon(Icons.ads_click_rounded, color: scheme.onPrimaryContainer, size: 25),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Mila',
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Refresh permissions',
+                      onPressed: _refresh,
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Text('Required', style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w800,
+                )),
+                const SizedBox(height: 8),
+                _SetupPermissionRow(
+                  icon: Icons.picture_in_picture_alt_rounded,
+                  title: 'Display over other apps',
+                  enabled: _overlay,
+                  onTap: () => _openSetting('overlay'),
+                ),
+                _SetupPermissionRow(
+                  icon: Icons.accessibility_new_rounded,
+                  title: 'Accessibility',
+                  enabled: _accessibility,
+                  onTap: () => _openSetting('accessibility'),
+                ),
+                const SizedBox(height: 20),
+                Text('Background reliability', style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w800,
+                )),
+                const SizedBox(height: 8),
+                _SetupPermissionRow(
+                  icon: Icons.battery_saver_rounded,
+                  title: 'Unrestricted battery',
+                  enabled: _battery,
+                  onTap: () => _openSetting('battery'),
+                ),
+                if (sdk >= 33 || sdk == 0)
+                  _SetupPermissionRow(
+                    icon: Icons.notifications_active_outlined,
+                    title: 'Notifications',
+                    enabled: _notifications,
+                    onTap: _requestNotifications,
+                  ),
+                if (_isXiaomi)
+                  _SetupPermissionRow(
+                    icon: Icons.rocket_launch_rounded,
+                    title: 'Xiaomi auto-start',
+                    enabled: false,
+                    status: 'Open',
+                    onTap: () => _openSetting('autostart'),
+                  ),
+                if (sdk >= 31)
+                  _SetupPermissionRow(
+                    icon: Icons.alarm_rounded,
+                    title: 'Exact alarms',
+                    enabled: _exactAlarms,
+                    status: _exactAlarms ? 'Allowed' : 'Optional',
+                    onTap: () => _openSetting('exact_alarms'),
+                  ),
+                const SizedBox(height: 26),
+                FilledButton.icon(
+                  onPressed: _canLaunch && !_opening ? _launchFloating : null,
+                  icon: _opening
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.open_in_new_rounded),
+                  label: Text(_opening ? 'Opening Mila' : 'Open floating workspace'),
+                ),
+                if (!_canLaunch) ...[
+                  const SizedBox(height: 9),
+                  Text(
+                    'Enable both required permissions to continue.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Text(
+                  'Screen capture is requested only when an automation needs visual recognition.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+                if (_loading) ...[
+                  const SizedBox(height: 14),
+                  const LinearProgressIndicator(),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SetupPermissionRow extends StatelessWidget {
+  const _SetupPermissionRow({
+    required this.icon,
+    required this.title,
+    required this.enabled,
+    required this.onTap,
+    this.status,
+  });
+
+  final IconData icon;
+  final String title;
+  final bool enabled;
+  final String? status;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final trailing = status ?? (enabled ? 'Enabled' : 'Enable');
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Material(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: enabled ? null : onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            child: Row(
+              children: [
+                Icon(icon, color: enabled ? scheme.primary : scheme.onSurfaceVariant, size: 22),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  )),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  trailing,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: enabled ? scheme.primary : scheme.secondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Icon(
+                  enabled ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+                  color: enabled ? scheme.primary : scheme.onSurfaceVariant,
+                  size: 19,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FloatingControllerWorkspace extends StatefulWidget {
+  const _FloatingControllerWorkspace();
+
+  @override
+  State<_FloatingControllerWorkspace> createState() => _FloatingControllerWorkspaceState();
+}
+
+class _FloatingControllerWorkspaceState extends State<_FloatingControllerWorkspace> {
+  StreamSubscription<dynamic>? _overlaySubscription;
+  bool _collapsed = false;
+  String _overlayTool = 'workspace';
+
+  static const Set<String> _toolModes = <String>{
+    'livePicker',
+    'nodePicker',
+    'nodeDetails',
+    'recording',
+    'areaPicker',
+    'pointPicker',
+    'gestureTrail',
+    'notice',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _overlaySubscription = FlutterScreenOverlay.overlayListener.listen((dynamic value) {
+      if (!mounted || value is! Map) return;
+      final event = Map<dynamic, dynamic>.from(value);
+      if (_text(event['kind']) == 'controller') {
+        final action = _text(event['action']);
+        if (action == 'expand') {
+          setState(() {
+            _collapsed = false;
+            _overlayTool = 'workspace';
+          });
+        } else if (action == 'collapse') {
+          setState(() {
+            _collapsed = true;
+            _overlayTool = 'workspace';
+          });
+        }
+        return;
+      }
+      if (_text(event['kind']) != 'state') return;
+      final mode = _text(event['mode'], 'workspace');
+      setState(() {
+        if (mode == 'workspace') {
+          _overlayTool = 'workspace';
+          _collapsed = false;
+        } else if (_toolModes.contains(mode)) {
+          _overlayTool = mode;
+          _collapsed = false;
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _overlaySubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _collapse() async {
+    if (_collapsed) return;
+    setState(() => _collapsed = true);
+    try {
+      await MilaNative.resizeFloatingWindow(expanded: false);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _collapsed = false);
+        _showMessage(context, 'Could not minimise Mila: $error');
+      }
+    }
+  }
+
+  Future<void> _expand() async {
+    if (!_collapsed) return;
+    setState(() => _collapsed = false);
+    try {
+      await MilaNative.resizeFloatingWindow(expanded: true);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _collapsed = true);
+        _showMessage(context, 'Could not expand Mila: $error');
+      }
+    }
+  }
+
+  Future<void> _openApps() async {
+    try {
+      final apps = await MilaNative.launchableApps();
+      if (!mounted) return;
+      final selected = await showModalBottomSheet<Map<String, dynamic>>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (sheetContext) => _FloatingAppsSheet(apps: apps),
+      );
+      if (selected == null || !mounted) return;
+      await _collapse();
+      await MilaNative.openFloatingApp(_text(selected['package']));
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not open app: $error');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_overlayTool != 'workspace') {
+      return const MilaFloatingOverlayApp();
+    }
+    if (_collapsed) {
+      final scheme = Theme.of(context).colorScheme;
+      return Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Center(
+          child: GestureDetector(
+            onTap: _expand,
+            onLongPress: () => MilaNative.closeFloating(),
+            child: Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .20),
+                    blurRadius: 14,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              alignment: Alignment.center,
+              child: Icon(Icons.ads_click_rounded, color: scheme.onPrimary, size: 26),
+            ),
+          ),
+        ),
+      );
+    }
+    return _MainWorkspace(
+      floatingController: true,
+      onCollapse: _collapse,
+      onOpenApps: _openApps,
+    );
+  }
+}
+
+class _FloatingAppsSheet extends StatefulWidget {
+  const _FloatingAppsSheet({required this.apps});
+
+  final List<Map<String, dynamic>> apps;
+
+  @override
+  State<_FloatingAppsSheet> createState() => _FloatingAppsSheetState();
+}
+
+class _FloatingAppsSheetState extends State<_FloatingAppsSheet> {
+  final TextEditingController _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _search.text.trim().toLowerCase();
+    final apps = widget.apps.where((app) =>
+      _text(app['label']).toLowerCase().contains(query)
+    ).toList(growable: false);
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 14,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * .72,
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Open app', style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  )),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search_rounded),
+                hintText: 'Search apps',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: apps.isEmpty
+                  ? Center(child: Text(
+                      widget.apps.isEmpty ? 'No launchable apps found' : 'No matching apps',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ))
+                  : ListView.separated(
+                      itemCount: apps.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final app = apps[index];
+                        final label = _text(app['label']);
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: scheme.secondaryContainer,
+                            child: Icon(Icons.android_rounded, color: scheme.onSecondaryContainer),
+                          ),
+                          title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          onTap: () => Navigator.pop(context, app),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -708,7 +1235,15 @@ class _MilaTimedPromptDialogState extends State<_MilaTimedPromptDialog> {
 }
 
 class _MainWorkspace extends StatefulWidget {
-  const _MainWorkspace();
+  const _MainWorkspace({
+    this.floatingController = false,
+    this.onCollapse,
+    this.onOpenApps,
+  });
+
+  final bool floatingController;
+  final VoidCallback? onCollapse;
+  final VoidCallback? onOpenApps;
 
   @override
   State<_MainWorkspace> createState() => _MainWorkspaceState();
@@ -1129,24 +1664,43 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: widget.floatingController ? 56 : 64,
         leading: Padding(
-          padding: const EdgeInsetsDirectional.only(start: 14),
-          child: Icon(Icons.ads_click_rounded, color: scheme.primary, size: 25),
+          padding: const EdgeInsetsDirectional.only(start: 13),
+          child: Icon(Icons.ads_click_rounded, color: scheme.primary, size: 24),
         ),
-        title: Text(const <String>['Home', 'Automation', 'AI Chat', 'Settings'][_tab]),
-        actions: [
-          IconButton(
-            tooltip: 'Guide',
-            onPressed: _showGuide,
-            icon: const Icon(Icons.help_outline_rounded),
-          ),
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          const SizedBox(width: 6),
-        ],
+        title: Text(
+          widget.floatingController
+              ? 'Mila'
+              : const <String>['Home', 'Automation', 'AI Chat', 'Settings'][_tab],
+        ),
+        actions: widget.floatingController
+            ? [
+                IconButton(
+                  tooltip: 'Open app',
+                  onPressed: widget.onOpenApps,
+                  icon: const Icon(Icons.apps_rounded),
+                ),
+                IconButton(
+                  tooltip: 'Minimise',
+                  onPressed: widget.onCollapse,
+                  icon: const Icon(Icons.picture_in_picture_alt_rounded),
+                ),
+                const SizedBox(width: 5),
+              ]
+            : [
+                IconButton(
+                  tooltip: 'Guide',
+                  onPressed: _showGuide,
+                  icon: const Icon(Icons.help_outline_rounded),
+                ),
+                IconButton(
+                  tooltip: 'Refresh',
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+                const SizedBox(width: 6),
+              ],
       ),
       body: _loading && _data.isEmpty
           ? const Center(child: CircularProgressIndicator())
