@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.provider.ContactsContract
 import android.provider.Settings
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -45,11 +46,81 @@ class MilaPlatformPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
             "shareText" -> shareText(call, result)
             "getLaunchableApps" -> getLaunchableApps(result)
             "launchApp" -> launchApp(call, result)
+            "performSystemAction" -> performSystemAction(call, result)
             "getPermissionStatus" -> getPermissionStatus(result)
             "openSystemSettings" -> openSystemSettings(call, result)
             "requestNotificationsPermission" -> requestNotificationsPermission(result)
             "moveHostToBack" -> moveHostToBack(result)
             else -> result.notImplemented()
+        }
+    }
+
+    private fun performSystemAction(call: MethodCall, result: MethodChannel.Result) {
+        val context = appContext
+        if (context == null) {
+            result.error("PLATFORM_UNAVAILABLE", "Mila's Android bridge is unavailable.", null)
+            return
+        }
+
+        val action = call.argument<String>("action")?.trim()?.lowercase().orEmpty()
+        val target = call.argument<String>("target")?.trim().orEmpty()
+        val packageName = call.argument<String>("packageName")?.trim().orEmpty()
+        try {
+            val intent = when (action) {
+                "openurl" -> {
+                    val uri = Uri.parse(target)
+                    val scheme = uri.scheme?.lowercase().orEmpty()
+                    if (scheme !in setOf("http", "https", "mailto")) {
+                        result.error("UNSUPPORTED_URL", "Only web and email links can be opened by this action.", null)
+                        return
+                    }
+                    Intent(Intent.ACTION_VIEW, uri)
+                }
+                "searchweb" -> {
+                    if (target.isEmpty()) {
+                        result.error("EMPTY_QUERY", "Enter text to search for.", null)
+                        return
+                    }
+                    val encoded = java.net.URLEncoder.encode(target, "UTF-8")
+                    Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$encoded"))
+                }
+                "opendialer" -> {
+                    val uri = if (target.isEmpty()) Uri.parse("tel:")
+                        else Uri.fromParts("tel", target, null)
+                    Intent(Intent.ACTION_DIAL, uri)
+                }
+                "opencontacts" ->
+                    Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)
+                "openappsettings" -> {
+                    val selectedPackage = if (packageName.isEmpty()) context.packageName else packageName
+                    if (selectedPackage != context.packageName &&
+                        context.packageManager.getLaunchIntentForPackage(selectedPackage) == null) {
+                        result.error("APP_NOT_AVAILABLE", "That app is not installed or cannot be opened.", null)
+                        return
+                    }
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$selectedPackage")
+                    )
+                }
+                else -> {
+                    result.error("UNKNOWN_ACTION", "Unsupported system action: $action", null)
+                    return
+                }
+            }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+            if (intent.resolveActivity(context.packageManager) == null) {
+                result.error("NO_HANDLER", "Android has no app available for this action.", null)
+                return
+            }
+            context.startActivity(intent)
+            result.success(true)
+        } catch (error: Exception) {
+            result.error(
+                "SYSTEM_ACTION_FAILED",
+                error.message ?: "Android could not complete this action.",
+                null
+            )
         }
     }
 
