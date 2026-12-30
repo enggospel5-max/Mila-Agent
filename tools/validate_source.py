@@ -250,8 +250,8 @@ if "compileSdkVersion" not in flutter_sdk_patch or "37" not in flutter_sdk_patch
     fail("The generated Flutter add-to-app library must be patched to compile against Android API 37")
 if "patch_flutter_module_compile_sdk.py" not in workflow:
     fail("Android build does not patch the generated Flutter module compile SDK")
-if "Patch dynamic_color for the add-to-app host" not in workflow:
-    fail("Android build does not patch dynamic_color before Gradle configuration")
+if "Patch Android library compile SDKs for the add-to-app host" not in workflow:
+    fail("Android build does not patch generated Flutter and dynamic-color compile SDKs before Gradle configuration")
 
 proguard_rules = read(APP / "proguard-rules.pro")
 if "-keep class io.flutter.plugins.GeneratedPluginRegistrant" not in proguard_rules:
