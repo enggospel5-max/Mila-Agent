@@ -1951,7 +1951,7 @@ class MilaNative {
     await FlutterScreenOverlay.resizeOverlay(
       dimensions[0],
       dimensions[1],
-      enableDrag: false,
+      false,
     );
     await FlutterScreenOverlay.updateFlag(OverlayFlag.focusPointer);
     await _saveOverlayState(<String, dynamic>{
