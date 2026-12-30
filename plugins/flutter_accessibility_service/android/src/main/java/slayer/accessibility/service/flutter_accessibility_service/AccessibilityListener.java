@@ -8,15 +8,18 @@ import android.accessibilityservice.GestureDescription;
 import android.annotation.TargetApi;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.hardware.HardwareBuffer;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.util.LruCache;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
@@ -33,7 +36,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.HashSet;
+import java.io.ByteArrayOutputStream;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import io.flutter.plugin.common.MethodChannel;
@@ -189,6 +196,217 @@ public class AccessibilityListener extends AccessibilityService {
                 if (child == null)
                     continue;
                 getSubNodes(child, arr, traversedNodes, currentDepth + 1);
+            }
+        }
+    }
+
+
+    private static final class HitCandidate {
+        final AccessibilityNodeInfo node;
+        final Rect bounds;
+        final long area;
+        final int depth;
+
+        HitCandidate(AccessibilityNodeInfo node, Rect bounds, int depth) {
+            this.node = node;
+            this.bounds = new Rect(bounds);
+            this.area = Math.max(1L, (long) bounds.width() * (long) bounds.height());
+            this.depth = depth;
+        }
+    }
+
+    private AccessibilityWindowInfo activeApplicationWindow() {
+        try {
+            List<AccessibilityWindowInfo> windows = getWindows();
+            AccessibilityWindowInfo active = null;
+            AccessibilityWindowInfo focused = null;
+            for (AccessibilityWindowInfo window : windows) {
+                if (window == null || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                if (window.isFocused()) focused = window;
+                if (window.isActive()) active = window;
+            }
+            return focused != null ? focused : active;
+        } catch (Exception error) {
+            Log.w("MilaAccessibility", "Could not enumerate application windows", error);
+            return null;
+        }
+    }
+
+    private static boolean supportsClick(AccessibilityNodeInfo node) {
+        if (node.isClickable() || node.isLongClickable() || node.isCheckable()) return true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            for (AccessibilityNodeInfo.AccessibilityAction action : node.getActionList()) {
+                int id = action.getId();
+                if (id == AccessibilityNodeInfo.ACTION_CLICK ||
+                    id == AccessibilityNodeInfo.ACTION_LONG_CLICK ||
+                    id == AccessibilityNodeInfo.ACTION_SELECT) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean supportsInput(AccessibilityNodeInfo node) {
+        if (node.isEditable()) return true;
+        CharSequence className = node.getClassName();
+        if (node.isFocusable() && className != null &&
+            className.toString().toLowerCase().contains("edittext")) return true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            for (AccessibilityNodeInfo.AccessibilityAction action : node.getActionList()) {
+                if (action.getId() == AccessibilityNodeInfo.ACTION_SET_TEXT) return true;
+            }
+        }
+        return false;
+    }
+
+    private static HitCandidate findBestNodeAt(
+        AccessibilityNodeInfo node, int x, int y, String purpose, int depth, HitCandidate best
+    ) {
+        if (node == null || depth > 40 || !node.isVisibleToUser()) return best;
+        Rect bounds = new Rect();
+        node.getBoundsInScreen(bounds);
+        if (bounds.isEmpty() || !bounds.contains(x, y)) return best;
+
+        boolean eligible = "input".equals(purpose) ? supportsInput(node)
+            : "button".equals(purpose) ? supportsClick(node)
+            : (supportsClick(node) || supportsInput(node) || node.isFocusable());
+
+        if (eligible) {
+            HitCandidate candidate = new HitCandidate(node, bounds, depth);
+            if (best == null || candidate.area < best.area ||
+                (candidate.area == best.area && candidate.depth > best.depth)) best = candidate;
+        }
+
+        for (int index = 0; index < node.getChildCount(); index++) {
+            AccessibilityNodeInfo child = node.getChild(index);
+            if (child != null) best = findBestNodeAt(child, x, y, purpose, depth + 1, best);
+        }
+        return best;
+    }
+
+    /** Resolve a physical coordinate to the smallest actionable view underneath it. */
+    public static Map<String, Object> pickNodeAt(int x, int y, String purpose) {
+        AccessibilityListener service = instance;
+        if (service == null) return null;
+        try {
+            AccessibilityWindowInfo window = service.activeApplicationWindow();
+            AccessibilityNodeInfo root = window == null ? service.getRootInActiveWindow() : window.getRoot();
+            if (root == null) return null;
+
+            HitCandidate hit = findBestNodeAt(root, x, y, purpose == null ? "node" : purpose, 0, null);
+            if (hit == null) return null;
+
+            AccessibilityNodeInfo node = hit.node;
+            String mapId = "mila-" + UUID.randomUUID().toString();
+            nodeMap.put(mapId, node);
+            CharSequence text = node.getText();
+            CharSequence description = node.getContentDescription();
+            CharSequence className = node.getClassName();
+            CharSequence packageName = node.getPackageName();
+
+            HashMap<String, Object> result = new HashMap<>();
+            result.put("mapId", mapId);
+            result.put("nodeId", node.getViewIdResourceName());
+            result.put("nodeText", text == null ? "" : text.toString());
+            result.put("nodeDescription", description == null ? "" : description.toString());
+            result.put("nodeClass", className == null ? "" : className.toString());
+            result.put("packageName", packageName == null ? "" : packageName.toString());
+            result.put("left", hit.bounds.left);
+            result.put("top", hit.bounds.top);
+            result.put("right", hit.bounds.right);
+            result.put("bottom", hit.bounds.bottom);
+            result.put("width", hit.bounds.width());
+            result.put("height", hit.bounds.height());
+            result.put("clickable", node.isClickable());
+            result.put("longClickable", node.isLongClickable());
+            result.put("editable", node.isEditable());
+            result.put("focusable", node.isFocusable());
+            result.put("checkable", node.isCheckable());
+            result.put("scrollable", node.isScrollable());
+            result.put("windowId", node.getWindowId());
+            return result;
+        } catch (Exception error) {
+            Log.e("MilaAccessibility", "Live target hit-test failed", error);
+            return null;
+        }
+    }
+
+    private static AccessibilityWindowInfo findActiveApplicationWindow(AccessibilityListener service) {
+        return service == null ? null : service.activeApplicationWindow();
+    }
+
+    /** Capture the underlying app after the live picker overlay has closed. */
+    public static void captureScreen(MethodChannel.Result result) {
+        AccessibilityListener service = instance;
+        if (service == null) {
+            result.error("ACCESSIBILITY_UNAVAILABLE", "Mila Accessibility is not connected.", null);
+            return;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            result.error("SCREENSHOT_UNSUPPORTED", "Accessibility screenshots require Android 11 or newer.", null);
+            return;
+        }
+
+        AtomicBoolean completed = new AtomicBoolean(false);
+        Handler handler = new Handler(Looper.getMainLooper());
+        Runnable timeout = () -> {
+            if (completed.compareAndSet(false, true)) {
+                result.error("SCREENSHOT_TIMEOUT", "Android did not return a screen image.", null);
+            }
+        };
+        handler.postDelayed(timeout, 8000L);
+        Executor executor = command -> handler.post(command);
+
+        AccessibilityService.TakeScreenshotCallback callback =
+            new AccessibilityService.TakeScreenshotCallback() {
+                @Override
+                public void onSuccess(AccessibilityService.ScreenshotResult screenshot) {
+                    if (!completed.compareAndSet(false, true)) {
+                        try { screenshot.getHardwareBuffer().close(); } catch (Exception ignored) {}
+                        return;
+                    }
+                    handler.removeCallbacks(timeout);
+                    HardwareBuffer buffer = null;
+                    Bitmap bitmap = null;
+                    try {
+                        buffer = screenshot.getHardwareBuffer();
+                        bitmap = Bitmap.wrapHardwareBuffer(buffer, screenshot.getColorSpace());
+                        if (bitmap == null) throw new IllegalStateException("Android returned an unreadable image.");
+                        ByteArrayOutputStream output = new ByteArrayOutputStream();
+                        if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                            throw new IllegalStateException("Could not encode the screen image.");
+                        }
+                        result.success(output.toByteArray());
+                    } catch (Exception error) {
+                        result.error("SCREENSHOT_ENCODING_FAILED",
+                            error.getMessage() == null ? "Could not encode the screen image." : error.getMessage(), null);
+                    } finally {
+                        if (bitmap != null) bitmap.recycle();
+                        if (buffer != null) buffer.close();
+                    }
+                }
+
+                @Override
+                public void onFailure(int errorCode) {
+                    if (!completed.compareAndSet(false, true)) return;
+                    handler.removeCallbacks(timeout);
+                    result.error("SCREENSHOT_FAILED",
+                        "Android Accessibility screenshot failed (code " + errorCode + ").", errorCode);
+                }
+            };
+
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                AccessibilityWindowInfo window = findActiveApplicationWindow(service);
+                if (window != null) service.takeScreenshotOfWindow(window.getId(), executor, callback);
+                else service.takeScreenshot(Display.DEFAULT_DISPLAY, executor, callback);
+            } else {
+                service.takeScreenshot(Display.DEFAULT_DISPLAY, executor, callback);
+            }
+        } catch (Exception error) {
+            if (completed.compareAndSet(false, true)) {
+                handler.removeCallbacks(timeout);
+                result.error("SCREENSHOT_FAILED",
+                    error.getMessage() == null ? "Android could not capture the screen." : error.getMessage(), null);
             }
         }
     }

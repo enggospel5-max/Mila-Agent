@@ -176,6 +176,17 @@ public class FlutterAccessibilityServicePlugin implements FlutterPlugin, Activit
             } else {
                 result.success(false);
             }
+        } else if (call.method.equals("pickNodeAt")) {
+            Integer x = call.argument("x");
+            Integer y = call.argument("y");
+            String purpose = call.argument("purpose");
+            if (x == null || y == null) {
+                result.error("INVALID_ARG", "pickNodeAt requires physical screen x/y.", null);
+                return;
+            }
+            result.success(AccessibilityListener.pickNodeAt(x, y, purpose));
+        } else if (call.method.equals("captureScreen")) {
+            AccessibilityListener.captureScreen(result);
         } else if (call.method.equals("showOverlayWindow")) {
             if (!supportOverlay) {
                 result.error("ERR:OVERLAY", "Add the overlay entry point to be able of using it", null);

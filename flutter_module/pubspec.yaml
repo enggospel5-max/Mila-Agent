@@ -15,7 +15,8 @@ dependencies:
     sdk: flutter
   path: ^1.9.1
   sqflite: ^2.4.8
-  flutter_accessibility_service: ^1.2.0
+  flutter_accessibility_service:
+    path: ../plugins/flutter_accessibility_service
   flutter_screen_overlay: ^1.0.7
   device_screenshot:
     path: ../plugins/device_screenshot

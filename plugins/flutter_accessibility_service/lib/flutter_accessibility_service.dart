@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_accessibility_service/accessibility_event.dart';
@@ -91,6 +92,38 @@ class FlutterAccessibilityService {
     } on PlatformException catch (error) {
       log("$error");
       return false;
+    }
+  }
+
+  /// Resolve a physical screen coordinate to an actionable view.
+  ///
+  /// purpose may be "node", "button", or "input". The returned map includes
+  /// an opaque mapId for performAction calls and the screen bounds.
+  static Future<Map<String, dynamic>?> pickNodeAt(
+    int x,
+    int y, {
+    String purpose = 'node',
+  }) async {
+    try {
+      return await _methodChannel.invokeMapMethod<String, dynamic>(
+        'pickNodeAt',
+        <String, dynamic>{'x': x, 'y': y, 'purpose': purpose},
+      );
+    } on PlatformException catch (error) {
+      log("Live accessibility hit-test failed: $error");
+      return null;
+    }
+  }
+
+  /// Capture the active app using AccessibilityService.
+  /// Requires API 30+ and canTakeScreenshot in the service metadata.
+  /// API 34+ uses a window-specific capture when the app window is available.
+  static Future<Uint8List?> captureScreen() async {
+    try {
+      return await _methodChannel.invokeMethod<Uint8List>('captureScreen');
+    } on PlatformException catch (error) {
+      log("Accessibility screenshot failed: $error");
+      return null;
     }
   }
 
