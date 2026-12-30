@@ -59,7 +59,7 @@ void main() {
     expect(find.text('Mila'), findsOneWidget);
     expect(find.text('Required'), findsOneWidget);
     expect(find.text('Display over other apps'), findsOneWidget);
-    expect(find.text('Accessibility service'), findsOneWidget);
+    expect(find.text('Accessibility'), findsOneWidget);
     expect(find.text('Background reliability'), findsOneWidget);
     expect(find.text('Unrestricted battery'), findsOneWidget);
     expect(find.text('Notifications'), findsOneWidget);
@@ -296,7 +296,7 @@ void main() {
 
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Display over other apps'), findsOneWidget);
-    expect(find.text('Accessibility service'), findsOneWidget);
+    expect(find.text('Accessibility'), findsOneWidget);
     expect(find.text('Unrestricted battery'), findsOneWidget);
     expect(find.text('Screen recognition'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
