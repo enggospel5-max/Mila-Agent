@@ -914,45 +914,43 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
       useSafeArea: true,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                child: Text(
-                  'More',
-                  style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-                ),
-              ),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(sheetContext).size.height * .72,
-                ),
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: tools.length,
-                  separatorBuilder: (_, __) => Divider(
-                    height: 1,
-                    color: colors.outlineVariant.withValues(alpha: .55),
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * .68,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                  child: Text(
+                    'More',
+                    style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                   ),
-                  itemBuilder: (context, index) {
-                    final item = tools[index];
-                    final route = item['route']! as String;
-                    final label = item['label']! as String;
-                    final icon = item['icon']! as IconData;
-                    return ListTile(
-                      leading: Icon(icon, color: colors.primary),
-                      title: Text(label),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => Navigator.pop(sheetContext, route),
-                    );
-                  },
                 ),
-              ),
-            ],
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: tools.length,
+                    separatorBuilder: (_, __) => Divider(
+                      height: 1,
+                      color: colors.outlineVariant.withValues(alpha: .55),
+                    ),
+                    itemBuilder: (context, index) {
+                      final item = tools[index];
+                      final route = item['route']! as String;
+                      final label = item['label']! as String;
+                      final icon = item['icon']! as IconData;
+                      return ListTile(
+                        leading: Icon(icon, color: colors.primary),
+                        title: Text(label),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.pop(sheetContext, route),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
