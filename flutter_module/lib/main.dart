@@ -421,6 +421,15 @@ class _PermissionBootstrapPageState extends State<_PermissionBootstrapPage>
     }
   }
 
+  Future<void> _requestNotifications() async {
+    try {
+      final granted = await MilaNative.requestNotificationsPermission();
+      if (!granted && mounted) await _openSetting('notifications');
+    } catch (_) {
+      if (mounted) await _openSetting('notifications');
+    }
+    await _refresh();
+  }
 
   Future<void> _launchFloating() async {
     if (!_canLaunch || _opening) return;
@@ -493,7 +502,6 @@ class _PermissionBootstrapPageState extends State<_PermissionBootstrapPage>
                   onOpenSetting: _openSetting,
                   onRequestNotifications: _requestNotifications,
                 ),
-                const SizedBox(height: 26),
                 const SizedBox(height: 26),
                 FilledButton.icon(
                   onPressed: _canLaunch && !_opening ? _launchFloating : null,
@@ -1462,7 +1470,6 @@ class _FloatingSettingsPageState extends State<_FloatingSettingsPage>
                   onOpenSetting: _open,
                   onRequestNotifications: _notifications,
                 ),
-                const SizedBox(height: 14),
                 const SizedBox(height: 14),
                 Material(
                   color: scheme.surfaceContainerLow,
