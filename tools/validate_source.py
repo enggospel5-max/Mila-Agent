@@ -259,11 +259,11 @@ if "Create task" in smoke:
     fail("Emulator script still expects the obsolete Create task label")
 if re.search(r"^tap_text Add$", smoke, re.MULTILINE):
     fail("Emulator script still taps the obsolete Add label")
-if 'tap_text "Add action"' not in smoke or 'tap_text "More"' not in smoke or 'tap_text "History"' not in smoke:
-    fail("Emulator smoke selectors do not match the compact automation UI")
+if 'tap_text "Add action"' not in smoke or 'tap_text "Wait"' not in smoke or 'assert_text "Accessibility screen capture"' not in smoke:
+    fail("Emulator smoke selectors do not match the floating clicker UI")
 if "permission gateway" not in smoke or 'tap_text "Open floating workspace"' not in smoke:
     fail("Emulator smoke test must enter the product through the permission gateway")
-if 'tap_text "Minimize floating workspace"' not in smoke or 'tap_text "Mila floating controller"' not in smoke:
+if 'tap_text "Minimize"' not in smoke or 'tap_text "Mila floating controller"' not in smoke:
     fail("Emulator smoke test must verify overlay collapse and reopen")
 
 print("PASS: Flutter/Dart clicker workspace, SQLite storage, ordered interpreter, AccessibilityService pickers and previews, permission gateway, platform adapters, and API 30/32/35/37 emulator matrix.")
