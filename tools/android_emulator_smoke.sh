@@ -402,6 +402,30 @@ if adb logcat -d -s flutter:E | grep -q "Could not resolve main entrypoint funct
   exit 1
 fi
 
+# Prove the controller can launch a different app and remain above it.
+tap_text "More"
+sleep 1
+tap_text "Open app"
+sleep 2
+assert_text "Settings"
+capture_screen 11-cross-app-launcher
+tap_text "Settings"
+sleep 4
+FOREGROUND="$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | head -n 1 || true)"
+if [[ "$FOREGROUND" != *"com.android.settings"* ]]; then
+  echo "The floating app launcher did not open Android Settings: $FOREGROUND" >&2
+  adb shell dumpsys activity activities | tail -n 80 >&2
+  exit 1
+fi
+assert_text "Mila floating controller"
+capture_screen 12-settings-with-floating-controller
+
+# Return to Mila while keeping the foreground overlay service alive.
+adb shell monkey -p com.mila.agent 1 >/dev/null 2>&1
+sleep 4
+assert_text "Mila Agent"
+assert_text "Mila floating controller"
+
 # Collapse the panel before using the app tabs, then open real run history.
 tap_text "Collapse floating controls"
 sleep 1
@@ -417,13 +441,13 @@ capture_screen 11-run-history
 # Verify all four tabs remain reachable after the floating run.
 tap_text Home
 assert_text Home
-capture_screen 12-home-after-run
+capture_screen 13-home-after-run
 tap_text "AI Chat"
 assert_text "Describe an automation"
-capture_screen 13-ai-chat
+capture_screen 14-ai-chat
 tap_text Settings
 assert_text Settings
-capture_screen 14-settings
+capture_screen 15-settings
 
 # Confirm the process is alive and has not emitted a fatal exception or ANR.
 if ! adb shell pidof com.mila.agent >/dev/null; then
