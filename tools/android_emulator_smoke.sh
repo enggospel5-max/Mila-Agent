@@ -116,7 +116,7 @@ root=ET.fromstring(sys.stdin.read())
 candidates=[]
 
 def screen_bounds(node):
-    match=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",node.attrib.get("bounds",""))
+    match=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
     if not match:
         return None
     x1,y1,x2,y2=map(int,match.groups())
