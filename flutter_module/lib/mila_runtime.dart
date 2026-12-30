@@ -1914,7 +1914,7 @@ class MilaNative {
       final resized = await FlutterScreenOverlay.resizeOverlay(
         width,
         height,
-        enableDrag: true,
+        true,
       );
       if (resized == false) {
         _events.add(<String, dynamic>{
