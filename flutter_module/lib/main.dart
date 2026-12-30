@@ -1825,7 +1825,7 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
           break;
         case 'expand':
         case 'panel':
-          await MilaNative.setFloatingMode('panel');
+          await MilaNative.setFloatingMode('workspace');
           break;
         case 'collapse':
           await MilaNative.setFloatingMode('bubble');
@@ -1839,6 +1839,12 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
         case 'launchApp':
           await MilaNative.launchFloatingApp(_text(values['package']));
           break;
+        case 'openSettings':
+          await MilaNative.openSystemSettings(_text(values['screen'], 'application'));
+          break;
+        case 'requestNotificationsPermission':
+          await MilaNative.requestNotificationsPermission();
+          break;
         case 'selectTask':
           await MilaNative.selectFloatingTask(_text(values['id']));
           break;
@@ -1847,7 +1853,7 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
           break;
         case 'closeMenu':
         case 'clockClose':
-          await MilaNative.setFloatingMode('panel');
+          await MilaNative.setFloatingMode('workspace');
           break;
         case 'clock':
           await MilaNative.setFloatingMode('clock');
@@ -1860,7 +1866,7 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
           break;
         case 'nodePicker':
         case 'buttonPicker':
-          await MilaNative.pickAccessibilityNode();
+          await MilaNative.pickAccessibilityNode(inputOnly: values['inputOnly'] == true);
           break;
         case 'pointPicker':
           await MilaNative.pickScreenPoint();
@@ -1869,7 +1875,10 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
           await MilaNative.pickScreenGesture();
           break;
         case 'areaPicker':
-          await MilaNative.pickScreenArea();
+          await MilaNative.pickScreenArea(
+            purpose: _text(values['purpose'], 'area'),
+            title: _text(values['title'], 'Pick screen area'),
+          );
           break;
         case 'imagePicker':
         case 'textPicker':
