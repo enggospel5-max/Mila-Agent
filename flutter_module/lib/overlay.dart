@@ -342,17 +342,9 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     const items = <(String, String, IconData)>[
       ('home', 'Android Home', Icons.home_rounded),
       ('back', 'Back', Icons.arrow_back_rounded),
-      ('apps', 'Open app', Icons.apps_rounded),
       ('recents', 'Recent apps', Icons.crop_square_rounded),
-      ('pointPicker', 'Pick click point', Icons.add_location_alt_rounded),
-      ('areaPicker', 'Pick click area', Icons.crop_free_rounded),
-      ('buttonPicker', 'Pick button', Icons.touch_app_rounded),
-      ('gesturePicker', 'Draw swipe path', Icons.gesture_rounded),
-      ('imagePicker', 'Pick image', Icons.image_search_rounded),
-      ('textPicker', 'Pick text', Icons.text_fields_rounded),
-      ('colorPicker', 'Pick colour', Icons.color_lens_rounded),
       ('clock', 'Clock', Icons.schedule_rounded),
-      ('closeMenu', 'Back to controls', Icons.arrow_back_rounded),
+      ('closeMenu', 'Back to workspace', Icons.arrow_back_rounded),
     ];
     return _sheet(
       title: 'More controls', panel: panel, ink: ink,

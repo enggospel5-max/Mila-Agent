@@ -84,6 +84,7 @@ void main() {
     expect(find.text('Create your first automation'), findsOneWidget);
     expect(find.text('New'), findsOneWidget);
     expect(find.byTooltip('Open app'), findsOneWidget);
+    expect(find.text('Pick'), findsNothing);
     expect(find.byKey(const ValueKey<String>('floating-tools-button')), findsOneWidget);
     expect(find.byTooltip('Minimize'), findsOneWidget);
     expect(find.byType(ReorderableListView), findsNothing);
@@ -295,8 +296,9 @@ void main() {
     await _pumpFloatingWorkspace(tester);
     await tester.tap(find.byKey(const ValueKey<String>('floating-tools-button')));
     await tester.pumpAndSettle();
-    expect(find.text('Tools'), findsOneWidget);
+    expect(find.text('More'), findsOneWidget);
     for (final label in <String>[
+      'Permissions',
       'History',
       'Variables',
       'Text lists',
@@ -304,13 +306,9 @@ void main() {
       'Schedules',
       'Daily list',
       'Backup',
-      'App settings',
-      'Permissions',
     ]) {
       expect(find.text(label), findsOneWidget);
     }
-    await tester.ensureVisible(find.text('Permissions'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Permissions'));
     await tester.pumpAndSettle();
 
@@ -319,6 +317,8 @@ void main() {
     expect(find.text('Accessibility'), findsOneWidget);
     expect(find.text('Unrestricted battery'), findsOneWidget);
     expect(find.text('Screen recognition'), findsOneWidget);
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('App preferences'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
 }

@@ -900,6 +900,7 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
   Future<void> _openTools() async {
     final colors = Theme.of(context).colorScheme;
     const tools = <Map<String, Object>>[
+      <String, Object>{'route': 'permissions', 'label': 'Permissions', 'icon': Icons.security_rounded},
       <String, Object>{'route': 'history', 'label': 'History', 'icon': Icons.history_rounded},
       <String, Object>{'route': 'variables', 'label': 'Variables', 'icon': Icons.data_object_rounded},
       <String, Object>{'route': 'textGroups', 'label': 'Text lists', 'icon': Icons.text_snippet_rounded},
@@ -907,8 +908,6 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
       <String, Object>{'route': 'foldersAndSchedules', 'label': 'Schedules', 'icon': Icons.calendar_month_rounded},
       <String, Object>{'route': 'dailyTasks', 'label': 'Daily list', 'icon': Icons.checklist_rounded},
       <String, Object>{'route': 'backup', 'label': 'Backup', 'icon': Icons.backup_outlined},
-      <String, Object>{'route': 'settings', 'label': 'App settings', 'icon': Icons.tune_rounded},
-      <String, Object>{'route': 'permissions', 'label': 'Permissions', 'icon': Icons.security_rounded},
     ];
     final route = await showModalBottomSheet<String>(
       context: context,
@@ -916,60 +915,44 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 2, 14, 16),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(sheetContext).size.height * .76,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                    child: Text(
-                      'Tools',
-                      style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  GridView.count(
-                    crossAxisCount: 3,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    childAspectRatio: 1.08,
-                    children: tools.map((item) {
-                      final route = item['route']! as String;
-                      final label = item['label']! as String;
-                      final icon = item['icon']! as IconData;
-                      return Material(
-                        color: colors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(18),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(18),
-                          onTap: () => Navigator.pop(sheetContext, route),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(icon, size: 24, color: colors.primary),
-                              const SizedBox(height: 7),
-                              Text(
-                                label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(sheetContext).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
+          padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                child: Text(
+                  'More',
+                  style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
               ),
-            ),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(sheetContext).size.height * .72,
+                ),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: tools.length,
+                  separatorBuilder: (_, __) => Divider(
+                    height: 1,
+                    color: colors.outlineVariant.withValues(alpha: .55),
+                  ),
+                  itemBuilder: (context, index) {
+                    final item = tools[index];
+                    final route = item['route']! as String;
+                    final label = item['label']! as String;
+                    final icon = item['icon']! as IconData;
+                    return ListTile(
+                      leading: Icon(icon, color: colors.primary),
+                      title: Text(label),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.pop(sheetContext, route),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1426,13 +1409,6 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
                                   Row(
                                     children: [
                                       _quickAction(
-                                        icon: Icons.touch_app_rounded,
-                                        label: 'Pick',
-                                        selected: false,
-                                        onTap: () => _editTask(selected, 'tap'),
-                                      ),
-                                      const SizedBox(width: 7),
-                                      _quickAction(
                                         icon: _recording ? Icons.stop_circle_rounded : Icons.fiber_manual_record_rounded,
                                         label: _recording ? 'Stop' : 'Record',
                                         selected: _recording,
@@ -1583,6 +1559,18 @@ class _FloatingSettingsPageState extends State<_FloatingSettingsPage>
                   'Screen access is requested only when a task needs visual recognition.',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  leading: const Icon(Icons.tune_rounded),
+                  title: const Text('App preferences'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const _FlutterToolScreen(route: 'settings'),
+                    ),
                   ),
                 ),
               ],
@@ -6351,17 +6339,12 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
   late final TextEditingController _search;
   String _category = 'Quick';
 
-  static const Set<String> _tapVariants = <String>{
-    'double_tap', 'long_press', 'repeat_click',
-    'tap_button', 'tap_text', 'tap_ocr_text', 'tap_image', 'tap_color',
-    'area_click', 'random_tap',
-  };
   static const Set<String> _quick = <String>{
     'tap', 'swipe', 'wait', 'paste_text_group', 'set_text',
     'if_image', 'if_ocr_text', 'jump', 'loop', 'launch_app',
   };
   static const List<String> _categories = <String>[
-    'Quick', 'Touch', 'Screen', 'Text', 'AI', 'Timing', 'Flow', 'Device', 'Apps', 'Values', 'All',
+    'Quick', 'Touch', 'Screen', 'Text', 'AI', 'Logic', 'System', 'All',
   ];
 
   @override
@@ -6381,13 +6364,18 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
     final query = _search.text.trim().toLowerCase();
     final filtered = widget.catalog.where((item) {
       final type = _text(item['type']);
-      if (_tapVariants.contains(type)) return false;
       final label = _text(item['label']).toLowerCase();
       final category = _text(item['category']);
       final matches = query.isEmpty || label.contains(query) || type.toLowerCase().contains(query);
       if (!matches) return false;
       if (query.isNotEmpty || _category == 'All') return true;
       if (_category == 'Quick') return _quick.contains(type);
+      if (_category == 'Logic') {
+        return const <String>{'Timing', 'Flow', 'Values'}.contains(category);
+      }
+      if (_category == 'System') {
+        return const <String>{'Device', 'Apps'}.contains(category);
+      }
       return category.toLowerCase() == _category.toLowerCase();
     }).toList(growable: false);
     final scheme = Theme.of(context).colorScheme;
