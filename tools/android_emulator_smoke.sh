@@ -387,7 +387,7 @@ assert_text "New automation"
 capture_screen 08-floating-resumed
 
 # Permission management remains in the floating workspace itself.
-tap_text "Mila settings"
+tap_text "Settings"
 sleep 2
 assert_text "Display over other apps"
 assert_text "Accessibility"
