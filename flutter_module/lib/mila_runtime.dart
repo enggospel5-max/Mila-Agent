@@ -69,6 +69,7 @@ class MilaNative {
   static Completer<Map<String, dynamic>>? _pickCompleter;
   static Completer<Map<String, dynamic>>? _remotePickCompleter;
   static Completer<Map<String, dynamic>>? _remoteScreenCaptureCompleter;
+  static Completer<bool>? _remoteNotificationPermissionCompleter;
   static String? _pickPurpose;
   static String _pickTitle = 'Pick a target';
   static Map<String, dynamic>? _livePickerNode;
@@ -133,6 +134,12 @@ class MilaNative {
     final completer = _remoteScreenCaptureCompleter;
     _remoteScreenCaptureCompleter = null;
     if (completer != null && !completer.isCompleted) completer.complete(result);
+  }
+
+  static void forwardExternalNotificationPermissionResult(bool granted) {
+    final completer = _remoteNotificationPermissionCompleter;
+    _remoteNotificationPermissionCompleter = null;
+    if (completer != null && !completer.isCompleted) completer.complete(granted);
   }
 
   static Future<void> initialize() async {
@@ -1995,11 +2002,25 @@ class MilaNative {
 
   static Future<bool> requestNotificationsPermission() async {
     if (_runningInsideFloatingOverlay) {
-      await FlutterScreenOverlay.shareData(<String, dynamic>{
-        'kind': 'action',
-        'action': 'requestNotificationsPermission',
-      });
-      return false;
+      final completer = Completer<bool>();
+      _remoteNotificationPermissionCompleter?.complete(false);
+      _remoteNotificationPermissionCompleter = completer;
+      try {
+        await FlutterScreenOverlay.shareData(<String, dynamic>{
+          'kind': 'action',
+          'action': 'requestNotificationsPermission',
+        });
+      } catch (_) {
+        _remoteNotificationPermissionCompleter = null;
+        return false;
+      }
+      return completer.future.timeout(
+        const Duration(minutes: 2),
+        onTimeout: () {
+          _remoteNotificationPermissionCompleter = null;
+          return false;
+        },
+      );
     }
     return MilaPlatform.requestNotificationsPermission();
   }
