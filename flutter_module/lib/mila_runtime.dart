@@ -111,15 +111,25 @@ class MilaNative {
   }
 
   static Future<void> openFloatingApp(String packageName) async {
+    final target = packageName.trim();
+    if (target.isEmpty) throw ArgumentError.value(packageName, 'packageName');
+
     if (_runningInsideFloatingOverlay) {
       await FlutterScreenOverlay.shareData(<String, dynamic>{
         'kind': 'controller',
         'action': 'collapse',
       });
       await resizeFloatingWindow(expanded: false);
-      await Future<void>.delayed(const Duration(milliseconds: 260));
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      await FlutterScreenOverlay.shareData(<String, dynamic>{
+        'kind': 'action',
+        'action': 'launchApp',
+        'package': target,
+      });
+      return;
     }
-    await MilaPlatform.launchApp(packageName);
+
+    await MilaPlatform.launchApp(target);
   }
 
   static void forwardExternalSelection(Map<String, dynamic> selection) {
