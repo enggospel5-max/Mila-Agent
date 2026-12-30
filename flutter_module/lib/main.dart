@@ -15,7 +15,6 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'task_preflight.dart';
 import 'mila_runtime.dart';
 
-part 'floating_workspace.dart';
 
 @pragma('vm:entry-point')
 void overlayMain() {
@@ -309,7 +308,7 @@ class _PermissionBootstrapPageState extends State<_PermissionBootstrapPage>
   bool get _overlay => _bool(_data['overlayEnabled']);
   bool get _accessibility => _bool(_data['accessibilityEnabled']);
   bool get _battery => _bool(_data['batteryUnrestricted']);
-  bool get _notifications => _bool(_data['notificationsAllowed'], true);
+  bool get _notificationsEnabled => _bool(_data['notificationsAllowed'], true);
   bool get _exactAlarms => _bool(_data['exactAlarmsAllowed'], true);
   String get _manufacturer => _text(_data['manufacturer']).toLowerCase();
   bool get _isXiaomi => _manufacturer.contains('xiaomi') ||
@@ -462,7 +461,7 @@ class _PermissionBootstrapPageState extends State<_PermissionBootstrapPage>
                   _SetupPermissionRow(
                     icon: Icons.notifications_active_outlined,
                     title: 'Notifications',
-                    enabled: _notifications,
+                    enabled: _notificationsEnabled,
                     onTap: _requestNotifications,
                   ),
                 if (_isXiaomi)
