@@ -7,7 +7,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 
-import 'main.dart' show MilaApp;
+import 'floating_workspace.dart' show MilaFloatingWorkspace;
 import 'mila_runtime.dart' show MilaNative;
 
 StreamSubscription<dynamic>? _overlayUpdates;
@@ -203,30 +203,72 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
           ),
           home: Scaffold(
             backgroundColor: Colors.transparent,
-            body: SizedBox.expand(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 280),
-                reverseDuration: const Duration(milliseconds: 190),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: ScaleTransition(
-                    scale: Tween<double>(begin: .975, end: 1).animate(animation),
-                    child: child,
+            body: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (mode == 'workspace' || _isPickerMode(mode))
+                  Positioned.fill(
+                    child: Offstage(
+                      offstage: _isPickerMode(mode),
+                      child: _workspaceShell(),
+                    ),
                   ),
-                ),
-                child: KeyedSubtree(
-                  key: ValueKey<String>(mode),
-                  child: _buildMode(mode, accent, panel, ink),
-                ),
-              ),
+                if (_isPickerMode(mode))
+                  Positioned.fill(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 240),
+                      reverseDuration: const Duration(milliseconds: 170),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(
+                          scale: Tween<double>(begin: .985, end: 1).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: KeyedSubtree(
+                        key: ValueKey<String>(mode),
+                        child: _buildMode(mode, accent, panel, ink),
+                      ),
+                    ),
+                  ),
+                if (!_isPickerMode(mode) && mode != 'workspace')
+                  Positioned.fill(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 280),
+                      reverseDuration: const Duration(milliseconds: 190),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(
+                          scale: Tween<double>(begin: .975, end: 1).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: KeyedSubtree(
+                        key: ValueKey<String>(mode),
+                        child: _buildMode(mode, accent, panel, ink),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         );
       },
     );
   }
+
+  bool _isPickerMode(String mode) => const <String>{
+    'nodePicker',
+    'nodeDetails',
+    'areaPicker',
+    'pointPicker',
+    'gesturePicker',
+    'gestureTrail',
+  }.contains(mode);
 
   Widget _buildMode(String mode, Color accent, Color panel, Color ink) {
     switch (mode) {
@@ -288,7 +330,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
               ),
             ),
           ),
-          const Expanded(child: MilaApp()),
+          const Expanded(child: MilaFloatingWorkspace()),
         ],
       ),
     );
