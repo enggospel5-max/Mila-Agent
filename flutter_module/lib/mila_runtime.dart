@@ -419,9 +419,9 @@ class MilaNative {
         } else if (_text(event['kind']) == 'cancelPick') {
           _finishPicker(<String, dynamic>{'cancelled': true});
         } else if (_text(event['kind']) == 'filePickerResult') {
-          forwardExternalFilePickerResult(event);
+          forwardExternalFilePickerResult(Map<String, dynamic>.from(event));
         } else if (_text(event['kind']) == 'platformActionResult') {
-          forwardExternalPlatformActionResult(event);
+          forwardExternalPlatformActionResult(Map<String, dynamic>.from(event));
         }
       },
       onError: (Object error, StackTrace stack) {
