@@ -1529,7 +1529,7 @@ class _FloatingSettingsPageState extends State<_FloatingSettingsPage>
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: M3EAppBar.top(
-        titleText: 'Settings',
+        titleText: 'Permissions',
         leading: M3EIconButton(
           tooltip: 'Back',
           icon: const Icon(Icons.arrow_back_rounded),
