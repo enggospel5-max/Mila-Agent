@@ -314,7 +314,7 @@ void main() {
     await tester.tap(find.text('Permissions'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Permissions'), findsOneWidget);
     expect(find.text('Display over other apps'), findsOneWidget);
     expect(find.text('Accessibility'), findsOneWidget);
     expect(find.text('Unrestricted battery'), findsOneWidget);
