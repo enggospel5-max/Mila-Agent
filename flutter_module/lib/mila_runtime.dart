@@ -54,9 +54,12 @@ class MilaNative {
       StreamController<Map<dynamic, dynamic>>.broadcast();
   static final StreamController<Map<dynamic, dynamic>> _selections =
       StreamController<Map<dynamic, dynamic>>.broadcast();
+  static final StreamController<Map<String, dynamic>> _overlayStates =
+      StreamController<Map<String, dynamic>>.broadcast();
 
   static Stream<Map<dynamic, dynamic>> get events => _events.stream;
   static Stream<Map<dynamic, dynamic>> get selections => _selections.stream;
+  static Stream<Map<String, dynamic>> get overlayStates => _overlayStates.stream;
 
   static MilaTaskInterpreter? _interpreter;
   static MilaDartStepExecutor? _stepExecutor;
@@ -70,6 +73,14 @@ class MilaNative {
   static bool _overlayOpen = false;
   static int _idSequence = 0;
   static String? _temporaryCapturePath;
+  static Timer? _pickerRefreshTimer;
+  static bool _pickerCaptureBusy = false;
+  static bool _pickerReturnToWorkspace = false;
+  static Timer? _overlayMoveTimer;
+  static double _overlayMoveX = 0;
+  static double _overlayMoveY = 0;
+  static int _storedFloatingWidth = 0;
+  static int _storedFloatingHeight = 0;
 
   static String _text(dynamic value, [String fallback = '']) =>
       value == null ? fallback : value.toString();
@@ -119,12 +130,31 @@ class MilaNative {
       _database.saveSnapshot(bucket, values);
 
   static Future<void> _saveOverlayState(Map<String, dynamic> state) async {
+    _overlayStates.add(Map<String, dynamic>.from(state));
     try {
       await FlutterScreenOverlay.shareData(<String, dynamic>{
         'kind': 'state',
         ...state,
       });
     } catch (_) {}
+  }
+
+  /// Keeps UI actions and picker results inside the Flutter engine that owns
+  /// the floating workspace. The overlay plugin's message channel crosses
+  /// between engines, so using it for a local picker completion loses the
+  /// Future and editor state that created the picker.
+  static void dispatchOverlayMessage(Map<String, dynamic> message) {
+    final kind = _text(message['kind']);
+    if (kind == 'pick') {
+      unawaited(_handleOverlayPick(message));
+    } else if (kind == 'cancelPick') {
+      _finishPicker(<String, dynamic>{'cancelled': true});
+    } else if (kind == 'action') {
+      _events.add(<String, dynamic>{
+        'event': 'overlayAction',
+        ...message,
+      });
+    }
   }
 
   static void _ensureOverlaySubscription() {
@@ -159,6 +189,30 @@ class MilaNative {
         ? null
         : ui.PlatformDispatcher.instance.views.first;
     final dpr = view?.devicePixelRatio ?? 1.0;
+    if (purpose == 'gesture') {
+      final rawPoints = event['points'];
+      final points = <Map<String, dynamic>>[];
+      if (rawPoints is List) {
+        for (final raw in rawPoints) {
+          if (raw is! Map) continue;
+          final x = (_int(raw['x']) * dpr).round();
+          final y = (_int(raw['y']) * dpr).round();
+          if (x >= 0 && y >= 0) {
+            points.add(<String, dynamic>{'x': x, 'y': y});
+          }
+        }
+      }
+      if (points.length < 2) return;
+      final selection = <String, dynamic>{
+        'event': 'com.mila.agent.SCREEN_GESTURE_PICKED',
+        'points': points,
+        'screen_width_px': view?.physicalSize.width.round() ?? 0,
+        'screen_height_px': view?.physicalSize.height.round() ?? 0,
+      };
+      _selections.add(selection);
+      _finishPicker(selection);
+      return;
+    }
     if (purpose == 'area' || purpose == 'image' || purpose == 'text' || purpose == 'color') {
       final left = (_int(event['left']) * dpr).round();
       final top = (_int(event['top']) * dpr).round();
@@ -198,17 +252,23 @@ class MilaNative {
       return;
     }
     if (purpose == 'point') {
-      _finishPicker(<String, dynamic>{
-        'purpose': purpose,
-        'x': (_int(event['x']) * dpr).round(),
-        'y': (_int(event['y']) * dpr).round(),
-        'screenWidth': view?.physicalSize.width.round() ?? 0,
-        'screenHeight': view?.physicalSize.height.round() ?? 0,
-      });
+      final selection = <String, dynamic>{
+        'event': 'com.mila.agent.SCREEN_POINT_PICKED',
+        'screen_x': (_int(event['x']) * dpr).round(),
+        'screen_y': (_int(event['y']) * dpr).round(),
+        'screen_width_px': view?.physicalSize.width.round() ?? 0,
+        'screen_height_px': view?.physicalSize.height.round() ?? 0,
+      };
+      _selections.add(selection);
+      _finishPicker(selection);
     }
   }
 
   static void _finishPicker(Map<String, dynamic> result) {
+    _pickerRefreshTimer?.cancel();
+    _pickerRefreshTimer = null;
+    final returnToWorkspace = _pickerReturnToWorkspace;
+    _pickerReturnToWorkspace = false;
     final completer = _pickCompleter;
     _pickCompleter = null;
     _pickPurpose = null;
@@ -220,7 +280,74 @@ class MilaNative {
     if (path != null) {
       unawaited(File(path).delete().catchError((Object _) => File(path)));
     }
-    unawaited(FlutterScreenOverlay.closeOverlay().catchError((Object _) {}));
+    if (returnToWorkspace) {
+      unawaited(_restoreFloatingWorkspace());
+    } else {
+      unawaited(FlutterScreenOverlay.closeOverlay().catchError((Object _) {}));
+    }
+  }
+
+  static Future<void> _restoreFloatingWorkspace() async {
+    if (!await FlutterScreenOverlay.isActive()) return;
+    final dimensions = _floatingWindowDimensions();
+    await FlutterScreenOverlay.resizeOverlay(
+      dimensions[0],
+      dimensions[1],
+      enableDrag: false,
+    );
+    await FlutterScreenOverlay.updateFlag(OverlayFlag.focusPointer);
+    await _saveOverlayState(<String, dynamic>{
+      'mode': 'workspace',
+      'workspaceWidth': dimensions[0],
+      'workspaceHeight': dimensions[1],
+      'taskId': _text(_lastRun['taskId']),
+      'taskName': _text(_lastRun['taskName']),
+      'status': _text(_lastRun['status'], 'ready'),
+      'currentAction': _text(_lastRun['currentStep']),
+      'completed': _int(_lastRun['completed']),
+      'failed': _int(_lastRun['failed']),
+      'retryCount': _int(_lastRun['retryCount']),
+      'elapsedMs': _int(_lastRun['elapsedMs']),
+      'running': _interpreter?.isRunning == true,
+    });
+  }
+
+  static void _startPickerFrameRefresh({
+    required String mode,
+    required String purpose,
+    required String title,
+  }) {
+    _pickerRefreshTimer?.cancel();
+    _pickerRefreshTimer = Timer.periodic(
+      const Duration(milliseconds: 1100),
+      (timer) async {
+        if (_pickCompleter == null || _pickerCaptureBusy) return;
+        _pickerCaptureBusy = true;
+        final previousPath = _temporaryCapturePath;
+        try {
+          final nextPath = await _captureFrameForPicker();
+          if (nextPath == null) return;
+          if (_pickCompleter == null) {
+            await File(nextPath).delete().catchError((Object _) => File(nextPath));
+            if (_temporaryCapturePath == nextPath) _temporaryCapturePath = null;
+            return;
+          }
+          await _saveOverlayState(<String, dynamic>{
+            'mode': mode,
+            'title': title,
+            'purpose': purpose,
+            'framePath': nextPath,
+          });
+          if (previousPath != null && previousPath != nextPath) {
+            await File(previousPath).delete().catchError((Object _) => File(previousPath));
+          }
+        } catch (_) {
+          // Keep the last valid frame visible if a refresh fails.
+        } finally {
+          _pickerCaptureBusy = false;
+        }
+      },
+    );
   }
 
   static Future<String?> _captureFrameForPicker() async {
@@ -397,20 +524,27 @@ class MilaNative {
     bool point = false,
   }) async {
     final completer = Completer<Map<String, dynamic>>();
-    _finishPicker(const <String, dynamic>{'cancelled': true});
+    if (_pickCompleter != null) {
+      _finishPicker(const <String, dynamic>{'cancelled': true});
+    } else {
+      _pickerRefreshTimer?.cancel();
+      final stalePath = _temporaryCapturePath;
+      _temporaryCapturePath = null;
+      if (stalePath != null) {
+        unawaited(File(stalePath).delete().catchError((Object _) => File(stalePath)));
+      }
+    }
+    _pickerReturnToWorkspace = await FlutterScreenOverlay.isActive();
     _pickCompleter = completer;
     _pickPurpose = point ? 'point' : purpose;
     _ensureOverlaySubscription();
     if (!await FlutterAccessibilityService.isAccessibilityPermissionEnabled()) {
       await FlutterAccessibilityService.requestAccessibilityPermission();
     }
-    String? capturePath;
-    if (!point) {
-      capturePath = await _captureFrameForPicker();
-      if (capturePath == null) {
-        _finishPicker(<String, dynamic>{'cancelled': true});
-        throw StateError('Screen access is required to select that target.');
-      }
+    final capturePath = await _captureFrameForPicker();
+    if (capturePath == null) {
+      _finishPicker(<String, dynamic>{'cancelled': true});
+      throw StateError('Accessibility screen access is required to select that target.');
     }
     if (!await FlutterScreenOverlay.isPermissionGranted()) {
       await FlutterScreenOverlay.requestPermission();
@@ -419,22 +553,41 @@ class MilaNative {
       _finishPicker(<String, dynamic>{'cancelled': true});
       throw StateError('Overlay permission is required for Pick.');
     }
-    await FlutterScreenOverlay.showOverlay(
-      height: WindowSize.matchParent,
-      width: WindowSize.matchParent,
-      alignment: OverlayAlignment.center,
-      flag: OverlayFlag.defaultFlag,
-      enableDrag: false,
-      overlayTitle: 'Mila Agent',
-      overlayContent: 'Select a target',
-    );
+    if (_pickerReturnToWorkspace) {
+      await FlutterScreenOverlay.resizeOverlay(
+        WindowSize.matchParent,
+        WindowSize.matchParent,
+        enableDrag: false,
+      );
+      await FlutterScreenOverlay.updateFlag(OverlayFlag.defaultFlag);
+    } else {
+      await FlutterScreenOverlay.showOverlay(
+        height: WindowSize.matchParent,
+        width: WindowSize.matchParent,
+        alignment: OverlayAlignment.center,
+        flag: OverlayFlag.defaultFlag,
+        enableDrag: false,
+        overlayTitle: 'Mila Agent',
+        overlayContent: 'Select a target',
+      );
+    }
     _overlayOpen = true;
+    final pickerMode = point
+        ? 'pointPicker'
+        : purpose == 'gesture'
+            ? 'gesturePicker'
+            : 'areaPicker';
     await _saveOverlayState(<String, dynamic>{
-      'mode': point ? 'pointPicker' : 'areaPicker',
+      'mode': pickerMode,
       'title': title,
       'purpose': purpose,
-      if (capturePath != null) 'framePath': capturePath,
+      'framePath': capturePath,
     });
+    _startPickerFrameRefresh(
+      mode: pickerMode,
+      purpose: purpose,
+      title: title,
+    );
     return completer.future.timeout(
       const Duration(minutes: 2),
       onTimeout: () {
@@ -1738,15 +1891,98 @@ class MilaNative {
     return _beginVisualPick(purpose, title: 'Pick point', point: true);
   }
 
-  static Future<void> refreshFloating() async {
+  static Future<Map<String, dynamic>> pickGesturePath({
+    String title = 'Record swipe path',
+  }) async {
+    return _beginVisualPick('gesture', title: title);
+  }
+
+  static void rememberFloatingWindowSize(int width, int height) {
+    if (width > 0 && height > 0) {
+      _storedFloatingWidth = width;
+      _storedFloatingHeight = height;
+    }
+  }
+
+  static List<int> _floatingWindowDimensions() {
+    if (_storedFloatingWidth > 0 && _storedFloatingHeight > 0) {
+      return <int>[_storedFloatingWidth, _storedFloatingHeight];
+    }
+    final views = ui.PlatformDispatcher.instance.views;
+    if (views.isEmpty) return <int>[360, 640];
+    final view = views.first;
+    final width = (view.physicalSize.width / view.devicePixelRatio).round();
+    final height = (view.physicalSize.height / view.devicePixelRatio).round();
+    final dimensions = <int>[
+      math.min(460, math.max(280, width - 24)),
+      math.min(740, math.max(420, height - 160)),
+    ];
+    rememberFloatingWindowSize(dimensions[0], dimensions[1]);
+    return dimensions;
+  }
+
+  static Future<void> moveFloating(double dx, double dy) async {
     if (!await FlutterScreenOverlay.isActive()) return;
+    _overlayMoveX += dx;
+    _overlayMoveY += dy;
+    _overlayMoveTimer?.cancel();
+    _overlayMoveTimer = Timer(const Duration(milliseconds: 20), () async {
+      final deltaX = _overlayMoveX;
+      final deltaY = _overlayMoveY;
+      _overlayMoveX = 0;
+      _overlayMoveY = 0;
+      try {
+        final current = await FlutterScreenOverlay.getOverlayPosition();
+        await FlutterScreenOverlay.moveOverlay(
+          OverlayPosition(current.x + deltaX, current.y + deltaY),
+        );
+      } catch (_) {
+        // The system may temporarily reject movement while resizing.
+      }
+    });
+  }
+
+  static Future<void> expandFloating({int? width, int? height}) async {
+    if (!await FlutterScreenOverlay.isActive()) return;
+    if (width != null && height != null) {
+      rememberFloatingWindowSize(width, height);
+    }
+    final dimensions = _floatingWindowDimensions();
     await FlutterScreenOverlay.resizeOverlay(
-      WindowSize.matchParent,
-      WindowSize.matchParent,
+      dimensions[0],
+      dimensions[1],
       enableDrag: false,
     );
+    await FlutterScreenOverlay.updateFlag(OverlayFlag.focusPointer);
     await _saveOverlayState(<String, dynamic>{
       'mode': 'workspace',
+      'workspaceWidth': dimensions[0],
+      'workspaceHeight': dimensions[1],
+      'taskId': _text(_lastRun['taskId']),
+      'taskName': _text(_lastRun['taskName']),
+      'status': _text(_lastRun['status'], 'ready'),
+      'currentAction': _text(_lastRun['currentStep']),
+      'completed': _int(_lastRun['completed']),
+      'failed': _int(_lastRun['failed']),
+      'retryCount': _int(_lastRun['retryCount']),
+      'elapsedMs': _int(_lastRun['elapsedMs']),
+      'running': _interpreter?.isRunning == true,
+    });
+  }
+
+  static Future<void> refreshFloating() async {
+    if (!await FlutterScreenOverlay.isActive()) return;
+    final dimensions = _floatingWindowDimensions();
+    await FlutterScreenOverlay.resizeOverlay(
+      dimensions[0],
+      dimensions[1],
+      enableDrag: false,
+    );
+    await FlutterScreenOverlay.updateFlag(OverlayFlag.focusPointer);
+    await _saveOverlayState(<String, dynamic>{
+      'mode': 'workspace',
+      'workspaceWidth': dimensions[0],
+      'workspaceHeight': dimensions[1],
       'taskId': _text(_lastRun['taskId']),
       'taskName': _text(_lastRun['taskName']),
       'status': _text(_lastRun['status'], 'ready'),
@@ -1777,16 +2013,18 @@ class MilaNative {
         'message': 'Display over other apps permission was not granted',
       };
     }
+    final dimensions = _floatingWindowDimensions();
     if (await FlutterScreenOverlay.isActive()) {
       await FlutterScreenOverlay.resizeOverlay(
-        WindowSize.matchParent,
-        WindowSize.matchParent,
+        dimensions[0],
+        dimensions[1],
         enableDrag: false,
       );
+      await FlutterScreenOverlay.updateFlag(OverlayFlag.focusPointer);
     } else {
       await FlutterScreenOverlay.showOverlay(
-        height: WindowSize.matchParent,
-        width: WindowSize.matchParent,
+        height: dimensions[1],
+        width: dimensions[0],
         alignment: OverlayAlignment.center,
         flag: OverlayFlag.focusPointer,
         enableDrag: false,
@@ -1796,7 +2034,12 @@ class MilaNative {
       );
     }
     _overlayOpen = true;
-    await _saveOverlayState(<String, dynamic>{'mode': 'workspace'});
+    rememberFloatingWindowSize(dimensions[0], dimensions[1]);
+    await _saveOverlayState(<String, dynamic>{
+      'mode': 'workspace',
+      'workspaceWidth': dimensions[0],
+      'workspaceHeight': dimensions[1],
+    });
     return <String, dynamic>{'started': true};
   }
 

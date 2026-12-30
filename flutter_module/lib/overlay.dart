@@ -10,6 +10,7 @@ import 'main.dart' show MilaApp;
 import 'mila_runtime.dart' show MilaNative;
 
 StreamSubscription<dynamic>? _overlayUpdates;
+StreamSubscription<Map<String, dynamic>>? _localStateUpdates;
 
 @pragma('vm:entry-point')
 void overlayMain() {
@@ -34,6 +35,8 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   DateTime? _nodePickDeadline;
   DateTime _recordingElapsedAnchor = DateTime.now();
   int _recordingElapsedBaseSeconds = 0;
+  int _workspaceWidth = 360;
+  int _workspaceHeight = 560;
   Offset? _pointPickerLocal;
   int? _pointPickerX;
   int? _pointPickerY;
@@ -49,19 +52,10 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
         return;
       }
       if (next['kind'] != 'state') return;
-      if (next['mode'] == 'nodePicker') {
-        final seconds = (next['secondsRemaining'] as num?)?.toInt() ?? 60;
-        _nodePickDeadline = DateTime.now().add(Duration(seconds: seconds.clamp(1, 60)));
-      } else {
-        _nodePickDeadline = null;
-      }
-      final elapsed = next['elapsedSeconds'];
-      if (elapsed is num) {
-        _recordingElapsedBaseSeconds = elapsed.toInt();
-        _recordingElapsedAnchor = DateTime.now();
-      }
-      setState(() => _state = next);
+      next.remove('kind');
+      _applyOverlayState(next);
     });
+    _localStateUpdates = MilaNative.overlayStates.listen(_applyOverlayState);
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && (
           _state['mode'] == 'clock' ||
@@ -73,10 +67,41 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     });
   }
 
+  void _applyOverlayState(Map<String, dynamic> next) {
+    final width = next['workspaceWidth'];
+    final height = next['workspaceHeight'];
+    if (width is num && width > 0) _workspaceWidth = width.toInt();
+    if (height is num && height > 0) _workspaceHeight = height.toInt();
+    if (width is num && height is num) {
+      MilaNative.rememberFloatingWindowSize(width.toInt(), height.toInt());
+    }
+    if (!mounted) return;
+    if (_state['mode'] != next['mode']) {
+      if (next['mode'] == 'pointPicker') {
+        _pointPickerLocal = null;
+        _pointPickerX = null;
+        _pointPickerY = null;
+      }
+      if (next['mode'] == 'nodePicker') {
+        final seconds = (next['secondsRemaining'] as num?)?.toInt() ?? 60;
+        _nodePickDeadline = DateTime.now().add(Duration(seconds: seconds.clamp(1, 60)));
+      } else {
+        _nodePickDeadline = null;
+      }
+    }
+    final elapsed = next['elapsedSeconds'];
+    if (elapsed is num) {
+      _recordingElapsedBaseSeconds = elapsed.toInt();
+      _recordingElapsedAnchor = DateTime.now();
+    }
+    setState(() => _state = Map<String, dynamic>.from(next));
+  }
+
   @override
   void dispose() {
     _clockTimer?.cancel();
     _overlayUpdates?.cancel();
+    _localStateUpdates?.cancel();
     super.dispose();
   }
 
@@ -85,15 +110,10 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       switch (action) {
         case 'expand':
         case 'panel':
-          await FlutterScreenOverlay.resizeOverlay(
-            WindowSize.matchParent,
-            WindowSize.matchParent,
-            enableDrag: false,
+          await MilaNative.expandFloating(
+            width: _workspaceWidth,
+            height: _workspaceHeight,
           );
-          await FlutterScreenOverlay.shareData(<String, dynamic>{
-            'kind': 'state',
-            'mode': 'workspace',
-          });
           break;
         case 'close':
           await MilaNative.stopAutomation();
@@ -107,11 +127,13 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
 
   Future<void> _action(String action, [Map<String, dynamic> values = const {}]) async {
     try {
-      final isPick = action == 'areaSelected' || action == 'pointSelected';
+      final isPick = action == 'areaSelected' ||
+          action == 'pointSelected' ||
+          action == 'gestureSelected';
       final isCancelPick = action == 'areaCancel' ||
           action == 'pointCancel' || action == 'nodeCancel';
       final kind = isPick ? 'pick' : (isCancelPick ? 'cancelPick' : 'action');
-      await FlutterScreenOverlay.shareData(
+      MilaNative.dispatchOverlayMessage(
         <String, dynamic>{'kind': kind, 'action': action, ...values},
       );
     } catch (_) {}
@@ -160,7 +182,25 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
       ),
       home: Scaffold(
         backgroundColor: Colors.transparent,
-        body: SizedBox.expand(child: _buildMode(mode, accent, panel, ink)),
+        body: SizedBox.expand(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 260),
+            reverseDuration: const Duration(milliseconds: 180),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: .975, end: 1).animate(animation),
+                child: child,
+              ),
+            ),
+            child: KeyedSubtree(
+              key: ValueKey<String>(mode),
+              child: _buildMode(mode, accent, panel, ink),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -168,23 +208,67 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   Widget _buildMode(String mode, Color accent, Color panel, Color ink) {
     switch (mode) {
       case 'bubble': return _bubble(accent);
-      case 'workspace':
-      case 'panel':
-      case 'more':
-      case 'tasks':
-      case 'apps':
-        return const MilaApp();
+      case 'workspace': return _workspaceShell();
+      case 'panel': return _panel(accent, panel, ink);
+      case 'more': return _menu(panel, ink);
+      case 'tasks': return _tasks(panel, ink);
+      case 'apps': return _apps(panel, ink);
       case 'clock': return _clock(panel, ink);
       case 'nodePicker': return _nodePicker(panel, ink);
       case 'nodeDetails': return _nodeDetails(panel, ink);
       case 'recording': return _recordingToolbar(accent, panel, ink);
       case 'areaPicker': return _areaPicker(accent);
       case 'pointPicker': return _pointPicker(accent, panel, ink);
+      case 'gesturePicker': return _gesturePicker(accent, panel, ink);
       case 'gestureTrail': return _gestureTrail();
       case 'notice': return _notice(accent, panel, ink);
 
       default: return const SizedBox.shrink();
     }
+  }
+
+  Widget _workspaceShell() {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .58)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: .24),
+            blurRadius: 24,
+            spreadRadius: 1,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onPanUpdate: _move,
+            onPanEnd: _moveEnd,
+            child: SizedBox(
+              height: 17,
+              child: Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurfaceVariant.withValues(alpha: .48),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const Expanded(child: MilaApp()),
+        ],
+      ),
+    );
   }
 
   Widget _bubble(Color accent) {
@@ -202,8 +286,6 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
         child: ExcludeSemantics(
           child: GestureDetector(
             onLongPress: () => _action('close'),
-            onPanUpdate: _move,
-            onPanEnd: _moveEnd,
             child: M3EFab(
               size: M3EFabSize.small,
               color: M3EFabColor.primaryFilled,
@@ -711,17 +793,80 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   Widget _pointPicker(Color accent, Color panel, Color ink) {
     final hasPoint = _pointPickerX != null && _pointPickerY != null;
     final dpr = MediaQuery.of(context).devicePixelRatio;
-    return Container(
-      color: const Color(0x33000000),
-      child: Column(
-        children: [
-          Material(
-            color: panel,
+    final screen = MediaQuery.sizeOf(context);
+    final framePath = _state['framePath'] is String ? _state['framePath'] as String : null;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (framePath != null)
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: Image.file(
+                File(framePath),
+                key: ValueKey<String>(framePath),
+                fit: BoxFit.fill,
+                errorBuilder: (_, __, ___) => const SizedBox.expand(),
+              ),
+            ),
+          ),
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (details) {
+              final local = details.localPosition;
+              setState(() {
+                _pointPickerLocal = local;
+                _pointPickerX = (local.dx * dpr).round();
+                _pointPickerY = (local.dy * dpr).round();
+              });
+            },
+            child: const ColoredBox(color: Colors.transparent),
+          ),
+        ),
+        if (_pointPickerLocal != null)
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOutCubic,
+            left: _pointPickerLocal!.dx - 26,
+            top: _pointPickerLocal!.dy - 26,
+            child: IgnorePointer(
+              child: Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2.5),
+                  color: accent.withValues(alpha: .26),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 12),
+                  ],
+                ),
+                child: Center(
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Material(
+            color: panel.withValues(alpha: .96),
             elevation: 10,
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+                padding: const EdgeInsets.fromLTRB(14, 8, 8, 9),
                 child: Row(
                   children: [
                     Icon(Icons.ads_click_rounded, color: accent, size: 22),
@@ -729,6 +874,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             _state['purpose'] == 'color' ? 'Pick colour' : 'Pick click point',
@@ -736,100 +882,87 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
                           ),
                           Text(
                             _state['purpose'] == 'color'
-                                ? 'Tap the colour to sample'
-                                : 'Tap the exact screen location',
+                                ? 'Tap a colour in the screen preview'
+                                : 'Tap the exact point in the screen preview',
                             style: TextStyle(color: ink.withValues(alpha: .65), fontSize: 11),
                           ),
                         ],
                       ),
                     ),
-                    M3EIconButton(tooltip: 'Cancel', onPressed: () => _action('pointCancel'),
-                      icon: Icon(Icons.close_rounded, color: ink), variant: M3EIconButtonVariant.standard),
+                    M3EIconButton(
+                      tooltip: 'Cancel',
+                      onPressed: () => _action('pointCancel'),
+                      icon: Icon(Icons.close_rounded, color: ink),
+                      variant: M3EIconButtonVariant.standard,
+                    ),
                   ],
                 ),
               ),
             ),
           ),
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: (details) {
-                final global = details.globalPosition;
-                setState(() {
-                  _pointPickerLocal = details.localPosition;
-                  _pointPickerX = (global.dx * dpr).round();
-                  _pointPickerY = (global.dy * dpr).round();
-                });
-              },
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (_state['framePath'] is String)
-                    Positioned.fill(
-                      child: Image.file(
-                        File(_state['framePath'] as String),
-                        fit: BoxFit.fill,
-                        errorBuilder: (_, __, ___) => const SizedBox.expand(),
-                      ),
-                    ),
-                  if (_pointPickerLocal == null)
-                    Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: .58),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Text('Tap the screen to place the target',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                      ),
-                    ),
-                  if (_pointPickerLocal != null)
-                    Positioned(
-                      left: _pointPickerLocal!.dx - 23,
-                      top: _pointPickerLocal!.dy - 23,
-                      child: IgnorePointer(
-                        child: Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: accent, width: 3),
-                            color: accent.withValues(alpha: .18),
-                          ),
-                          child: const Icon(Icons.add, color: Colors.white, size: 25),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          Material(
-            color: panel,
+        ),
+        Positioned(
+          bottom: 0,
+          left: 0,
+          right: 0,
+          child: Material(
+            color: panel.withValues(alpha: .98),
             elevation: 12,
             child: SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 9, 14, 10),
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
-                        hasPoint ? 'Point selected' : 'Tap to select a point',
+                        hasPoint ? 'Point selected' : 'Tap anywhere to select a point',
                         style: TextStyle(color: ink, fontWeight: FontWeight.w600, fontSize: 13),
                       ),
                     ),
-                    M3EButton.text(onPressed: () => _action('pointCancel'), child: const Text('Cancel')),
+                    M3EButton.text(
+                      onPressed: () => _action('pointCancel'),
+                      child: const Text('Cancel'),
+                    ),
                     const SizedBox(width: 8),
-                    M3EButton.filled(onPressed: hasPoint ? () => _action('pointSelected', <String, dynamic>{'x': _pointPickerX, 'y': _pointPickerY}) : null,
-                      icon: const Icon(Icons.check_rounded, size: 18), child: const Text('Done')),
+                    M3EButton.filled(
+                      onPressed: hasPoint
+                          ? () => _action('pointSelected', <String, dynamic>{
+                                'x': _pointPickerX,
+                                'y': _pointPickerY,
+                                'screenWidth': (screen.width * dpr).round(),
+                                'screenHeight': (screen.height * dpr).round(),
+                              })
+                          : null,
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      child: const Text('Done'),
+                    ),
                   ],
                 ),
               ),
             ),
           ),
-        ],
+        ),
+      ],
+    );
+  }
+
+  Widget _gesturePicker(Color accent, Color panel, Color ink) {
+    return _GesturePathSelectionSurface(
+      title: (_state['title'] ?? 'Record swipe path').toString(),
+      accent: accent,
+      panel: panel,
+      ink: ink,
+      backgroundPath: _state['framePath'] is String ? _state['framePath'] as String : null,
+      onCancel: () => _action('areaCancel'),
+      onUse: (points) => _action(
+        'gestureSelected',
+        <String, dynamic>{
+          'points': points.map((point) => <String, double>{
+            'x': point.dx,
+            'y': point.dy,
+          }).toList(growable: false),
+        },
       ),
     );
   }
@@ -1006,10 +1139,14 @@ class _AreaSelectionSurfaceState extends State<_AreaSelectionSurface> {
       children: [
         if (widget.backgroundPath != null)
           Positioned.fill(
-            child: Image.file(
-              File(widget.backgroundPath!),
-              fit: BoxFit.fill,
-              errorBuilder: (_, __, ___) => const SizedBox.expand(),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: Image.file(
+                File(widget.backgroundPath!),
+                key: ValueKey<String>(widget.backgroundPath!),
+                fit: BoxFit.fill,
+                errorBuilder: (_, __, ___) => const SizedBox.expand(),
+              ),
             ),
           ),
         Positioned.fill(
@@ -1108,6 +1245,231 @@ class _AreaSelectionSurfaceState extends State<_AreaSelectionSurface> {
       ],
     );
   }
+}
+
+class _GesturePathSelectionSurface extends StatefulWidget {
+  const _GesturePathSelectionSurface({
+    required this.title,
+    required this.accent,
+    required this.panel,
+    required this.ink,
+    required this.backgroundPath,
+    required this.onCancel,
+    required this.onUse,
+  });
+
+  final String title;
+  final Color accent;
+  final Color panel;
+  final Color ink;
+  final String? backgroundPath;
+  final VoidCallback onCancel;
+  final ValueChanged<List<Offset>> onUse;
+
+  @override
+  State<_GesturePathSelectionSurface> createState() => _GesturePathSelectionSurfaceState();
+}
+
+class _GesturePathSelectionSurfaceState extends State<_GesturePathSelectionSurface> {
+  final List<Offset> _points = <Offset>[];
+  bool _drawing = false;
+
+  void _start(DragStartDetails details) {
+    setState(() {
+      _points
+        ..clear()
+        ..add(details.localPosition);
+      _drawing = true;
+    });
+  }
+
+  void _update(DragUpdateDetails details) {
+    if (!_drawing) return;
+    final point = details.localPosition;
+    if (_points.isNotEmpty && (_points.last - point).distance < 2.5) return;
+    setState(() {
+      if (_points.length < 220) {
+        _points.add(point);
+      } else {
+        final reduced = <Offset>[];
+        for (var i = 0; i < _points.length; i += 2) {
+          reduced.add(_points[i]);
+        }
+        _points
+          ..clear()
+          ..addAll(reduced)
+          ..add(point);
+      }
+    });
+  }
+
+  void _end(DragEndDetails details) {
+    setState(() => _drawing = false);
+  }
+
+  void _clear() => setState(() {
+    _points.clear();
+    _drawing = false;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = _points.length >= 2;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (widget.backgroundPath != null)
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: Image.file(
+                File(widget.backgroundPath!),
+                key: ValueKey<String>(widget.backgroundPath!),
+                fit: BoxFit.fill,
+                errorBuilder: (_, __, ___) => const SizedBox.expand(),
+              ),
+            ),
+          ),
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onPanStart: _start,
+            onPanUpdate: _update,
+            onPanEnd: _end,
+            child: CustomPaint(
+              painter: _SwipePathPainter(points: _points, accent: widget.accent),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 18,
+          left: 14,
+          right: 14,
+          child: IgnorePointer(
+            child: Material(
+              color: widget.panel.withValues(alpha: .94),
+              borderRadius: BorderRadius.circular(18),
+              elevation: 10,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+                child: Column(
+                  children: [
+                    Text(widget.title, style: TextStyle(color: widget.ink, fontWeight: FontWeight.w800, fontSize: 14)),
+                    const SizedBox(height: 4),
+                    Text(
+                      ready ? 'Swipe path preview' + ' · ' + _points.length.toString() + ' points' : 'Drag across the screen to draw the swipe path',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: widget.ink.withValues(alpha: .72), fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 14,
+          right: 14,
+          bottom: 18,
+          child: Material(
+            color: widget.panel,
+            elevation: 14,
+            borderRadius: BorderRadius.circular(24),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Clear path',
+                    onPressed: ready ? _clear : null,
+                    icon: const Icon(Icons.undo_rounded),
+                    color: widget.ink,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: widget.onCancel,
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: ready ? () => widget.onUse(List<Offset>.unmodifiable(_points)) : null,
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: const Text('Use path'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SwipePathPainter extends CustomPainter {
+  const _SwipePathPainter({required this.points, required this.accent});
+
+  final List<Offset> points;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.isEmpty) return;
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (final point in points.skip(1)) {
+      path.lineTo(point.dx, point.dy);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.black.withValues(alpha: .20)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 13
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    final endpointPaint = Paint()..color = Colors.white;
+    canvas.drawCircle(points.first, 8, Paint()..color = accent);
+    canvas.drawCircle(points.first, 4, endpointPaint);
+    canvas.drawCircle(points.last, 11, Paint()..color = accent);
+    canvas.drawCircle(points.last, 5, endpointPaint);
+    if (points.length >= 2) {
+      final a = points[points.length - 2];
+      final b = points.last;
+      final direction = b - a;
+      if (direction.distance > 1) {
+        final unit = direction / direction.distance;
+        final normal = Offset(-unit.dy, unit.dx);
+        final tip = b;
+        final left = b - unit * 20 + normal * 9;
+        final right = b - unit * 20 - normal * 9;
+        final arrow = Path()
+          ..moveTo(tip.dx, tip.dy)
+          ..lineTo(left.dx, left.dy)
+          ..lineTo(right.dx, right.dy)
+          ..close();
+        canvas.drawPath(arrow, Paint()..color = Colors.white);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SwipePathPainter oldDelegate) =>
+      oldDelegate.points != points || oldDelegate.accent != accent;
 }
 
 class _GestureTrailPainter extends CustomPainter {

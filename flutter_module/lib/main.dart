@@ -412,16 +412,36 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
         case 'collapse':
           await MilaNative.collapseFloating();
           break;
-        case 'close':
-        case 'closeOverlay':
-          await MilaNative.closeFloating();
+        case 'move':
+          await MilaNative.moveFloating(
+            values['dx'] is num ? (values['dx'] as num).toDouble() : 0,
+            values['dy'] is num ? (values['dy'] as num).toDouble() : 0,
+          );
           break;
         case 'nodePicker':
         case 'buttonPicker':
           await MilaNative.pickAccessibilityNode();
           break;
+        case 'pointPicker':
+          await MilaNative.pickScreenPoint();
+          break;
         case 'areaPicker':
           await MilaNative.pickScreenArea();
+          break;
+        case 'swipePicker':
+          await MilaNative.pickGesturePath();
+          break;
+        case 'imagePicker':
+          await MilaNative.pickScreenArea(purpose: 'image', title: 'Pick image');
+          break;
+        case 'textPicker':
+          await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
+          break;
+        case 'colorPicker':
+          await MilaNative.pickScreenArea(purpose: 'color', title: 'Pick colour');
+          break;
+        case 'closeMenu':
+          await MilaNative.refreshFloating();
           break;
       }
     } catch (error) {
@@ -2855,7 +2875,14 @@ class _AutomationEditorPageState extends State<_AutomationEditorPage> {
   String _stepSummary(Map<String, dynamic> step) {
     final parts = <String>[];
     if (_text(step['target']).isNotEmpty) parts.add(_text(step['target']));
-    if (step.containsKey('x') || step.containsKey('y')) parts.add('x ' + _text(step['x']) + '  y ' + _text(step['y']));
+    final stepType = _text(step['type']);
+    if (stepType == 'swipe' || stepType == 'drag' || stepType == 'multi_swipe') {
+      final path = step['points'];
+      parts.add(path is List && path.length >= 2 ? 'Swipe path selected' : 'Swipe path needed');
+    } else if (stepType == 'tap' || stepType == 'double_tap' ||
+        stepType == 'long_press' || stepType == 'repeat_click') {
+      parts.add(step['x'] is num && step['y'] is num ? 'Screen target selected' : 'Pick screen target');
+    }
     if (step.containsKey('delay_ms')) parts.add(_text(step['delay_ms']) + ' ms delay');
     if (_text(step['group_name']).isNotEmpty) parts.add('group: ' + _text(step['group_name']));
     return parts.join(' · ');
@@ -4223,6 +4250,29 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
       if (event['screen_width_px'] != null) _step['screen_width_px'] = _int(event['screen_width_px']);
       if (event['screen_height_px'] != null) _step['screen_height_px'] = _int(event['screen_height_px']);
       if (mounted) setState(() => _error = null);
+    } else if (name == 'com.mila.agent.SCREEN_GESTURE_PICKED') {
+      final rawPoints = event['points'];
+      final points = rawPoints is List
+          ? rawPoints.whereType<Map>().map((point) => <String, dynamic>{
+                'x': _int(point['x']),
+                'y': _int(point['y']),
+              }).toList(growable: false)
+          : const <Map<String, dynamic>>[];
+      if (points.length >= 2) {
+        _step['points'] = points;
+        _controllers['points']?.text = jsonEncode(points);
+        _controllers['x']?.text = points.first['x'].toString();
+        _controllers['y']?.text = points.first['y'].toString();
+        _controllers['x2']?.text = points.last['x'].toString();
+        _controllers['y2']?.text = points.last['y'].toString();
+        if (event['screen_width_px'] != null) {
+          _step['screen_width_px'] = _int(event['screen_width_px']);
+        }
+        if (event['screen_height_px'] != null) {
+          _step['screen_height_px'] = _int(event['screen_height_px']);
+        }
+      }
+      if (mounted) setState(() => _error = null);
     } else if (name == 'com.mila.agent.SCREEN_AREA_PICKED') {
       final left = _int(event['area_left']);
       final top = _int(event['area_top']);
@@ -4395,7 +4445,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
   }
 
   List<Widget> _fields(Iterable<String> keys) {
-    return keys.where((key) => !_jsonKeys.contains(key)).map((key) {
+    const pickerOwnedFields = <String>{'x', 'y', 'x2', 'y2', 'points'};
+    return keys.where((key) =>
+      !_jsonKeys.contains(key) && !pickerOwnedFields.contains(key)
+    ).map((key) {
       final multiline = key == 'value' || key == 'target' || key == 'ai_prompt';
       final label = _actionFieldLabel(key);
       return Padding(
@@ -4604,9 +4657,20 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
         request = await MilaNative.pickScreenArea(purpose: 'text', title: 'Pick text');
       } else if (_aiScreenTypes.contains(_type)) {
         request = await MilaNative.pickScreenArea(purpose: 'area', title: 'Pick AI search area');
-      } else if (_type == 'area_click' || _type == 'random_tap' || _type == 'swipe' || _type == 'drag' ||
+      } else if (_type == 'swipe' || _type == 'drag' || _type == 'multi_swipe') {
+        request = await MilaNative.pickGesturePath(
+          title: _type == 'drag' ? 'Record drag path' : 'Record swipe path',
+        );
+      } else if (_type == 'area_click' || _type == 'random_tap' ||
           (_type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area'))) {
         request = await MilaNative.pickScreenArea(purpose: 'area', title: 'Pick area');
+      } else if (_type == 'tap' &&
+          const <String>{'single', 'double', 'hold', 'repeat'}.contains(_tapMode)) {
+        request = await MilaNative.pickScreenPoint(purpose: 'point');
+      } else if (const <String>{
+        'click', 'double_tap', 'long_press', 'repeat_click',
+      }.contains(_type)) {
+        request = await MilaNative.pickScreenPoint(purpose: 'point');
       } else {
         await MilaNative.pickAccessibilityNode();
         return;
@@ -5445,6 +5509,24 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
     final hasSelectedArea = hasSelectedPoint &&
         _controllers['x2']?.text.trim().isNotEmpty == true &&
         _controllers['y2']?.text.trim().isNotEmpty == true;
+    final rawGesturePath = _step['points'] ?? _controllers['points']?.text;
+    List<dynamic> gesturePathItems = const <dynamic>[];
+    if (rawGesturePath is List) {
+      gesturePathItems = rawGesturePath;
+    } else if (rawGesturePath is String && rawGesturePath.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawGesturePath);
+        if (decoded is List) gesturePathItems = decoded;
+      } catch (_) {}
+    }
+    final gesturePathPoints = gesturePathItems.whereType<Map>().map((point) =>
+      Offset(
+        (point['x'] as num?)?.toDouble() ?? 0,
+        (point['y'] as num?)?.toDouble() ?? 0,
+      )
+    ).toList(growable: false);
+    final hasSelectedPath = gesturePathPoints.length >= 2;
+    final isGestureAction = _type == 'swipe' || _type == 'drag' || _type == 'multi_swipe';
     final tapAreaMode = _type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area');
     final selectedTargetLabel = _type == 'tap' && _tapMode == 'image'
         ? (_controllers['image_uri']?.text.trim().isNotEmpty == true ? 'Image selected' : 'Pick an image')
@@ -5458,8 +5540,8 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                         ? _controllers['target']!.text
                         : _type == 'area_click' || _type == 'random_tap'
                             ? (hasSelectedArea ? 'Area selected' : 'Pick an area')
-                            : _type == 'swipe' || _type == 'drag'
-                                ? (hasSelectedArea ? 'Path selected' : 'Pick a path')
+                            : isGestureAction
+                                ? (hasSelectedPath ? 'Swipe path selected' : 'Record a swipe path')
                                 : hasSelectedPoint
                                     ? 'Screen target selected'
                                     : (_type.contains('image') || (_type == 'tap' && _tapMode == 'image'))
@@ -5467,9 +5549,11 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                                         : (_type.contains('color') || (_type == 'tap' && _tapMode == 'color'))
                                             ? (_controllers['color']?.text.trim().isNotEmpty == true ? 'Colour selected' : 'No colour selected')
                                             : 'Pick a target';
-    final hasSelectedTarget = tapAreaMode || _type == 'area_click' || _type == 'random_tap'
-        ? hasSelectedArea
-        : hasSelectedPoint ||
+    final hasSelectedTarget = isGestureAction
+        ? hasSelectedPath
+        : tapAreaMode || _type == 'area_click' || _type == 'random_tap'
+            ? hasSelectedArea
+            : hasSelectedPoint ||
             _controllers['target']?.text.trim().isNotEmpty == true ||
             _controllers['image_uri']?.text.trim().isNotEmpty == true ||
             _controllers['color']?.text.trim().isNotEmpty == true;
@@ -5622,6 +5706,10 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                     ),
                   ]),
                 ),
+              ],
+              if (hasSelectedPath) ...[
+                const SizedBox(height: 9),
+                _SwipePathPreview(points: gesturePathPoints),
               ],
               if (friendlyTiming != null) ...[
                 const SizedBox(height: 12),
@@ -8552,4 +8640,80 @@ IconData _statusIcon(String status) {
     case 'queued': return Icons.schedule_rounded;
     default: return Icons.bolt_rounded;
   }
+}
+
+class _SwipePathPreview extends StatelessWidget {
+  const _SwipePathPreview({required this.points});
+
+  final List<Offset> points;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      height: 72,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: .66),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .7)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: CustomPaint(
+        painter: _SwipePathPreviewPainter(points: points, color: scheme.primary),
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+}
+
+class _SwipePathPreviewPainter extends CustomPainter {
+  const _SwipePathPreviewPainter({required this.points, required this.color});
+
+  final List<Offset> points;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.length < 2) return;
+    var minX = points.first.dx;
+    var maxX = points.first.dx;
+    var minY = points.first.dy;
+    var maxY = points.first.dy;
+    for (final point in points.skip(1)) {
+      if (point.dx < minX) minX = point.dx;
+      if (point.dx > maxX) maxX = point.dx;
+      if (point.dy < minY) minY = point.dy;
+      if (point.dy > maxY) maxY = point.dy;
+    }
+    final rangeX = maxX - minX;
+    final rangeY = maxY - minY;
+    const padding = 13.0;
+    final availableWidth = size.width - padding * 2;
+    final availableHeight = size.height - padding * 2;
+    Offset project(Offset point) => Offset(
+      padding + (rangeX == 0 ? .5 : (point.dx - minX) / rangeX) * availableWidth,
+      padding + (rangeY == 0 ? .5 : (point.dy - minY) / rangeY) * availableHeight,
+    );
+    final projected = points.map(project).toList(growable: false);
+    final path = Path()..moveTo(projected.first.dx, projected.first.dy);
+    for (final point in projected.skip(1)) {
+      path.lineTo(point.dx, point.dy);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.5
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawCircle(projected.first, 5.5, Paint()..color = color);
+    canvas.drawCircle(projected.last, 6.5, Paint()..color = Colors.white);
+    canvas.drawCircle(projected.last, 4, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SwipePathPreviewPainter oldDelegate) =>
+      oldDelegate.points != points || oldDelegate.color != color;
 }

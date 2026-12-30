@@ -84,10 +84,24 @@ if not re.search(r"^  permission_handler:\s*\^13\.1\.1\s*$", pubspec, re.MULTILI
     fail("Permission gateway needs the tested permission_handler release")
 if "runApp(const MilaPermissionSetupApp())" not in main:
     fail("The normal launcher must be a permission gateway, not the product workspace")
-if "case 'workspace':" not in overlay or "return const MilaApp();" not in overlay:
-    fail("The complete Flutter workspace must run inside the floating overlay")
+if "case 'workspace':" not in overlay or "return _workspaceShell();" not in overlay:
+    fail("The Flutter workspace must run inside the contained floating panel")
+if "const Expanded(child: MilaApp())" not in overlay:
+    fail("The floating panel must host the complete Flutter product UI")
 if "WindowSize.matchParent" not in runtime or "collapseFloating" not in runtime:
-    fail("Floating workspace must expand to full size and collapse to a draggable bubble")
+    fail("Picker must expand to full display and return to a draggable floating bubble")
+if "static Future<void> moveFloating" not in runtime or "moveOverlay(OverlayPosition" not in runtime:
+    fail("Expanded floating workspace must be draggable by its Flutter handle")
+if "static void dispatchOverlayMessage" not in runtime or "MilaNative.dispatchOverlayMessage" not in overlay:
+    fail("Picker completions and actions must be dispatched inside the floating Flutter engine")
+if "static Future<Map<String, dynamic>> pickGesturePath" not in runtime:
+    fail("The shared Accessibility picker must support swipe and drag path recording")
+if "gestureSelected" not in overlay or "SCREEN_GESTURE_PICKED" not in runtime or "SCREEN_GESTURE_PICKED" not in main:
+    fail("Swipe paths must be recorded in the picker, returned to the editor and saved")
+if "_startPickerFrameRefresh" not in runtime or "AnimatedSwitcher" not in overlay:
+    fail("Picker previews must refresh and transition smoothly")
+if "pickerOwnedFields" not in main or "_SwipePathPreview" not in main:
+    fail("Coordinate fields must stay hidden and gesture steps must show a visual preview")
 if "Permission.ignoreBatteryOptimizations" not in runtime or "Permission.notification" not in runtime:
     fail("The permission status dashboard is missing battery or notification checks")
 if "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" not in manifest:
