@@ -620,6 +620,16 @@ class _FloatingControllerWorkspaceState extends State<_FloatingControllerWorkspa
         }
         return;
       }
+      if (_text(event['kind']) == 'screenCaptureResult') {
+        final raw = event['result'];
+        MilaNative.forwardExternalScreenCaptureResult(
+          raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{
+            'granted': false,
+            'message': 'Android returned an invalid screen permission result.',
+          },
+        );
+        return;
+      }
       if (_text(event['kind']) != 'state') return;
       final mode = _text(event['mode'], 'workspace');
       setState(() {
@@ -918,8 +928,14 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
           ),
         );
         if (granted == true && mounted) {
-          await MilaNative.openSystemSettings('application');
-          _showMessage(context, 'Return to Mila setup to approve screen access, then start this automation again');
+          final capture = await MilaNative.startScreenCapture();
+          if (capture['granted'] != true) {
+            _showMessage(context, _text(capture['message'], 'Screen access was not granted'));
+            return;
+          }
+          result = await MilaNative.run(_text(task['id']));
+        } else {
+          return;
         }
       } else if (result['started'] != true) {
         _showMessage(context, _text(result['message'], 'Could not start automation'));
@@ -1761,6 +1777,16 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
           break;
         case 'requestNotificationsPermission':
           await MilaNative.requestNotificationsPermission();
+          break;
+        case 'requestScreenCapture':
+          final capture = await MilaNative.startScreenCapture();
+          await FlutterScreenOverlay.shareData(<String, dynamic>{
+            'kind': 'screenCaptureResult',
+            'result': capture,
+          });
+          break;
+        case 'stopScreenCapture':
+          await MilaNative.stopScreenCapture();
           break;
         case 'selectTask':
           await MilaNative.selectFloatingTask(_text(values['id']));
