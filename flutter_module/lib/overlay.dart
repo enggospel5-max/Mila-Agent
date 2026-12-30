@@ -18,8 +18,6 @@ class _MilaTargetPickerOverlayState extends State<MilaTargetPickerOverlay> {
   Timer? _clockTimer;
   DateTime _now = DateTime.now();
   DateTime? _nodePickDeadline;
-  DateTime _recordingElapsedAnchor = DateTime.now();
-  int _recordingElapsedBaseSeconds = 0;
   Offset? _pointPickerLocal;
   int? _pointPickerX;
   int? _pointPickerY;
@@ -37,18 +35,10 @@ class _MilaTargetPickerOverlayState extends State<MilaTargetPickerOverlay> {
       } else {
         _nodePickDeadline = null;
       }
-      final elapsed = next['elapsedSeconds'];
-      if (elapsed is num) {
-        _recordingElapsedBaseSeconds = elapsed.toInt();
-        _recordingElapsedAnchor = DateTime.now();
-      }
       setState(() => _state = next);
     });
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && (
-          _state['mode'] == 'recording' ||
-          _state['mode'] == 'nodePicker'
-      )) {
+      if (mounted && _state['mode'] == 'nodePicker') {
         setState(() => _now = DateTime.now());
       }
     });
@@ -128,7 +118,6 @@ class _MilaTargetPickerOverlayState extends State<MilaTargetPickerOverlay> {
       case 'livePicker': return _livePicker(accent, panel, ink);
       case 'nodePicker': return _nodePicker(panel, ink);
       case 'nodeDetails': return _nodeDetails(panel, ink);
-      case 'recording': return _recordingToolbar(accent, panel, ink);
       case 'areaPicker': return _areaPicker(accent);
       case 'pointPicker': return _pointPicker(accent, panel, ink);
       case 'gestureTrail': return _gestureTrail();
@@ -270,59 +259,6 @@ class _MilaTargetPickerOverlayState extends State<MilaTargetPickerOverlay> {
       ],
     );
   }
-
-  Widget _recordingToolbar(Color accent, Color panel, Color ink) {
-    final paused = _state['paused'] == true;
-    final captureEnabled = _state['captureEnabled'] != false;
-    final count = (_state['count'] ?? 0).toString();
-    final currentSeconds = _recordingElapsedBaseSeconds
-        + DateTime.now().difference(_recordingElapsedAnchor).inSeconds.clamp(0, 86400);
-    final hours = (currentSeconds ~/ 3600).toString().padLeft(2, '0');
-    final minutes = ((currentSeconds ~/ 60) % 60).toString().padLeft(2, '0');
-    final seconds = (currentSeconds % 60).toString().padLeft(2, '0');
-    final status = paused ? 'PAUSED' : (captureEnabled ? 'RECORDING' : 'TEXT INPUT');
-    return Align(
-      alignment: Alignment.topCenter,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(5, 22, 5, 0),
-        child: Material(
-          color: panel,
-          elevation: 14,
-          borderRadius: BorderRadius.circular(15),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-            child: Row(
-              children: [
-                Icon(Icons.fiber_manual_record_rounded, size: 11, color: paused ? Colors.orangeAccent : Colors.redAccent),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 10)),
-                ),
-                Text('$hours:$minutes:$seconds',
-                    style: TextStyle(color: ink, fontSize: 10, fontFeatures: const [FontFeature.tabularFigures()])),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  decoration: BoxDecoration(color: ink.withValues(alpha: .1), borderRadius: BorderRadius.circular(8)),
-                  child: Text(count, style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w800)),
-                ),
-                const SizedBox(width: 5),
-                M3EIconButton(tooltip: 'Undo last gesture', onPressed: _intValue(count) > 0 ? () => _action('rawUndo') : null,
-                  icon: Icon(Icons.undo_rounded, color: ink, size: 19), variant: M3EIconButtonVariant.standard),
-                M3EIconButton(tooltip: paused ? 'Resume recording' : 'Pause recording', onPressed: () => _action('rawPause'),
-                  icon: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded, color: accent, size: 20), variant: M3EIconButtonVariant.standard),
-                M3EIconButton(tooltip: 'Stop recording', onPressed: () => _action('rawStop'),
-                  icon: const Icon(Icons.stop_rounded, color: Colors.redAccent, size: 20), variant: M3EIconButtonVariant.standard),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  int _intValue(dynamic value) => value is num ? value.toInt() : int.tryParse(value?.toString() ?? '') ?? 0;
 
   Widget _notice(Color accent, Color panel, Color ink) {
     final message = (_state['message'] ?? '').toString();
