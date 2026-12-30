@@ -306,8 +306,8 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     final screenHeight = view == null ? 740 : (view.physicalSize.height / dpr).round();
     final maxWidth = (screenWidth - 24).clamp(280, 460);
     final maxHeight = (screenHeight - 100).clamp(420, 740);
-    _workspaceWidth = (_workspaceWidth + details.delta.dx.round()).clamp(280, maxWidth);
-    _workspaceHeight = (_workspaceHeight + details.delta.dy.round()).clamp(420, maxHeight);
+    _workspaceWidth = (_workspaceWidth + details.delta.dx.round()).clamp(280, maxWidth).toInt();
+    _workspaceHeight = (_workspaceHeight + details.delta.dy.round()).clamp(420, maxHeight).toInt();
     MilaNative.rememberFloatingWindowSize(_workspaceWidth, _workspaceHeight);
     _workspaceResizeTimer?.cancel();
     _workspaceResizeTimer = Timer(const Duration(milliseconds: 36), () {
