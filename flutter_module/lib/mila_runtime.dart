@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter_accessibility_service/accessibility_event.dart';
+import 'package:flutter_accessibility_service/constants.dart';
 import 'package:flutter_accessibility_service/config/overlay_config.dart';
 import 'package:flutter_accessibility_service/flutter_accessibility_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -182,6 +183,11 @@ class MilaNative {
       'tasks': _floatingTasks,
       'apps': _floatingApps,
     });
+  }
+
+  static void requestWorkspaceTab(int index) {
+    if (index < 0 || index > 3) return;
+    _events.add(<String, dynamic>{'event': 'navigateTab', 'tab': index});
   }
 
   static Future<void> openFloatingMode(String mode) async {

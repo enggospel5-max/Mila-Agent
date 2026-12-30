@@ -406,8 +406,10 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
           await MilaNative.closeFloating();
           break;
         case 'expand':
-        case 'panel':
           await MilaNative.refreshFloating();
+          break;
+        case 'panel':
+          await MilaNative.openFloatingMode('panel');
           break;
         case 'collapse':
           await MilaNative.collapseFloating();
@@ -448,7 +450,6 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
         case 'tasks':
         case 'apps':
         case 'more':
-        case 'panel':
         case 'clock':
           await MilaNative.openFloatingMode(action);
           break;
@@ -470,7 +471,7 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
           await MilaNative.toggleFloatingMoveLock();
           break;
         case 'openMila':
-          setState(() => _tab = 2);
+          MilaNative.requestWorkspaceTab(2);
           await MilaNative.refreshFloating();
           break;
         case 'clockClose':
@@ -694,6 +695,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
   Map<String, dynamic> _data = <String, dynamic>{};
   final TextEditingController _search = TextEditingController();
   final ScrollController _settingsScrollController = ScrollController();
+  StreamSubscription<Map<dynamic, dynamic>>? _navigationSubscription;
   String _query = '';
   String _historyStatus = 'All';
   bool _automationFavoritesOnly = false;
@@ -706,12 +708,18 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _navigationSubscription = MilaNative.events.listen((event) {
+      if (event['event'] != 'navigateTab') return;
+      final nextTab = _int(event['tab']).clamp(0, 3);
+      if (mounted) setState(() => _tab = nextTab);
+    });
     _refresh();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _navigationSubscription?.cancel();
     _search.dispose();
     _settingsScrollController.dispose();
     super.dispose();
