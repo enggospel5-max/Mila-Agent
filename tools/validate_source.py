@@ -90,8 +90,12 @@ if "const Expanded(child: MilaApp())" not in overlay:
     fail("The floating panel must host the complete Flutter product UI")
 if "WindowSize.matchParent" not in runtime or "collapseFloating" not in runtime:
     fail("Picker must expand to full display and return to a draggable floating bubble")
-if "static Future<void> moveFloating" not in runtime or "moveOverlay(OverlayPosition" not in runtime:
+if "static Future<void> moveFloating" not in runtime or not re.search(
+    r"moveOverlay\(\s*OverlayPosition\(", runtime
+):
     fail("Expanded floating workspace must be draggable by its Flutter handle")
+if "final raw = step.fields['points']" not in executor or "GestureStroke(" not in executor:
+    fail("The recorded swipe path must reach the Dart Accessibility gesture executor")
 if "static void dispatchOverlayMessage" not in runtime or "MilaNative.dispatchOverlayMessage" not in overlay:
     fail("Picker completions and actions must be dispatched inside the floating Flutter engine")
 if "static Future<Map<String, dynamic>> pickGesturePath" not in runtime:
