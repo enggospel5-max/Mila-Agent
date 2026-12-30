@@ -94,22 +94,29 @@ readme = read(ROOT / "README.md")
 
 for token in (
     "class MilaApp",
-    "class _MainWorkspace",
+    "void overlayMain()",
+    "MilaNative.markRunningInsideFloatingOverlay()",
+    "floatingOnly: true",
+    "class _PermissionBootstrapPage",
+    "class _FloatingControllerWorkspace",
     "class _AutomationEditorPage",
     "class _TaskConfigListPage",
     "class _ActionStepEditor",
+    "class _FloatingSettingsPage",
 ):
     if token not in main:
-        fail("Missing Flutter product UI: " + token)
+        fail("Missing floating-first Flutter product surface: " + token)
 
-# Accept the stock Material navigation destination or the Material 3
-# Expressive equivalent, while enforcing the same four product destinations.
-destinations = re.findall(
-    r"(?:M3E)?(?:NavigationBar|Navigation)Destination\([\s\S]*?label:\s*'([^']+)'",
-    main,
-)
-if destinations != ["Home", "Automation", "AI Chat", "Settings"]:
-    fail("Expected exactly four product tabs in the required order; found " + repr(destinations))
+# Normal launcher is a permission/start gate; full task UI belongs to the
+# Flutter overlay entry point. The workspace itself must not add a tab bar.
+if "class _MainWorkspace" in main:
+    floating_workspace = main.split(
+        "class _FloatingControllerWorkspaceState", 1
+    )[1].split("class _FloatingSettingsPage", 1)[0]
+    if "NavigationBar(" in floating_workspace or "NavigationDestination(" in floating_workspace:
+        fail("The floating workspace must not contain a second navigation system")
+if "Open floating workspace" not in main or "Display over other apps" not in main:
+    fail("The launcher permission gate is missing its required overlay setup")
 
 if "MilaTaskInterpreter(" not in runtime or "await interpreter.run(task)" not in runtime:
     fail("Dart runtime is not the task execution entry point")
@@ -211,7 +218,18 @@ if "Create task" in smoke:
     fail("Emulator script still expects the obsolete Create task label")
 if re.search(r"^tap_text Add$", smoke, re.MULTILINE):
     fail("Emulator script still taps the obsolete Add label")
-if 'tap_text "Add action"' not in smoke or 'tap_text "More"' not in smoke or 'tap_text "History"' not in smoke:
-    fail("Emulator smoke selectors do not match the compact automation UI")
+for selector in (
+    'tap_text "Open floating workspace"',
+    'tap_text "Add action"',
+    'tap_text "Save automation"',
+    'tap_text "Open app"',
+    'tap_text "Mila settings"',
+):
+    if selector not in smoke:
+        fail("Floating-first emulator smoke selector is missing: " + selector)
+if "Mila floating controller" not in smoke or "com.android.settings" not in smoke:
+    fail("Emulator smoke test does not verify cross-app floating persistence")
+if "four tabs" in smoke:
+    fail("Emulator smoke test still expects the retired four-tab app UI")
 
 print("PASS: Flutter/Dart app ownership, typed task model, SQLite storage, ordered interpreter, plugin platform adapters, clean README, and API 30/32/35/37 emulator matrix.")
