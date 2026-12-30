@@ -15,8 +15,6 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'task_preflight.dart';
 import 'mila_runtime.dart';
 
-part 'floating_workspace.dart';
-
 @pragma('vm:entry-point')
 void overlayMain() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -678,7 +676,6 @@ class _FloatingControllerWorkspaceState extends State<_FloatingControllerWorkspa
         builder: (sheetContext) => _FloatingAppsSheet(apps: apps),
       );
       if (selected == null || !mounted) return;
-      await _collapse();
       await MilaNative.openFloatingApp(_text(selected['package']));
     } catch (error) {
       if (mounted) _showMessage(context, 'Could not open app: $error');
@@ -719,10 +716,694 @@ class _FloatingControllerWorkspaceState extends State<_FloatingControllerWorkspa
         ),
       );
     }
-    return _MainWorkspace(
-      floatingController: true,
+    return _FloatingWorkspaceSurface(
       onCollapse: _collapse,
       onOpenApps: _openApps,
+    );
+  }
+}
+
+class _FloatingWorkspaceSurface extends StatefulWidget {
+  const _FloatingWorkspaceSurface({
+    required this.onCollapse,
+    required this.onOpenApps,
+  });
+
+  final Future<void> Function() onCollapse;
+  final Future<void> Function() onOpenApps;
+
+  @override
+  State<_FloatingWorkspaceSurface> createState() => _FloatingWorkspaceSurfaceState();
+}
+
+class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
+  StreamSubscription<Map<dynamic, dynamic>>? _events;
+  Map<String, dynamic> _data = <String, dynamic>{};
+  Map<String, dynamic> _controller = <String, dynamic>{};
+  String _selectedTaskId = '';
+  bool _loading = true;
+  bool _busy = false;
+  bool _recording = false;
+
+  List<Map<String, dynamic>> get _tasks => _mapList(_data['tasks']);
+  List<Map<String, dynamic>> get _history => _mapList(_data['history']);
+  Map<String, dynamic>? get _selectedTask {
+    for (final task in _tasks) {
+      if (_text(task['id']) == _selectedTaskId) return task;
+    }
+    return _tasks.isEmpty ? null : _tasks.first;
+  }
+
+  bool get _running => _bool(_controller['running']);
+  bool get _paused => _bool(_controller['paused']);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = MilaNative.controllerState();
+    _events = MilaNative.events.listen((event) {
+      final type = _text(event['event']);
+      if (type == 'runState' || type == 'recordingComplete') {
+        _refresh();
+      }
+    });
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    _events?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final next = await MilaNative.dashboard();
+      final current = MilaNative.controllerState();
+      if (!mounted) return;
+      setState(() {
+        _data = next;
+        _controller = current;
+        _recording = _bool(current['recording']);
+        final ids = _tasks.map((task) => _text(task['id'])).toSet();
+        if (!ids.contains(_selectedTaskId)) {
+          _selectedTaskId = _text(current['taskId']);
+          if (!ids.contains(_selectedTaskId)) {
+            _selectedTaskId = _tasks.isEmpty ? '' : _text(_tasks.first['id']);
+          }
+        }
+      });
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not load automations: $error');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _editTask([Map<String, dynamic>? task, String? initialAction]) async {
+    final draft = task == null
+        ? <String, dynamic>{
+            'id': 'task-${DateTime.now().microsecondsSinceEpoch}',
+            'name': 'New automation',
+            'enabled': true,
+            'steps': <dynamic>[],
+          }
+        : _copyMap(task);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => _AutomationEditorPage(
+          task: draft,
+          initialActionType: initialAction,
+        ),
+      ),
+    );
+    await _refresh();
+  }
+
+  Future<void> _openAi() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: M3EAppBar.top(
+            titleText: 'Mila AI',
+            leading: M3EIconButton(
+              tooltip: 'Back',
+              icon: const Icon(Icons.arrow_back_rounded),
+              variant: M3EIconButtonVariant.standard,
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+          body: _AiChatPage(
+            tasks: _tasks,
+            actionCatalog: _mapList(_data['actionCatalog']),
+            onApply: (task) async {
+              await MilaNative.saveTask(task);
+              await _refresh();
+            },
+          ),
+        ),
+      ),
+    );
+    await _refresh();
+  }
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const _FloatingSettingsPage(),
+      ),
+    );
+    await _refresh();
+  }
+
+  Future<void> _runSelected() async {
+    final task = _selectedTask;
+    if (task == null) {
+      _showMessage(context, 'Create an automation first');
+      return;
+    }
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final report = TaskPreflight.inspect(
+        task,
+        accessibilityEnabled: _bool(_data['accessibilityEnabled']),
+        notificationListenerEnabled: _bool(_data['notificationListenerEnabled']),
+        availableTaskIds: _tasks
+            .map((item) => _text(item['id']))
+            .where((id) => id.isNotEmpty)
+            .toSet(),
+      );
+      if (!report.canRun) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Automation needs attention'),
+            content: Text(report.blockers.map((issue) => issue.message).join('\n')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Close'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  _editTask(task);
+                },
+                child: const Text('Edit'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+      var result = await MilaNative.run(_text(task['id']));
+      if (result['requiresScreenCapture'] == true) {
+        final granted = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Screen access'),
+            content: const Text('This automation needs screen recognition. Open Mila setup to approve Android screen access.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Continue'),
+              ),
+            ],
+          ),
+        );
+        if (granted == true && mounted) {
+          await MilaPlatform.openSystemSettings('application');
+          _showMessage(context, 'Return to Mila setup to approve screen access, then start this automation again');
+        }
+      } else if (result['started'] != true) {
+        _showMessage(context, _text(result['message'], 'Could not start automation'));
+      } else {
+        _showMessage(context, _text(result['message'], 'Automation finished'));
+      }
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Automation failed: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _controller = MilaNative.controllerState();
+        });
+        await _refresh();
+      }
+    }
+  }
+
+  Future<void> _toggleRun() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (_running) {
+        if (_paused) {
+          await MilaNative.resumeAutomation();
+        } else {
+          await MilaNative.pauseAutomation();
+        }
+      } else {
+        await _runSelected();
+        return;
+      }
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not update automation: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _controller = MilaNative.controllerState();
+        });
+      }
+    }
+  }
+
+  Future<void> _stopRun() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await MilaNative.stopAutomation();
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Could not stop automation: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _controller = MilaNative.controllerState();
+        });
+        await _refresh();
+      }
+    }
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (_recording) {
+        await MilaNative.stopRecording();
+        _showMessage(context, 'Recording saved');
+      } else {
+        await MilaNative.record();
+        _showMessage(context, 'Recording started');
+      }
+      setState(() {
+        _controller = MilaNative.controllerState();
+        _recording = _bool(_controller['recording']);
+      });
+      await _refresh();
+    } catch (error) {
+      if (mounted) _showMessage(context, 'Recording failed: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deleteTask(Map<String, dynamic> task) async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete automation?'),
+        content: Text('Delete "${_text(task['name'], 'Untitled automation')}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true) return;
+    await MilaNative.deleteTask(_text(task['id']));
+    await _refresh();
+  }
+
+  Widget _quickAction({
+    required IconData icon,
+    required String label,
+    required VoidCallback? onTap,
+    bool selected = false,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Material(
+        color: selected ? scheme.secondaryContainer : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 21, color: selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant),
+                const SizedBox(height: 5),
+                Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: selected ? scheme.onSecondaryContainer : scheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                )),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = _selectedTask;
+    final lastRun = _map(_controller['lastRun']);
+    final progress = selected == null
+        ? ''
+        : '${_int(lastRun['completed'])}/${_mapList(selected['steps']).length}';
+    final compact = _running
+        ? (_paused ? 'Paused' : 'Running')
+        : (_recording ? 'Recording' : 'Ready');
+    final screenWidth = MediaQuery.of(context).size.width;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        minimum: const EdgeInsets.all(5),
+        child: Container(
+          width: screenWidth,
+          decoration: BoxDecoration(
+            color: scheme.surface.withValues(alpha: .97),
+            borderRadius: BorderRadius.circular(27),
+            border: Border.all(color: scheme.outlineVariant.withValues(alpha: .65)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .22),
+                blurRadius: 20,
+                offset: const Offset(0, 7),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 7),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.ads_click_rounded, color: scheme.onPrimaryContainer, size: 19),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Mila', style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -.3,
+                          )),
+                          Text(compact, style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: _running ? scheme.primary : scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          )),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Open app',
+                      onPressed: widget.onOpenApps,
+                      icon: const Icon(Icons.apps_rounded),
+                    ),
+                    IconButton(
+                      tooltip: 'Settings',
+                      onPressed: _openSettings,
+                      icon: const Icon(Icons.tune_rounded),
+                    ),
+                    IconButton(
+                      tooltip: 'Minimize',
+                      onPressed: widget.onCollapse,
+                      icon: const Icon(Icons.minimize_rounded),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: MilaNative.closeFloating,
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: .55)),
+              Expanded(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : CustomScrollView(
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(13, 12, 13, 16),
+                            sliver: SliverList(
+                              delegate: SliverChildListDelegate([
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Automation',
+                                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: () => _editTask(),
+                                      icon: const Icon(Icons.add_rounded, size: 18),
+                                      label: const Text('New'),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 5),
+                                if (selected == null)
+                                  Material(
+                                    color: scheme.surfaceContainerLow,
+                                    borderRadius: BorderRadius.circular(17),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(17),
+                                      onTap: () => _editTask(),
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(16),
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.add_circle_outline_rounded),
+                                            SizedBox(width: 10),
+                                            Text('Create your first automation'),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else ...[
+                                  Material(
+                                    color: scheme.secondaryContainer,
+                                    borderRadius: BorderRadius.circular(18),
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: DropdownButtonHideUnderline(
+                                              child: DropdownButton<String>(
+                                                isExpanded: true,
+                                                value: _text(selected['id']),
+                                                icon: const Icon(Icons.expand_more_rounded),
+                                                items: _tasks.map((task) => DropdownMenuItem<String>(
+                                                  value: _text(task['id']),
+                                                  child: Text(
+                                                    _text(task['name'], 'Untitled automation'),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                )).toList(),
+                                                onChanged: (value) => setState(() => _selectedTaskId = value ?? ''),
+                                              ),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Edit automation',
+                                            onPressed: () => _editTask(selected),
+                                            icon: const Icon(Icons.edit_outlined),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Delete automation',
+                                            onPressed: () => _deleteTask(selected),
+                                            icon: Icon(Icons.delete_outline_rounded, color: scheme.error),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: FilledButton.icon(
+                                          onPressed: _busy ? null : _toggleRun,
+                                          icon: Icon(_running ? (_paused ? Icons.play_arrow_rounded : Icons.pause_rounded) : Icons.play_arrow_rounded),
+                                          label: Text(_running ? (_paused ? 'Resume' : 'Pause') : 'Start'),
+                                        ),
+                                      ),
+                                      if (_running) ...[
+                                        const SizedBox(width: 8),
+                                        IconButton.filledTonal(
+                                          tooltip: 'Stop',
+                                          onPressed: _busy ? null : _stopRun,
+                                          icon: const Icon(Icons.stop_rounded),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  if (_running || lastRun.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 9),
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: scheme.surfaceContainerLow,
+                                          borderRadius: BorderRadius.circular(16),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              _paused ? Icons.pause_circle_rounded : (_running ? Icons.play_circle_rounded : Icons.check_circle_outline_rounded),
+                                              color: scheme.primary,
+                                              size: 19,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                _text(lastRun['taskName'], _text(selected['name'])),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+                                              ),
+                                            ),
+                                            Text(progress, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  const SizedBox(height: 14),
+                                  Row(
+                                    children: [
+                                      _quickAction(
+                                        icon: Icons.touch_app_rounded,
+                                        label: 'Pick',
+                                        selected: false,
+                                        onTap: () => _editTask(selected, 'tap'),
+                                      ),
+                                      const SizedBox(width: 7),
+                                      _quickAction(
+                                        icon: _recording ? Icons.stop_circle_rounded : Icons.fiber_manual_record_rounded,
+                                        label: _recording ? 'Stop' : 'Record',
+                                        selected: _recording,
+                                        onTap: _busy ? null : _toggleRecording,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      _quickAction(
+                                        icon: Icons.auto_awesome_rounded,
+                                        label: 'AI',
+                                        onTap: _openAi,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      _quickAction(
+                                        icon: Icons.apps_rounded,
+                                        label: 'Apps',
+                                        onTap: widget.onOpenApps,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                                const SizedBox(height: 17),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text('Saved automations', style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                      )),
+                                    ),
+                                    Text(_tasks.length.toString(), style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    )),
+                                  ],
+                                ),
+                                const SizedBox(height: 7),
+                                if (_tasks.isEmpty)
+                                  const SizedBox.shrink()
+                                else
+                                  ..._tasks.take(8).map((task) {
+                                    final active = _text(task['id']) == _text(selected?['id']);
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 5),
+                                      child: Material(
+                                        color: active ? scheme.primaryContainer : scheme.surfaceContainerLow,
+                                        borderRadius: BorderRadius.circular(15),
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(15),
+                                          onTap: () => setState(() => _selectedTaskId = _text(task['id'])),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                                            child: Row(
+                                              children: [
+                                                Icon(
+                                                  Icons.bolt_rounded,
+                                                  size: 18,
+                                                  color: active ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Text(
+                                                    _text(task['name'], 'Untitled automation'),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                                      color: active ? scheme.onPrimaryContainer : scheme.onSurface,
+                                                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                                Text(
+                                                  _mapList(task['steps']).length.toString(),
+                                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                                    color: active ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                              ]),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+              if (_recording)
+                Container(
+                  padding: const EdgeInsets.fromLTRB(13, 8, 13, 10),
+                  decoration: BoxDecoration(
+                    color: scheme.errorContainer,
+                    border: Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: .5))),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.fiber_manual_record_rounded, color: scheme.error, size: 16),
+                      const SizedBox(width: 8),
+                      const Expanded(child: Text('Recording')),
+                      FilledButton.tonal(
+                        onPressed: _busy ? null : _toggleRecording,
+                        child: const Text('Stop'),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -117,6 +117,19 @@ class MilaNative {
     await dashboard();
   }
 
+  static Map<String, dynamic> controllerState() {
+    final running = _interpreter?.isRunning == true;
+    final paused = running && _text(_lastRun['status']).toLowerCase() == 'paused';
+    return <String, dynamic>{
+      'running': running,
+      'paused': paused,
+      'recording': _recordingSubscription != null,
+      'taskId': _floatingTaskId,
+      'taskName': _floatingTaskName,
+      'lastRun': Map<String, dynamic>.from(_lastRun),
+    };
+  }
+
   static Future<bool> minimizeHostActivity() => MilaPlatform.moveHostToBack();
   static String _floatingMode = 'bubble';
   static String _appliedFloatingMode = '';
