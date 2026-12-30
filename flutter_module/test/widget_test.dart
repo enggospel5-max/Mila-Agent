@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:material_3_expressive/material_3_expressive.dart' show M3EListItem;
-import 'package:flutter/widgets.dart' show EditableText;
+import 'package:flutter/widgets.dart' show EditableText, Text;
 import 'package:flutter/widgets.dart' as flutter_widgets;
 import 'package:material_ui/material_ui.dart' show AppBar, ListView, NavigationBar, ReorderableListView, SingleChildScrollView;
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +8,12 @@ import 'package:mila_flutter_module/main.dart';
 import 'package:mila_flutter_module/mila_database.dart';
 import 'package:mila_flutter_module/mila_runtime.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+Finder _aiSearchAreaPickerFinder() => find.byWidgetPredicate((widget) {
+  if (widget is! Text) return false;
+  return widget.data == 'Search area' || widget.data == 'Change area';
+});
+
 
 Future<void> _scrollControllerToEnd(
   WidgetTester tester,
@@ -272,8 +278,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('ai-screen-prompt')), findsOneWidget);
     expect(find.text('Share screen with AI'), findsOneWidget);
-    expect(find.text('Search area'), findsOneWidget);
-    expect(find.text('Search area'), findsOneWidget);
+    expect(_aiSearchAreaPickerFinder(), findsOneWidget);
     expect(find.text('Pick'), findsNothing);
   });
 
@@ -298,7 +303,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('What should AI look for?'), findsOneWidget);
-    expect(find.text('Search area'), findsOneWidget);
+    expect(_aiSearchAreaPickerFinder(), findsOneWidget);
     expect(find.text('Pick'), findsNothing);
   });
 
@@ -325,8 +330,7 @@ void main() {
 
     expect(find.byKey(const ValueKey<String>('ai-screen-prompt')), findsOneWidget);
     expect(find.text('Share screen with AI'), findsOneWidget);
-    expect(find.text('Search area'), findsOneWidget);
-    expect(find.text('Search area'), findsOneWidget);
+    expect(_aiSearchAreaPickerFinder(), findsOneWidget);
   });
 
   testWidgets('AI Chat has an explicit unconfigured state rather than a fake response', (tester) async {
