@@ -276,184 +276,136 @@ raise SystemExit(1)
   capture_interaction "type-$value"
 }
 
-# Wait for the actual dashboard before saving the initial screenshot. A Pixel
-# Launcher ANR modal is an emulator-only system dialog; choose Wait and retry
-# so it cannot hide the app surface from the UI checks.
-for attempt in $(seq 1 8); do
+# The launcher is only a permission gate. The actual product runs in the
+# persistent Flutter overlay, not in a four-tab Activity.
+for attempt in $(seq 1 12); do
   current_xml="$(ui_xml)"
   if grep -q "Pixel Launcher isn.t responding" <<<"$current_xml"; then
     tap_text "Wait"
     sleep 4
     continue
   fi
-  if grep -q "Mila Agent" <<<"$current_xml"; then
+  if grep -q "Display over other apps" <<<"$current_xml" &&
+     grep -q "Accessibility" <<<"$current_xml"; then
     break
   fi
   sleep 2
 done
-assert_text "Mila Agent"
-capture_screen 01-home
+assert_text "Mila"
+assert_text "Display over other apps"
+assert_text "Accessibility"
+assert_text "Open floating workspace"
+capture_screen 01-permission-gate
 
-# Home is a status/overview tab, then all work is done in Automation.
-for tab in Home Automation "AI Chat" Settings; do
-  assert_text "$tab"
-done
-tap_text Automation
-assert_text "Add task"
-capture_screen 02-automation
-
-# Exercise the inline Tap controls and then build a runnable ordered task.
-tap_text "Add task"
-sleep 2
-assert_text "My automation"
-assert_text "Add action"
-capture_screen 03-empty-task-editor
-
-# Tap style stays inside the Tap action; it is not another action in the library.
-tap_text "Add action"
-sleep 1
-tap_text Tap
-sleep 2
-assert_text "Tap style"
-# Tap the dropdown field, not the centre of its merged parent card.
-tap_semantic_card_offset "Tap style" 0.083
-assert_text "Long press"
-tap_text "Long press"
-assert_text "Press duration"
-capture_screen 04-tap-long-press
-
-# Remove the targetless UI-test Tap before creating the runnable Wait action.
-long_press_text "Select step 1"
-assert_text Delete
-tap_text Delete
-sleep 1
-assert_text "Add action"
-
-tap_text "Add action"
-sleep 1
-type_first_field wait
-assert_text Wait
-tap_text Wait
-sleep 2
-assert_text "On success / failure"
-capture_screen 05-wait-step
-tap_text Done
-sleep 1
-tap_text "Save automation"
-sleep 3
-assert_text "My automation"
-capture_screen 06-task-saved
-
-# Enable the plugin-provided AccessibilityService and Android overlay app-op
-# in this disposable emulator only; this never changes the user's phone.
+# Grant only the required permissions in this disposable emulator. Battery,
+# notification and exact-alarm grants are not prerequisites for starting.
 COMPONENT="com.mila.agent/slayer.accessibility.service.flutter_accessibility_service.AccessibilityListener"
 adb shell settings put secure enabled_accessibility_services "$COMPONENT"
 adb shell settings put secure accessibility_enabled 1
 adb shell appops set com.mila.agent SYSTEM_ALERT_WINDOW allow
-sleep 5
-ENABLED="$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')"
-if [[ "$ENABLED" != *"flutter_accessibility_service.AccessibilityListener"* ]]; then
-  echo "The Flutter AccessibilityService did not enable in the emulator" >&2
-  adb shell dumpsys accessibility >&2
-  exit 1
+adb shell cmd deviceidle whitelist +com.mila.agent >/dev/null 2>&1 || true
+if (( EXPECTED_API >= 33 )); then
+  adb shell pm grant com.mila.agent android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 fi
-capture_interaction "accessibility-service-enabled"
+if (( EXPECTED_API >= 31 )); then
+  adb shell appops set com.mila.agent SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1 || true
+fi
 
-# Launch the real overlay from Settings and check the root-library entrypoint.
-tap_text Settings
-sleep 1
-tap_text "Floating controls"
-sleep 4
-if adb logcat -d -s flutter:E | grep -q "Could not resolve main entrypoint function"; then
-  echo "Flutter could not resolve the floating overlay entrypoint" >&2
-  adb logcat -d -v threadtime -s flutter:E AndroidRuntime:E >&2
-  exit 1
-fi
-capture_screen 07-floating-bubble
-assert_text "Mila floating controller"
-tap_text "Mila floating controller"
+# Resume the setup Activity so it refreshes its actual Android permission state.
+adb shell input keyevent 3
 sleep 2
-assert_text "Choose"
-assert_text "Pick"
-assert_text "Swipe"
-assert_text "Record"
-assert_text "More"
-capture_screen 08-floating-panel
-
-# Select the task from the controller and execute it through the shared Dart interpreter.
-tap_text Choose
-sleep 1
-assert_text "My automation"
-tap_text "My automation"
-sleep 1
-assert_text Start
-capture_screen 09-floating-selected-task
-tap_text Start
+adb shell monkey -p com.mila.agent 1 >/dev/null 2>&1
 sleep 4
-capture_screen 10-floating-run
+assert_text "Display over other apps"
+assert_text "Accessibility"
+tap_text "Open floating workspace"
+sleep 6
+assert_text "Automation"
+assert_text "New"
+assert_text "Create your first automation"
+assert_text "Mila"
+capture_screen 02-floating-workspace
+
+# Create one valid, deterministic automation in the floating editor.
+tap_text "New"
+sleep 2
+assert_text "Add a step"
+tap_text "Add action"
+sleep 1
+type_first_field wait
+assert_text "Wait"
+tap_text "Wait"
+sleep 2
+assert_text "On success / failure"
+capture_screen 03-wait-step
+tap_text "Done"
+sleep 1
+assert_text "Save automation"
+tap_text "Save automation"
+sleep 3
+assert_text "New automation"
+assert_text "Start"
+capture_screen 04-saved-automation
+
+# Run through the same Dart interpreter used by normal tasks.
+tap_text "Start"
+sleep 4
+capture_screen 05-wait-run
 if adb logcat -d -s AndroidRuntime:E | grep -Eq "FATAL EXCEPTION|ANR in com\.mila\.agent"; then
-  echo "Mila Agent crashed while using the floating controller" >&2
+  echo "Mila Agent crashed while running from the floating workspace" >&2
   adb logcat -d -v threadtime -s AndroidRuntime:E >&2
   exit 1
 fi
-if adb logcat -d -s flutter:E | grep -q "Could not resolve main entrypoint function"; then
-  echo "The floating overlay engine failed to launch" >&2
-  adb logcat -d -v threadtime -s flutter:E >&2
-  exit 1
-fi
 
-# Prove the controller can launch a different app and remain above it.
-tap_text "More"
-sleep 1
+# Launch Android Settings from the floating app picker and verify Mila stays
+# above it as a system overlay.
 tap_text "Open app"
 sleep 2
+assert_text "Open app"
 assert_text "Settings"
-capture_screen 11-cross-app-launcher
+capture_screen 06-app-picker
 tap_text "Settings"
 sleep 4
 FOREGROUND="$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | head -n 1 || true)"
 if [[ "$FOREGROUND" != *"com.android.settings"* ]]; then
-  echo "The floating app launcher did not open Android Settings: $FOREGROUND" >&2
+  echo "The floating app picker did not launch Android Settings: $FOREGROUND" >&2
   adb shell dumpsys activity activities | tail -n 80 >&2
   exit 1
 fi
 assert_text "Mila floating controller"
-capture_screen 12-settings-with-floating-controller
+capture_screen 07-settings-with-mila-bubble
 
-# Return to Mila while keeping the foreground overlay service alive.
+# Re-open the permission gate; the existing floating session must expand rather
+# than create a second controller or show a second app UI.
 adb shell monkey -p com.mila.agent 1 >/dev/null 2>&1
 sleep 4
-assert_text "Mila Agent"
-assert_text "Mila floating controller"
-tap_text "Mila floating controller"
-sleep 1
+assert_text "Open floating workspace"
+tap_text "Open floating workspace"
+sleep 4
+assert_text "Automation"
+assert_text "New automation"
+capture_screen 08-floating-resumed
 
-# Collapse the panel before using the app tabs, then open real run history.
-tap_text "Collapse floating controls"
-sleep 1
-tap_text Automation
-assert_text "Add task"
-tap_text "More"
-sleep 1
-tap_text "History"
-sleep 3
-assert_text "Execution history"
-capture_screen 11-run-history
+# Permission management remains in the floating workspace itself.
+tap_text "Mila settings"
+sleep 2
+assert_text "Display over other apps"
+assert_text "Accessibility"
+assert_text "Unrestricted battery"
+capture_screen 09-floating-permissions
+adb shell input keyevent 4
+sleep 2
+assert_text "Automation"
 
-# Verify all four tabs remain reachable after the floating run.
-tap_text Home
-assert_text Home
-capture_screen 13-home-after-run
-tap_text "AI Chat"
-assert_text "Describe an automation"
-capture_screen 14-ai-chat
-tap_text Settings
-assert_text Settings
-capture_screen 15-settings
-
-# Confirm the process is alive and has not emitted a fatal exception or ANR.
+# Confirm the process and Accessibility service remain alive with no crash/ANR.
 if ! adb shell pidof com.mila.agent >/dev/null; then
-  echo "Mila Agent process died during the smoke test" >&2
+  echo "Mila Agent process died during the floating workflow" >&2
+  exit 1
+fi
+ENABLED="$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')"
+if [[ "$ENABLED" != *"flutter_accessibility_service.AccessibilityListener"* ]]; then
+  echo "The AccessibilityService became disabled during the floating workflow" >&2
+  adb shell dumpsys accessibility >&2
   exit 1
 fi
 LOGS="$(adb logcat -d -s AndroidRuntime:E)"
@@ -462,4 +414,4 @@ if grep -Eq "FATAL EXCEPTION|ANR in com\.mila\.agent" <<<"$LOGS"; then
   exit 1
 fi
 
-echo "PASS: Android API $ACTUAL_API — Flutter launch, four tabs, inline Tap mode selection, action deletion, Wait action, save, Dart-run execution, history and interaction screenshots."
+echo "PASS: Android API $ACTUAL_API — permission gate, floating workspace, task editing, shared Dart execution, Android app launch, and persistent overlay above Settings."
