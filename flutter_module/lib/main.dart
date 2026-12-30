@@ -292,6 +292,81 @@ class MilaApp extends StatelessWidget {
   }
 }
 
+
+List<Widget> _permissionCenterRows(
+  BuildContext context,
+  Map<String, dynamic> data, {
+  required Future<void> Function(String) onOpenSetting,
+  required Future<void> Function() onRequestNotifications,
+}) {
+  final sdk = _int(data['androidSdk']);
+  final manufacturer = _text(data['manufacturer']).toLowerCase();
+  final isXiaomi = manufacturer.contains('xiaomi') ||
+      manufacturer.contains('redmi') ||
+      manufacturer.contains('poco');
+  final overlay = _bool(data['overlayEnabled']);
+  final accessibility = _bool(data['accessibilityEnabled']);
+  final battery = _bool(data['batteryUnrestricted']);
+  final notifications = _bool(data['notificationsAllowed'], true);
+  final exactAlarms = _bool(data['exactAlarmsAllowed'], true);
+  final scheme = Theme.of(context).colorScheme;
+
+  return <Widget>[
+    Text('Required', style: Theme.of(context).textTheme.titleSmall?.copyWith(
+      color: scheme.primary,
+      fontWeight: FontWeight.w800,
+    )),
+    const SizedBox(height: 8),
+    _SetupPermissionRow(
+      icon: Icons.picture_in_picture_alt_rounded,
+      title: 'Display over other apps',
+      enabled: overlay,
+      onTap: () => onOpenSetting('overlay'),
+    ),
+    _SetupPermissionRow(
+      icon: Icons.accessibility_new_rounded,
+      title: 'Accessibility service',
+      enabled: accessibility,
+      onTap: () => onOpenSetting('accessibility'),
+    ),
+    const SizedBox(height: 18),
+    Text('Background reliability', style: Theme.of(context).textTheme.titleSmall?.copyWith(
+      color: scheme.primary,
+      fontWeight: FontWeight.w800,
+    )),
+    const SizedBox(height: 8),
+    _SetupPermissionRow(
+      icon: Icons.battery_saver_rounded,
+      title: 'Unrestricted battery',
+      enabled: battery,
+      onTap: () => onOpenSetting('battery'),
+    ),
+    if (sdk >= 33 || sdk == 0)
+      _SetupPermissionRow(
+        icon: Icons.notifications_active_outlined,
+        title: 'Notifications',
+        enabled: notifications,
+        onTap: onRequestNotifications,
+      ),
+    if (isXiaomi)
+      _SetupPermissionRow(
+        icon: Icons.rocket_launch_rounded,
+        title: 'Xiaomi auto-start',
+        enabled: false,
+        status: 'Open',
+        onTap: () => onOpenSetting('autostart'),
+      ),
+    if (sdk >= 31)
+      _SetupPermissionRow(
+        icon: Icons.alarm_rounded,
+        title: 'Exact alarms',
+        enabled: exactAlarms,
+        status: exactAlarms ? 'Allowed' : 'Optional',
+        onTap: () => onOpenSetting('exact_alarms'),
+      ),
+  ];
+}
+
 class _PermissionBootstrapPage extends StatefulWidget {
   const _PermissionBootstrapPage();
 
@@ -412,24 +487,13 @@ class _PermissionBootstrapPageState extends State<_PermissionBootstrapPage>
                   ],
                 ),
                 const SizedBox(height: 24),
-                Text('Required', style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w800,
-                )),
-                const SizedBox(height: 8),
-                _SetupPermissionRow(
-                  icon: Icons.picture_in_picture_alt_rounded,
-                  title: 'Display over other apps',
-                  enabled: _overlay,
-                  onTap: () => _openSetting('overlay'),
+                ..._permissionCenterRows(
+                  context,
+                  _data,
+                  onOpenSetting: _openSetting,
+                  onRequestNotifications: _requestNotifications,
                 ),
-                _SetupPermissionRow(
-                  icon: Icons.accessibility_new_rounded,
-                  title: 'Accessibility',
-                  enabled: _accessibility,
-                  onTap: () => _openSetting('accessibility'),
-                ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 26),
                 const SizedBox(height: 26),
                 FilledButton.icon(
                   onPressed: _canLaunch && !_opening ? _launchFloating : null,
@@ -1317,16 +1381,7 @@ class _FloatingSettingsPageState extends State<_FloatingSettingsPage>
   Map<String, dynamic> _data = <String, dynamic>{};
   bool _loading = true;
 
-  bool get _overlay => _bool(_data['overlayEnabled']);
-  bool get _accessibility => _bool(_data['accessibilityEnabled']);
-  bool get _battery => _bool(_data['batteryUnrestricted']);
-  bool get _notificationsEnabled => _bool(_data['notificationsAllowed'], true);
-  bool get _alarms => _bool(_data['exactAlarmsAllowed'], true);
   bool get _capture => _bool(_data['screenCaptureRunning']);
-  int get _sdk => _int(_data['androidSdk']);
-  String get _manufacturer => _text(_data['manufacturer']).toLowerCase();
-  bool get _xiaomi => _manufacturer.contains('xiaomi') ||
-      _manufacturer.contains('redmi') || _manufacturer.contains('poco');
 
   @override
   void initState() {
@@ -1401,47 +1456,13 @@ class _FloatingSettingsPageState extends State<_FloatingSettingsPage>
           : ListView(
               padding: const EdgeInsets.fromLTRB(14, 6, 14, 22),
               children: [
-                _SetupPermissionRow(
-                  icon: Icons.picture_in_picture_alt_rounded,
-                  title: 'Display over other apps',
-                  enabled: _overlay,
-                  onTap: () => _open('overlay'),
+                ..._permissionCenterRows(
+                  context,
+                  _data,
+                  onOpenSetting: _open,
+                  onRequestNotifications: _notifications,
                 ),
-                _SetupPermissionRow(
-                  icon: Icons.accessibility_new_rounded,
-                  title: 'Accessibility',
-                  enabled: _accessibility,
-                  onTap: () => _open('accessibility'),
-                ),
-                _SetupPermissionRow(
-                  icon: Icons.battery_saver_rounded,
-                  title: 'Unrestricted battery',
-                  enabled: _battery,
-                  onTap: () => _open('battery'),
-                ),
-                if (_sdk >= 33)
-                  _SetupPermissionRow(
-                    icon: Icons.notifications_active_outlined,
-                    title: 'Notifications',
-                    enabled: _notificationsEnabled,
-                    onTap: _notifications,
-                  ),
-                if (_sdk >= 31)
-                  _SetupPermissionRow(
-                    icon: Icons.alarm_rounded,
-                    title: 'Exact alarms',
-                    enabled: _alarms,
-                    status: _alarms ? 'Allowed' : 'Optional',
-                    onTap: () => _open('exact_alarms'),
-                  ),
-                if (_xiaomi)
-                  _SetupPermissionRow(
-                    icon: Icons.rocket_launch_rounded,
-                    title: 'Auto-start',
-                    enabled: false,
-                    status: 'Open',
-                    onTap: () => _open('autostart'),
-                  ),
+                const SizedBox(height: 14),
                 const SizedBox(height: 14),
                 Material(
                   color: scheme.surfaceContainerLow,
