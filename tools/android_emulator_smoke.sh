@@ -409,7 +409,7 @@ tap_text Automation
 assert_text "Add task"
 tap_text "More"
 sleep 1
-tap_text History
+tap_text "History"
 sleep 3
 assert_text "Execution history"
 capture_screen 11-run-history
