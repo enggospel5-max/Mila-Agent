@@ -60,7 +60,9 @@ void main() {
     expect(find.text('Required'), findsOneWidget);
     expect(find.text('Display over other apps'), findsOneWidget);
     expect(find.text('Accessibility'), findsOneWidget);
-    expect(find.text('Unrestricted battery'), findsOneWidget);
+    expect(find.text('Unrestricted battery'), findsNothing);
+    expect(find.text('Notifications'), findsNothing);
+    expect(find.text('Exact alarms'), findsNothing);
     expect(find.text('Open floating workspace'), findsOneWidget);
 
     expect(find.byType(ListView), findsOneWidget);
@@ -75,7 +77,6 @@ void main() {
     await _pumpFloatingWorkspace(tester);
 
     expect(find.text('Mila'), findsOneWidget);
-    expect(find.text('Automation'), findsOneWidget);
     expect(find.text('Automation'), findsOneWidget);
     expect(find.text('Create your first automation'), findsOneWidget);
     expect(find.text('New'), findsOneWidget);

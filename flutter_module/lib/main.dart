@@ -307,12 +307,6 @@ class _PermissionBootstrapPageState extends State<_PermissionBootstrapPage>
 
   bool get _overlay => _bool(_data['overlayEnabled']);
   bool get _accessibility => _bool(_data['accessibilityEnabled']);
-  bool get _battery => _bool(_data['batteryUnrestricted']);
-  bool get _notificationsEnabled => _bool(_data['notificationsAllowed'], true);
-  bool get _exactAlarms => _bool(_data['exactAlarmsAllowed'], true);
-  String get _manufacturer => _text(_data['manufacturer']).toLowerCase();
-  bool get _isXiaomi => _manufacturer.contains('xiaomi') ||
-      _manufacturer.contains('redmi') || _manufacturer.contains('poco');
   bool get _canLaunch => _overlay && _accessibility;
 
   @override
@@ -352,15 +346,6 @@ class _PermissionBootstrapPageState extends State<_PermissionBootstrapPage>
     }
   }
 
-  Future<void> _requestNotifications() async {
-    try {
-      final granted = await MilaNative.requestNotificationsPermission();
-      if (!granted && mounted) await _openSetting('notifications');
-    } catch (_) {
-      if (mounted) await _openSetting('notifications');
-    }
-    await _refresh();
-  }
 
   Future<void> _launchFloating() async {
     if (!_canLaunch || _opening) return;
@@ -390,7 +375,6 @@ class _PermissionBootstrapPageState extends State<_PermissionBootstrapPage>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final sdk = _int(_data['androidSdk']);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -445,41 +429,7 @@ class _PermissionBootstrapPageState extends State<_PermissionBootstrapPage>
                   enabled: _accessibility,
                   onTap: () => _openSetting('accessibility'),
                 ),
-                const SizedBox(height: 20),
-                Text('Background reliability', style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w800,
-                )),
-                const SizedBox(height: 8),
-                _SetupPermissionRow(
-                  icon: Icons.battery_saver_rounded,
-                  title: 'Unrestricted battery',
-                  enabled: _battery,
-                  onTap: () => _openSetting('battery'),
-                ),
-                if (sdk >= 33 || sdk == 0)
-                  _SetupPermissionRow(
-                    icon: Icons.notifications_active_outlined,
-                    title: 'Notifications',
-                    enabled: _notificationsEnabled,
-                    onTap: _requestNotifications,
-                  ),
-                if (_isXiaomi)
-                  _SetupPermissionRow(
-                    icon: Icons.rocket_launch_rounded,
-                    title: 'Xiaomi auto-start',
-                    enabled: false,
-                    status: 'Open',
-                    onTap: () => _openSetting('autostart'),
-                  ),
-                if (sdk >= 31)
-                  _SetupPermissionRow(
-                    icon: Icons.alarm_rounded,
-                    title: 'Exact alarms',
-                    enabled: _exactAlarms,
-                    status: _exactAlarms ? 'Allowed' : 'Optional',
-                    onTap: () => _openSetting('exact_alarms'),
-                  ),
+                const SizedBox(height: 24),
                 const SizedBox(height: 26),
                 FilledButton.icon(
                   onPressed: _canLaunch && !_opening ? _launchFloating : null,
@@ -496,12 +446,6 @@ class _PermissionBootstrapPageState extends State<_PermissionBootstrapPage>
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ],
-                const SizedBox(height: 12),
-                Text(
-                  'Screen capture is requested only when an automation needs visual recognition.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-                ),
                 if (_loading) ...[
                   const SizedBox(height: 14),
                   const LinearProgressIndicator(),
