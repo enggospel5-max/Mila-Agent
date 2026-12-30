@@ -5662,10 +5662,23 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: M3EButton.outlined(
-                        onPressed: _pickVisibleTarget,
-                        icon: const Icon(Icons.crop_free_rounded),
-                        child: Text(_step['recognition_region'] is Map && (_step['recognition_region'] as Map).isNotEmpty ? 'Change area' : 'Search area'),
+                      child: Semantics(
+                        key: const ValueKey<String>('ai-search-area-picker'),
+                        label: _step['recognition_region'] is Map &&
+                                (_step['recognition_region'] as Map).isNotEmpty
+                            ? 'Change area'
+                            : 'Search area',
+                        button: true,
+                        child: M3EButton.outlined(
+                          onPressed: _pickVisibleTarget,
+                          icon: const Icon(Icons.crop_free_rounded),
+                          child: Text(
+                            _step['recognition_region'] is Map &&
+                                    (_step['recognition_region'] as Map).isNotEmpty
+                                ? 'Change area'
+                                : 'Search area',
+                          ),
+                        ),
                       ),
                     ),
                     if (_step['recognition_region'] is Map && (_step['recognition_region'] as Map).isNotEmpty)
