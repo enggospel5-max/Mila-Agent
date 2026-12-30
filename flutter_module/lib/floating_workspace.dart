@@ -206,7 +206,7 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
 
   String _tapMode(Map<String, dynamic>? item) {
     if (item == null) return 'single';
-    return MilaActionEditorModel.tapMode(_s(item['type']), _s(item['tap_mode']).isEmpty ? null : _s(item['tap_mode']));
+    return MilaActionEditorModel.tapMode(_s(item['type']), _s(item['tap_mode']));
   }
 
   Map<String, dynamic> _defaults(String type) {
@@ -432,6 +432,7 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
       updated.addAll({
         'x': _n(event['screen_x']), 'y': _n(event['screen_y']),
         'screen_width_px': _n(event['screen_width_px']), 'screen_height_px': _n(event['screen_height_px']),
+        'preview_uri': _s(event['preview_uri']),
       });
     } else if (name == 'com.mila.agent.SCREEN_AREA_PICKED') {
       if (_area(type, item)) {
@@ -454,10 +455,12 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
       }
       updated['screen_width_px'] = _n(event['screen_width_px']);
       updated['screen_height_px'] = _n(event['screen_height_px']);
+      updated['preview_uri'] = _s(event['preview_uri']);
     } else if (name == 'com.mila.agent.SCREEN_MULTIGESTURE_PICKED') {
       updated['paths'] = event['paths'] ?? [];
       updated['screen_width_px'] = _n(event['screen_width_px']);
       updated['screen_height_px'] = _n(event['screen_height_px']);
+      updated['preview_uri'] = _s(event['preview_uri']);
     } else if (name == 'com.mila.agent.SCREEN_IMAGE_PICKED') {
       updated['image_uri'] = _s(event['image_uri']);
       updated['target'] = _s(event['image_name'], 'Selected image');
@@ -716,7 +719,7 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
       ),
       Padding(padding: const EdgeInsets.fromLTRB(12, 3, 12, 9),
         child: SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
-          onPressed: () => setState(() { page = 'actions'; query = ''; category = 'All'; }),
+          onPressed: () => setState(() { search.clear(); page = 'actions'; query = ''; category = 'All'; }),
           icon: const Icon(Icons.add_rounded), label: const Text('Add action')))),
     ]);
   }
