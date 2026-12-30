@@ -421,6 +421,16 @@ class _PermissionBootstrapPageState extends State<_PermissionBootstrapPage>
     }
   }
 
+  Future<void> _requestNotifications() async {
+    try {
+      final granted = await MilaNative.requestNotificationsPermission();
+      if (!granted && mounted) await _openSetting('notifications');
+    } catch (_) {
+      if (mounted) await _openSetting('notifications');
+    }
+    await _refresh();
+  }
+
   Future<void> _launchFloating() async {
     if (!_canLaunch || _opening) return;
     setState(() => _opening = true);
@@ -486,27 +496,13 @@ class _PermissionBootstrapPageState extends State<_PermissionBootstrapPage>
                   ],
                 ),
                 const SizedBox(height: 24),
-                Text(
-                  'Required',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w800,
-                  ),
+                ..._permissionCenterRows(
+                  context,
+                  _data,
+                  onOpenSetting: _openSetting,
+                  onRequestNotifications: _requestNotifications,
                 ),
-                const SizedBox(height: 8),
-                _SetupPermissionRow(
-                  icon: Icons.picture_in_picture_alt_rounded,
-                  title: 'Display over other apps',
-                  enabled: _overlay,
-                  onTap: () => _openSetting('overlay'),
-                ),
-                _SetupPermissionRow(
-                  icon: Icons.accessibility_new_rounded,
-                  title: 'Accessibility',
-                  enabled: _accessibility,
-                  onTap: () => _openSetting('accessibility'),
-                ),
-                const SizedBox(height: 26),
+                const SizedBox(height: 20),
                 FilledButton.icon(
                   onPressed: _canLaunch && !_opening ? _launchFloating : null,
                   icon: _opening
@@ -1827,10 +1823,10 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
           await MilaNative.setFloatingMode('bubble');
           break;
         case 'tasks':
-          await MilaNative.setFloatingMode('tasks');
-          break;
         case 'apps':
-          await MilaNative.setFloatingMode('apps');
+        case 'more':
+        case 'clock':
+          await MilaNative.setFloatingMode('workspace');
           break;
         case 'launchApp':
           await MilaNative.launchFloatingApp(_text(values['package']));
