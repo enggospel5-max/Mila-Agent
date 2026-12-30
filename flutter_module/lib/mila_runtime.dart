@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:device_screenshot/device_screenshot.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -30,7 +29,7 @@ import 'mila_step_executor.dart';
 import 'task_preflight.dart';
 
 /// Flutter/Dart product runtime. Android plugins are used only for system
-/// capabilities: AccessibilityService, MediaProjection and overlay windows.
+/// capabilities: AccessibilityService screenshot capture, gestures and overlay windows.
 class MilaNative {
   MilaNative._();
 
@@ -225,15 +224,13 @@ class MilaNative {
   }
 
   static Future<String?> _captureFrameForPicker() async {
-    if (!await DeviceScreenshot.instance.checkMediaProjectionService()) {
-      final access = await startScreenCapture();
-      if (!_bool(access['granted'])) return null;
-    }
-    final uri = await DeviceScreenshot.instance.takeScreenshot();
-    if (uri == null) return null;
-    final path = uri.toFilePath();
-    _temporaryCapturePath = path;
-    return path;
+    final bytes = await MilaPlatform.takeAccessibilityScreenshot();
+    if (bytes == null || bytes.isEmpty) return null;
+    final directory = await getTemporaryDirectory();
+    final file = File(directory.path + '/' + _newId('mila-screen-') + '.jpg');
+    await file.writeAsBytes(bytes, flush: true);
+    _temporaryCapturePath = file.path;
+    return file.path;
   }
 
   static Future<void> _emitVisualSelection(
@@ -578,7 +575,7 @@ class MilaNative {
     final captureEnabled = _testingMode
         ? false
         : await _safePermissionCheck(
-            DeviceScreenshot.instance.checkMediaProjectionService,
+            MilaPlatform.isAccessibilityScreenshotSupported,
           );
     final notificationsGranted = _testingMode
         ? false
@@ -602,7 +599,7 @@ class MilaNative {
       'appearanceSettings': appearance,
       'accessibilityEnabled': accessibilityEnabled,
       'overlayPermissionGranted': overlayEnabled,
-      'screenCaptureRunning': captureEnabled,
+      'accessibilityScreenshotAvailable': captureEnabled,
       'notificationPermissionGranted': notificationsGranted,
       'batteryOptimizationIgnored': batteryOptimizationIgnored,
       'notificationListenerEnabled': false,
@@ -632,11 +629,10 @@ class MilaNative {
       return <String, dynamic>{'started': false, 'message': 'This automation is disabled'};
     }
 
-    // Every entry point (Automation tab, daily tools and floating controls)
-    // passes the same Dart preflight. The UI asks for screen-capture consent;
-    // background floating runs never silently launch the Android consent flow.
+    // Every entry point uses the same AccessibilityService screenshot capability.
+    // No MediaProjection session or OS screen-sharing prompt is involved.
     final captureReady = await _safePermissionCheck(
-      DeviceScreenshot.instance.checkMediaProjectionService,
+      MilaPlatform.isAccessibilityScreenshotSupported,
     );
     final savedTasks = await _database.tasks();
     final availableTaskIds = savedTasks
@@ -665,8 +661,7 @@ class MilaNative {
     if (preflight.requiresScreenCapture && !captureReady) {
       return <String, dynamic>{
         'started': false,
-        'requiresScreenCapture': true,
-        'message': 'Open Mila to approve screen access before running this automation',
+        'message': 'Enable Mila Accessibility screenshot access before running image, colour or OCR actions.',
       };
     }
 
@@ -1719,35 +1714,11 @@ class MilaNative {
     }
   }
 
-  static Future<Map<String, dynamic>> startScreenCapture() async {
-    final granted = await DeviceScreenshot.instance.requestMediaProjection();
-    final running = granted &&
-        await DeviceScreenshot.instance.checkMediaProjectionService();
-    return <String, dynamic>{
-      'granted': running,
-      'running': running,
-      'message': running ? 'Screen access ready' : 'Screen access was not granted',
-    };
-  }
-
-  static Future<void> stopScreenCapture() async {
-    DeviceScreenshot.instance.stopMediaProjectionService();
-  }
-
   static Future<Uint8List?> pickScreenColorFrame() async {
-    if (!await DeviceScreenshot.instance.checkMediaProjectionService()) {
-      final result = await startScreenCapture();
-      if (!_bool(result['granted'])) return null;
+    if (!await FlutterAccessibilityService.isAccessibilityPermissionEnabled()) {
+      return null;
     }
-    final uri = await DeviceScreenshot.instance.takeScreenshot();
-    if (uri == null) return null;
-    try {
-      return await File(uri.toFilePath()).readAsBytes();
-    } finally {
-      try {
-        await File(uri.toFilePath()).delete();
-      } catch (_) {}
-    }
+    return MilaPlatform.takeAccessibilityScreenshot();
   }
 
   static Future<void> pickAccessibilityNode() async {

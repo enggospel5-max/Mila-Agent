@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/services.dart';
 
 /// Small Android platform bridge for actions that do not belong in the
@@ -6,6 +7,23 @@ class MilaPlatform {
   MilaPlatform._();
 
   static const MethodChannel _channel = MethodChannel('mila_platform');
+
+
+  static Future<bool> isAccessibilityScreenshotSupported() async {
+    try {
+      return await _channel.invokeMethod<bool>('isAccessibilityScreenshotSupported') ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  static Future<Uint8List?> takeAccessibilityScreenshot() async {
+    try {
+      return await _channel.invokeMethod<Uint8List>('takeAccessibilityScreenshot');
+    } on PlatformException {
+      return null;
+    }
+  }
 
   static Future<void> shareText(
     String text, {

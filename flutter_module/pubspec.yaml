@@ -17,8 +17,6 @@ dependencies:
   sqflite: ^2.4.8
   flutter_accessibility_service: ^1.2.0
   flutter_screen_overlay: ^1.0.7
-  device_screenshot:
-    path: ../plugins/device_screenshot
   file_picker: ^13.6.3
   flutter_secure_storage: ^11.2.0
   cryptography: ^2.9.0

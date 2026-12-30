@@ -49,29 +49,18 @@ for token in (
     if token not in manifest:
         fail("Missing Flutter platform plugin service: " + token)
 
-capture_plugin_manifest = read(
-    ROOT / "plugins/device_screenshot/android/src/main/AndroidManifest.xml"
+platform_plugin = read(
+    ROOT / "plugins/mila_platform/android/src/main/kotlin/com/mila/platform/MilaPlatformPlugin.kt"
 )
-if not any(
-    service_name in capture_plugin_manifest
-    for service_name in (
-        'android:name=".src.MediaProjectionService"',
-        'android:name="com.flutter.device_screenshot.src.MediaProjectionService"',
-    )
-):
-    fail("Missing MediaProjection service in the local Flutter capture plugin")
-if "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" not in capture_plugin_manifest:
-    fail("Screen-capture plugin is missing the Android 14+ MediaProjection foreground permission")
-capture_plugin_build = read(
-    ROOT / "plugins/device_screenshot/android/build.gradle"
-)
-if "compileSdk 36" not in capture_plugin_build or not re.search(
-    r"plugins\s*\{\s*id ['\"]com\.android\.library['\"]\s*\}",
-    capture_plugin_build,
-):
-    fail("Screen-capture plugin does not use the current Android library build configuration")
-if "kotlin-android" in capture_plugin_build or "kotlin-gradle-plugin" in capture_plugin_build:
-    fail("Vendored screen-capture plugin still applies the duplicate Kotlin Gradle plugin")
+platform_dart = read(ROOT / "plugins/mila_platform/lib/mila_platform.dart")
+if "takeScreenshotOfWindow" not in platform_plugin or "takeScreenshot(Display.DEFAULT_DISPLAY" not in platform_plugin:
+    fail("Android AccessibilityService screenshot implementation is missing")
+if "takeAccessibilityScreenshot" not in platform_plugin or "takeAccessibilityScreenshot" not in platform_dart:
+    fail("Accessibility screenshot is not exposed to Flutter/Dart")
+if 'android:canTakeScreenshot="true"' not in read(APP / "src/main/res/xml/accessibilityservice.xml"):
+    fail("AccessibilityService metadata must declare canTakeScreenshot")
+if "FOREGROUND_SERVICE_MEDIA_PROJECTION" in manifest or "MediaProjection" in manifest:
+    fail("MediaProjection declarations must be removed from the Android app")
 
 for path in ROOT.rglob("*.xml"):
     try:
@@ -132,8 +121,10 @@ if "implements MilaStepExecutor" not in executor:
     fail("Dart single-step executor is missing")
 if "FlutterAccessibilityService.performAction" not in executor or "dispatchGesture" not in executor:
     fail("Flutter accessibility node and gesture adapters are missing")
-if "FlutterScreenOverlay" not in runtime or "DeviceScreenshot" not in runtime:
-    fail("Flutter overlay or screen-capture integration is missing")
+if "FlutterScreenOverlay" not in runtime or "MilaPlatform.takeAccessibilityScreenshot" not in runtime:
+    fail("Flutter overlay or AccessibilityService screenshot integration is missing")
+if "DeviceScreenshot" in runtime or "MediaProjection" in runtime:
+    fail("Runtime still uses MediaProjection instead of AccessibilityService screenshots")
 if "class MilaTask" not in models or "class MilaStep" not in models:
     fail("Typed Dart task/step models are missing")
 if "text_group_cursors" not in database or "setTextGroupCursor" not in database:

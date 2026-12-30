@@ -338,35 +338,7 @@ class _FlutterLaunchEventHostState extends State<_FlutterLaunchEventHost> {
   }
 
   Future<void> _runFromFloatingController(String taskId) async {
-    var response = await MilaNative.run(taskId);
-    if (response['requiresScreenCapture'] == true) {
-      final approved = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Screen access needed'),
-          content: const Text(
-            'This automation needs screen recognition. Android will ask you to approve screen access.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Continue'),
-            ),
-          ],
-        ),
-      );
-      if (approved != true || !mounted) return;
-      final capture = await MilaNative.startScreenCapture();
-      if (capture['granted'] != true) {
-        _showMessage(context, _text(capture['message'], 'Screen access was not granted'));
-        return;
-      }
-      response = await MilaNative.run(taskId);
-    }
+    final response = await MilaNative.run(taskId);
     if (!mounted) return;
     if (response['started'] != true) {
       final issues = response['issues'] is List
@@ -717,7 +689,7 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
           'actionCatalog': <dynamic>[],
           'accessibilityEnabled': false,
           'notificationListenerEnabled': false,
-          'screenCaptureRunning': false,
+          'accessibilityScreenshotAvailable': false,
           'totalExecutions': 0,
           'totalRuntimeMs': 0,
         });
@@ -857,32 +829,13 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
         return;
       }
 
-      if (report.requiresScreenCapture && !_bool(current['screenCaptureRunning'])) {
-        final continueToConsent = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Screen access needed'),
-            content: const Text(
-              'This automation uses image, colour or text recognition. Android will ask you to approve screen capture before it starts.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Continue'),
-              ),
-            ],
-          ),
+      if (report.requiresScreenCapture &&
+          !_bool(current['accessibilityScreenshotAvailable'])) {
+        _showMessage(
+          context,
+          'Image, colour and OCR actions need Android 11+ and Mila Accessibility enabled.',
         );
-        if (continueToConsent != true || !mounted) return;
-        final capture = await MilaNative.startScreenCapture();
-        if (!_bool(capture['granted'])) {
-          _showMessage(context, _text(capture['message'], 'Screen access was not granted'));
-          return;
-        }
+        return;
       }
 
       final response = await MilaNative.run(_text(task['id']));
@@ -1935,9 +1888,8 @@ class _AiChatPageState extends State<_AiChatPage> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Share one screen image?'),
         content: const Text(
-          'The next AI request will include one screenshot of your current screen. '
-          'It is sent to the AI endpoint configured in Mila. Hide private information first. '
-          'Android will ask for screen-capture permission if it is not already active.',
+          'The next AI request will include one screenshot captured through Mila Accessibility. '
+          'It is sent to the AI endpoint configured in Mila. Hide private information first.',
         ),
         actions: [
           TextButton(
@@ -8038,7 +7990,7 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
   Widget _permissionsBody() {
     final access = _bool(_data['accessibilityEnabled']);
     final notifications = _bool(_data['notificationListenerEnabled']);
-    final capture = _bool(_data['screenCaptureRunning']);
+    final capture = _bool(_data['accessibilityScreenshotAvailable']);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -8057,18 +8009,13 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
           onPressed: () => MilaNative.openSystemSettings('notifications'),
         ),
         _PermissionTile(
-          title: 'Screen recognition',
-          detail: capture ? 'Capture session active' : 'User approval is required for OCR, image and color actions',
+          title: 'Accessibility screen capture',
+          detail: capture
+              ? 'Available through Mila Accessibility'
+              : 'Needs Android 11+ and the enabled Mila Accessibility service',
           enabled: capture,
-          button: capture ? 'Stop screen capture' : 'Request screen capture',
-          onPressed: () async {
-            if (capture) {
-              await MilaNative.stopScreenCapture();
-            } else {
-              await MilaNative.startScreenCapture();
-            }
-            await _load();
-          },
+          button: 'Refresh status',
+          onPressed: _load,
         ),
         _PermissionTile(
           title: 'Battery and background behavior',

@@ -1,11 +1,12 @@
 # Mila Agent
 
-Mila Agent is a Flutter/Dart Android automation app. The main launcher is a small permission gateway; the complete four-tab Flutter workspace runs in a resizable floating window above other apps.
+Mila Agent is an Android automation app built with Flutter and Dart. Its four-tab Flutter workspace runs in a floating window above other apps.
 
-Build ordered automations with taps, gestures, screen recognition, text entry, saved text, conditions, groups and reusable actions. Collapse the workspace to a draggable bubble while automations run.
+The app uses Android AccessibilityService for cross-app interaction, gestures, foreground-app screenshots, OCR, image matching and colour recognition. Android 11+ screenshot capture uses the AccessibilityService screenshot API; the app does not request MediaProjection or show a screen-recording consent prompt.
 
 ## Project
 
-- Flutter/Dart UI and task engine: `flutter_module/`
-- Floating Flutter workspace and Android capability adapters: `flutter_module/lib/overlay.dart`, `app/`, `plugins/`
-- Automation and Android emulator tests: `flutter_module/test/`, `tools/`
+- Flutter/Dart UI and automation engine: `flutter_module/`
+- Floating workspace: `flutter_module/lib/overlay.dart`
+- Android platform adapters: `app/`, `plugins/mila_platform/`
+- Tests: `flutter_module/test/`, `tools/`
