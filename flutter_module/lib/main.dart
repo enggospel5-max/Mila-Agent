@@ -715,25 +715,31 @@ class _FloatingControllerWorkspaceState extends State<_FloatingControllerWorkspa
       return Scaffold(
         backgroundColor: Colors.transparent,
         body: Center(
-          child: GestureDetector(
+          child: Semantics(
+            container: true,
+            button: true,
+            label: 'Mila floating controller',
             onTap: _expand,
-            onLongPress: () => MilaNative.closeFloating(),
-            child: Container(
-              width: 58,
-              height: 58,
-              decoration: BoxDecoration(
-                color: scheme.primary,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: .20),
-                    blurRadius: 14,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
+            child: GestureDetector(
+              onTap: _expand,
+              onLongPress: () => MilaNative.closeFloating(),
+              child: Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: .20),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: Icon(Icons.ads_click_rounded, color: scheme.onPrimary, size: 26),
               ),
-              alignment: Alignment.center,
-              child: Icon(Icons.ads_click_rounded, color: scheme.onPrimary, size: 26),
             ),
           ),
         ),
