@@ -71,6 +71,7 @@ class MilaNative {
   static Map<String, dynamic> _lastRun = <String, dynamic>{};
   static bool _overlayOpen = false;
   static String _floatingMode = 'bubble';
+  static String _appliedFloatingMode = '';
   static String _floatingTaskId = '';
   static String _floatingTaskName = '';
   static int _idSequence = 0;
@@ -342,6 +343,7 @@ class MilaNative {
     _pickPurpose = null;
     _pickTitle = 'Pick a target';
     _overlayOpen = false;
+    _appliedFloatingMode = '';
     _pickSubscription?.cancel();
     _pickSubscription = null;
     if (completer != null && !completer.isCompleted) completer.complete(result);
@@ -1884,8 +1886,59 @@ class MilaNative {
     return _beginLivePicker('gesture', title: title);
   }
 
+  static Future<bool> _resizeFloatingForMode(String mode) async {
+    if (_appliedFloatingMode == mode) return true;
+
+    var width = 58;
+    var height = 58;
+    switch (mode) {
+      case 'panel':
+        width = WindowSize.matchParent;
+        height = 190;
+        break;
+      case 'more':
+      case 'tasks':
+        width = WindowSize.matchParent;
+        height = 520;
+        break;
+      case 'clock':
+        width = 230;
+        height = 80;
+        break;
+      case 'bubble':
+      default:
+        break;
+    }
+
+    try {
+      final resized = await FlutterScreenOverlay.resizeOverlay(
+        width,
+        height,
+        enableDrag: true,
+      );
+      if (resized == false) {
+        _events.add(<String, dynamic>{
+          'event': 'overlayResizeFailed',
+          'mode': mode,
+          'message': 'Android did not resize the floating controller.',
+        });
+        return false;
+      }
+      _appliedFloatingMode = mode;
+      return true;
+    } catch (error) {
+      _events.add(<String, dynamic>{
+        'event': 'overlayResizeFailed',
+        'mode': mode,
+        'message': error.toString(),
+      });
+      return false;
+    }
+  }
+
   static Future<void> refreshFloating() async {
     if (!await FlutterScreenOverlay.isActive()) return;
+    if (!await _resizeFloatingForMode(_floatingMode)) return;
 
     final tasks = await _database.tasks();
     final preferredId = _floatingTaskId.isNotEmpty
@@ -2054,6 +2107,7 @@ class MilaNative {
     );
     _overlayOpen = true;
     _floatingMode = 'bubble';
+    _appliedFloatingMode = '';
     await refreshFloating();
     return <String, dynamic>{'started': true};
   }
@@ -2061,6 +2115,7 @@ class MilaNative {
   static Future<void> closeFloating() async {
     _overlayOpen = false;
     _floatingMode = 'bubble';
+    _appliedFloatingMode = '';
     await FlutterScreenOverlay.closeOverlay();
   }
 
