@@ -715,6 +715,7 @@ class _FloatingControllerWorkspaceState extends State<_FloatingControllerWorkspa
         builder: (sheetContext) => _FloatingAppsSheet(apps: apps),
       );
       if (selected == null || !mounted) return;
+      await _collapse();
       await MilaNative.openFloatingApp(_text(selected['package']));
     } catch (error) {
       if (mounted) _showMessage(context, 'Could not open app: $error');
