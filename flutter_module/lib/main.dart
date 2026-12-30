@@ -1186,7 +1186,8 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
                       icon: const Icon(Icons.apps_rounded),
                     ),
                     IconButton(
-                      tooltip: 'Mila settings',
+                      key: const ValueKey<String>('floating-settings-button'),
+                      tooltip: 'Settings',
                       onPressed: _openSettings,
                       icon: const Icon(Icons.tune_rounded),
                     ),
