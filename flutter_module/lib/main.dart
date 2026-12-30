@@ -953,7 +953,7 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: const Text('Screen access'),
-            content: const Text('This automation needs screen recognition. Open Mila setup to approve Android screen access.'),
+            content: const Text('This action needs a one-time Android screen capture approval. Allow the system prompt, then Mila will continue.'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
