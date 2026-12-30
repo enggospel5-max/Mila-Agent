@@ -74,6 +74,34 @@ class MilaNative {
 
   static void markRunningInsideFloatingOverlay() {
     _runningInsideFloatingOverlay = true;
+    _floatingMode = 'workspace';
+    _appliedFloatingMode = 'workspace';
+  }
+
+  static Future<List<Map<String, dynamic>>> launchableApps() =>
+      MilaPlatform.launchableApps();
+
+  static Future<void> resizeFloatingWindow({
+    required bool expanded,
+  }) async {
+    final width = expanded ? WindowSize.matchParent : 58;
+    final height = expanded ? WindowSize.matchParent : 58;
+    final resized = await FlutterScreenOverlay.resizeOverlay(
+      width,
+      height,
+      !expanded,
+    );
+    if (resized == false) {
+      throw StateError('Android could not resize the floating controller.');
+    }
+  }
+
+  static Future<void> openFloatingApp(String packageName) async {
+    if (_runningInsideFloatingOverlay) {
+      await resizeFloatingWindow(expanded: false);
+      await Future<void>.delayed(const Duration(milliseconds: 220));
+    }
+    await MilaPlatform.launchApp(packageName);
   }
 
   static Future<void> initialize() async {
@@ -367,6 +395,8 @@ class MilaNative {
       unawaited(File(path).delete().catchError((Object _) => File(path)));
     }
     if (_runningInsideFloatingOverlay) {
+      _floatingMode = 'workspace';
+      _appliedFloatingMode = 'workspace';
       unawaited(FlutterScreenOverlay.resizeOverlay(
         WindowSize.matchParent,
         WindowSize.matchParent,

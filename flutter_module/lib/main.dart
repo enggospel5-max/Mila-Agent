@@ -1,7 +1,7 @@
 import 'action_history.dart';
 import 'text_list_codec.dart';
 import 'action_editor_model.dart';
-import 'overlay.dart' show milaOverlayMain;
+import 'package:flutter_screen_overlay/flutter_screen_overlay.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -17,16 +17,13 @@ import 'mila_runtime.dart';
 @pragma('vm:entry-point')
 void overlayMain() {
   WidgetsFlutterBinding.ensureInitialized();
-  milaOverlayMain();
+  MilaNative.markRunningInsideFloatingOverlay();
+  runApp(const MilaApp(floatingOnly: true));
 }
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  if (const bool.fromEnvironment('mila.overlayEntrypoint')) {
-    milaOverlayMain();
-  } else {
-    runApp(const MilaApp());
-  }
+  runApp(const MilaApp());
 }
 
 Map<String, dynamic> _copyMap(Map<String, dynamic> value) {
@@ -95,7 +92,9 @@ Future<bool> _ensureAccessibilityAccess(BuildContext context) async {
 
 
 class MilaApp extends StatelessWidget {
-  const MilaApp({super.key});
+  const MilaApp({super.key, this.floatingOnly = false});
+
+  final bool floatingOnly;
 
   M3EThemeData _expressiveTheme(ColorScheme scheme) {
     final base = scheme.brightness == Brightness.dark
@@ -280,7 +279,11 @@ class MilaApp extends StatelessWidget {
           drawUnderSystemBars: true,
           theme: _theme(light, expressiveLight),
           darkTheme: _theme(dark, expressiveDark),
-          home: const _FlutterLaunchEventHost(child: _MainWorkspace()),
+          home: _FlutterLaunchEventHost(
+            child: floatingOnly
+                ? const _FloatingControllerWorkspace()
+                : const _PermissionBootstrapPage(),
+          ),
         );
       },
     );
