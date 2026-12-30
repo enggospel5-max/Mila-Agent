@@ -2171,7 +2171,6 @@ class MilaNative {
       case 'livePicker':
       case 'nodePicker':
       case 'nodeDetails':
-      case 'recording':
       case 'areaPicker':
       case 'pointPicker':
       case 'gestureTrail':
@@ -2213,9 +2212,6 @@ class MilaNative {
     if (!await _resizeFloatingForMode(_floatingMode)) return;
 
     final tasks = await _database.tasks();
-    final launchableApps = _floatingMode == 'apps'
-        ? await MilaPlatform.launchableApps()
-        : const <Map<String, dynamic>>[];
     final preferredId = _floatingTaskId.isNotEmpty
         ? _floatingTaskId
         : _text(_lastRun['taskId']);
@@ -2234,109 +2230,20 @@ class MilaNative {
       _floatingTaskName = _text(selectedTask['name'], 'Untitled automation');
     }
 
-    final running = _interpreter?.isRunning == true;
-    final paused = running && _text(_lastRun['status']).toLowerCase() == 'paused';
-    final enabledTasks = tasks.where((task) => task['enabled'] != false).toList();
-    final selectedSteps = selectedTask == null ? <Map<String, dynamic>>[] : _maps(selectedTask['steps']);
-    final stepCount = selectedSteps.length;
-    final completed = _int(_lastRun['completed']);
-    final failed = _int(_lastRun['failed']);
-    final retries = _int(_lastRun['retryCount']);
-    final duration = Duration(milliseconds: _int(_lastRun['elapsedMs']));
-    final elapsed = [
-      duration.inHours.toString().padLeft(2, '0'),
-      duration.inMinutes.remainder(60).toString().padLeft(2, '0'),
-      duration.inSeconds.remainder(60).toString().padLeft(2, '0'),
-    ].join(':');
-    final currentStepId = _text(_lastRun['currentStep']);
-    var currentStepLabel = currentStepId;
-    for (final step in selectedSteps) {
-      if (_text(step['id']) == currentStepId) {
-        currentStepLabel = _text(step['label'], _text(step['name'], _text(step['type'], currentStepId)));
-        break;
-      }
-    }
-
-    final controls = <Map<String, dynamic>>[];
-    if (running) {
-      controls.add(<String, dynamic>{
-        'action': paused ? 'resume' : 'pause',
-        'label': paused ? 'Resume' : 'Pause',
-        'icon': paused ? 'play' : 'pause',
-        'primary': true,
-      });
-      controls.add(<String, dynamic>{
-        'action': 'stop',
-        'label': 'Stop',
-        'icon': 'stop',
-      });
-    } else if (selectedTask != null && selectedTask['enabled'] != false) {
-      controls.add(<String, dynamic>{
-        'action': 'run',
-        'taskId': _floatingTaskId,
-        'label': 'Start',
-        'icon': 'play',
-        'primary': true,
-      });
-    }
-    controls.addAll(<Map<String, dynamic>>[
-      <String, dynamic>{'action': 'tasks', 'label': 'Choose', 'icon': 'tasks'},
-      <String, dynamic>{'action': 'apps', 'label': 'Open app', 'icon': 'apps'},
-      <String, dynamic>{'action': 'buttonPicker', 'label': 'Pick', 'icon': 'pick'},
-      <String, dynamic>{'action': 'gesturePicker', 'label': 'Swipe', 'icon': 'gesture'},
-      <String, dynamic>{
-        'action': _recordingSubscription == null ? 'record' : 'recordStop',
-        'label': _recordingSubscription == null ? 'Record' : 'Stop rec',
-        'icon': 'record',
-      },
-      <String, dynamic>{'action': 'more', 'label': 'More', 'icon': 'more'},
-    ]);
-
-    final completedCount = stepCount == 0 ? '' : '$completed/$stepCount steps';
-    final progress = <String>[
-      if (completedCount.isNotEmpty) completedCount,
-      if (failed > 0) '$failed failed',
-      if (retries > 0) '$retries retries',
-    ].join(' · ');
-    final applicationSettings = await _snapshotMap('applicationSettings');
-
     await _saveOverlayState(<String, dynamic>{
       'mode': _floatingMode,
       ..._floatingAppearance,
-      'paused': paused,
-      'recording': _recordingSubscription != null,
       'taskId': _floatingTaskId,
       'taskName': _floatingTaskName,
-      'running': running,
-      'lastRun': Map<String, dynamic>.from(_lastRun),
-      'taskName': _floatingTaskName,
-      'tasks': enabledTasks.map((task) => <String, dynamic>{
-        'id': task['id'],
-        'name': task['name'],
-        'actions': _maps(task['steps']).length,
-      }).toList(),
-      'apps': launchableApps,
-      'controls': controls,
-      'status': running
-          ? (paused ? 'PAUSED' : 'RUNNING')
-          : _text(_lastRun['status'], 'READY').toUpperCase(),
-      'currentAction': currentStepLabel,
-      'progress': progress,
-      'completed': completed,
-      'failed': failed,
-      'retryCount': retries,
-      'elapsedMs': _int(_lastRun['elapsedMs']),
-      'elapsed': elapsed,
-      'count': stepCount == 0 ? completed.toString() : '$completed/$stepCount',
-      'showPerformance': applicationSettings['show_performance'] == true,
-      'running': running,
+      'running': _interpreter?.isRunning == true,
+      'recording': _recordingSubscription != null,
     });
   }
 
   static Future<void> setFloatingMode(String mode) async {
     final normalized = switch (mode) {
-      'panel' || 'more' || 'tasks' || 'apps' || 'clock' || 'expand' => 'workspace',
-      'collapse' => 'bubble',
+      'panel' || 'more' || 'tasks' || 'apps' || 'clock' || 'recording' || 'expand' => 'workspace',
+      'collapse' || 'bubble' => 'bubble',
       _ => mode,
     };
     const allowed = <String>{
@@ -2345,7 +2252,6 @@ class MilaNative {
       'livePicker',
       'nodePicker',
       'nodeDetails',
-      'recording',
       'areaPicker',
       'pointPicker',
       'gestureTrail',
