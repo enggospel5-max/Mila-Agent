@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:material_3_expressive/material_3_expressive.dart' show M3EListItem;
 import 'package:flutter/widgets.dart' show EditableText;
 import 'package:flutter/widgets.dart' as flutter_widgets;
-import 'package:material_ui/material_ui.dart' show AppBar, ListView, NavigationBar, ReorderableListView, SingleChildScrollView;
+import 'package:material_ui/material_ui.dart' show ListView, ReorderableListView, SingleChildScrollView;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila_flutter_module/main.dart';
 import 'package:mila_flutter_module/mila_database.dart';
@@ -18,13 +18,22 @@ Future<void> _scrollControllerToEnd(
   controller.jumpTo(controller.position.maxScrollExtent);
   await tester.pumpAndSettle();
   if (target != null) {
-    // The target may live in a nested scroll view inside a reorderable row.
-    // Reveal it through its actual ancestor scrollables after positioning the
-    // list, then assert the control is genuinely hit-testable before tapping.
     await tester.ensureVisible(target.last);
     await tester.pumpAndSettle();
     expect(target.hitTestable(), findsOneWidget);
   }
+}
+
+Future<void> _pumpFloatingWorkspace(WidgetTester tester) async {
+  MilaNative.markRunningInsideFloatingOverlay();
+  await tester.pumpWidget(const MilaApp(floatingOnly: true));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openNewAutomation(WidgetTester tester) async {
+  await tester.tap(find.text('New'));
+  await tester.pumpAndSettle();
+  expect(find.text('Add a step'), findsOneWidget);
 }
 
 void main() {
@@ -43,87 +52,46 @@ void main() {
     );
   });
 
-  testWidgets('Home is overview-only and exposes exactly the four product tabs', (tester) async {
+  testWidgets('Launcher is only the Android permission gate', (tester) async {
     await tester.pumpWidget(const MilaApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Home'), findsWidgets);
-    expect(find.text('Automation'), findsWidgets);
-    expect(find.text('AI Chat'), findsWidgets);
-    expect(find.text('Settings'), findsWidgets);
-    expect(find.byType(AppBar), findsOneWidget);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Mila'), findsOneWidget);
+    expect(find.text('Required'), findsOneWidget);
+    expect(find.text('Display over other apps'), findsOneWidget);
+    expect(find.text('Accessibility'), findsOneWidget);
+    expect(find.text('Unrestricted battery'), findsOneWidget);
+    expect(find.text('Open floating workspace'), findsOneWidget);
 
-    expect(find.text('Start now'), findsNothing);
-    expect(find.text('Record'), findsNothing);
-    expect(find.text('Auto Clicker'), findsNothing);
-    expect(find.text('Add task'), findsNothing);
+    expect(find.byType(ListView), findsOneWidget);
+    expect(find.byType(ReorderableListView), findsNothing);
+    expect(find.text('Home'), findsNothing);
+    expect(find.text('Automation'), findsNothing);
+    expect(find.text('AI Chat'), findsNothing);
+    expect(find.byTooltip('Guide'), findsNothing);
   });
 
-  testWidgets('Contextual help walks through steps and closes', (tester) async {
-    await tester.pumpWidget(const MilaApp());
-    await tester.pumpAndSettle();
+  testWidgets('Floating workspace owns the automation interface', (tester) async {
+    await _pumpFloatingWorkspace(tester);
 
-    await tester.tap(find.byTooltip('Guide'));
-    await tester.pumpAndSettle();
-    expect(find.text('Check access'), findsOneWidget);
-    expect(find.text('1 / 3'), findsOneWidget);
-
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(find.text('Open a task'), findsOneWidget);
-    expect(find.text('2 / 3'), findsOneWidget);
-
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(find.text('Review activity'), findsOneWidget);
-    expect(find.text('3 / 3'), findsOneWidget);
-
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-    expect(find.text('Check access'), findsNothing);
+    expect(find.text('Mila'), findsOneWidget);
+    expect(find.text('Automation'), findsOneWidget);
+    expect(find.text('Saved automations'), findsOneWidget);
+    expect(find.text('Create your first automation'), findsOneWidget);
+    expect(find.text('New'), findsOneWidget);
+    expect(find.byTooltip('Open app'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.byTooltip('Minimize'), findsOneWidget);
+    expect(find.byType(ReorderableListView), findsNothing);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('Home'), findsNothing);
+    expect(find.text('AI Chat'), findsNothing);
   });
 
-  testWidgets('Automation owns task creation in the unified task list', (tester) async {
-    await tester.pumpWidget(const MilaApp());
-    await tester.pumpAndSettle();
+  testWidgets('New automation opens the shared ordered editor in the floating workspace', (tester) async {
+    await _pumpFloatingWorkspace(tester);
+    await _openNewAutomation(tester);
 
-    await tester.tap(find.text('Automation').last);
-    await tester.pumpAndSettle();
-
-    expect(find.byTooltip('Search'), findsOneWidget);
-    await tester.tap(find.byTooltip('Search'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey<String>('automation-search')), findsOneWidget);
-    expect(find.byTooltip('Add task'), findsOneWidget);
-    expect(find.text('All'), findsOneWidget);
-    expect(find.text('Favourites'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('More'));
-    await tester.pumpAndSettle();
-    expect(find.text('History'), findsOneWidget);
-    expect(find.text('Folders'), findsOneWidget);
-    expect(find.text('Import / export'), findsOneWidget);
-    expect(find.text('Name A–Z'), findsOneWidget);
-    expect(find.text('Priority'), findsOneWidget);
-
-    await tester.tap(find.text('History'));
-    await tester.pumpAndSettle();
-    expect(find.text('Execution history'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
-  });
-
-  testWidgets('Task editor keeps action settings inline with friendly defaults', (tester) async {
-    await tester.pumpWidget(const MilaApp());
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Automation').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add task'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Add a step'), findsOneWidget);
     expect(find.text('Task details'), findsNothing);
     expect(find.text('Task configuration'), findsNothing);
     expect(find.textContaining('Maximum runtime'), findsNothing);
@@ -133,7 +101,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Search actions'), findsOneWidget);
     await tester.enterText(
-      find.descendant(of: find.byKey(const ValueKey<String>('action-library-search')), matching: find.byType(EditableText)),
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('action-library-search')),
+        matching: find.byType(EditableText),
+      ),
       'Wait',
     );
     await tester.pumpAndSettle();
@@ -168,13 +139,8 @@ void main() {
       ],
     });
 
-    await tester.pumpWidget(const MilaApp());
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Automation').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add task'));
-    await tester.pumpAndSettle();
+    await _pumpFloatingWorkspace(tester);
+    await _openNewAutomation(tester);
     await tester.tap(find.text('Add action').last);
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -182,10 +148,7 @@ void main() {
       'Run another automation',
     );
     await tester.pumpAndSettle();
-    expect(
-      find.text('Run another automation'),
-      findsNWidgets(2),
-    );
+    expect(find.text('Run another automation'), findsNWidgets(2));
     await tester.tap(find.text('Run another automation').last);
     await tester.pumpAndSettle();
 
@@ -193,9 +156,7 @@ void main() {
     await tester.tap(find.text('Choose automation'));
     await tester.pumpAndSettle();
     expect(find.text('Child automation'), findsOneWidget);
-    await tester.tap(
-      find.widgetWithText(M3EListItem, 'Child automation'),
-    );
+    await tester.tap(find.widgetWithText(M3EListItem, 'Child automation'));
     await tester.pumpAndSettle();
     expect(find.text('Child automation'), findsOneWidget);
 
@@ -212,18 +173,14 @@ void main() {
     expect(find.text('1 step'), findsOneWidget);
   });
 
-  testWidgets('Pick asks for Accessibility permission instead of silently failing', (tester) async {
-    await tester.pumpWidget(const MilaApp());
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Automation').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add task'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Add action'));
+  testWidgets('Pick explains the Accessibility requirement before opening Android settings', (tester) async {
+    await _pumpFloatingWorkspace(tester);
+    await _openNewAutomation(tester);
+    await tester.tap(find.text('Add action').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tap').last);
     await tester.pumpAndSettle();
+
     final actionList = tester.widget<ReorderableListView>(
       find.byKey(const ValueKey<String>('automation-action-list')),
     );
@@ -236,7 +193,6 @@ void main() {
       actionForm.controller!,
       target: find.text('Pick'),
     );
-    expect(find.text('Pick'), findsOneWidget);
     await tester.tap(find.text('Pick').last);
     await tester.pumpAndSettle();
 
@@ -244,19 +200,14 @@ void main() {
     expect(find.text('Mila needs this to pick controls and run your steps.'), findsOneWidget);
     expect(find.text('Enable'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
-
     await tester.tap(find.text('Cancel').last);
     await tester.pumpAndSettle();
     expect(find.text('Enable Accessibility'), findsNothing);
   });
 
-  testWidgets('AI wait actions are available and require screen-sharing consent', (tester) async {
-    await tester.pumpWidget(const MilaApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Automation').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add task'));
-    await tester.pumpAndSettle();
+  testWidgets('AI wait actions are available in the shared floating editor', (tester) async {
+    await _pumpFloatingWorkspace(tester);
+    await _openNewAutomation(tester);
     await tester.tap(find.text('Add action').last);
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -270,6 +221,7 @@ void main() {
     expect(find.text('AI wait until visible'), findsWidgets);
     await tester.tap(find.text('AI wait until visible').last);
     await tester.pumpAndSettle();
+
     expect(find.byKey(const ValueKey<String>('ai-screen-prompt')), findsOneWidget);
     expect(find.text('Share screen with AI'), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('ai-search-area-picker')), findsOneWidget);
@@ -277,12 +229,8 @@ void main() {
   });
 
   testWidgets('AI find and tap exposes one search-area picker', (tester) async {
-    await tester.pumpWidget(const MilaApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Automation').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add task'));
-    await tester.pumpAndSettle();
+    await _pumpFloatingWorkspace(tester);
+    await _openNewAutomation(tester);
     await tester.tap(find.text('Add action').last);
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -301,14 +249,9 @@ void main() {
     expect(find.text('Pick'), findsNothing);
   });
 
-  testWidgets('AI scroll actions are available in the shared action editor', (tester) async {
-    await tester.pumpWidget(const MilaApp());
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Automation').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add task'));
-    await tester.pumpAndSettle();
+  testWidgets('AI scroll actions remain in the same task editor', (tester) async {
+    await _pumpFloatingWorkspace(tester);
+    await _openNewAutomation(tester);
     await tester.tap(find.text('Add action').last);
     await tester.pumpAndSettle();
 
@@ -327,44 +270,33 @@ void main() {
     expect(find.byKey(const ValueKey<String>('ai-search-area-picker')), findsOneWidget);
   });
 
-  testWidgets('AI Chat has an explicit unconfigured state rather than a fake response', (tester) async {
-    await tester.pumpWidget(const MilaApp());
-    await tester.pumpAndSettle();
+  testWidgets('AI opens from the floating controller and shows an unconfigured state', (tester) async {
+    await MilaNative.saveTask(<String, dynamic>{
+      'id': 'ai-task',
+      'name': 'AI task',
+      'enabled': true,
+      'steps': <dynamic>[],
+    });
+    await _pumpFloatingWorkspace(tester);
 
-    await tester.tap(find.text('AI Chat').last);
+    await tester.tap(find.text('AI'));
     await tester.pumpAndSettle();
-
+    expect(find.text('Mila AI'), findsOneWidget);
     expect(find.text('Build with Mila'), findsOneWidget);
     expect(find.text('Connect your AI model'), findsOneWidget);
     expect(find.byTooltip('AI settings'), findsOneWidget);
-    expect(find.byTooltip('Include one screenshot in next prompt'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Include one screenshot in next prompt'));
-    await tester.pumpAndSettle();
-    expect(find.text('Share one screen image?'), findsOneWidget);
-    expect(find.text('Android will ask for screen-capture permission if it is not already active.'), findsNothing);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(find.text('Share one screen image?'), findsNothing);
   });
 
-  testWidgets('Settings keeps Android permissions and About information', (tester) async {
-    await tester.pumpWidget(const MilaApp());
+  testWidgets('Floating settings show system permissions without duplicate navigation', (tester) async {
+    await _pumpFloatingWorkspace(tester);
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Settings').last);
-    await tester.pumpAndSettle();
-
-    final settingsList = tester.widget<ListView>(
-      find.byKey(const ValueKey<String>('settings-page-list')),
-    );
-    await _scrollControllerToEnd(tester, settingsList.controller!);
-    expect(find.text('Permissions'), findsOneWidget);
-    expect(find.text('About Mila').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('About Mila'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Mila Agent'), findsWidgets);
-    expect(find.text('User-controlled automation runs locally after Android permissions are granted.'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Display over other apps'), findsOneWidget);
+    expect(find.text('Accessibility'), findsOneWidget);
+    expect(find.text('Unrestricted battery'), findsOneWidget);
+    expect(find.text('Screen recognition'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
   });
 }
