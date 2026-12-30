@@ -40,6 +40,9 @@ class MilaNative {
   /// permission channels while still using the real Dart UI and SQLite store.
   static Future<void> configureDatabaseForTesting(MilaDatabase database) async {
     _testingMode = true;
+    _runningInsideFloatingOverlay = false;
+    _floatingSessionStarted = false;
+    _overlayOpen = false;
     await _database.close();
     _database = database;
     await _database.database;
@@ -49,6 +52,8 @@ class MilaNative {
   static void disableTestingMode() {
     _testingMode = false;
   }
+
+  static bool get isTestingMode => _testingMode;
   static const FlutterSecureStorage _secure = FlutterSecureStorage();
   static final StreamController<Map<dynamic, dynamic>> _events =
       StreamController<Map<dynamic, dynamic>>.broadcast();
@@ -215,6 +220,7 @@ class MilaNative {
   }
 
   static void _ensureOverlaySubscription() {
+    if (_testingMode) return;
     _overlaySubscription ??= FlutterScreenOverlay.overlayListener.listen(
       (dynamic value) {
         if (value is! Map) return;
