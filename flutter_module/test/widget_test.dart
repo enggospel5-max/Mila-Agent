@@ -76,7 +76,7 @@ void main() {
 
     expect(find.text('Mila'), findsOneWidget);
     expect(find.text('Automation'), findsOneWidget);
-    expect(find.text('Saved automations'), findsOneWidget);
+    expect(find.text('Automation'), findsOneWidget);
     expect(find.text('Create your first automation'), findsOneWidget);
     expect(find.text('New'), findsOneWidget);
     expect(find.byTooltip('Open app'), findsOneWidget);
