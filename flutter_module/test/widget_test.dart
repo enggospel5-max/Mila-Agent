@@ -309,6 +309,8 @@ void main() {
     ]) {
       expect(find.text(label), findsOneWidget);
     }
+    await tester.ensureVisible(find.text('Permissions'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Permissions'));
     await tester.pumpAndSettle();
 
