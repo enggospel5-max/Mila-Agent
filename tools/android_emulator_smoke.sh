@@ -68,7 +68,6 @@ if [[ -z "$APP_PID" ]]; then
   exit 1
 fi
 sleep 3
-capture_screen 01-home
 
 ui_xml() {
   adb shell uiautomator dump /sdcard/mila-ui.xml >/dev/null 2>&1 || true
@@ -276,6 +275,24 @@ raise SystemExit(1)
   sleep 1
   capture_interaction "type-$value"
 }
+
+# Wait for the actual dashboard before saving the initial screenshot. A Pixel
+# Launcher ANR modal is an emulator-only system dialog; choose Wait and retry
+# so it cannot hide the app surface from the UI checks.
+for attempt in $(seq 1 8); do
+  current_xml="$(ui_xml)"
+  if grep -q "Pixel Launcher isn.t responding" <<<"$current_xml"; then
+    tap_text "Wait"
+    sleep 4
+    continue
+  fi
+  if grep -q "Mila Agent" <<<"$current_xml"; then
+    break
+  fi
+  sleep 2
+done
+assert_text "Mila Agent"
+capture_screen 01-home
 
 # Home is a status/overview tab, then all work is done in Automation.
 for tab in Home Automation "AI Chat" Settings; do
