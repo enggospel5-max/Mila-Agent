@@ -211,7 +211,7 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
 
   Map<String, dynamic> _defaults(String type) {
     switch (type) {
-      case 'tap': return {'duration_ms': 65, 'tap_mode': 'single'};
+      case 'tap': return {'duration_ms': 65, 'tap_mode': 'single', 'count': 3, 'interval_ms': 90};
       case 'double_tap': return {'duration_ms': 45};
       case 'long_press': return {'duration_ms': 600};
       case 'repeat_click': return {'count': 3, 'duration_ms': 45, 'interval_ms': 90};
@@ -222,6 +222,9 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
       case 'wait': return {'duration_ms': 1000};
       case 'random_wait': return {'min_ms': 500, 'max_ms': 1800};
       case 'loop': return {'count': 3};
+      case 'paste_text_group':
+      case 'paste_text_group_all': return {'jump_mode': 'sequential', 'skip_on_failure': false};
+      case 'random_number': return {'min_value': 0, 'max_value': 100};
       default: return {};
     }
   }
@@ -365,7 +368,7 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
   bool _color(String type, [Map<String, dynamic>? item]) =>
       type.contains('color') || type.contains('colour') || (MilaActionEditorModel.isTapAction(type) && _tapMode(item) == 'color');
   bool _visualText(String type, [Map<String, dynamic>? item]) =>
-      const {'if_text', 'tap_ocr_text', 'wait_text', 'wait_text_gone', 'if_ocr_text', 'scan_text', 'read_page_text'}.contains(type) ||
+      const {'if_text', 'if_page', 'tap_ocr_text', 'wait_text', 'wait_text_gone', 'if_ocr_text', 'scan_text', 'read_page_text'}.contains(type) ||
       (MilaActionEditorModel.isTapAction(type) && _tapMode(item) == 'text');
   bool _node(String type, [Map<String, dynamic>? item]) =>
       type.contains('button') || type.contains('node') ||
@@ -910,19 +913,104 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
           ),
           const SizedBox(height: 12),
         ],
-        if (type.startsWith('ai_')) _field('What should Mila find?', _s(item['ai_prompt']),
-          (value) => _update('ai_prompt', value), scheme, lines: 3),
-        if (const {'set_text','paste_text','set_clipboard','open_url','search_web','text_variable','wait_text'}.contains(type)) ...[
+        if (type.startsWith('ai_')) ...[
+          _field('What should Mila find?', _s(item['ai_prompt']),
+            (value) => _update('ai_prompt', value), scheme, lines: 3),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Allow screen sharing for this action'),
+            subtitle: const Text('Required before AI can analyse a captured screen'),
+            value: item['allow_ai_screen_upload'] == true,
+            onChanged: (value) => _update('allow_ai_screen_upload', value),
+          ),
+          if (type == 'ai_read_value')
+            _field('Variable name', _s(item['var_name']), (value) => _update('var_name', value), scheme),
+          if (type.startsWith('ai_find_'))
+            _field('Expected result', _s(item['expected_result']), (value) => _update('expected_result', value), scheme, lines: 2),
+          if (type == 'ai_wait_for' || type == 'ai_wait_until_gone')
+            _slider('Wait limit (ms)', _n(item['timeout_ms'], 10000), 500, 60000,
+              (value) => _update('timeout_ms', value), scheme),
+        ],
+        if (const {'if_text','if_page','wait_text','wait_text_gone','if_ocr_text','tap_ocr_text'}.contains(type)) ...[
+          _field('Text to find', _s(item['target']), (value) => _update('target', value), scheme, lines: 2),
+          if (type == 'wait_text' || type == 'wait_text_gone')
+            _slider('Wait limit (ms)', _n(item['timeout_ms'], 10000), 500, 60000,
+              (value) => _update('timeout_ms', value), scheme),
+        ],
+        if (const {'wait_image','wait_image_gone','wait_color','wait_color_gone','wait_text_gone'}.contains(type))
+          _slider('Wait limit (ms)', _n(item['timeout_ms'], 10000), 500, 60000,
+            (value) => _update('timeout_ms', value), scheme),
+        if (_image(type, item) || _color(type, item)) ...[
+          _slider('Match tolerance', _n(item['tolerance'], 15), 0, 100,
+            (value) => _update('tolerance', value), scheme),
+          _slider('Match accuracy (%)', _n(item['recognition_precision'], 85), 50, 100,
+            (value) => _update('recognition_precision', value), scheme),
+        ],
+        if (type == 'wait_ui_change') ...[
+          DropdownButtonFormField<String>(
+            value: const {'any','content','window','interaction'}.contains(_s(item['ui_change_scope']))
+                ? _s(item['ui_change_scope']) : 'any',
+            decoration: const InputDecoration(labelText: 'Change to detect'),
+            items: const [
+              DropdownMenuItem(value: 'any', child: Text('Any screen change')),
+              DropdownMenuItem(value: 'content', child: Text('Content changed')),
+              DropdownMenuItem(value: 'window', child: Text('Window changed')),
+              DropdownMenuItem(value: 'interaction', child: Text('Interaction occurred')),
+            ],
+            onChanged: (value) => _update('ui_change_scope', value),
+          ),
+          _slider('Wait limit (ms)', _n(item['timeout_ms'], 10000), 500, 60000,
+            (value) => _update('timeout_ms', value), scheme),
+          _slider('Check every (ms)', _n(item['poll_ms'], 250), 100, 5000,
+            (value) => _update('poll_ms', value), scheme),
+        ],
+        if (const {'set_text','paste_text','set_clipboard','open_url','search_web','text_variable','notification','popup_message','reminder'}.contains(type)) ...[
           const SizedBox(height: 8),
           _field(type == 'open_url' ? 'Link' : type == 'search_web' ? 'Search' : 'Text value',
             _s(item['value'], _s(item['target_text'])), (value) => _update('value', value), scheme, lines: 3),
         ],
-        if (type == 'paste_text_group' || type == 'paste_text_group_all') _textListSelector(item, scheme),
-        if (const {'launch_app','if_app','open_app_settings'}.contains(type)) _appSelector(item, type, scheme),
+        if (type == 'paste_text_group' || type == 'paste_text_group_all') ...[
+          _textListSelector(item, scheme),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            value: const {'sequential','random','jump1','jump2'}.contains(_s(item['jump_mode']))
+                ? _s(item['jump_mode']) : 'sequential',
+            decoration: const InputDecoration(labelText: 'Paste order'),
+            items: const [
+              DropdownMenuItem(value: 'sequential', child: Text('Sequential · next message')),
+              DropdownMenuItem(value: 'random', child: Text('Random message')),
+              DropdownMenuItem(value: 'jump1', child: Text('Jump every 2 messages')),
+              DropdownMenuItem(value: 'jump2', child: Text('Jump every 3 messages')),
+            ],
+            onChanged: (value) => _update('jump_mode', value),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Skip this paste if it fails'),
+            value: item['skip_on_failure'] == true,
+            onChanged: (value) => _update('skip_on_failure', value),
+          ),
+        ],
+        if (const {'launch_app','if_app','open_app_settings','wait_app'}.contains(type))
+          _appSelector(item, type, scheme),
         if (type == 'run_subtask') _subtaskSelector(item, scheme),
-        if (const {'jump','jump_group'}.contains(type)) _stepDestinationSelector(item, type, scheme),
+        if (type == 'jump') _stepDestinationSelector(item, type, scheme),
+        if (type == 'jump_group')
+          _field('Action group', _s(item['group_name']), (value) => _update('group_name', value), scheme),
         if (const {'set_variable','text_variable','math_variable','set_variables','if_variable','random_number','random_from_list','device_variable','execution_counter','task_counter','time_counter'}.contains(type))
           _variableControls(item, type, scheme),
+        if (type == 'loop')
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Repeat until stopped'),
+            value: item['infinite'] == true,
+            onChanged: (value) => _update('infinite', value),
+          ),
+        if (type == 'microtask' || type == 'loop')
+          _nestedSequence(item, type, scheme),
+        if (type == 'conditional_branch_group')
+          _branchSequence(item, scheme),
         if (MilaActionEditorModel.isTapAction(type) || const {'tap','double_tap','long_press','repeat_click','swipe','multi_swipe','scroll','area_click','random_tap','loop','wait','random_wait'}.contains(type))
           _durationControls(type, item, scheme),
         ExpansionTile(
@@ -1055,6 +1143,100 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
     );
   }
 
+  Widget _nestedSequence(Map<String, dynamic> item, String type, ColorScheme scheme) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(type == 'loop' ? 'Actions to repeat' : 'Actions in this group',
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 6),
+      ..._maps(item['microtask_steps']).asMap().entries.map((entry) => ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: CircleAvatar(radius: 13, child: Text((entry.key + 1).toString(), style: const TextStyle(fontSize: 11))),
+        title: Text(_label(_s(entry.value['type']))),
+        trailing: IconButton(tooltip: 'Remove nested action',
+          onPressed: () {
+            final current = _maps(item['microtask_steps']);
+            current.removeAt(entry.key);
+            _update('microtask_steps', current);
+          }, icon: const Icon(Icons.close_rounded)),
+      )),
+      OutlinedButton.icon(
+        onPressed: () async {
+          final nestedType = await _chooseNestedType();
+          if (nestedType == null) return;
+          final current = _maps(item['microtask_steps']);
+          current.add({'id': _id('nested-'), 'type': nestedType, 'enabled': true, ..._defaults(nestedType)});
+          await _update('microtask_steps', current);
+        },
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Add action to group'),
+      ),
+    ],
+  );
+
+  Future<String?> _chooseNestedType() => showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: SizedBox(height: MediaQuery.of(ctx).size.height * .65,
+        child: Column(children: [
+          Padding(padding: const EdgeInsets.all(14), child: Text('Add nested action',
+            style: Theme.of(ctx).textTheme.titleLarge)),
+          Expanded(child: ListView.builder(
+            itemCount: _catalog.length,
+            itemBuilder: (ctx, index) {
+              final action = _catalog[index];
+              final nestedType = _s(action['type']);
+              return ListTile(
+                leading: Icon(_icon(nestedType), color: Theme.of(ctx).colorScheme.primary),
+                title: Text(_label(nestedType)),
+                onTap: () => Navigator.pop(ctx, nestedType),
+              );
+            },
+          )),
+        ]),
+      ),
+    ),
+  );
+
+  Widget _branchSequence(Map<String, dynamic> item, ColorScheme scheme) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Conditions', style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+      ..._maps(item['branches']).asMap().entries.map((entry) => Card(
+        child: ListTile(
+          title: Text(_s(entry.value['label'], 'Condition ' + (entry.key + 1).toString())),
+          subtitle: Text(_s(entry.value['condition'], 'No condition selected')),
+          trailing: IconButton(tooltip: 'Remove condition',
+            onPressed: () {
+              final current = _maps(item['branches']);
+              current.removeAt(entry.key);
+              _update('branches', current);
+            }, icon: const Icon(Icons.close_rounded)),
+        ),
+      )),
+      OutlinedButton.icon(
+        onPressed: () {
+          final current = _maps(item['branches']);
+          current.add({
+            'id': _id('condition-'),
+            'label': 'Condition ' + (current.length + 1).toString(),
+            'type': 'text',
+            'target': '',
+            'condition': '',
+            'actions': <dynamic>[],
+          });
+          _update('branches', current);
+        },
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Add condition'),
+      ),
+      _nestedSequence(item, 'microtask', scheme),
+    ],
+  );
+
   Widget _subtaskSelector(Map<String, dynamic> item) => DropdownButtonFormField<String>(
     value: tasks.any((entry) => _s(entry['id']) == _s(item['task_id'])) ? _s(item['task_id']) : null,
     decoration: const InputDecoration(labelText: 'Automation'),
@@ -1073,11 +1255,94 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
     );
   }
 
-  Widget _variableControls(Map<String, dynamic> item, String type, ColorScheme scheme) => Column(children: [
-    _field('Variable name', _s(item['name']), (v) => _update('name', v), scheme),
-    _field('Value', _s(item['value']), (v) => _update('value', v), scheme),
-    if (type == 'math_variable') _field('Expression', _s(item['expression']), (v) => _update('expression', v), scheme),
-  ]);
+  Widget _variableControls(Map<String, dynamic> item, String type, ColorScheme scheme) {
+    if (type == 'if_variable') {
+      return Column(children: [
+        _field('Variable name', _s(item['var_name']), (v) => _update('var_name', v), scheme),
+        DropdownButtonFormField<String>(
+          value: const {'eq','neq','gt','gte','lt','lte','contains','not_contains'}.contains(_s(item['operator']))
+              ? _s(item['operator']) : 'eq',
+          decoration: const InputDecoration(labelText: 'Compare'),
+          items: const [
+            DropdownMenuItem(value: 'eq', child: Text('Equals')),
+            DropdownMenuItem(value: 'neq', child: Text('Does not equal')),
+            DropdownMenuItem(value: 'gt', child: Text('Greater than')),
+            DropdownMenuItem(value: 'gte', child: Text('At least')),
+            DropdownMenuItem(value: 'lt', child: Text('Less than')),
+            DropdownMenuItem(value: 'lte', child: Text('At most')),
+            DropdownMenuItem(value: 'contains', child: Text('Contains')),
+            DropdownMenuItem(value: 'not_contains', child: Text('Does not contain')),
+          ],
+          onChanged: (v) => _update('operator', v),
+        ),
+        _field('Expected value', _s(item['value']), (v) => _update('value', v), scheme),
+      ]);
+    }
+    if (type == 'random_number') {
+      return Column(children: [
+        _field('Variable name', _s(item['var_name']), (v) => _update('var_name', v), scheme),
+        _field('Minimum', _s(item['min_value'], '0'), (v) => _update('min_value', int.tryParse(v) ?? 0), scheme),
+        _field('Maximum', _s(item['max_value'], '100'), (v) => _update('max_value', int.tryParse(v) ?? 100), scheme),
+      ]);
+    }
+    if (type == 'random_from_list') {
+      return Column(children: [
+        _textListSelector(item, scheme),
+        _field('Store result in', _s(item['var_name']), (v) => _update('var_name', v), scheme),
+      ]);
+    }
+    if (type == 'device_variable') {
+      return Column(children: [
+        DropdownButtonFormField<String>(
+          value: const {'date','time','datetime','battery','device_name'}.contains(_s(item['builtin_name']))
+              ? _s(item['builtin_name']) : 'date',
+          decoration: const InputDecoration(labelText: 'Device value'),
+          items: const [
+            DropdownMenuItem(value: 'date', child: Text('Date')),
+            DropdownMenuItem(value: 'time', child: Text('Time')),
+            DropdownMenuItem(value: 'datetime', child: Text('Date and time')),
+            DropdownMenuItem(value: 'battery', child: Text('Battery level')),
+            DropdownMenuItem(value: 'device_name', child: Text('Device name')),
+          ],
+          onChanged: (v) => _update('builtin_name', v),
+        ),
+        _field('Store result in', _s(item['var_name']), (v) => _update('var_name', v), scheme),
+      ]);
+    }
+    if (const {'execution_counter','task_counter','time_counter'}.contains(type)) {
+      return Column(children: [
+        _field('Counter name', _s(item['counter_key']), (v) => _update('counter_key', v), scheme),
+        DropdownButtonFormField<String>(
+          value: const {'increment','decrement','reset','read'}.contains(_s(item['counter_operation']))
+              ? _s(item['counter_operation']) : 'increment',
+          decoration: const InputDecoration(labelText: 'Operation'),
+          items: const [
+            DropdownMenuItem(value: 'increment', child: Text('Increase')),
+            DropdownMenuItem(value: 'decrement', child: Text('Decrease')),
+            DropdownMenuItem(value: 'reset', child: Text('Reset')),
+            DropdownMenuItem(value: 'read', child: Text('Read')),
+          ],
+          onChanged: (v) => _update('counter_operation', v),
+        ),
+        _field('Store result in', _s(item['var_name']), (v) => _update('var_name', v), scheme),
+      ]);
+    }
+    return Column(children: [
+      _field('Variable name', _s(item['var_name'], _s(item['name'])), (v) => _update('var_name', v), scheme),
+      _field(type == 'math_variable' ? 'Number or expression' : 'Value',
+        _s(item['value'], _s(item['expression'])), (v) => _update('value', v), scheme,
+        lines: type == 'set_variables' ? 4 : 1),
+      if (type == 'math_variable')
+        _field('Expression', _s(item['expression']), (v) => _update('expression', v), scheme),
+      if (type == 'set_variable' || type == 'text_variable' || type == 'set_variables')
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Keep after restart'),
+          value: item['variable_persistent'] == true,
+          onChanged: (v) => _update('variable_persistent', v),
+        ),
+    ]);
+  }
 
   Widget _field(String label, String value, ValueChanged<String> onChanged, ColorScheme scheme, {int lines = 1}) =>
     TextFormField(
