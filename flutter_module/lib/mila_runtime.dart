@@ -116,12 +116,6 @@ class MilaNative {
 
     if (_runningInsideFloatingOverlay) {
       await FlutterScreenOverlay.shareData(<String, dynamic>{
-        'kind': 'controller',
-        'action': 'collapse',
-      });
-      await resizeFloatingWindow(expanded: false);
-      await Future<void>.delayed(const Duration(milliseconds: 180));
-      await FlutterScreenOverlay.shareData(<String, dynamic>{
         'kind': 'action',
         'action': 'launchApp',
         'package': target,
