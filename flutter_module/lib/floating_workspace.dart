@@ -7,6 +7,7 @@ import 'package:mila_platform/mila_platform.dart';
 
 import 'action_editor_model.dart';
 import 'mila_runtime.dart';
+import 'mila_action_step_editor.dart';
 import 'text_list_codec.dart';
 
 class MilaFloatingWorkspace extends StatefulWidget {
@@ -632,99 +633,208 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
   Widget _stepsPage(ColorScheme scheme) {
     final current = task;
     if (current == null) return _emptyTasks(scheme);
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 2, 8, 7),
-        child: Row(children: [
-          Expanded(child: InkWell(
-            onTap: () => setState(() => page = 'tasks'),
-            child: Row(children: [
-              Expanded(child: Text(_s(current['name']), maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900))),
-              const Icon(Icons.expand_more_rounded),
-            ]),
-          )),
-          IconButton(tooltip: 'Rename', onPressed: _renameTask, icon: const Icon(Icons.edit_outlined, size: 18)),
-          IconButton(tooltip: 'Favorite', onPressed: () async {
-            current['favorite'] = current['favorite'] != true;
-            await MilaNative.saveTask(current);
-            await _reload();
-          }, icon: Icon(current['favorite'] == true ? Icons.favorite_rounded : Icons.favorite_border_rounded)),
-        ]),
-      ),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 11), child: _runStrip(scheme)),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 7),
-        child: Row(children: [
-          ('tap', Icons.ads_click_rounded, 'Tap'),
-          ('swipe', Icons.gesture_rounded, 'Swipe'),
-          ('long_press', Icons.pan_tool_alt_rounded, 'Hold'),
-          ('wait', Icons.hourglass_bottom_rounded, 'Wait'),
-        ].map((item) => Expanded(child: Padding(
-          padding: const EdgeInsets.only(right: 5),
-          child: Material(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(14),
-            child: InkWell(borderRadius: BorderRadius.circular(14), onTap: () => _addAction(item.$1),
-              child: Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: Column(children: [
-                Icon(item.$2, color: scheme.primary, size: 19),
-                Text(item.$3, style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700)),
-              ]))),
-        ))).toList()),
-      ),
-      Expanded(
-        child: steps.isEmpty
-            ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.touch_app_rounded, size: 37, color: scheme.primary),
-                const SizedBox(height: 8), const Text('Add an action to begin'),
-              ]))
-            : ReorderableListView.builder(
-                key: const ValueKey('mila-action-sequence'),
-                scrollController: scroll,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                itemCount: steps.length,
-                onReorder: _reorder,
-                buildDefaultDragHandles: false,
-                itemBuilder: (ctx, index) {
-                  final item = steps[index];
-                  final type = _s(item['type']);
-                  return Padding(key: ValueKey(_s(item['id'])),
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Material(
-                      color: scheme.surfaceContainer,
-                      borderRadius: BorderRadius.circular(15),
-                      child: Row(children: [
-                        ReorderableDragStartListener(index: index,
-                          child: const Padding(padding: EdgeInsets.fromLTRB(8, 10, 5, 10),
-                            child: Icon(Icons.drag_indicator_rounded, size: 20))),
-                        CircleAvatar(radius: 14, backgroundColor: scheme.primaryContainer,
-                          child: Text((index + 1).toString(),
-                            style: TextStyle(fontSize: 11, color: scheme.onPrimaryContainer, fontWeight: FontWeight.w900))),
-                        const SizedBox(width: 9),
-                        Expanded(child: InkWell(
-                          onTap: () => setState(() { editingId = _s(item['id']); page = 'edit'; }),
-                          child: Padding(padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(_label(type, item), style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
-                              if (_summary(item).isNotEmpty)
-                                Text(_summary(item), maxLines: 1, overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
-                            ]),
-                          ),
-                        )),
-                        IconButton(tooltip: 'Edit', onPressed: () => setState(() { editingId = _s(item['id']); page = 'edit'; }),
-                          icon: Icon(Icons.tune_rounded, color: scheme.primary, size: 19), visualDensity: VisualDensity.compact),
-                        IconButton(tooltip: 'Remove', onPressed: () => _removeStep(_s(item['id'])),
-                          icon: const Icon(Icons.close_rounded, size: 18), visualDensity: VisualDensity.compact),
-                      ]),
-                    ),
-                  );
-                },
+
+    final quickActions = <({String type, String label, IconData icon})>[
+      (type: 'tap', label: 'Tap', icon: Icons.ads_click_rounded),
+      (type: 'swipe', label: 'Swipe', icon: Icons.gesture_rounded),
+      (type: 'long_press', label: 'Hold', icon: Icons.pan_tool_alt_rounded),
+      (type: 'wait', label: 'Wait', icon: Icons.hourglass_bottom_rounded),
+    ];
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 8, 7),
+          child: Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () => setState(() => page = 'tasks'),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _s(current['name']),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      const Icon(Icons.expand_more_rounded),
+                    ],
+                  ),
+                ),
               ),
-      ),
-      Padding(padding: const EdgeInsets.fromLTRB(12, 3, 12, 9),
-        child: SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
-          onPressed: () => setState(() { search.clear(); page = 'actions'; query = ''; category = 'All'; }),
-          icon: const Icon(Icons.add_rounded), label: const Text('Add action')))),
-    ]);
+              IconButton(
+                tooltip: 'Rename',
+                onPressed: _renameTask,
+                icon: const Icon(Icons.edit_outlined, size: 18),
+              ),
+              IconButton(
+                tooltip: 'Favorite',
+                onPressed: () async {
+                  current['favorite'] = current['favorite'] != true;
+                  await MilaNative.saveTask(current);
+                  await _reload();
+                },
+                icon: Icon(current['favorite'] == true ? Icons.favorite_rounded : Icons.favorite_border_rounded),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          child: _runStrip(scheme),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 7),
+          child: Row(
+            children: quickActions.map((action) {
+              return Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 5),
+                  child: Material(
+                    color: scheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => _addAction(action.type),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Column(
+                          children: [
+                            Icon(action.icon, color: scheme.primary, size: 19),
+                            Text(
+                              action.label,
+                              style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(growable: false),
+          ),
+        ),
+        Expanded(
+          child: steps.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.touch_app_rounded, size: 37, color: scheme.primary),
+                      const SizedBox(height: 8),
+                      const Text('Add an action to begin'),
+                    ],
+                  ),
+                )
+              : ReorderableListView.builder(
+                  key: const ValueKey('mila-action-sequence'),
+                  scrollController: scroll,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  itemCount: steps.length,
+                  onReorderItem: (oldIndex, newIndex) => _reorder(oldIndex, newIndex),
+                  buildDefaultDragHandles: false,
+                  itemBuilder: (ctx, index) {
+                    final item = steps[index];
+                    final type = _s(item['type']);
+                    return Padding(
+                      key: ValueKey(_s(item['id'])),
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Material(
+                        color: scheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(15),
+                        child: Row(
+                          children: [
+                            ReorderableDragStartListener(
+                              index: index,
+                              child: const Padding(
+                                padding: EdgeInsets.fromLTRB(8, 10, 5, 10),
+                                child: Icon(Icons.drag_indicator_rounded, size: 20),
+                              ),
+                            ),
+                            CircleAvatar(
+                              radius: 14,
+                              backgroundColor: scheme.primaryContainer,
+                              child: Text(
+                                (index + 1).toString(),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: scheme.onPrimaryContainer,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => setState(() {
+                                  editingId = _s(item['id']);
+                                  page = 'edit';
+                                }),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _label(type, item),
+                                        style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+                                      ),
+                                      if (_summary(item).isNotEmpty)
+                                        Text(
+                                          _summary(item),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Edit',
+                              onPressed: () => setState(() {
+                                editingId = _s(item['id']);
+                                page = 'edit';
+                              }),
+                              icon: Icon(Icons.tune_rounded, color: scheme.primary, size: 19),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            IconButton(
+                              tooltip: 'Remove',
+                              onPressed: () => _removeStep(_s(item['id'])),
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 3, 12, 9),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.tonalIcon(
+              onPressed: () => setState(() {
+                search.clear();
+                page = 'actions';
+                query = '';
+                category = 'All';
+              }),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add action'),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _emptyTasks(ColorScheme scheme) => Center(child: Padding(
@@ -851,509 +961,43 @@ class _MilaFloatingWorkspaceState extends State<MilaFloatingWorkspace> {
       );
 
   Widget _editor(ColorScheme scheme) {
-    final item = step;
-    if (item == null) return Center(child: FilledButton(onPressed: () => setState(() => page = 'steps'), child: const Text('Back')));
-    final type = _s(item['type']);
-    final summary = _summary(item);
-    final hasPreview = _s(item['preview_uri']).startsWith('file:') || _s(item['image_uri']).startsWith('file:') ||
-        item['x'] != null || item['color'] != null || _maps(item['points']).length > 1 ||
-        (item['paths'] is List && (item['paths'] as List).isNotEmpty);
-    return Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(6, 2, 8, 4), child: Row(children: [
-        IconButton(tooltip: 'Back', onPressed: _finishStep, icon: const Icon(Icons.arrow_back_rounded)),
-        Icon(_icon(type, item), color: scheme.primary, size: 22),
-        const SizedBox(width: 7),
-        Expanded(child: Text(_label(type, item), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900))),
-        IconButton(tooltip: 'Save', onPressed: _finishStep, icon: Icon(Icons.check_circle_rounded, color: scheme.primary)),
-      ])),
-      Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(13, 5, 13, 14), children: [
-        if (MilaActionEditorModel.isTapAction(type)) ...[
-          Text('Tap style', style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          Wrap(spacing: 5, runSpacing: 5, children: [
-            ('single', 'Point', Icons.ads_click_rounded), ('double', 'Double', Icons.filter_2_rounded),
-            ('hold', 'Hold', Icons.pan_tool_alt_rounded), ('repeat', 'Repeat', Icons.repeat_rounded),
-            ('button', 'Button', Icons.smart_button_rounded), ('text_control', 'Field', Icons.text_fields_rounded),
-            ('text', 'OCR', Icons.manage_search_rounded), ('image', 'Image', Icons.image_search_rounded),
-            ('color', 'Colour', Icons.palette_rounded), ('area', 'Area', Icons.crop_free_rounded),
-            ('random_area', 'Random', Icons.shuffle_rounded),
-          ].map((mode) => ChoiceChip(
-            label: Row(mainAxisSize: MainAxisSize.min, children: [Icon(mode.$3, size: 15), const SizedBox(width: 4), Text(mode.$2)]),
-            selected: _tapMode(item) == mode.$1,
-            onSelected: (_) async {
-              final changed = _copy(item);
-              changed['tap_mode'] = mode.$1;
-              changed['duration_ms'] = mode.$1 == 'hold' ? 600 : mode.$1 == 'double' || mode.$1 == 'repeat' ? 45 : 65;
-              for (final key in ['x','y','x2','y2','points','paths','target','image_uri','color','preview_uri','recognition_region']) { changed.remove(key); }
-              setState(() {
-                final index = steps.indexWhere((entry) => _s(entry['id']) == editingId);
-                if (index >= 0) steps[index] = changed;
-              });
-            },
-          )).toList()),
-          const SizedBox(height: 12),
-        ],
-        if (_needsPicker(type, item)) ...[
-          Container(
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(17)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(child: Text('Target', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
-                if (hasPreview) Icon(Icons.check_circle_rounded, color: scheme.primary, size: 18),
-              ]),
-              const SizedBox(height: 8),
-              if (hasPreview) _targetPreview(item, scheme) else _previewPlaceholder(type, scheme),
-              const SizedBox(height: 8),
-              Text(summary.isEmpty ? 'Ready to select' : summary, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
-              const SizedBox(height: 9),
-              FilledButton.icon(onPressed: _pickTarget, icon: const Icon(Icons.center_focus_strong_rounded),
-                label: Text(hasPreview ? 'Change target' : 'Pick on screen')),
-            ]),
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (type.startsWith('ai_')) ...[
-          _field('What should Mila find?', _s(item['ai_prompt']),
-            (value) => _update('ai_prompt', value), scheme, lines: 3),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Allow screen sharing for this action'),
-            subtitle: const Text('Required before AI can analyse a captured screen'),
-            value: item['allow_ai_screen_upload'] == true,
-            onChanged: (value) => _update('allow_ai_screen_upload', value),
-          ),
-          if (type == 'ai_read_value')
-            _field('Variable name', _s(item['var_name']), (value) => _update('var_name', value), scheme),
-          if (type.startsWith('ai_find_'))
-            _field('Expected result', _s(item['expected_result']), (value) => _update('expected_result', value), scheme, lines: 2),
-          if (type == 'ai_wait_for' || type == 'ai_wait_until_gone')
-            _slider('Wait limit (ms)', _n(item['timeout_ms'], 10000), 500, 60000,
-              (value) => _update('timeout_ms', value), scheme),
-        ],
-        if (const {'if_text','if_page','wait_text','wait_text_gone','if_ocr_text','tap_ocr_text'}.contains(type)) ...[
-          _field('Text to find', _s(item['target']), (value) => _update('target', value), scheme, lines: 2),
-          if (type == 'wait_text' || type == 'wait_text_gone')
-            _slider('Wait limit (ms)', _n(item['timeout_ms'], 10000), 500, 60000,
-              (value) => _update('timeout_ms', value), scheme),
-        ],
-        if (const {'wait_image','wait_image_gone','wait_color','wait_color_gone','wait_text_gone'}.contains(type))
-          _slider('Wait limit (ms)', _n(item['timeout_ms'], 10000), 500, 60000,
-            (value) => _update('timeout_ms', value), scheme),
-        if (_image(type, item) || _color(type, item)) ...[
-          _slider('Match tolerance', _n(item['tolerance'], 15), 0, 100,
-            (value) => _update('tolerance', value), scheme),
-          _slider('Match accuracy (%)', _n(item['recognition_precision'], 85), 50, 100,
-            (value) => _update('recognition_precision', value), scheme),
-        ],
-        if (type == 'wait_ui_change') ...[
-          DropdownButtonFormField<String>(
-            value: const {'any','content','window','interaction'}.contains(_s(item['ui_change_scope']))
-                ? _s(item['ui_change_scope']) : 'any',
-            decoration: const InputDecoration(labelText: 'Change to detect'),
-            items: const [
-              DropdownMenuItem(value: 'any', child: Text('Any screen change')),
-              DropdownMenuItem(value: 'content', child: Text('Content changed')),
-              DropdownMenuItem(value: 'window', child: Text('Window changed')),
-              DropdownMenuItem(value: 'interaction', child: Text('Interaction occurred')),
-            ],
-            onChanged: (value) => _update('ui_change_scope', value),
-          ),
-          _slider('Wait limit (ms)', _n(item['timeout_ms'], 10000), 500, 60000,
-            (value) => _update('timeout_ms', value), scheme),
-          _slider('Check every (ms)', _n(item['poll_ms'], 250), 100, 5000,
-            (value) => _update('poll_ms', value), scheme),
-        ],
-        if (const {'set_text','paste_text','set_clipboard','open_url','search_web','text_variable','notification','popup_message','reminder'}.contains(type)) ...[
-          const SizedBox(height: 8),
-          _field(type == 'open_url' ? 'Link' : type == 'search_web' ? 'Search' : 'Text value',
-            _s(item['value'], _s(item['target_text'])), (value) => _update('value', value), scheme, lines: 3),
-        ],
-        if (type == 'paste_text_group' || type == 'paste_text_group_all') ...[
-          _textListSelector(item, scheme),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String>(
-            value: const {'sequential','random','jump1','jump2'}.contains(_s(item['jump_mode']))
-                ? _s(item['jump_mode']) : 'sequential',
-            decoration: const InputDecoration(labelText: 'Paste order'),
-            items: const [
-              DropdownMenuItem(value: 'sequential', child: Text('Sequential · next message')),
-              DropdownMenuItem(value: 'random', child: Text('Random message')),
-              DropdownMenuItem(value: 'jump1', child: Text('Jump every 2 messages')),
-              DropdownMenuItem(value: 'jump2', child: Text('Jump every 3 messages')),
-            ],
-            onChanged: (value) => _update('jump_mode', value),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Skip this paste if it fails'),
-            value: item['skip_on_failure'] == true,
-            onChanged: (value) => _update('skip_on_failure', value),
-          ),
-        ],
-        if (const {'launch_app','if_app','open_app_settings','wait_app'}.contains(type))
-          _appSelector(item, type, scheme),
-        if (type == 'run_subtask') _subtaskSelector(item, scheme),
-        if (type == 'jump') _stepDestinationSelector(item, type, scheme),
-        if (type == 'jump_group')
-          _field('Action group', _s(item['group_name']), (value) => _update('group_name', value), scheme),
-        if (const {'set_variable','text_variable','math_variable','set_variables','if_variable','random_number','random_from_list','device_variable','execution_counter','task_counter','time_counter'}.contains(type))
-          _variableControls(item, type, scheme),
-        if (type == 'loop')
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Repeat until stopped'),
-            value: item['infinite'] == true,
-            onChanged: (value) => _update('infinite', value),
-          ),
-        if (type == 'microtask' || type == 'loop')
-          _nestedSequence(item, type, scheme),
-        if (type == 'conditional_branch_group')
-          _branchSequence(item, scheme),
-        if (MilaActionEditorModel.isTapAction(type) || const {'tap','double_tap','long_press','repeat_click','swipe','multi_swipe','scroll','area_click','random_tap','loop','wait','random_wait'}.contains(type))
-          _durationControls(type, item, scheme),
-        ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          title: const Text('Advanced'),
-          children: [
-            _slider('Delay after action', _n(item['delay_ms'], 250), 0, 5000, (v) => _update('delay_ms', v), scheme),
-            if (type == 'repeat_click' || _tapMode(item) == 'repeat')
-              _slider('Tap interval', _n(item['interval_ms'], 90), 30, 3000, (v) => _update('interval_ms', v), scheme),
-            SwitchListTile(title: const Text('Action enabled'), value: item['enabled'] != false,
-              onChanged: (value) => _update('enabled', value)),
-            DropdownButtonFormField<String>(
-              value: _s(item['on_fail'], 'continue'),
-              decoration: const InputDecoration(labelText: 'When this action fails'),
-              items: const [
-                DropdownMenuItem(value: 'continue', child: Text('Continue')),
-                DropdownMenuItem(value: 'stop', child: Text('Stop automation')),
-                DropdownMenuItem(value: 'retry', child: Text('Retry')),
-              ],
-              onChanged: (value) => _update('on_fail', value),
-            ),
-          ],
+    final current = step;
+    if (current == null || task == null) {
+      return Center(
+        child: FilledButton(
+          onPressed: () => setState(() => page = 'steps'),
+          child: const Text('Back'),
         ),
-        if (lastError.isNotEmpty) Text(lastError, style: TextStyle(color: scheme.error)),
-      ])),
-      Padding(padding: const EdgeInsets.fromLTRB(12, 3, 12, 9),
-        child: SizedBox(width: double.infinity, child: FilledButton.icon(
-          onPressed: _finishStep, icon: const Icon(Icons.check_rounded), label: const Text('Done')))),
-    ]);
-  }
-
-  Widget _slider(String label, int value, int min, int max, ValueChanged<int> changed, ColorScheme scheme) =>
-      Padding(padding: const EdgeInsets.only(bottom: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Expanded(child: Text(label)), Text(value.toString(), style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w800))]),
-        Slider(value: value.clamp(min, max).toDouble(), min: min.toDouble(), max: max.toDouble(),
-          onChanged: (v) => changed(v.round())),
-      ]));
-
-  Widget _durationControls(String type, Map<String, dynamic> item, ColorScheme scheme) {
-    final mode = _tapMode(item);
-    final countMode = type == 'repeat_click' || type == 'area_click' || type == 'loop' || mode == 'repeat' || mode == 'area' || mode == 'random_area';
-    final wait = type == 'wait' || type == 'random_wait';
-    final duration = _n(item['duration_ms'], type == 'long_press' || mode == 'hold' ? 600 : type == 'wait' ? 1000 : 400);
-    return Column(children: [
-      if (countMode) _slider(type == 'loop' ? 'Repeat count' : 'Tap count', _n(item['count'], 3), 1, 100, (v) => _update('count', v), scheme),
-      if (wait) _slider('Wait time', duration, 100, 30000, (v) => _update('duration_ms', v), scheme),
-      if (!wait && type != 'loop') _slider(type == 'long_press' || mode == 'hold' ? 'Press duration' : _gesture(type) ? 'Swipe duration' : 'Tap duration',
-        duration, 20, 10000, (v) => _update('duration_ms', v), scheme),
-      if (type == 'random_wait') ...[
-        _slider('Shortest wait', _n(item['min_ms'], 500), 100, 10000, (v) => _update('min_ms', v), scheme),
-        _slider('Longest wait', _n(item['max_ms'], 1800), 200, 30000, (v) => _update('max_ms', v), scheme),
-      ],
-    ]);
-  }
-
-  Widget _textListSelector(Map<String, dynamic> item, ColorScheme scheme) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    DropdownButtonFormField<String>(
-      value: textGroups.any((group) => _s(group['id']) == _s(item['target'])) ? _s(item['target']) : null,
-      decoration: const InputDecoration(labelText: 'Text list'),
-      items: textGroups.map((group) => DropdownMenuItem(value: _s(group['id']), child: Text(_s(group['name'])))).toList(),
-      onChanged: (value) => _update('target', value),
-    ),
-    const SizedBox(height: 6),
-    Row(children: [
-      Expanded(child: OutlinedButton.icon(onPressed: _createTextGroup, icon: const Icon(Icons.add_rounded), label: const Text('New list'))),
-      const SizedBox(width: 6),
-      Expanded(child: OutlinedButton.icon(onPressed: _importTextGroup, icon: const Icon(Icons.file_open_rounded), label: const Text('Import TXT'))),
-    ]),
-    if (textGroups.any((group) => _s(group['id']) == _s(item['target'])))
-      Text(_strings(textGroups.firstWhere((group) => _s(group['id']) == _s(item['target']))['items']).length.toString() + ' saved messages',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
-  ]);
-
-  Future<void> _createTextGroup() async {
-    final name = TextEditingController(text: 'My text list');
-    final values = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New text list'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
-          TextField(controller: values, minLines: 4, maxLines: 8, decoration: const InputDecoration(labelText: 'One message per line')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
-        ],
+      );
+    }
+    final assetGroups = dashboard['assetGroups'] is List
+        ? (dashboard['assetGroups'] as List).map((value) => _s(value)).toList(growable: false)
+        : <String>[];
+    return MilaActionStepEditor(
+      key: ValueKey<String>(
+        'floating-action-editor-' + _s(current['id']) + '-' + jsonEncode(current),
       ),
-    );
-    final listName = name.text.trim();
-    final items = values.text.split('\n').map((v) => v.trim()).where((v) => v.isNotEmpty).toList();
-    name.dispose();
-    values.dispose();
-    if (ok != true || listName.isEmpty || items.isEmpty) return;
-    try {
-      await MilaNative.saveTextGroup(listName, items);
-      await _reload();
-      final saved = textGroups.where((group) => _s(group['name']) == listName).firstOrNull;
-      if (saved != null) await _update('target', _s(saved['id']));
-      _message('Saved ' + items.length.toString() + ' messages');
-    } catch (error) { _message(error.toString()); }
-  }
-
-  Future<void> _importTextGroup() async {
-    try {
-      final picked = await MilaNative.pickTextListFile();
-      if (picked == null) return;
-      final incoming = TextListCodec.decode(fileName: _s(picked['fileName'], 'messages.txt'), content: _s(picked['content']));
-      if (incoming.isEmpty) { _message('No messages found in file'); return; }
-      final old = textGroups.where((group) => _s(group['id']) == _s(step?['target'])).firstOrNull;
-      final name = _s(old?['name'], _s(picked['fileName'], 'Imported messages').replaceAll(RegExp(r'\.[^.]+$'), ''));
-      final merged = <String>[..._strings(old?['items']), ...incoming];
-      await MilaNative.saveTextGroup(name, merged);
-      await _reload();
-      final saved = textGroups.where((group) => _s(group['name']) == name).firstOrNull;
-      if (saved != null) await _update('target', _s(saved['id']));
-      _message('Imported ' + incoming.length.toString() + ' messages');
-    } catch (error) { _message(error.toString()); }
-  }
-
-  Widget _appSelector(Map<String, dynamic> item, String type, ColorScheme scheme) {
-    final key = type == 'if_app' ? 'target_package' : 'package';
-    final value = _s(item[key]);
-    return DropdownButtonFormField<String>(
-      value: apps.any((app) => _s(app['package']) == value) ? value : null,
-      decoration: InputDecoration(labelText: type == 'if_app' ? 'Foreground app' : 'Open app'),
-      items: apps.map((app) => DropdownMenuItem(value: _s(app['package']), child: Text(_s(app['label'], _s(app['package']))))).toList(),
-      onChanged: (v) => _update(key, v),
+      taskId: _s(task!['id']),
+      catalog: catalog,
+      recognitionAssets: _maps(dashboard['recognitionAssets']),
+      recognitionGroups: assetGroups,
+      availableSteps: steps,
+      initial: _copy(current),
+      initialType: _s(current['type']),
+      onSaved: (updated) async {
+        if (!mounted) return;
+        setState(() {
+          final index = steps.indexWhere((item) => _s(item['id']) == editingId);
+          if (index >= 0) steps[index] = _copy(updated);
+        });
+        await _saveSteps();
+        if (mounted) setState(() {
+          page = 'steps';
+          editingId = null;
+        });
+      },
     );
   }
-
-  Widget _nestedSequence(Map<String, dynamic> item, String type, ColorScheme scheme) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(type == 'loop' ? 'Actions to repeat' : 'Actions in this group',
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
-      const SizedBox(height: 6),
-      ..._maps(item['microtask_steps']).asMap().entries.map((entry) => ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        leading: CircleAvatar(radius: 13, child: Text((entry.key + 1).toString(), style: const TextStyle(fontSize: 11))),
-        title: Text(_label(_s(entry.value['type']))),
-        trailing: IconButton(tooltip: 'Remove nested action',
-          onPressed: () {
-            final current = _maps(item['microtask_steps']);
-            current.removeAt(entry.key);
-            _update('microtask_steps', current);
-          }, icon: const Icon(Icons.close_rounded)),
-      )),
-      OutlinedButton.icon(
-        onPressed: () async {
-          final nestedType = await _chooseNestedType();
-          if (nestedType == null) return;
-          final current = _maps(item['microtask_steps']);
-          current.add({'id': _id('nested-'), 'type': nestedType, 'enabled': true, ..._defaults(nestedType)});
-          await _update('microtask_steps', current);
-        },
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Add action to group'),
-      ),
-    ],
-  );
-
-  Future<String?> _chooseNestedType() => showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (ctx) => SafeArea(
-      child: SizedBox(height: MediaQuery.of(ctx).size.height * .65,
-        child: Column(children: [
-          Padding(padding: const EdgeInsets.all(14), child: Text('Add nested action',
-            style: Theme.of(ctx).textTheme.titleLarge)),
-          Expanded(child: ListView.builder(
-            itemCount: _catalog.length,
-            itemBuilder: (ctx, index) {
-              final action = _catalog[index];
-              final nestedType = _s(action['type']);
-              return ListTile(
-                leading: Icon(_icon(nestedType), color: Theme.of(ctx).colorScheme.primary),
-                title: Text(_label(nestedType)),
-                onTap: () => Navigator.pop(ctx, nestedType),
-              );
-            },
-          )),
-        ]),
-      ),
-    ),
-  );
-
-  Widget _branchSequence(Map<String, dynamic> item, ColorScheme scheme) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text('Conditions', style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
-      ..._maps(item['branches']).asMap().entries.map((entry) => Card(
-        child: ListTile(
-          title: Text(_s(entry.value['label'], 'Condition ' + (entry.key + 1).toString())),
-          subtitle: Text(_s(entry.value['condition'], 'No condition selected')),
-          trailing: IconButton(tooltip: 'Remove condition',
-            onPressed: () {
-              final current = _maps(item['branches']);
-              current.removeAt(entry.key);
-              _update('branches', current);
-            }, icon: const Icon(Icons.close_rounded)),
-        ),
-      )),
-      OutlinedButton.icon(
-        onPressed: () {
-          final current = _maps(item['branches']);
-          current.add({
-            'id': _id('condition-'),
-            'label': 'Condition ' + (current.length + 1).toString(),
-            'type': 'text',
-            'target': '',
-            'condition': '',
-            'actions': <dynamic>[],
-          });
-          _update('branches', current);
-        },
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Add condition'),
-      ),
-      _nestedSequence(item, 'microtask', scheme),
-    ],
-  );
-
-  Widget _subtaskSelector(Map<String, dynamic> item) => DropdownButtonFormField<String>(
-    value: tasks.any((entry) => _s(entry['id']) == _s(item['task_id'])) ? _s(item['task_id']) : null,
-    decoration: const InputDecoration(labelText: 'Automation'),
-    items: tasks.where((entry) => _s(entry['id']) != taskId).map((entry) =>
-      DropdownMenuItem(value: _s(entry['id']), child: Text(_s(entry['name'])))).toList(),
-    onChanged: (v) => _update('task_id', v),
-  );
-
-  Widget _stepDestinationSelector(Map<String, dynamic> item, String type, ColorScheme scheme) {
-    final options = steps.where((entry) => _s(entry['id']) != _s(item['id'])).toList();
-    return DropdownButtonFormField<String>(
-      value: options.any((entry) => _s(entry['id']) == _s(item['target_step_id'])) ? _s(item['target_step_id']) : null,
-      decoration: const InputDecoration(labelText: 'Jump to action'),
-      items: options.map((entry) => DropdownMenuItem(value: _s(entry['id']), child: Text(_label(_s(entry['type']), entry)))).toList(),
-      onChanged: (value) => _update('target_step_id', value),
-    );
-  }
-
-  Widget _variableControls(Map<String, dynamic> item, String type, ColorScheme scheme) {
-    if (type == 'if_variable') {
-      return Column(children: [
-        _field('Variable name', _s(item['var_name']), (v) => _update('var_name', v), scheme),
-        DropdownButtonFormField<String>(
-          value: const {'eq','neq','gt','gte','lt','lte','contains','not_contains'}.contains(_s(item['operator']))
-              ? _s(item['operator']) : 'eq',
-          decoration: const InputDecoration(labelText: 'Compare'),
-          items: const [
-            DropdownMenuItem(value: 'eq', child: Text('Equals')),
-            DropdownMenuItem(value: 'neq', child: Text('Does not equal')),
-            DropdownMenuItem(value: 'gt', child: Text('Greater than')),
-            DropdownMenuItem(value: 'gte', child: Text('At least')),
-            DropdownMenuItem(value: 'lt', child: Text('Less than')),
-            DropdownMenuItem(value: 'lte', child: Text('At most')),
-            DropdownMenuItem(value: 'contains', child: Text('Contains')),
-            DropdownMenuItem(value: 'not_contains', child: Text('Does not contain')),
-          ],
-          onChanged: (v) => _update('operator', v),
-        ),
-        _field('Expected value', _s(item['value']), (v) => _update('value', v), scheme),
-      ]);
-    }
-    if (type == 'random_number') {
-      return Column(children: [
-        _field('Variable name', _s(item['var_name']), (v) => _update('var_name', v), scheme),
-        _field('Minimum', _s(item['min_value'], '0'), (v) => _update('min_value', int.tryParse(v) ?? 0), scheme),
-        _field('Maximum', _s(item['max_value'], '100'), (v) => _update('max_value', int.tryParse(v) ?? 100), scheme),
-      ]);
-    }
-    if (type == 'random_from_list') {
-      return Column(children: [
-        _textListSelector(item, scheme),
-        _field('Store result in', _s(item['var_name']), (v) => _update('var_name', v), scheme),
-      ]);
-    }
-    if (type == 'device_variable') {
-      return Column(children: [
-        DropdownButtonFormField<String>(
-          value: const {'date','time','datetime','battery','device_name'}.contains(_s(item['builtin_name']))
-              ? _s(item['builtin_name']) : 'date',
-          decoration: const InputDecoration(labelText: 'Device value'),
-          items: const [
-            DropdownMenuItem(value: 'date', child: Text('Date')),
-            DropdownMenuItem(value: 'time', child: Text('Time')),
-            DropdownMenuItem(value: 'datetime', child: Text('Date and time')),
-            DropdownMenuItem(value: 'battery', child: Text('Battery level')),
-            DropdownMenuItem(value: 'device_name', child: Text('Device name')),
-          ],
-          onChanged: (v) => _update('builtin_name', v),
-        ),
-        _field('Store result in', _s(item['var_name']), (v) => _update('var_name', v), scheme),
-      ]);
-    }
-    if (const {'execution_counter','task_counter','time_counter'}.contains(type)) {
-      return Column(children: [
-        _field('Counter name', _s(item['counter_key']), (v) => _update('counter_key', v), scheme),
-        DropdownButtonFormField<String>(
-          value: const {'increment','decrement','reset','read'}.contains(_s(item['counter_operation']))
-              ? _s(item['counter_operation']) : 'increment',
-          decoration: const InputDecoration(labelText: 'Operation'),
-          items: const [
-            DropdownMenuItem(value: 'increment', child: Text('Increase')),
-            DropdownMenuItem(value: 'decrement', child: Text('Decrease')),
-            DropdownMenuItem(value: 'reset', child: Text('Reset')),
-            DropdownMenuItem(value: 'read', child: Text('Read')),
-          ],
-          onChanged: (v) => _update('counter_operation', v),
-        ),
-        _field('Store result in', _s(item['var_name']), (v) => _update('var_name', v), scheme),
-      ]);
-    }
-    return Column(children: [
-      _field('Variable name', _s(item['var_name'], _s(item['name'])), (v) => _update('var_name', v), scheme),
-      _field(type == 'math_variable' ? 'Number or expression' : 'Value',
-        _s(item['value'], _s(item['expression'])), (v) => _update('value', v), scheme,
-        lines: type == 'set_variables' ? 4 : 1),
-      if (type == 'math_variable')
-        _field('Expression', _s(item['expression']), (v) => _update('expression', v), scheme),
-      if (type == 'set_variable' || type == 'text_variable' || type == 'set_variables')
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Keep after restart'),
-          value: item['variable_persistent'] == true,
-          onChanged: (v) => _update('variable_persistent', v),
-        ),
-    ]);
-  }
-
-  Widget _field(String label, String value, ValueChanged<String> onChanged, ColorScheme scheme, {int lines = 1}) =>
-    TextFormField(
-      key: ValueKey(label + _s(step?['id'])),
-      initialValue: value,
-      onChanged: onChanged,
-      minLines: lines == 1 ? 1 : 2,
-      maxLines: lines,
-      decoration: InputDecoration(labelText: label, filled: true, fillColor: scheme.surfaceContainer,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
-    );
 
   Widget _homePage(ColorScheme scheme) {
     final history = _maps(dashboard['history']).take(5).toList();
