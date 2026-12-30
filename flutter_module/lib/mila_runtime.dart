@@ -69,6 +69,7 @@ class MilaNative {
   static Completer<Map<String, dynamic>>? _pickCompleter;
   static Completer<Map<String, dynamic>>? _remotePickCompleter;
   static Completer<Map<String, dynamic>>? _remoteFilePickerCompleter;
+  static Completer<Map<String, dynamic>>? _remotePlatformActionCompleter;
   static Completer<Map<String, dynamic>>? _remoteScreenCaptureCompleter;
   static Completer<bool>? _remoteNotificationPermissionCompleter;
   static String? _pickPurpose;
@@ -152,6 +153,76 @@ class MilaNative {
     final completer = _remoteFilePickerCompleter;
     _remoteFilePickerCompleter = null;
     if (completer != null && !completer.isCompleted) completer.complete(result);
+  }
+
+  static void forwardExternalPlatformActionResult(Map<String, dynamic> result) {
+    final completer = _remotePlatformActionCompleter;
+    _remotePlatformActionCompleter = null;
+    if (completer != null && !completer.isCompleted) completer.complete(result);
+  }
+
+  static Future<bool> performExternalPlatformAction(
+    String action, {
+    Map<String, dynamic> arguments = const <String, dynamic>{},
+  }) async {
+    if (!_runningInsideFloatingOverlay) {
+      return MilaPlatform.performSystemAction(
+        action,
+        target: _text(arguments['target']),
+        packageName: _text(arguments['packageName']),
+      );
+    }
+
+    final completer = Completer<Map<String, dynamic>>();
+    _remotePlatformActionCompleter?.complete(<String, dynamic>{'success': false});
+    _remotePlatformActionCompleter = completer;
+    try {
+      await FlutterScreenOverlay.shareData(<String, dynamic>{
+        'kind': 'action',
+        'action': 'hostPlatformAction',
+        'platformAction': action,
+        'arguments': arguments,
+      });
+    } catch (error) {
+      _remotePlatformActionCompleter = null;
+      throw StateError('Could not reach Android host for $action: $error');
+    }
+
+    final response = await completer.future.timeout(
+      const Duration(seconds: 30),
+      onTimeout: () {
+        _remotePlatformActionCompleter = null;
+        return <String, dynamic>{'success': false, 'error': 'Android action timed out'};
+      },
+    );
+    return _bool(response['success']);
+  }
+
+  static Future<void> handleOverlayPlatformAction(
+    Map<String, dynamic> request,
+  ) async {
+    final action = _text(request['platformAction']);
+    final args = request['arguments'] is Map
+        ? Map<String, dynamic>.from(request['arguments'] as Map)
+        : <String, dynamic>{};
+    var response = <String, dynamic>{'success': false};
+    try {
+      final completed = await MilaPlatform.performSystemAction(
+        action,
+        target: _text(args['target']),
+        packageName: _text(args['packageName']),
+      );
+      response = <String, dynamic>{'success': completed};
+    } catch (error) {
+      response = <String, dynamic>{'success': false, 'error': error.toString()};
+    }
+
+    try {
+      await FlutterScreenOverlay.shareData(<String, dynamic>{
+        'kind': 'platformActionResult',
+        ...response,
+      });
+    } catch (_) {}
   }
 
   static Future<Map<String, dynamic>?> _requestHostFilePicker(
@@ -338,6 +409,8 @@ class MilaNative {
           _finishPicker(<String, dynamic>{'cancelled': true});
         } else if (_text(event['kind']) == 'filePickerResult') {
           forwardExternalFilePickerResult(event);
+        } else if (_text(event['kind']) == 'platformActionResult') {
+          forwardExternalPlatformActionResult(event);
         }
       },
       onError: (Object error, StackTrace stack) {
@@ -1085,6 +1158,8 @@ class MilaNative {
         value,
         persistent: persistent,
       ),
+      performExternalAction: (action, arguments) =>
+          performExternalPlatformAction(action, arguments: arguments),
     );
     final startedAt = DateTime.now();
     late MilaRunSnapshot finalSnapshot;
