@@ -6331,14 +6331,10 @@ class _ActionTypePickerSheet extends StatefulWidget {
 
 class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
   late final TextEditingController _search;
-  String _category = 'Quick';
+  String _category = 'Touch';
 
-  static const Set<String> _quick = <String>{
-    'tap', 'swipe', 'wait', 'paste_text_group', 'set_text',
-    'if_image', 'if_ocr_text', 'jump', 'loop', 'launch_app',
-  };
   static const List<String> _categories = <String>[
-    'Quick', 'Touch', 'Screen', 'Text', 'AI', 'Logic', 'System', 'All',
+    'Touch', 'Timing', 'Screen', 'Text', 'AI', 'Flow', 'Values', 'Apps', 'Device',
   ];
 
   @override
@@ -6362,14 +6358,7 @@ class _ActionTypePickerSheetState extends State<_ActionTypePickerSheet> {
       final category = _text(item['category']);
       final matches = query.isEmpty || label.contains(query) || type.toLowerCase().contains(query);
       if (!matches) return false;
-      if (query.isNotEmpty || _category == 'All') return true;
-      if (_category == 'Quick') return _quick.contains(type);
-      if (_category == 'Logic') {
-        return const <String>{'Timing', 'Flow', 'Values'}.contains(category);
-      }
-      if (_category == 'System') {
-        return const <String>{'Device', 'Apps'}.contains(category);
-      }
+      if (query.isNotEmpty) return true;
       return category.toLowerCase() == _category.toLowerCase();
     }).toList(growable: false);
     final scheme = Theme.of(context).colorScheme;
