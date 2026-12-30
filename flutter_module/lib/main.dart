@@ -1064,7 +1064,13 @@ class _MainWorkspaceState extends State<_MainWorkspace> with WidgetsBindingObser
 
   Future<void> _floating() async {
     try {
-      final response = await MilaNative.floating();
+      final colors = Theme.of(context).colorScheme;
+      final response = await MilaNative.floating(appearance: <String, dynamic>{
+        'accent': colors.primary.toARGB32(),
+        'panel': colors.surfaceContainerHigh.toARGB32(),
+        'panelInk': colors.onSurface.toARGB32(),
+        'brightness': colors.brightness == Brightness.light ? 'light' : 'dark',
+      });
       if (response['started'] != true) {
         _showMessage(context, _text(response['message'], 'Floating controls were not started'));
         await _openTool('permissions');

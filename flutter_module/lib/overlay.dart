@@ -109,20 +109,28 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
   @override
   Widget build(BuildContext context) {
     final mode = (_state['mode'] ?? 'bubble').toString();
-    final accent = Color(_color(_state['accent'], 0xFF6A5ACD));
-    final panel = Color(_color(_state['panel'], 0xFF24243A));
-    final ink = Color(_color(_state['panelInk'], 0xFFFFFFFF));
-    final colorScheme = ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark,
-      dynamicSchemeVariant: DynamicSchemeVariant.expressive);
+    final accent = Color(_color(_state['accent'], 0xFF496F91));
+    final light = _state['brightness'] == 'light';
+    final brightness = light ? Brightness.light : Brightness.dark;
+    final panel = Color(_color(_state['panel'], light ? 0xFFF2F3F8 : 0xFF24243A));
+    final ink = Color(_color(_state['panelInk'], light ? 0xFF191B22 : 0xFFFFFFFF));
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: accent,
+      brightness: brightness,
+      dynamicSchemeVariant: DynamicSchemeVariant.expressive,
+    );
     return M3EMaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Mila floating controls',
-      data: M3EThemeData.dark(seedColor: accent),
+      data: light
+          ? M3EThemeData.light(seedColor: accent)
+          : M3EThemeData.dark(seedColor: accent),
       autoTheming: false,
       dynamicColoring: false,
       drawUnderSystemBars: true,
       theme: ThemeData(
         useMaterial3: true,
+        brightness: brightness,
         colorScheme: colorScheme,
         scaffoldBackgroundColor: Colors.transparent,
         filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(48, 48))),

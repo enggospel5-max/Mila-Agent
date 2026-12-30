@@ -74,6 +74,7 @@ class MilaNative {
   static String _appliedFloatingMode = '';
   static String _floatingTaskId = '';
   static String _floatingTaskName = '';
+  static Map<String, dynamic> _floatingAppearance = <String, dynamic>{};
   static int _idSequence = 0;
   static String? _temporaryCapturePath;
 
@@ -2031,6 +2032,7 @@ class MilaNative {
 
     await _saveOverlayState(<String, dynamic>{
       'mode': _floatingMode,
+      ..._floatingAppearance,
       'paused': paused,
       'recording': _recordingSubscription != null,
       'taskId': _floatingTaskId,
@@ -2096,7 +2098,12 @@ class MilaNative {
     }
   }
 
-  static Future<Map<String, dynamic>> floating() async {
+  static Future<Map<String, dynamic>> floating({
+    Map<String, dynamic>? appearance,
+  }) async {
+    if (appearance != null) {
+      _floatingAppearance = Map<String, dynamic>.from(appearance);
+    }
     _ensureOverlaySubscription();
     if (!await FlutterScreenOverlay.isPermissionGranted()) {
       await FlutterScreenOverlay.requestPermission();
