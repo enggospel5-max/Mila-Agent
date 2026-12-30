@@ -188,7 +188,12 @@ if "android.newDsl=false" not in gradle_properties:
 if "android.builtInKotlin=false" not in gradle_properties:
     fail("Flutter add-to-app host must keep the documented legacy Kotlin plugin compatibility switch")
 
+app_build = read(ROOT / "app/build.gradle")
+if not re.search(r"compileSdk 37\\s+compileSdkMinor 0", app_build):
+    fail("App must compile against Android 17 API 37.0 for permission_handler_android")
 workflow = read(ROOT / ".github/workflows/bootstrap.yml")
+if '"platforms;android-37.0"' not in workflow:
+    fail("Android 17 compile SDK platform is not installed in CI")
 if 'gradle-version: "9.5.0"' not in workflow:
     fail("Android Gradle must match the Flutter 3.50 template baseline (9.5.0)")
 if not re.search(r"api-level:\s*\$\{\{\s*matrix\.api_level\s*\}\}", workflow):
