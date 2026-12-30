@@ -94,8 +94,11 @@ if "runApp(const MilaPermissionSetupApp())" not in main:
     fail("The normal launcher must be a permission gateway, not the product workspace")
 if "case 'workspace':" not in overlay or "return _workspaceShell();" not in overlay:
     fail("The Flutter workspace must run inside the contained floating panel")
-if "const Expanded(child: MilaApp())" not in overlay:
-    fail("The floating panel must host the complete Flutter product UI")
+floating_workspace = read(LIB / "floating_workspace.dart")
+if "MilaFloatingWorkspace" not in overlay or "MilaFloatingWorkspace" not in floating_workspace:
+    fail("The floating panel must host the Flutter/Dart clicker workspace")
+if "const Expanded(child: MilaFloatingWorkspace())" not in overlay:
+    fail("The floating workspace shell is not mounting the new consumer clicker UI")
 if "WindowSize.matchParent" not in runtime or "collapseFloating" not in runtime:
     fail("Picker must expand to full display and return to a draggable floating bubble")
 if "static Future<void> moveFloating" not in runtime or not re.search(
@@ -263,4 +266,4 @@ if "permission gateway" not in smoke or 'tap_text "Open floating workspace"' not
 if 'tap_text "Minimize floating workspace"' not in smoke or 'tap_text "Mila floating controller"' not in smoke:
     fail("Emulator smoke test must verify overlay collapse and reopen")
 
-print("PASS: Flutter/Dart task engine, SQLite storage, ordered interpreter, complete floating workspace, permission gateway, system permission checks, plugin adapters, and API 30/32/35/37 emulator matrix.")
+print("PASS: Flutter/Dart clicker workspace, SQLite storage, ordered interpreter, AccessibilityService pickers and previews, permission gateway, platform adapters, and API 30/32/35/37 emulator matrix.")
