@@ -223,7 +223,7 @@ for selector in (
     'tap_text "Add action"',
     'tap_text "Save automation"',
     'tap_text "Open app"',
-    'tap_text "Mila settings"',
+    'tap_text "Settings"',
 ):
     if selector not in smoke:
         fail("Floating-first emulator smoke selector is missing: " + selector)
