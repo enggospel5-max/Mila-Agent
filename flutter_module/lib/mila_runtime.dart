@@ -71,7 +71,6 @@ class MilaNative {
   static Map<String, dynamic> _lastRun = <String, dynamic>{};
   static bool _overlayOpen = false;
   static String _floatingMode = 'bubble';
-  static String _appliedFloatingMode = '';
   static String _floatingTaskId = '';
   static String _floatingTaskName = '';
   static int _idSequence = 0;
@@ -338,7 +337,6 @@ class MilaNative {
 
   static void _finishPicker(Map<String, dynamic> result) {
     _livePickerNode = null;
-    _appliedFloatingMode = '';
     final completer = _pickCompleter;
     _pickCompleter = null;
     _pickPurpose = null;
@@ -1972,11 +1970,9 @@ class MilaNative {
       if (retries > 0) '$retries retries',
     ].join(' · ');
     final applicationSettings = await _snapshotMap('applicationSettings');
-    final displayMode = running ? 'panel' : _floatingMode;
-    await _resizeFloatingForMode(displayMode);
 
     await _saveOverlayState(<String, dynamic>{
-      'mode': displayMode,
+      'mode': running ? 'panel' : _floatingMode,
       'taskId': _floatingTaskId,
       'taskName': _floatingTaskName,
       'tasks': enabledTasks.map((task) => <String, dynamic>{
@@ -1999,44 +1995,6 @@ class MilaNative {
       'showPerformance': applicationSettings['show_performance'] == true,
       'running': running,
     });
-  }
-
-  static Future<void> _resizeFloatingForMode(String mode) async {
-    if (_appliedFloatingMode == mode) return;
-    var width = 58;
-    var height = 58;
-    var enableDrag = true;
-    switch (mode) {
-      case 'panel':
-        width = WindowSize.matchParent;
-        height = 190;
-        break;
-      case 'more':
-      case 'tasks':
-        width = WindowSize.matchParent;
-        height = 560;
-        break;
-      case 'clock':
-        width = 230;
-        height = 76;
-        break;
-      case 'bubble':
-      default:
-        break;
-    }
-    try {
-      await FlutterScreenOverlay.resizeOverlay(
-        width,
-        height,
-        enableDrag: enableDrag,
-      );
-      _appliedFloatingMode = mode;
-    } catch (error) {
-      _events.add(<String, dynamic>{
-        'event': 'overlayError',
-        'message': 'Could not resize the floating controller: $error',
-      });
-    }
   }
 
   static Future<void> setFloatingMode(String mode) async {
@@ -2094,7 +2052,6 @@ class MilaNative {
     );
     _overlayOpen = true;
     _floatingMode = 'bubble';
-    _appliedFloatingMode = '';
     await refreshFloating();
     return <String, dynamic>{'started': true};
   }
@@ -2102,7 +2059,6 @@ class MilaNative {
   static Future<void> closeFloating() async {
     _overlayOpen = false;
     _floatingMode = 'bubble';
-    _appliedFloatingMode = '';
     await FlutterScreenOverlay.closeOverlay();
   }
 
