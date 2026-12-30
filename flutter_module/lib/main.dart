@@ -15,6 +15,8 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'task_preflight.dart';
 import 'mila_runtime.dart';
 
+part 'floating_workspace.dart';
+
 @pragma('vm:entry-point')
 void overlayMain() {
   WidgetsFlutterBinding.ensureInitialized();
