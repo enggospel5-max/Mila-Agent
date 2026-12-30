@@ -295,7 +295,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('floating-tools-button')));
     await tester.pumpAndSettle();
     expect(find.text('More'), findsOneWidget);
-    final toolsList = find.byType(Scrollable).last;
+    final toolsList = find.byType(flutter_widgets.Scrollable).last;
     for (final label in <String>[
       'Permissions',
       'History',
