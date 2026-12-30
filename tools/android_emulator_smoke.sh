@@ -386,13 +386,17 @@ assert_text "Automation"
 assert_text "New automation"
 capture_screen 08-floating-resumed
 
-# Permission management remains in the floating workspace itself.
-tap_text "Settings"
+# All secondary utilities and permissions are inside one floating Tools drawer.
+tap_text "Tools"
+sleep 1
+assert_text "Tools"
+capture_screen 09-floating-tools
+tap_text "Permissions"
 sleep 2
 assert_text "Display over other apps"
-assert_text "Accessibility"
+assert_text "Accessibility service"
 assert_text "Unrestricted battery"
-capture_screen 09-floating-permissions
+capture_screen 10-floating-permissions
 adb shell input keyevent 4
 sleep 2
 assert_text "Automation"
