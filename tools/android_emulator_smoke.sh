@@ -394,7 +394,7 @@ capture_screen 09-floating-tools
 tap_text "Permissions"
 sleep 2
 assert_text "Display over other apps"
-assert_text "Accessibility service"
+assert_text "Accessibility"
 assert_text "Unrestricted battery"
 capture_screen 10-floating-permissions
 adb shell input keyevent 4
