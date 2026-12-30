@@ -425,6 +425,8 @@ adb shell monkey -p com.mila.agent 1 >/dev/null 2>&1
 sleep 4
 assert_text "Mila Agent"
 assert_text "Mila floating controller"
+tap_text "Mila floating controller"
+sleep 1
 
 # Collapse the panel before using the app tabs, then open real run history.
 tap_text "Collapse floating controls"
