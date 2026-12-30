@@ -897,12 +897,84 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
     await _refresh();
   }
 
-  Future<void> _openSettings() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => const _FloatingSettingsPage(),
+  Future<void> _openTools() async {
+    final colors = Theme.of(context).colorScheme;
+    const tools = <Map<String, Object>>[
+      <String, Object>{'route': 'history', 'label': 'History', 'icon': Icons.history_rounded},
+      <String, Object>{'route': 'variables', 'label': 'Variables', 'icon': Icons.data_object_rounded},
+      <String, Object>{'route': 'textGroups', 'label': 'Text lists', 'icon': Icons.text_snippet_rounded},
+      <String, Object>{'route': 'recognitionLibrary', 'label': 'Recognition', 'icon': Icons.center_focus_strong_rounded},
+      <String, Object>{'route': 'foldersAndSchedules', 'label': 'Schedules', 'icon': Icons.calendar_month_rounded},
+      <String, Object>{'route': 'dailyTasks', 'label': 'Daily list', 'icon': Icons.checklist_rounded},
+      <String, Object>{'route': 'backup', 'label': 'Backup', 'icon': Icons.backup_outlined},
+      <String, Object>{'route': 'settings', 'label': 'App settings', 'icon': Icons.tune_rounded},
+      <String, Object>{'route': 'permissions', 'label': 'Permissions', 'icon': Icons.security_rounded},
+    ];
+    final route = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 2, 14, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+              child: Text(
+                'Tools',
+                style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.08,
+              children: tools.map((item) {
+                final route = item['route']! as String;
+                final label = item['label']! as String;
+                final icon = item['icon']! as IconData;
+                return Material(
+                  color: colors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => Navigator.pop(sheetContext, route),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(icon, size: 24, color: colors.primary),
+                        const SizedBox(height: 7),
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(sheetContext).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ),
       ),
     );
+    if (!mounted || route == null) return;
+    if (route == 'permissions') {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => const _FloatingSettingsPage()),
+      );
+    } else {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => _FlutterToolScreen(route: route)),
+      );
+    }
     await _refresh();
   }
 
@@ -1186,10 +1258,10 @@ class _FloatingWorkspaceSurfaceState extends State<_FloatingWorkspaceSurface> {
                       icon: const Icon(Icons.apps_rounded),
                     ),
                     IconButton(
-                      key: const ValueKey<String>('floating-settings-button'),
-                      tooltip: 'Settings',
-                      onPressed: _openSettings,
-                      icon: const Icon(Icons.tune_rounded),
+                      key: const ValueKey<String>('floating-tools-button'),
+                      tooltip: 'Tools',
+                      onPressed: _openTools,
+                      icon: const Icon(Icons.grid_view_rounded),
                     ),
                     IconButton(
                       tooltip: 'Minimize',
@@ -8409,6 +8481,7 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
       case 'recognitionLibrary': return 'Recognition library';
       case 'foldersAndSchedules': return 'Folders and schedules';
       case 'dailyTasks': return 'Daily checklist';
+      case 'history': return 'Execution history';
       case 'backup': return 'Backup and import';
       case 'settings': return 'Settings';
       case 'permissions': return 'Android permissions';
@@ -8883,11 +8956,84 @@ class _FlutterToolScreenState extends State<_FlutterToolScreen> {
       case 'recognitionLibrary': return _recognitionBody();
       case 'foldersAndSchedules': return _foldersBody();
       case 'dailyTasks': return _dailyBody();
+      case 'history': return _historyBody();
       case 'backup': return _backupBody();
       case 'settings': return _settingsBody();
       case 'permissions': return _permissionsBody();
       default: return const Center(child: Text('Tool screen not found'));
     }
+  }
+
+  Widget _historyBody() {
+    final entries = _mapList(_data['history']).reversed.toList(growable: false);
+    final scheme = Theme.of(context).colorScheme;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 20),
+      children: [
+        if (entries.isEmpty)
+          const _EmptyCard(
+            icon: Icons.history_rounded,
+            title: 'No runs yet',
+            detail: 'Start an automation to see its execution history here',
+          )
+        else
+          M3ECard(
+            variant: M3ECardVariant.filled,
+            expanded: true,
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+            child: Column(
+              children: [
+                for (var index = 0; index < entries.length; index++) ...[
+                  if (index > 0) const M3EDivider(),
+                  Builder(builder: (context) {
+                    final entry = entries[index];
+                    final status = _text(entry['status'], 'info');
+                    final time = entry['time'] is num
+                        ? DateTime.fromMillisecondsSinceEpoch((entry['time'] as num).toInt()).toLocal()
+                        : null;
+                    final color = switch (status.toLowerCase()) {
+                      'success' || 'completed' => scheme.primary,
+                      'failed' || 'error' || 'stopped' => scheme.error,
+                      'running' || 'queued' => scheme.tertiary,
+                      _ => scheme.onSurfaceVariant,
+                    };
+                    return M3EListItem(
+                      headline: _text(entry['message'], 'Automation event'),
+                      supportingText: (time == null ? '' : time.toString().split('.').first + ' · ') + status,
+                      leading: CircleAvatar(
+                        backgroundColor: color.withValues(alpha: .12),
+                        child: Icon(
+                          status == 'success' || status == 'completed'
+                              ? Icons.check_rounded
+                              : status == 'failed' || status == 'error'
+                                  ? Icons.error_outline_rounded
+                                  : Icons.history_rounded,
+                          color: color,
+                        ),
+                      ),
+                      onTap: () => showDialog<void>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: const Text('Run details'),
+                          content: SingleChildScrollView(
+                            child: SelectableText(_pretty(entry)),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dialogContext),
+                              child: const Text('Close'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _variablesBody() {
