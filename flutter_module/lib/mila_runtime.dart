@@ -630,7 +630,7 @@ class MilaNative {
     }
 
     // Every entry point uses the same AccessibilityService screenshot capability.
-    // No MediaProjection session or OS screen-sharing prompt is involved.
+    // No screen-recording session or screen-sharing prompt is involved.
     final captureReady = await _safePermissionCheck(
       MilaPlatform.isAccessibilityScreenshotSupported,
     );

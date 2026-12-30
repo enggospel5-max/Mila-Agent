@@ -12,3 +12,8 @@
 -dontwarn com.google.mlkit.vision.text.devanagari.**
 -dontwarn com.google.mlkit.vision.text.japanese.**
 -dontwarn com.google.mlkit.vision.text.korean.**
+
+# The Flutter bridge locates the one enabled AccessibilityService instance reflectively.
+-keepclassmembers class slayer.accessibility.service.flutter_accessibility_service.AccessibilityListener {
+    private static slayer.accessibility.service.flutter_accessibility_service.AccessibilityListener instance;
+}
