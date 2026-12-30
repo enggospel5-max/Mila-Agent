@@ -262,8 +262,6 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
     _tapMode = MilaActionEditorModel.tapMode(widget.initialType, _text(_step['tap_mode']));
     _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
     _recognitionGroups = List<String>.from(widget.recognitionGroups);
-    _recognitionAssets = widget.recognitionAssets.map(_copyMap).toList();
-    _recognitionGroups = List<String>.from(widget.recognitionGroups);
     for (final key in _fieldKeys) {
       final value = _step[key];
       String display;
@@ -298,6 +296,7 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
     final previewUri = _text(event['preview_uri']);
     if (previewUri.startsWith('file:')) {
       _step['preview_uri'] = previewUri;
+      _extraFields['preview_uri'] = previewUri;
     }
     if (name == 'com.mila.agent.ACCESSIBILITY_NODE_PICKED') {
       final nodeText = _text(event['node_text']);
