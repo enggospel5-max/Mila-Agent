@@ -77,7 +77,7 @@ class _MilaFloatingOverlayAppState extends State<MilaFloatingOverlayApp> {
     try {
       final isHitTest = action == 'nodeHitTest';
       final isPick = action == 'areaSelected' || action == 'pointSelected' ||
-          action == 'liveNodeUse' || action == 'gestureSelected';
+          action == 'liveNodeUse' || action == 'gestureSelected' || action == 'nodeClear';
       final isCancelPick = action == 'areaCancel' || action == 'pointCancel' ||
           action == 'nodeCancel' || action == 'livePickCancel';
       final kind = isHitTest ? 'hitTest' : (isPick ? 'pick' : (isCancelPick ? 'cancelPick' : 'action'));

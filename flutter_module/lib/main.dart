@@ -4653,7 +4653,9 @@ class _ActionStepEditorState extends State<_ActionStepEditor> {
           (_type == 'tap' && (_tapMode == 'area' || _tapMode == 'random_area'))) {
         request = await MilaNative.pickScreenArea(purpose: 'area', title: 'Pick area');
       } else {
-        await MilaNative.pickAccessibilityNode();
+        final inputTarget = (_type == 'tap' && _tapMode == 'text_control') ||
+            const <String>{'get_input_text', 'wait_input', 'set_node_text', 'focus_node'}.contains(_type);
+        await MilaNative.pickAccessibilityNode(inputOnly: inputTarget);
         return;
       }
       if (request['requiresAccessibility'] == true && mounted) {

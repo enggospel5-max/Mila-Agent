@@ -1821,8 +1821,8 @@ class MilaNative {
     }
   }
 
-  static Future<void> pickAccessibilityNode() async {
-    await _beginNodePick();
+  static Future<void> pickAccessibilityNode({bool inputOnly = false}) async {
+    await _beginNodePick(inputOnly: inputOnly);
   }
 
   static Future<Map<String, dynamic>> pickScreenArea({
