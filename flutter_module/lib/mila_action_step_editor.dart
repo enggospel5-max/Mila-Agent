@@ -1907,7 +1907,7 @@ class _MilaActionStepEditorState extends State<MilaActionStepEditor> {
                 else
                   _SwipePathPreview(points: gesturePathPoints),
               ],
-              if (friendlyTiming != null) [...
+              if (friendlyTiming != null) ...[
                 const SizedBox(height: 12),
                 friendlyTiming,
               ],
